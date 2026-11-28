@@ -140,10 +140,10 @@ html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link:focus-visible {
   background-color: #232b34;
 }
 html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link.is-current {
-  color: #ffb4a8;
-  background-color: rgba(151, 39, 28, .28);
+  color: #ffd28a;
+  background-color: rgba(206, 149, 26, .30);
 }
-html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link.is-current i { color: #ffb4a8; }
+html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link.is-current i { color: #ffd28a; }
 html[data-bs-theme="dark"] .app-navbar .dropdown-menu {
   background-color: #1e242b;
   border-color: #38424d;
@@ -178,8 +178,8 @@ html[data-bs-theme="dark"] .app-navbar .app-avatar {
 }
 html[data-bs-theme="dark"] .app-navbar .app-avatar i { color: #c9d3dd; }
 html[data-bs-theme="dark"] .app-navbar .app-user-name { color: #eef2f6; }
-html[data-bs-theme="dark"] .app-navbar .app-user-role { color: #ffb4a8; }
-html[data-bs-theme="dark"] .app-navbar .app-user-role::before { background-color: #ffb4a8; }
+html[data-bs-theme="dark"] .app-navbar .app-user-role { color: #ffd28a; }
+html[data-bs-theme="dark"] .app-navbar .app-user-role::before { background-color: #ffd28a; }
 html[data-bs-theme="dark"] .app-navbar .app-config-btn {
   background-color: #232b34;
   color: #d5dde6;
@@ -204,13 +204,13 @@ html[data-bs-theme="dark"] .app-navbar .app-config-menu .dropdown-item:active {
   color: #ffb4a8;
 }
 html[data-bs-theme="dark"] .app-navbar .app-logout {
-  color: #ffb4a8;
-  border-color: rgba(255, 180, 168, .35);
+  color: #ffd28a;
+  border-color: rgba(255, 210, 138, .40);
 }
 html[data-bs-theme="dark"] .app-navbar .app-logout:hover {
-  background-color: rgba(151, 39, 28, .25);
-  border-color: rgba(255, 180, 168, .6);
-  color: #ffffff;
+  background-color: rgba(206, 149, 26, .20);
+  border-color: rgba(255, 210, 138, .65);
+  color: #fff3dc;
 }
 html[data-bs-theme="dark"] .app-navbar .navbar-toggler { border-color: #3d4854; }
 html[data-bs-theme="dark"] .app-navbar .navbar-collapse { border-top-color: #2f3943; }
