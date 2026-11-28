@@ -1284,6 +1284,29 @@ def _formatear_valores_bd_vargas(valores):
                 valores[i], DECIMALES_NUMERICOS_BD_VARGAS[columna])
     return tuple(valores)
 
+
+# Rango permitido para los porcentajes del archivo semanal: (índice, mínimo, máximo).
+# La columna 23 (%M+S Ac, mortalidad + selectiva acumulada) admite negativos
+# porque el formato de producción los usa como ajustes válidos.
+RANGOS_PORCENTAJE_SEMANAL = (
+    (19, 0, 100),
+    (20, 0, 100),
+    (22, -100, 100),
+    (53, 0, 150),
+)
+
+
+def validar_porcentajes_semanales(df):
+    """Revisa los porcentajes del archivo; devuelve el mensaje de error o None."""
+    for indice, minimo, maximo in RANGOS_PORCENTAJE_SEMANAL:
+        for valor in df[indice]:
+            numero = clean_num(valor)
+            if numero is not None and (numero < minimo or numero > maximo):
+                return (f"El archivo tiene un porcentaje fuera de rango en la "
+                        f"columna {indice + 1}. Debe estar entre {minimo} y {maximo}.")
+    return None
+
+
 def procesar_excel_semanal_produccion(archivo, lote_nombre, usuario_id=None, usuario_nombre=None):
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
@@ -1335,12 +1358,10 @@ def procesar_excel_semanal_produccion(archivo, lote_nombre, usuario_id=None, usu
             return False, "El archivo no trae datos de producción de huevos."
         if not any((clean_num(v) or 0) > 0 for v in df[8]):
             return False, "El archivo no trae datos de consumo de alimento."
-        for indice, maximo in ((19, 100), (20, 100), (22, 100), (53, 150)):
-            for valor in df[indice]:
-                numero = clean_num(valor)
-                if numero is not None and (numero < 0 or numero > maximo):
-                    return False, (f"El archivo tiene un porcentaje fuera de rango en la "
-                                   f"columna {indice + 1}. Debe estar entre 0 y {maximo}.")
+        # Validación de porcentajes (columna 23 admite negativos)
+        error_porcentajes = validar_porcentajes_semanales(df)
+        if error_porcentajes:
+            return False, error_porcentajes
 
         valores_a_insertar = []
 

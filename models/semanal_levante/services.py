@@ -9,35 +9,82 @@ from models.semanal_levante.schemas import COLUMNAS_PERMITIDAS
 from models.semanal_levante import model
 from models.cabecera.model import fetch_cabecera_by_lote
 
+def _parsear_fecha_recepcion(fecha_recepcion):
+    """Devuelve la fecha de recepción como datetime, o None si no es válida."""
+    if not fecha_recepcion or str(fecha_recepcion).strip().lower() in ('', 'none'):
+        return None
+    try:
+        return datetime.strptime(str(fecha_recepcion)[:10], '%Y-%m-%d')
+    except (ValueError, TypeError):
+        return None
+
+
+def completar_fechas_semanales(id_lote, fecha_recepcion):
+    """Rellena la fecha de fin de semana en las filas que quedaron vacías.
+
+    Pasa cuando al lote se le generó la estructura antes de registrar su fecha
+    de recepción. Solo completa los valores vacíos: no altera fechas guardadas.
+    Devuelve cuántas filas se completaron.
+    """
+    fecha_base = _parsear_fecha_recepcion(fecha_recepcion)
+    if not id_lote or not fecha_base:
+        return 0
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT COUNT(*) FROM semanal_levante "
+            "WHERE id_lote = %s AND (fecha_fin_sem IS NULL OR fecha_fin_sem = '')",
+            (id_lote,))
+        if not cur.fetchone()[0]:
+            return 0
+
+        completadas = 0
+        for semana in range(1, 19):
+            fecha_str = (fecha_base + timedelta(days=(semana * 7) - 1)).strftime('%Y-%m-%d')
+            cur.execute(
+                "UPDATE semanal_levante SET fecha_fin_sem = %s "
+                "WHERE id_lote = %s AND sem = %s "
+                "AND (fecha_fin_sem IS NULL OR fecha_fin_sem = '')",
+                (fecha_str, id_lote, semana))
+            completadas += cur.rowcount
+
+        conn.commit()
+        if completadas:
+            print(f"[LEVANTE] Fechas completadas: {completadas} fila(s) del lote {id_lote}")
+        return completadas
+    except Exception as e:
+        conn.rollback()
+        print(f"[ERROR COMPLETANDO FECHAS LEVANTE]: {e}")
+        return 0
+    finally:
+        cur.close()
+        conn.close()
+
+
 def generar_estructura_semanal_levante(lote_nombre, fecha_recepcion, id_lote):
     # Validaciones iniciales para evitar procesar datos nulos
     if not id_lote or not lote_nombre:
         return
 
     # Sin fecha de recepcion no se generan semanas (lote registrado sin gestion).
-    if not fecha_recepcion or str(fecha_recepcion).strip().lower() in ('', 'none'):
+    fecha_base = _parsear_fecha_recepcion(fecha_recepcion)
+    if not fecha_base:
         return
 
-    # Evita duplicar la estructura si el lote ya tiene semanas registradas
+    # Evita duplicar la estructura si el lote ya tiene semanas registradas,
+    # pero completa las fechas que hayan quedado vacías.
     if model.count_semanal(id_lote) > 0:
+        completar_fechas_semanales(id_lote, fecha_base)
         return
-
-    # Parsea la fecha de recepción para proyectar las fechas de cada semana
-    fecha_base = None
-    if fecha_recepcion and str(fecha_recepcion).strip() != '':
-        try:
-            fecha_base = datetime.strptime(str(fecha_recepcion), '%Y-%m-%d')
-        except ValueError:
-            pass
 
     # Genera los registros básicos para las 18 semanas de levante
     valores = []
     for i in range(18):
         semana_vida = i + 1
-        fecha_str = None
-        if fecha_base:
-            # Calcula el último día de cada semana de vida
-            fecha_str = (fecha_base + timedelta(days=(semana_vida * 7) - 1)).strftime('%Y-%m-%d')
+        # Calcula el último día de cada semana de vida
+        fecha_str = (fecha_base + timedelta(days=(semana_vida * 7) - 1)).strftime('%Y-%m-%d')
         valores.append((lote_nombre, id_lote, fecha_str, semana_vida))
 
     try:
@@ -88,6 +135,10 @@ def get_semanal_levante_all(lote_nombre: str = '', cabecera=None):
         return []
 
     id_lote = cabecera['id']
+
+    # Si la estructura se creó antes de registrar la fecha de recepción, las
+    # semanas quedaron sin fecha; se completan aquí al abrir la pantalla.
+    generar_estructura_semanal_levante(lote_nombre, cabecera.get('fecha_recepcion'), id_lote)
 
     # Fuerza un recálculo de todas las variables antes de devolver los datos para asegurar coherencia
     conn = get_db_connection()
@@ -681,9 +732,8 @@ def procesar_excel_semanal_levante(archivo_excel, lote_nombre, usuario_id=None, 
     id_lote = cabecera.get('id')
 
     try:
-        # 1. Garantizar que la estructura de las 18 semanas exista en la BD
-        if model.count_semanal(id_lote) == 0:
-            generar_estructura_semanal_levante(lote_nombre, cabecera.get('fecha_recepcion'), id_lote)
+        # 1. Garantizar las 18 semanas y completar fechas si faltan
+        generar_estructura_semanal_levante(lote_nombre, cabecera.get('fecha_recepcion'), id_lote)
 
         # 2. Leer TODAS las hojas del Excel sin encabezados
         hojas = pd.read_excel(archivo_excel, sheet_name=None, header=None)

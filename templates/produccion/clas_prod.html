@@ -202,24 +202,25 @@
     line-height: 1.15;
   }
 
-  /* Subcabeceras (segunda fila) */
-  .tabla-scroll thead tr:nth-child(2) th.th-sub {
-    background-color: #e9edf1 !important;
-    color: var(--text-secondary) !important;
-    font-size: 0.64rem;
+  /* Subcabeceras (tercer piso de esta tabla; en las demás pantallas son la segunda fila) */
+  .tabla-scroll thead tr:nth-child(3) th.th-sub {
+    background-color: #fbfbcb !important;
+    color: #212529 !important;
+    font-size: 0.68rem !important;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.2px;
+    letter-spacing: 0.15px;
+    padding: 0.22rem 0.25rem;
     border-bottom: 1px solid var(--border) !important;
   }
 
   /* Celdas de referencia (columnas de tabla) */
   .tabla-scroll td.celda-tabla {
-    background-color: #eef0f2;
+    background-color: #dff0df;
   }
 
   .tabla-scroll .celda-tabla input {
-    background-color: #eef0f2;
+    background-color: #dff0df;
     color: var(--text-primary);
     font-weight: 600;
   }
