@@ -36,7 +36,7 @@
 
         <!-- ROLES: DIRECTOR DE PLANTA - Ven módulos: Producción, Clasificación, Planta de Alimentos -->
         {% elif session.get('user_rol') == 'Director de Planta' %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
         {% set en_planta = ep.startswith('planta_alimentos.') or ep.startswith('tablas_nutricionales.') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
@@ -107,7 +107,7 @@
 
         <!-- ROLES: SUPERADMIN, EDITOR, LECTOR - Ven módulos operativos + extras Superadmin -->
         {% else %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
         {% set en_planta = ep.startswith('planta_alimentos.') or ep.startswith('tablas_nutricionales.') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
@@ -398,12 +398,12 @@
   }
 
   .app-navbar .dropdown-item.active {
-    background-color: rgba(151, 39, 28, 0.30);
+    background-color: rgba(206, 149, 26, 0.28);
     color: #ffffff;
   }
 
   .app-navbar .dropdown-item.active i {
-    color: #ffb3a8;
+    color: #ffd28a;
   }
 
   .app-navbar .dropdown-item.disabled {
@@ -835,15 +835,15 @@
   .app-navbar .dropdown-item i { color: #667085; }
   .app-navbar .dropdown-item:hover i,
   .app-navbar .dropdown-item:focus i { color: #1f2430; }
-  .app-navbar .dropdown-item.active { background-color: #fbeae7; color: #97271C; }
-  .app-navbar .dropdown-item.active i { color: #97271C; }
+  .app-navbar .dropdown-item.active { background-color: #fdf0d5; color: #8a5a00; }
+  .app-navbar .dropdown-item.active i { color: #8a5a00; }
   .app-navbar .dropdown-item.disabled { color: #98a2b3; }
   .app-navbar .dropdown-item.disabled i { color: #98a2b3; }
 
   .app-navbar .dropdown-item .nav-ico { color: #667085; }
   .app-navbar .dropdown-item:hover .nav-ico,
   .app-navbar .dropdown-item:focus .nav-ico { color: #1f2430; }
-  .app-navbar .dropdown-item.active .nav-ico { color: #97271C; }
+  .app-navbar .dropdown-item.active .nav-ico { color: #8a5a00; }
 
   .planta-menu .dropdown-header { color: #667085 !important; }
   .planta-menu .dropdown-header::after { background: #e7e9ee; }
@@ -858,13 +858,13 @@
   .app-navbar .app-config-btn:hover,
   .app-navbar .app-config-btn:focus-visible { background-color: #d7dce2; border-color: #c6cdd4; }
   .app-navbar .app-config-btn[aria-expanded="true"] { background-color: #d7dce2; border-color: #c6cdd4; }
-  .app-navbar .app-config.activo .app-config-btn { color: #97271C; border-color: #f3c5bd; }
-  .app-navbar .app-config.activo .app-config-btn::after { background-color: #97271C; }
+  .app-navbar .app-config.activo .app-config-btn { color: #8a5a00; border-color: #edd6a4; }
+  .app-navbar .app-config.activo .app-config-btn::after { background-color: #b07d12; }
 
   .app-navbar .app-separador { background-color: #e7e9ee; }
   .app-navbar .app-config-menu .dropdown-header { color: #667085; }
   .app-navbar .app-config-menu .dropdown-item.active,
-  .app-navbar .app-config-menu .dropdown-item:active { background-color: #fbeae7; color: #97271C; }
+  .app-navbar .app-config-menu .dropdown-item:active { background-color: #fdf0d5; color: #8a5a00; }
 
   .app-navbar .app-logout { color: #8a5a00; border-color: rgba(138, 90, 0, 0.45); }
   .app-navbar .app-logout:hover { background-color: rgba(138, 90, 0, 0.10); border-color: rgba(138, 90, 0, 0.75); color: #6f4800; }

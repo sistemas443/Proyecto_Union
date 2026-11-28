@@ -159,16 +159,16 @@ html[data-bs-theme="dark"] .app-navbar .dropdown-item i { color: #95a1ae; }
 html[data-bs-theme="dark"] .app-navbar .dropdown-item:hover i,
 html[data-bs-theme="dark"] .app-navbar .dropdown-item:focus i { color: #ffffff; }
 html[data-bs-theme="dark"] .app-navbar .dropdown-item.active {
-  background-color: rgba(151, 39, 28, .30);
-  color: #ffb4a8;
+  background-color: rgba(206, 149, 26, .28);
+  color: #ffd28a;
 }
-html[data-bs-theme="dark"] .app-navbar .dropdown-item.active i { color: #ffb4a8; }
+html[data-bs-theme="dark"] .app-navbar .dropdown-item.active i { color: #ffd28a; }
 html[data-bs-theme="dark"] .app-navbar .dropdown-item.disabled,
 html[data-bs-theme="dark"] .app-navbar .dropdown-item.disabled i { color: #6f7b88; }
 html[data-bs-theme="dark"] .app-navbar .dropdown-item .nav-ico { color: #95a1ae; }
 html[data-bs-theme="dark"] .app-navbar .dropdown-item:hover .nav-ico,
 html[data-bs-theme="dark"] .app-navbar .dropdown-item:focus .nav-ico { color: #ffffff; }
-html[data-bs-theme="dark"] .app-navbar .dropdown-item.active .nav-ico { color: #ffb4a8; }
+html[data-bs-theme="dark"] .app-navbar .dropdown-item.active .nav-ico { color: #ffd28a; }
 html[data-bs-theme="dark"] .planta-menu .dropdown-header { color: #95a1ae !important; }
 html[data-bs-theme="dark"] .planta-menu .dropdown-header::after { background: #2f3943; }
 html[data-bs-theme="dark"] .app-navbar .app-avatar {
@@ -194,14 +194,14 @@ html[data-bs-theme="dark"] .app-navbar .app-config-btn[aria-expanded="true"] {
   background-color: #2f3943;
   border-color: #4a5663;
 }
-html[data-bs-theme="dark"] .app-navbar .app-config.activo .app-config-btn { color: #ffb4a8; border-color: rgba(255, 180, 168, .55); }
-html[data-bs-theme="dark"] .app-navbar .app-config.activo .app-config-btn::after { background-color: #ffb4a8; }
+html[data-bs-theme="dark"] .app-navbar .app-config.activo .app-config-btn { color: #ffd28a; border-color: rgba(255, 210, 138, .55); }
+html[data-bs-theme="dark"] .app-navbar .app-config.activo .app-config-btn::after { background-color: #ffd28a; }
 html[data-bs-theme="dark"] .app-navbar .app-separador { background-color: #2f3943; }
 html[data-bs-theme="dark"] .app-navbar .app-config-menu .dropdown-header { color: #95a1ae; }
 html[data-bs-theme="dark"] .app-navbar .app-config-menu .dropdown-item.active,
 html[data-bs-theme="dark"] .app-navbar .app-config-menu .dropdown-item:active {
-  background-color: rgba(151, 39, 28, .30);
-  color: #ffb4a8;
+  background-color: rgba(206, 149, 26, .24);
+  color: #ffd28a;
 }
 html[data-bs-theme="dark"] .app-navbar .app-logout {
   color: #ffd28a;
