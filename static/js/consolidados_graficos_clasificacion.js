@@ -42,6 +42,7 @@
 
     var semanas = datos.semanas || [];
     var lotesOrden = datos.lotes || [];
+    var lotesMeta = datos.lotes_meta || {};
     var categorias = datos.categorias || [];
     var matriz = datos.matriz || {};
     var checks = Array.prototype.slice.call(
@@ -70,6 +71,25 @@
     // Serie de un lote para una categoría (se calcula una vez y se reutiliza).
     function serieDe(lote, clave) {
       return semanas.map(function (s) { return valorEn(s, lote, clave); });
+    }
+
+    function escaparHtml(texto) {
+      return String(texto === null || texto === undefined ? '' : texto)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Variedad y marca del galpón del lote, igual que en los demás módulos.
+    function hoverDe(lote) {
+      var info = lotesMeta[lote] || {};
+      return '<b>Lote ' + escaparHtml(lote) + '</b><br>' +
+        'Semana %{x}: %{y:,.2f}%<br>' +
+        'Variedad: ' + escaparHtml(info.variedad || '-') + '<br>' +
+        'Marca galpón: ' + escaparHtml(info.marca || '-') +
+        '<extra></extra>';
     }
 
     function layoutDe(categoria) {
@@ -115,6 +135,7 @@
           name: lote,
           visible: seleccion.has(lote),
           connectgaps: false,
+          hovertemplate: hoverDe(lote),
           line: { width: 1.6, color: color },
           marker: { size: 3, color: color }
         };

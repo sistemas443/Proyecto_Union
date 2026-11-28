@@ -66,6 +66,7 @@
   {{ {
       'semanas': datos.semanas,
       'lotes': datos.lotes | map(attribute='nombre') | list,
+      'lotes_meta': datos.lotes_meta or {},
       'categorias': categorias_color,
       'matriz': datos.matriz
      } | tojson }}
