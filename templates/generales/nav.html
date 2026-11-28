@@ -589,8 +589,12 @@
   .app-navbar .app-user-role {
     display: inline-flex;
     align-items: center;
+    align-self: flex-start;
     gap: 0.32rem;
     margin-top: 0.16rem;
+    padding: 0.05rem 0.45rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
     color: #ffc4bc;
     font-size: 0.75rem;
     font-weight: 600;
@@ -723,7 +727,7 @@
   }
 
   .app-navbar .app-logout:focus-visible {
-    outline: 2px solid #97271C;
+    outline: 2px solid #b07d12;
     outline-offset: 2px;
   }
 
@@ -851,7 +855,7 @@
   .app-navbar .app-avatar { background-color: #e2e6eb; color: #475467; border-color: #d6dce2; }
   .app-navbar .app-avatar i { color: #475467; }
   .app-navbar .app-user-name { color: #1f2430; }
-  .app-navbar .app-user-role { color: #8a5a00; }
+  .app-navbar .app-user-role { color: #8a5a00; background-color: #fdf0d5; border-color: #f0d9a8; }
   .app-navbar .app-user-role::before { background-color: #b07d12; }
 
   .app-navbar .app-config-btn { background-color: #e2e6eb; color: #475467; border-color: #d6dce2; }
@@ -866,8 +870,8 @@
   .app-navbar .app-config-menu .dropdown-item.active,
   .app-navbar .app-config-menu .dropdown-item:active { background-color: #fdf0d5; color: #8a5a00; }
 
-  .app-navbar .app-logout { color: #8a5a00; border-color: rgba(138, 90, 0, 0.45); }
-  .app-navbar .app-logout:hover { background-color: rgba(138, 90, 0, 0.10); border-color: rgba(138, 90, 0, 0.75); color: #6f4800; }
+  .app-navbar .app-logout { color: #ffffff; background-color: #8a5a00; border-color: #8a5a00; }
+  .app-navbar .app-logout:hover { background-color: #6f4800; border-color: #6f4800; color: #ffffff; }
 
   .app-navbar .navbar-toggler { border-color: #e7e9ee; }
 

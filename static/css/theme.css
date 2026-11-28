@@ -178,7 +178,7 @@ html[data-bs-theme="dark"] .app-navbar .app-avatar {
 }
 html[data-bs-theme="dark"] .app-navbar .app-avatar i { color: #c9d3dd; }
 html[data-bs-theme="dark"] .app-navbar .app-user-name { color: #eef2f6; }
-html[data-bs-theme="dark"] .app-navbar .app-user-role { color: #ffd28a; }
+html[data-bs-theme="dark"] .app-navbar .app-user-role { color: #ffd28a; background-color: rgba(206, 149, 26, .18); border-color: rgba(255, 210, 138, .30); }
 html[data-bs-theme="dark"] .app-navbar .app-user-role::before { background-color: #ffd28a; }
 html[data-bs-theme="dark"] .app-navbar .app-config-btn {
   background-color: #232b34;
@@ -204,13 +204,14 @@ html[data-bs-theme="dark"] .app-navbar .app-config-menu .dropdown-item:active {
   color: #ffd28a;
 }
 html[data-bs-theme="dark"] .app-navbar .app-logout {
-  color: #ffd28a;
-  border-color: rgba(255, 210, 138, .40);
+  color: #1f1400;
+  background-color: #ffd28a;
+  border-color: #ffd28a;
 }
 html[data-bs-theme="dark"] .app-navbar .app-logout:hover {
-  background-color: rgba(206, 149, 26, .20);
-  border-color: rgba(255, 210, 138, .65);
-  color: #fff3dc;
+  background-color: #ffe3b0;
+  border-color: #ffe3b0;
+  color: #1f1400;
 }
 html[data-bs-theme="dark"] .app-navbar .navbar-toggler { border-color: #3d4854; }
 html[data-bs-theme="dark"] .app-navbar .navbar-collapse { border-top-color: #2f3943; }
