@@ -124,6 +124,38 @@ def generar_estructura_semanal_levante(lote_nombre, fecha_recepcion, id_lote):
         cur.close()
         conn.close()
 
+def _marcar_cumplimiento(fila):
+    """Marca las celdas reales que no cumplen el dato sugerido por tabla.
+
+    Reglas (mismas del formato del Excel):
+    - Peso real por debajo del peso tabla.
+    - Uniformidad real por debajo de la uniformidad tabla.
+    - C.V. por encima de 7.
+    - Tarsos reales por debajo de los tarsos tabla.
+    - Agua real por debajo del agua tabla.
+    """
+    peso_tab = a_numero(fila.get('peso_ave_tab'))
+    peso_real = a_numero(fila.get('peso_ave_real'))
+    unif_tab = a_numero(fila.get('unif_porc_uni'))
+    unif_real = a_numero(fila.get('unif_porc_unif'))
+    cv = a_numero(fila.get('unif_cv'))
+    tarso_tab = a_numero(fila.get('t_tarso'))
+    tarso_real = a_numero(fila.get('t_tarso_r'))
+    agua_tab = a_numero(fila.get('agua_tabla'))
+    agua_real = a_numero(fila.get('cons_agua_real'))
+
+    fila['alerta_peso'] = bool(
+        peso_tab is not None and peso_real is not None and peso_real < peso_tab)
+    fila['alerta_unif'] = bool(
+        unif_tab is not None and unif_real is not None and unif_real < unif_tab)
+    fila['alerta_cv'] = bool(cv is not None and cv > 7)
+    fila['alerta_tarso'] = bool(
+        tarso_tab is not None and tarso_real is not None and tarso_real < tarso_tab)
+    fila['alerta_agua'] = bool(
+        agua_tab is not None and agua_real is not None and agua_real < agua_tab)
+    return fila
+
+
 def get_semanal_levante_all(lote_nombre: str = '', cabecera=None):
     # Retorna vacío si no hay nombre de lote válido
     if not lote_nombre or lote_nombre == 'VACIO':
@@ -172,7 +204,7 @@ def get_semanal_levante_all(lote_nombre: str = '', cabecera=None):
             
         rows = model.fetch_semanal_levante(id_lote)
 
-    return rows
+    return [_marcar_cumplimiento(dict(fila)) for fila in rows]
 
 def update_semanal_field(id_semanal: int, columna: str, valor: str, 
                          usuario_id=None, usuario_nombre=None) -> tuple[bool, dict, str]:
