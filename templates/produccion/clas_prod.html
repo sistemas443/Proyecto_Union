@@ -285,6 +285,26 @@
     color: var(--border);
     margin-bottom: 0.5rem;
   }
+  /* Panel de selección dentro de la tabla en pantalla completa */
+  .ps-seleccion-fs {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 80;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100%;
+    background: var(--surface, var(--bs-body-bg, #ffffff));
+    border-bottom: 1px solid var(--border, #dee2e6);
+  }
+  .ps-seleccion-fs .ps-seleccion-datos {
+    padding: 6px 10px;
+    overflow-x: auto;
+  }
+  html[data-bs-theme="dark"] .ps-seleccion-fs {
+    background: var(--surface, #161d24);
+    border-bottom-color: var(--border, #2a323b);
+  }
 </style>
 
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
