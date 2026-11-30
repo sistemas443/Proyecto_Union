@@ -4,7 +4,7 @@
 
 {% block head %}
 {% include 'planta_alimentos/_design_system.html' %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/tabla_seleccion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tabla_seleccion.css', v='20261130') }}">
 {% endblock %}
 
 {% block content %}
@@ -1264,6 +1264,6 @@
     }
   });
 </script>
-<script src="{{ url_for('static', filename='js/tabla_seleccion.js') }}"></script>
+<script src="{{ url_for('static', filename='js/tabla_seleccion.js', v='20261130') }}"></script>
 <script src="{{ url_for('static', filename='js/tabla_relleno.js') }}"></script>
 {% endblock %}
