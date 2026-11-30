@@ -90,6 +90,8 @@
 
     window.addEventListener('scroll', programarPosicion, true);
     window.addEventListener('resize', programarPosicion);
+    document.addEventListener('fullscreenchange', programarPosicion);
+    document.addEventListener('webkitfullscreenchange', programarPosicion);
   }
 
   function mostrarAsa() {
@@ -117,6 +119,16 @@
 
   function ocultarAsa() {
     if (asa) asa.style.display = 'none';
+  }
+
+  // El asa debe vivir dentro del contenedor de la tabla: en pantalla completa
+  // solo se pinta el elemento en fullscreen y sus descendientes.
+  function moverAsaAContenedor(input) {
+    if (!asa) return;
+    var cont = input.closest('.tabla-scroll');
+    if (cont && asa.parentNode !== cont) {
+      cont.appendChild(asa);
+    }
   }
 
   // ------------------------------------------------------------------
@@ -358,6 +370,7 @@
       var info = infoCelda(input);
       if (!info) return;
       ancla = info;
+      moverAsaAContenedor(input);
       mostrarAsa();
     });
 
