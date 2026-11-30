@@ -902,6 +902,11 @@
       return numero.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
 
+    // Los promedios se muestran como números enteros.
+    function formatearEntero(numero) {
+      return Math.round(numero).toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
     function fechaDeFila(fila) {
       const input = fila ? fila.querySelector('input[data-col="fecha"]') : null;
       const original = input ? (input.getAttribute('data-fecha-original') || '').trim() : '';
@@ -1034,7 +1039,7 @@
 
         gruposHtml += `<span class="ps-seleccion-grupo">
             <span class="ps-seleccion-columna">${etiquetas[columna] || columna}</span>
-            ${datoHtml('Promedio', formatear(resumen.promedio))}
+            ${datoHtml('Promedio', formatearEntero(resumen.promedio))}
             ${datoHtml('Recuento', resumen.cuenta)}
             ${datoHtml('Suma', formatear(resumen.suma))}
           </span>`;
@@ -1218,7 +1223,7 @@
           fechaInicio,
           fechaFin,
           etiquetas[columna] || columna,
-          formatear(resumen.promedio),
+          formatearEntero(resumen.promedio),
           String(resumen.cuenta),
           formatear(resumen.suma)
         ]);
