@@ -18,6 +18,7 @@ from routes.calificacion_lotes.vistas import calificacion_bp
 from routes.eventualidades.vistas import eventualidades_bp
 from routes.catalogos.api import catalogos_bp
 from routes.consolidados.vistas import consolidados_bp
+from routes.produccion_iconos import produccion_iconos_bp
 from routes.carga_datos.vistas import carga_datos_bp
 from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Humano
 from routes.gestion_ambiental.vistas import gestion_ambiental_bp  # NUEVO: Gestion Ambiental
@@ -229,6 +230,7 @@ def create_app():
     app.register_blueprint(eventualidades_bp)      # Eventualidades por lote (notas en gráficos)
     app.register_blueprint(catalogos_bp)           # Blueprint de catálogos con foto (Superadmin)
     app.register_blueprint(consolidados_bp)         # Blueprint de consolidados L+P
+    app.register_blueprint(produccion_iconos_bp)   # Iconos personalizados de los encabezados de Produccion
     app.register_blueprint(carga_datos_bp)         # Blueprint modular de carga masiva de datos
     app.register_blueprint(talento_humano_bp)      # NUEVO: Talento Humano
     app.register_blueprint(gestion_ambiental_bp)   # NUEVO: Gestion Ambiental (master_ga)
@@ -259,6 +261,22 @@ def create_app():
     # --- COMPRESION GZIP DE LAS RESPUESTAS DE TEXTO ---
     configurar_compresion(app)
     # --------------------------------------------------
+
+    # --- ICONOS PERSONALIZADOS DE LOS ENCABEZADOS DE PRODUCCION ---
+    # Se incrustan en el HTML para que el encabezado no pida imagenes al cargar.
+    @app.context_processor
+    def _inyectar_produccion_iconos():
+        try:
+            if not session.get('user_id'):
+                return {'produccion_iconos': {}}
+            if session.get('user_rol') in ('Talento humano', 'Gestion Ambiental'):
+                return {'produccion_iconos': {}}
+            from models.produccion_iconos import iconos_inline
+            return {'produccion_iconos': iconos_inline()}
+        except Exception as e:
+            print(f"[PRODUCCION ICONOS] Contexto no disponible: {e}")
+            return {'produccion_iconos': {}}
+    # ----------------------------------------------------
 
     return app
 

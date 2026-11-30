@@ -514,6 +514,77 @@
     @media (hover: none) {
       body.sidebar-activa .sidebar-rapido .sidebar-ocultar span { display: inline; }
     }
+
+    /* --- Iconos personalizados de los encabezados de Produccion (Superadmin) --- */
+    /* El encabezado muestra solo el icono, sin recuadro de fondo. */
+    .page-icon.page-icon-modulo {
+      background-color: transparent;
+      box-shadow: none;
+      border-radius: 0;
+      color: var(--text-primary);
+      font-size: 1.6rem;
+    }
+
+    .page-icon.page-icon-modulo > img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .page-icon.page-icon-editable { position: relative; }
+
+    .page-icon .page-icon-edit {
+      position: absolute;
+      right: -7px;
+      bottom: -7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid #e2e6eb;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #97271C;
+      font-size: 0.55rem;
+      line-height: 1;
+      box-shadow: 0 1px 4px rgba(16, 24, 40, 0.18);
+      cursor: pointer;
+      z-index: 3;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .page-icon .page-icon-edit:hover,
+    .page-icon .page-icon-edit:focus-visible {
+      background: #97271C;
+      border-color: #97271C;
+      color: #ffffff;
+      outline: none;
+    }
+
+    .icono-pagina-preview {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 88px;
+      height: 88px;
+      margin-bottom: 0.55rem;
+      border: 1px dashed var(--bs-border-color, #ced4da);
+      border-radius: 10px;
+      background: var(--bs-body-bg, #ffffff);
+      overflow: hidden;
+    }
+    .icono-pagina-preview img {
+      max-width: 64px;
+      max-height: 64px;
+      object-fit: contain;
+    }
+    .icono-pagina-preview i {
+      font-size: 2.2rem;
+      color: #6c757d;
+    }
   </style>
 
   {% block head %}{% endblock %}
@@ -573,6 +644,31 @@
     {{ rail_link(url_for('semanal_levante.grafico_semanal_levante'), 'bx-bar-chart-alt-2', 'Gráfico levante', ep == 'semanal_levante.grafico_semanal_levante') }}
     {{ rail_link(url_for('semanal.grafico_general'), 'bx-bar-chart-alt-2', 'Gráfico general', ep == 'semanal.grafico_general') }}
     {{ rail_link(url_for('semanal.grafico_conversion'), 'bx-bar-chart-alt-2', 'Gráfico conversión', ep == 'semanal.grafico_conversion') }}
+  </div>
+  {% endif %}
+
+  {% if session.get('user_rol') == 'Superadmin' %}
+  <div class="modal fade" id="modalIconoPagina" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold">Cambiar icono del módulo</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="icono-pagina-preview" id="iconoPaginaPreview"></div>
+          <input type="file" class="form-control form-control-sm" id="iconoPaginaFile"
+                 accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml">
+          <div class="form-text">PNG, JPG, WEBP, GIF o SVG · máximo 512 KB.</div>
+          <div class="text-danger small mt-1 d-none" id="iconoPaginaError"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-danger me-auto" id="iconoPaginaQuitar">Quitar icono</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary" id="iconoPaginaGuardar">Guardar</button>
+        </div>
+      </div>
+    </div>
   </div>
   {% endif %}
 
@@ -639,7 +735,7 @@
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   {% if not ga_module %}
-  <script src="{{ url_for('static', filename='js/tabla_fs.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/tabla_fs.js', v='20261130') }}"></script>
   <script src="{{ url_for('static', filename='js/tabla_navegacion.js') }}"></script>
   {% endif %}
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -1078,6 +1174,156 @@
     window.CONSOLIDADOS_VERSION_URL = "{{ url_for('consolidados.consolidados_version') }}";
   </script>
   <script src="{{ url_for('static', filename='js/consolidados_live.js') }}"></script>
+  {% endif %}
+
+  {% if session.get('user_rol') == 'Superadmin' %}
+  <script>
+  (function () {
+    const modalEl = document.getElementById('modalIconoPagina');
+    if (!modalEl) return;
+
+    const preview = document.getElementById('iconoPaginaPreview');
+    const fileInput = document.getElementById('iconoPaginaFile');
+    const errorEl = document.getElementById('iconoPaginaError');
+    const btnGuardar = document.getElementById('iconoPaginaGuardar');
+    const btnQuitar = document.getElementById('iconoPaginaQuitar');
+    let actual = null;
+    let previewUrl = null;
+
+    function mostrarError(msg) {
+      if (!errorEl) return;
+      errorEl.textContent = msg;
+      errorEl.classList.remove('d-none');
+    }
+
+    function limpiarError() {
+      if (errorEl) errorEl.classList.add('d-none');
+    }
+
+    function claseIcono(icono) {
+      icono = icono || '';
+      return icono.indexOf('fa') === 0 ? icono : 'bx ' + icono;
+    }
+
+    function pintarPreview(src, iconoDefault) {
+      if (!preview) return;
+      preview.innerHTML = '';
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        preview.appendChild(img);
+      } else {
+        const i = document.createElement('i');
+        i.className = claseIcono(iconoDefault);
+        preview.appendChild(i);
+      }
+    }
+
+    function abrir(icono) {
+      actual = icono;
+      if (!actual) return;
+      fileInput.value = '';
+      limpiarError();
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+      }
+      const img = actual.querySelector('img');
+      const src = img ? img.src : '';
+      pintarPreview(src, actual.dataset.iconoDefault || '');
+      btnQuitar.style.display = src ? '' : 'none';
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    document.querySelectorAll('.page-icon-edit').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        abrir(btn.closest('.page-icon'));
+      });
+    });
+
+    fileInput.addEventListener('change', function () {
+      const archivo = fileInput.files[0];
+      if (!archivo) return;
+      if (archivo.size > 512 * 1024) {
+        mostrarError('El icono no puede superar 512 KB.');
+        fileInput.value = '';
+        return;
+      }
+      if (!/^image\//.test(archivo.type)) {
+        mostrarError('Selecciona una imagen válida.');
+        fileInput.value = '';
+        return;
+      }
+      limpiarError();
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(archivo);
+      pintarPreview(previewUrl, '');
+    });
+
+    function aplicarIcono(icono, src) {
+      const anterior = icono.querySelector('img, i');
+      if (!anterior) return;
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        anterior.replaceWith(img);
+      } else {
+        const i = document.createElement('i');
+        i.className = claseIcono(icono.dataset.iconoDefault || '');
+        anterior.replaceWith(i);
+      }
+    }
+
+    btnGuardar.addEventListener('click', async function () {
+      if (!actual || !fileInput.files[0]) {
+        mostrarError('Selecciona una imagen.');
+        return;
+      }
+      const fd = new FormData();
+      fd.append('icono', fileInput.files[0]);
+      btnGuardar.disabled = true;
+      try {
+        const res = await fetch(actual.dataset.urlEdit, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo guardar');
+        aplicarIcono(actual, data.icono || '');
+        bootstrap.Modal.getInstance(modalEl).hide();
+      } catch (e) {
+        mostrarError(e.message);
+      } finally {
+        btnGuardar.disabled = false;
+      }
+    });
+
+    btnQuitar.addEventListener('click', async function () {
+      if (!actual) return;
+      btnQuitar.disabled = true;
+      try {
+        const res = await fetch(actual.dataset.urlQuitar, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo quitar el icono');
+        aplicarIcono(actual, '');
+        bootstrap.Modal.getInstance(modalEl).hide();
+      } catch (e) {
+        mostrarError(e.message);
+      } finally {
+        btnQuitar.disabled = false;
+      }
+    });
+
+    modalEl.addEventListener('hidden.bs.modal', function () {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+      }
+      actual = null;
+    });
+  })();
+  </script>
   {% endif %}
 
   {% block scripts %}{% endblock %}

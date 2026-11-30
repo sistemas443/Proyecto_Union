@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}Gráfico Levante – Avícola San Martín{% endblock %}
 {% block head %}
 {% include 'planta_alimentos/_design_system.html' %}
@@ -146,9 +147,7 @@
     <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
     <div class="page-header">
       <div class="d-flex align-items-center gap-3">
-        <div class="page-icon">
-          <i class="fas fa-chart-line"></i>
-        </div>
+        {{ page_icon('grafico_semanal_levante', 'fas fa-chart-line', 'Gráfico de levante') }}
         <div>
           <h2 class="page-title mb-0">Gráfico de levante</h2>
           <p class="page-subtitle mb-0">Consumo, peso y uniformidad durante el levante</p>

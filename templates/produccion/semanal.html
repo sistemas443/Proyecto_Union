@@ -1,9 +1,10 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}Producción Semanal – Avícola San Martín{% endblock %}
 
 {% block head %}
 {% include 'planta_alimentos/_design_system.html' %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/tabla_seleccion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tabla_seleccion.css', v='20261130') }}">
 {% endblock %}
 
 {% block content %}
@@ -297,14 +298,32 @@
     color: var(--border);
     margin-bottom: 0.5rem;
   }
+  /* Panel de selección dentro de la tabla en pantalla completa */
+  .ps-seleccion-fs {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 80;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100%;
+    background: var(--surface, var(--bs-body-bg, #ffffff));
+    border-bottom: 1px solid var(--border, #dee2e6);
+  }
+  .ps-seleccion-fs .ps-seleccion-datos {
+    padding: 6px 10px;
+    overflow-x: auto;
+  }
+  html[data-bs-theme="dark"] .ps-seleccion-fs {
+    background: var(--surface, #161d24);
+    border-bottom-color: var(--border, #2a323b);
+  }
 </style>
 
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
 <div class="page-header">
   <div class="d-flex align-items-center gap-3">
-    <div class="page-icon">
-      <i class="fas fa-egg"></i>
-    </div>
+    {{ page_icon('semanal', 'fas fa-egg', 'Informe semanal de producción') }}
     <div>
       <h2 class="page-title mb-0">Informe semanal de producción</h2>
       <p class="page-subtitle mb-0">Producción de huevo, consumo y conversión por semana</p>
@@ -1265,5 +1284,6 @@
     }
   });
 </script>
-<script src="{{ url_for('static', filename='js/tabla_seleccion.js') }}"></script>
+<script src="{{ url_for('static', filename='js/tabla_seleccion.js', v='20261130') }}"></script>
+<script src="{{ url_for('static', filename='js/tabla_relleno.js') }}"></script>
 {% endblock %}

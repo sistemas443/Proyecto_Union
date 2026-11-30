@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}Gráfico Primera Semana – Avícola San Martín{% endblock %}
 
 {% block head %}
@@ -137,9 +138,7 @@
     <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
     <div class="page-header">
       <div class="d-flex align-items-center gap-3">
-        <div class="page-icon">
-          <i class="fas fa-chart-line"></i>
-        </div>
+        {{ page_icon('grafico_primera_semana', 'fas fa-chart-line', 'Gráfico primera semana') }}
         <div>
           <h2 class="page-title mb-0">Gráfico primera semana</h2>
           <p class="page-subtitle mb-0">Consumo, peso y uniformidad de los primeros 7 días</p>

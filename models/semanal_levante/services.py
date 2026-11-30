@@ -124,6 +124,45 @@ def generar_estructura_semanal_levante(lote_nombre, fecha_recepcion, id_lote):
         cur.close()
         conn.close()
 
+def _marcar_cumplimiento(fila):
+    """Marca las celdas reales según el dato sugerido por la tabla.
+
+    Reglas (mismas del formato del Excel):
+    - Peso real por debajo del peso tabla: rojo; igual o superior: verde.
+    - Uniformidad real por debajo de la tabla: rojo; igual o superior: verde.
+    - C.V. por encima de 7: rojo; 7 o menos: verde.
+    - Tarsos reales por debajo de la tabla: rojo; igual o superior: verde.
+    - Agua real por debajo de la tabla: rojo; igual o superior: verde.
+    Una tabla en cero o vacía no se evalúa (queda sin color).
+    """
+    peso_tab = a_numero(fila.get('peso_ave_tab'))
+    peso_real = a_numero(fila.get('peso_ave_real'))
+    unif_tab = a_numero(fila.get('unif_porc_uni'))
+    unif_real = a_numero(fila.get('unif_porc_unif'))
+    cv = a_numero(fila.get('unif_cv'))
+    tarso_tab = a_numero(fila.get('t_tarso'))
+    tarso_real = a_numero(fila.get('t_tarso_r'))
+    agua_tab = a_numero(fila.get('agua_tabla'))
+    agua_real = a_numero(fila.get('cons_agua_real'))
+
+    def _compara(tabla, real, mayor_es_mejor=True):
+        """Devuelve (alerta, cumple) para un par tabla/real."""
+        if tabla is None or tabla <= 0 or real is None:
+            return False, False
+        if mayor_es_mejor:
+            return real < tabla, real >= tabla
+        return real > tabla, real <= tabla
+
+    fila['alerta_peso'], fila['cumple_peso'] = _compara(peso_tab, peso_real)
+    fila['alerta_unif'], fila['cumple_unif'] = _compara(unif_tab, unif_real)
+    fila['alerta_tarso'], fila['cumple_tarso'] = _compara(tarso_tab, tarso_real)
+    fila['alerta_agua'], fila['cumple_agua'] = _compara(agua_tab, agua_real)
+
+    fila['alerta_cv'] = bool(cv is not None and cv > 7)
+    fila['cumple_cv'] = bool(cv is not None and cv <= 7)
+    return fila
+
+
 def get_semanal_levante_all(lote_nombre: str = '', cabecera=None):
     # Retorna vacío si no hay nombre de lote válido
     if not lote_nombre or lote_nombre == 'VACIO':
@@ -172,7 +211,7 @@ def get_semanal_levante_all(lote_nombre: str = '', cabecera=None):
             
         rows = model.fetch_semanal_levante(id_lote)
 
-    return rows
+    return [_marcar_cumplimiento(dict(fila)) for fila in rows]
 
 def update_semanal_field(id_semanal: int, columna: str, valor: str, 
                          usuario_id=None, usuario_nombre=None) -> tuple[bool, dict, str]:
