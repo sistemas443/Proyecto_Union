@@ -20,6 +20,36 @@ def _lote_tiene_fecha(id_lote):
         conn.close()
 
 
+def get_semana_actual(id_lote):
+    """Semana de producción en curso: la primera cuyo cierre es hoy o después.
+
+    Usa la misma referencia que las pantallas semanal y levante (fecha_fin_sem
+    de bd_vargas). Devuelve None si el lote no tiene semanas futuras.
+    """
+    if not id_lote:
+        return None
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT MIN(sem_prod)
+            FROM bd_vargas
+            WHERE id_lote = %s
+              AND fecha_fin_sem ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+              AND fecha_fin_sem::date >= CURRENT_DATE
+        """, (id_lote,))
+        fila = cur.fetchone()
+        return fila[0] if fila and fila[0] is not None else None
+    except Exception as e:
+        conn.rollback()
+        print(f"[ERROR SEMANA ACTUAL CLASIFICACION]: {e}")
+        return None
+    finally:
+        cur.close()
+        conn.close()
+
+
 def generar_estructura_clasificacion(lote_nombre, id_lote):
     if not id_lote or not lote_nombre: return
     if model.count_clasificacion(id_lote) > 0: return

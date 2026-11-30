@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, session
 from routes.routes import login_requerido
-from models.clasificacion.services import get_clasificacion_all
+from models.clasificacion.services import get_clasificacion_all, get_semana_actual
 from models.cabecera.services import get_cabecera_info
 from models.lotes.services import get_lotes_distintos, get_lotes_agrupados
 from models.comparador_lotes import construir_paneles, datos_lotes
@@ -39,11 +39,13 @@ def clas_prod():
         )
 
     cabecera = get_cabecera_info(lote_seleccionado)
+    semana_actual = get_semana_actual(cabecera.get('id')) if cabecera else None
     return render_template(
         'produccion/clas_prod.html',
         filas=get_clasificacion_all(lote_seleccionado, cabecera),
         lotes=get_lotes_distintos(),
         lotes_agrupados=get_lotes_agrupados(session.get('user_rol')),
         lote_seleccionado=lote_seleccionado,
-        cabecera=cabecera
+        cabecera=cabecera,
+        semana_actual=semana_actual
     )

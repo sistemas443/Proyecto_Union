@@ -506,7 +506,7 @@
     </thead>
     <tbody>
       {% for f in filas %}
-      <tr data-id="{{ f['id'] }}">
+      <tr data-id="{{ f['id'] }}" data-sv="{{ f['sv'] }}">
         <td class="sticky-col-1 col-sv">
           <input type="number" data-col="sv" value="{{ f['sv'] }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly>
         </td>
@@ -718,6 +718,26 @@
 
       // Le decimos que vigile todo el cuerpo de la página (incluyendo el acordeón)
       observer.observe(document.body);
+    }
+  });
+
+  // --- SEMANA ACTUAL: resalta la fila en curso del lote consultado ---
+  document.addEventListener("DOMContentLoaded", function () {
+    const svActual = {{ semana_actual if semana_actual is not none else 'null' }};
+    if (svActual === null) return;
+
+    const esOscuro = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    const colorFila = esOscuro ? "#3b4450" : "#cccccc";
+
+    const filas = document.querySelectorAll('tbody tr[data-sv]');
+    for (const fila of filas) {
+      if (Number(fila.dataset.sv) === Number(svActual)) {
+        fila.querySelectorAll('td').forEach(function (td) {
+          td.style.setProperty('background-color', colorFila, 'important');
+        });
+        fila.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
+      }
     }
   });
 
