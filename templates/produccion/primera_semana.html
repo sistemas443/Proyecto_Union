@@ -176,6 +176,30 @@
     font-weight: 600;
   }
 
+  /* Peso corporal: verde si cumple la tabla, rojo si no */
+  .tabla-scroll td.celda-peso-cumple,
+  .tabla-scroll td.celda-peso-cumple input {
+    background-color: #b9e8c8 !important;
+    color: #0f5132 !important;
+    font-weight: 700;
+  }
+  .tabla-scroll td.celda-peso-alerta,
+  .tabla-scroll td.celda-peso-alerta input {
+    background-color: #ffc9c9 !important;
+    color: #8a1c1c !important;
+    font-weight: 700;
+  }
+  html[data-bs-theme="dark"] .tabla-scroll td.celda-peso-cumple,
+  html[data-bs-theme="dark"] .tabla-scroll td.celda-peso-cumple input {
+    background-color: rgba(31, 122, 77, .32) !important;
+    color: #b7f0cf !important;
+  }
+  html[data-bs-theme="dark"] .tabla-scroll td.celda-peso-alerta,
+  html[data-bs-theme="dark"] .tabla-scroll td.celda-peso-alerta input {
+    background-color: rgba(220, 53, 69, .30) !important;
+    color: #ffd7d7 !important;
+  }
+
   /* Separadores de las columnas fijas */
   .th-fija-1 { box-shadow: 1px 0 0 var(--border) !important; }
   .th-fija-2 { box-shadow: 2px 0 0 var(--border) !important; }
@@ -884,4 +908,79 @@
 <script src="{{ url_for('static', filename='js/primera_semana_dia2.js') }}"></script>
 <script src="{{ url_for('static', filename='js/tabla_seleccion.js', v='20261130') }}"></script>
 <script src="{{ url_for('static', filename='js/tabla_relleno.js') }}"></script>
+<script>
+  // Peso corporal de la primera semana: verde si el peso real cumple o
+  // supera el peso tabla; rojo si queda por debajo.
+  (function () {
+    function aNumero(valor) {
+      if (valor === null || valor === undefined) return null;
+      var texto = String(valor).trim();
+      if (texto === '') return null;
+      if (texto.indexOf(',') !== -1 && texto.indexOf('.') !== -1) {
+        texto = texto.replace(/\./g, '').replace(',', '.');
+      } else if (texto.indexOf(',') !== -1) {
+        texto = texto.replace(',', '.');
+      }
+      var numero = parseFloat(texto);
+      return isFinite(numero) ? numero : null;
+    }
+
+    function pintarPesos() {
+      var filas = document.querySelectorAll('.tabla-scroll tbody tr');
+      filas.forEach(function (fila) {
+        var tabla = fila.querySelector('input[data-col="peso_tabla"]');
+        var real = fila.querySelector('input[data-col="peso_real"]');
+        if (!tabla || !real) return;
+        var celdaTabla = tabla.closest('td');
+        var celdaReal = real.closest('td');
+        if (!celdaTabla || !celdaReal) return;
+
+        celdaTabla.classList.remove('celda-peso-cumple', 'celda-peso-alerta');
+        celdaReal.classList.remove('celda-peso-cumple', 'celda-peso-alerta');
+
+        var valorTabla = aNumero(tabla.value);
+        var valorReal = aNumero(real.value);
+        if (valorTabla === null || valorReal === null || valorTabla <= 0) return;
+
+        var clase = valorReal >= valorTabla ? 'celda-peso-cumple' : 'celda-peso-alerta';
+        celdaTabla.classList.add(clase);
+        celdaReal.classList.add(clase);
+      });
+    }
+
+    var pendiente = false;
+    function programar() {
+      if (pendiente) return;
+      pendiente = true;
+      var siguiente = window.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); };
+      siguiente(function () {
+        pendiente = false;
+        pintarPesos();
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      pintarPesos();
+      // Refresco periódico: la tabla también se edita con JS propio y no
+      // siempre emite un evento que podamos escuchar.
+      setInterval(pintarPesos, 800);
+
+      document.addEventListener('input', function (e) {
+        var t = e.target;
+        if (t && t.matches && t.matches('input[data-col="peso_tabla"], input[data-col="peso_real"]')) programar();
+      }, true);
+      document.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t && t.matches && t.matches('input[data-col="peso_tabla"], input[data-col="peso_real"]')) programar();
+      }, true);
+
+      // Tablas que se generan o reemplazan después (Día 2, comparador).
+      document.querySelectorAll('.tabla-scroll').forEach(function (contenedor) {
+        new MutationObserver(programar).observe(contenedor, { childList: true, subtree: true });
+      });
+    });
+
+    window.addEventListener('load', pintarPesos);
+  })();
+</script>
 {% endblock %}
