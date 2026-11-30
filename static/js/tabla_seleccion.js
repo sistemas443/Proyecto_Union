@@ -223,6 +223,14 @@
         });
       }
 
+      // Los promedios se muestran como números enteros.
+      function formatearEntero(numero) {
+        return Math.round(numero).toLocaleString('es-CO', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0
+        });
+      }
+
       function inputFecha(fila) {
         return fila ? fila.querySelector('input[data-fecha-original]') : null;
       }
@@ -313,7 +321,7 @@
 
           gruposHtml += '<span class="ps-seleccion-grupo">'
             + '<span class="ps-seleccion-columna">' + etiquetaColumna(columna) + '</span>'
-            + datoHtml('Promedio', formatear(resumen.promedio))
+            + datoHtml('Promedio', formatearEntero(resumen.promedio))
             + datoHtml('Recuento', resumen.cuenta)
             + datoHtml('Suma', formatear(resumen.suma))
             + '</span>';
@@ -571,14 +579,14 @@
               fechaInicio,
               fechaFin,
               etiquetaColumna(columna),
-              activo.formatear(resumen.promedio),
+              formatearEntero(resumen.promedio),
               String(resumen.cuenta),
               activo.formatear(resumen.suma)
             ]);
           } else {
             filasTexto.push([
               etiquetaColumna(columna),
-              activo.formatear(resumen.promedio),
+              formatearEntero(resumen.promedio),
               String(resumen.cuenta),
               activo.formatear(resumen.suma)
             ]);
