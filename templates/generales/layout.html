@@ -516,14 +516,23 @@
     }
 
     /* --- Iconos personalizados de los encabezados de Produccion (Superadmin) --- */
-    .page-icon.page-icon-editable { position: relative; }
+    /* El encabezado muestra solo el icono, sin recuadro de fondo. */
+    .page-icon.page-icon-modulo {
+      background-color: transparent;
+      box-shadow: none;
+      border-radius: 0;
+      color: var(--text-primary);
+      font-size: 1.6rem;
+    }
 
-    .page-icon.page-icon-editable > img {
-      width: 26px;
-      height: 26px;
+    .page-icon.page-icon-modulo > img {
+      width: 40px;
+      height: 40px;
       object-fit: contain;
       display: block;
     }
+
+    .page-icon.page-icon-editable { position: relative; }
 
     .page-icon .page-icon-edit {
       position: absolute;

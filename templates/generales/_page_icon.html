@@ -1,7 +1,7 @@
 {% macro page_icon(clave, icon, label='') -%}
 {% set src = produccion_iconos.get(clave) if (clave and produccion_iconos) else None %}
 {% set editable = clave and session.get('user_rol') == 'Superadmin' %}
-<div class="page-icon{% if editable %} page-icon-editable{% endif %}"
+<div class="page-icon page-icon-modulo{% if editable %} page-icon-editable{% endif %}"
      {% if editable %}data-icono-clave="{{ clave }}"
      data-icono-default="{{ icon }}"
      data-url-edit="{{ url_for('produccion_iconos.guardar', clave=clave) }}"
