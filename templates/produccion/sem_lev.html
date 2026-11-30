@@ -207,6 +207,20 @@
     color: #ffd7d7 !important;
   }
 
+  /* Celdas reales que cumplen o superan el dato de la tabla */
+  .tabla-scroll td.celda-cumple,
+  .tabla-scroll td.celda-cumple input {
+    background-color: #b9e8c8 !important;
+    color: #0f5132 !important;
+    font-weight: 700;
+  }
+
+  html[data-bs-theme="dark"] .tabla-scroll td.celda-cumple,
+  html[data-bs-theme="dark"] .tabla-scroll td.celda-cumple input {
+    background-color: rgba(31, 122, 77, .32) !important;
+    color: #b7f0cf !important;
+  }
+
   /* Separadores de las columnas fijas */
   .th-fija-1 { box-shadow: 1px 0 0 var(--border) !important; }
   .th-fija-2 { box-shadow: 2px 0 0 var(--border) !important; }
@@ -462,22 +476,22 @@
 
         <!-- Columnas de peso, unif y tarsos -->
         <td class="celda-tabla"><input type="text" inputmode="numeric" data-miles="0" data-col="peso_ave_tab" value="{{ f['peso_ave_tab']|miles(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
-        <td class="{{ 'celda-alerta' if f.get('alerta_peso') else '' }}"><input type="text" inputmode="numeric" data-miles="1" data-col="peso_ave_real" value="{{ f['peso_ave_real']|miles(1) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
+        <td class="{{ 'celda-alerta' if f.get('alerta_peso') else ('celda-cumple' if f.get('cumple_peso') else '') }}"><input type="text" inputmode="numeric" data-miles="1" data-col="peso_ave_real" value="{{ f['peso_ave_real']|miles(1) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
 
         <!-- Unif T con formato de porcentaje -->
         <td class="celda-tabla"><input type="text" data-col="unif_porc_uni" value="{{ f['unif_porc_uni'] ~ '%' if f['unif_porc_uni'] is not none and f['unif_porc_uni'] != '' else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
             
         <td><input type="text" inputmode="decimal" data-col="unif_10_menos" value="{{ f['unif_10_menos']|formato_decimal(1) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
-        <td class="{{ 'celda-alerta' if f.get('alerta_unif') else '' }}"><input type="text" inputmode="decimal" data-col="unif_porc_unif" value="{{ f['unif_porc_unif']|formato_decimal(1) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
+        <td class="{{ 'celda-alerta' if f.get('alerta_unif') else ('celda-cumple' if f.get('cumple_unif') else '') }}"><input type="text" inputmode="decimal" data-col="unif_porc_unif" value="{{ f['unif_porc_unif']|formato_decimal(1) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
         <td><input type="text" inputmode="decimal" data-col="unif_10_mas" value="{{ f['unif_10_mas']|formato_decimal(1) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
-        <td class="{{ 'celda-alerta' if f.get('alerta_cv') else '' }}"><input type="text" inputmode="decimal" data-col="unif_cv" value="{{ f['unif_cv']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
+        <td class="{{ 'celda-alerta' if f.get('alerta_cv') else ('celda-cumple' if f.get('cumple_cv') else '') }}"><input type="text" inputmode="decimal" data-col="unif_cv" value="{{ f['unif_cv']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
 
         <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="t_tarso" value="{{ f['t_tarso']|formato_decimal(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
-        <td class="{{ 'celda-alerta' if f.get('alerta_tarso') else '' }}"><input type="text" inputmode="decimal" data-col="t_tarso_r" value="{{ f['t_tarso_r']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
+        <td class="{{ 'celda-alerta' if f.get('alerta_tarso') else ('celda-cumple' if f.get('cumple_tarso') else '') }}"><input type="text" inputmode="decimal" data-col="t_tarso_r" value="{{ f['t_tarso_r']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
 
         <!-- Columnas de agua -->
         <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="agua_tabla" value="{{ f['agua_tabla']|formato_decimal(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
-        <td class="{{ 'celda-alerta' if f.get('alerta_agua') else '' }}"><input type="text" inputmode="decimal" data-col="cons_agua_real" value="{{ f['cons_agua_real']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
+        <td class="{{ 'celda-alerta' if f.get('alerta_agua') else ('celda-cumple' if f.get('cumple_agua') else '') }}"><input type="text" inputmode="decimal" data-col="cons_agua_real" value="{{ f['cons_agua_real']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
 
         <!-- Observaciones -->
         <td class="position-relative">

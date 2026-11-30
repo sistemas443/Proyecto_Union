@@ -125,14 +125,15 @@ def generar_estructura_semanal_levante(lote_nombre, fecha_recepcion, id_lote):
         conn.close()
 
 def _marcar_cumplimiento(fila):
-    """Marca las celdas reales que no cumplen el dato sugerido por tabla.
+    """Marca las celdas reales según el dato sugerido por la tabla.
 
     Reglas (mismas del formato del Excel):
-    - Peso real por debajo del peso tabla.
-    - Uniformidad real por debajo de la uniformidad tabla.
-    - C.V. por encima de 7.
-    - Tarsos reales por debajo de los tarsos tabla.
-    - Agua real por debajo del agua tabla.
+    - Peso real por debajo del peso tabla: rojo; igual o superior: verde.
+    - Uniformidad real por debajo de la tabla: rojo; igual o superior: verde.
+    - C.V. por encima de 7: rojo; 7 o menos: verde.
+    - Tarsos reales por debajo de la tabla: rojo; igual o superior: verde.
+    - Agua real por debajo de la tabla: rojo; igual o superior: verde.
+    Una tabla en cero o vacía no se evalúa (queda sin color).
     """
     peso_tab = a_numero(fila.get('peso_ave_tab'))
     peso_real = a_numero(fila.get('peso_ave_real'))
@@ -144,15 +145,21 @@ def _marcar_cumplimiento(fila):
     agua_tab = a_numero(fila.get('agua_tabla'))
     agua_real = a_numero(fila.get('cons_agua_real'))
 
-    fila['alerta_peso'] = bool(
-        peso_tab is not None and peso_real is not None and peso_real < peso_tab)
-    fila['alerta_unif'] = bool(
-        unif_tab is not None and unif_real is not None and unif_real < unif_tab)
+    def _compara(tabla, real, mayor_es_mejor=True):
+        """Devuelve (alerta, cumple) para un par tabla/real."""
+        if tabla is None or tabla <= 0 or real is None:
+            return False, False
+        if mayor_es_mejor:
+            return real < tabla, real >= tabla
+        return real > tabla, real <= tabla
+
+    fila['alerta_peso'], fila['cumple_peso'] = _compara(peso_tab, peso_real)
+    fila['alerta_unif'], fila['cumple_unif'] = _compara(unif_tab, unif_real)
+    fila['alerta_tarso'], fila['cumple_tarso'] = _compara(tarso_tab, tarso_real)
+    fila['alerta_agua'], fila['cumple_agua'] = _compara(agua_tab, agua_real)
+
     fila['alerta_cv'] = bool(cv is not None and cv > 7)
-    fila['alerta_tarso'] = bool(
-        tarso_tab is not None and tarso_real is not None and tarso_real < tarso_tab)
-    fila['alerta_agua'] = bool(
-        agua_tab is not None and agua_real is not None and agua_real < agua_tab)
+    fila['cumple_cv'] = bool(cv is not None and cv <= 7)
     return fila
 
 
