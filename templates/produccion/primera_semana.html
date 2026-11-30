@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}1era Semana – Avícola San Martín{% endblock %}
 
 {% block head %}
@@ -353,9 +354,7 @@
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
 <div class="page-header">
   <div class="d-flex align-items-center gap-3">
-    <div class="page-icon">
-      <i class="fas fa-egg"></i>
-    </div>
+    {{ page_icon('primera_semana', 'fas fa-egg', 'Informe 1era semana') }}
     <div>
       <h2 class="page-title mb-0">Informe 1era semana</h2>
       <p class="page-subtitle mb-0">Seguimiento diario del arranque en granja</p>

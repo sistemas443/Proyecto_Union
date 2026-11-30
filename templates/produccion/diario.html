@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}Producción Diaria – Avícola San Martín{% endblock %}
 
 {% block head %}
@@ -326,9 +327,7 @@
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
 <div class="page-header">
   <div class="d-flex align-items-center gap-3">
-    <div class="page-icon">
-      <i class="fas fa-egg"></i>
-    </div>
+    {{ page_icon('diario', 'fas fa-egg', 'Informe diario') }}
     <div>
       <h2 class="page-title mb-0">Informe diario</h2>
       <p class="page-subtitle mb-0">Registro diario de producción, consumo y mortalidad</p>

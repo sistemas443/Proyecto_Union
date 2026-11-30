@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}Producción Semanal – Avícola San Martín{% endblock %}
 
 {% block head %}
@@ -302,9 +303,7 @@
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
 <div class="page-header">
   <div class="d-flex align-items-center gap-3">
-    <div class="page-icon">
-      <i class="fas fa-egg"></i>
-    </div>
+    {{ page_icon('semanal', 'fas fa-egg', 'Informe semanal de producción') }}
     <div>
       <h2 class="page-title mb-0">Informe semanal de producción</h2>
       <p class="page-subtitle mb-0">Producción de huevo, consumo y conversión por semana</p>
