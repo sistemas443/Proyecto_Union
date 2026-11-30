@@ -148,6 +148,13 @@
         font-size: 0.84rem;
     }
 
+    /* Selector de lote con pestañas ACTIVOS / CONCLUIDOS */
+    .carga-field .lp-trigger {
+        width: 100%;
+        min-height: 42px;
+        font-size: 0.84rem;
+    }
+
     .carga-field .form-text-muted {
         margin: 0.35rem 0 0;
         font-size: 0.78rem;
@@ -512,12 +519,24 @@
                         <label for="lote" class="form-label-design step-label">
                             <span class="step-num">2</span> Lote de destino
                         </label>
-                        <select name="lote" id="lote" class="form-select" required>
-                            <option value="">-- Elige un lote --</option>
-                            {% for l in lotes %}
-                            <option value="{{ l }}">{{ l }}</option>
-                            {% endfor %}
-                        </select>
+                        <div class="lote-picker">
+                            <select name="lote" id="lote" class="form-select" data-lote-picker>
+                                <option value="">-- Elige un lote --</option>
+                                {% for grupo in lotes_agrupados %}
+                                <optgroup label="{{ grupo.titulo }} ({{ grupo.lotes|length }})">
+                                    {% for l in grupo.lotes %}
+                                    <option value="{{ l.nombre }}" data-estado="{{ grupo.estado }}"
+                                        data-prefijo="{{ grupo.prefijo }}" data-fecha="{{ l.fecha }}"
+                                        data-variedad="{{ l.variedad }}">LOTE {{ l.nombre }}</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% else %}
+                                {% for l in lotes %}
+                                <option value="{{ l }}">LOTE {{ l }}</option>
+                                {% endfor %}
+                                {% endfor %}
+                            </select>
+                        </div>
                     </div>
 
                     <div class="carga-field carga-field-full" id="bloqueTablaPrimera" style="display: none;">
