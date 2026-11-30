@@ -299,18 +299,6 @@
     color: var(--ini-tenue);
   }
 
-  .ini-pie {
-    margin-top: auto;
-    padding-top: 14px;
-    border-top: 1px solid var(--ini-borde);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px 16px;
-    font-size: .72rem;
-    color: var(--ini-tenue);
-  }
-
   @media (max-width: 820px) {
     .ini-hero { grid-template-columns: 1fr; gap: 18px; }
     .ini-art { justify-self: start; }
@@ -415,11 +403,6 @@
       <p class="ini-vacio">Aún no hay indicadores cargados para tu rol.</p>
     {% endif %}
   </section>
-
-  <footer class="ini-pie">
-    <span>Avícola San Martín · Sistema de gestión de datos productivos</span>
-    <span>Actualizado al entrar · caché de 5 minutos</span>
-  </footer>
 </div>
 {% endblock %}
 
