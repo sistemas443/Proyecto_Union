@@ -931,20 +931,18 @@
         var tabla = fila.querySelector('input[data-col="peso_tabla"]');
         var real = fila.querySelector('input[data-col="peso_real"]');
         if (!tabla || !real) return;
-        var celdaTabla = tabla.closest('td');
         var celdaReal = real.closest('td');
-        if (!celdaTabla || !celdaReal) return;
+        if (!celdaReal) return;
 
-        celdaTabla.classList.remove('celda-peso-cumple', 'celda-peso-alerta');
+        // Solo se colorea el peso real: la columna de peso tabla conserva
+        // su color de referencia original.
         celdaReal.classList.remove('celda-peso-cumple', 'celda-peso-alerta');
 
         var valorTabla = aNumero(tabla.value);
         var valorReal = aNumero(real.value);
         if (valorTabla === null || valorReal === null || valorTabla <= 0) return;
 
-        var clase = valorReal >= valorTabla ? 'celda-peso-cumple' : 'celda-peso-alerta';
-        celdaTabla.classList.add(clase);
-        celdaReal.classList.add(clase);
+        celdaReal.classList.add(valorReal >= valorTabla ? 'celda-peso-cumple' : 'celda-peso-alerta');
       });
     }
 
