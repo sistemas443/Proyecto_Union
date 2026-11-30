@@ -407,7 +407,6 @@
       <col style="width:75px;">
       <col style="width:110px;">
       <col style="width:95px;">
-      <col style="width:70px;">
       {# % SEMANAL (11) #}
       <col style="width:75px;">
       <col style="width:75px;">
@@ -443,7 +442,7 @@
       <!-- PISO 1: Fila flotante (Solo % DE HUEVO ACUMULADO) -->
       <tr style="height: 30px;">
         <th class="sticky-col-1" style="background-color: #ffffff !important; border-top: none !important; border-bottom: none !important; box-shadow: none !important;"></th>
-        <th colspan="37" style="background-color: #ffffff; border-top: none; border-bottom: none;"></th>
+        <th colspan="36" style="background-color: #ffffff; border-top: none; border-bottom: none;"></th>
         <th colspan="11" class="th-orange text-center align-middle" style="height: 30px; border: 1px solid #adb5bd; font-size: 0.95rem;">% DE HUEVO ACUMULADO</th>
         <th colspan="3" style="background-color: #ffffff; border: none;"></th>
       </tr>
@@ -453,7 +452,6 @@
         <th rowspan="2" class="th-black sticky-col-1 text-center align-middle">SV</th>
         <th colspan="12" class="th-orange align-middle text-center">NÚMERO DE HUEVOS CLASIFICADOS</th>
         <th colspan="12" class="th-orange align-middle text-center">NÚMERO DE HUEVOS ACUMULADOS</th>
-        <th rowspan="2" class="th-black align-middle text-center">SV</th>
         <th colspan="11" class="th-orange align-middle text-center">% DE HUEVO SEMANAL</th>
         
         <!-- Etiqueta Peso P -->
@@ -537,11 +535,7 @@
         <td><input type="text" data-col="acum_segundas" value="{{ f['acum_segundas'] | miles(0) if f['acum_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td class="col-total"><input type="text" data-col="acum_total" value="{{ f['acum_total'] | miles(0) if f['acum_total'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
 
-        <td class="col-sv col-sep" style="background-color: rgba(0,0,0,0.05);">
-          <input type="text" value="{{ f['sv'] }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly>
-        </td>
-
-        <td><input type="text" data-col="porc_sem_jum" value="{{ '%.2f'|format(f['porc_sem_jum']|float) if f['porc_sem_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-sep"><input type="text" data-col="porc_sem_jum" value="{{ '%.2f'|format(f['porc_sem_jum']|float) if f['porc_sem_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td class="col-zebra"><input type="text" data-col="porc_sem_extra" value="{{ '%.2f'|format(f['porc_sem_extra']|float) if f['porc_sem_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td><input type="text" data-col="porc_sem_aa" value="{{ '%.2f'|format(f['porc_sem_aa']|float) if f['porc_sem_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td class="col-zebra"><input type="text" data-col="porc_sem_a" value="{{ '%.2f'|format(f['porc_sem_a']|float) if f['porc_sem_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
@@ -573,7 +567,7 @@
       </tr>
       {% else %}
       <tr>
-        <td colspan="52" class="ps-vacio">
+        <td colspan="51" class="ps-vacio">
           <i class="fas fa-inbox d-block"></i>
           <p class="mb-1 fw-semibold" style="color: var(--text-secondary);">No hay registros para este lote</p>
           <p class="mb-0" style="font-size: 0.8rem;">La estructura se generará automáticamente en el futuro.</p>
