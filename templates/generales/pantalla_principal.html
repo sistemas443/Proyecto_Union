@@ -2,129 +2,425 @@
 {% block title %}Inicio – Avícola San Martín{% endblock %}
 
 {% block content %}
+{% set resumen = resumen or {} %}
+{% set icono_area = {
+    'produccion': 'bx bx-feather',
+    'planta': 'bx bx-buildings',
+    'ambiental': 'bx bx-water',
+    'talento': 'bx bx-user',
+    'global': 'bx bx-grid-alt'
+} %}
 
 <style>
-    /* Escala normal (100%) */
-    body {
-        overflow-y: hidden !important;
-    }
+  .inicio {
+    --ini-acento: #8a5a00;
+    --ini-acento-suave: #fdf0d5;
+    --ini-acento-borde: #f0d9a8;
+    --ini-borde: var(--border, var(--bs-border-color));
+    --ini-tenue: var(--bs-secondary-color);
+    --ini-tarjeta: var(--surface, var(--bs-body-bg));
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 10px 4px 24px;
+    min-height: calc(100vh - 110px);
+    display: flex;
+    flex-direction: column;
+  }
 
-    /* 2. El contenedor principal base (igual que primera_semana) */
-    main.container-fluid {
-        display: flex;
-        flex-direction: column;
-        padding-bottom: 0px;
-    }
+  html[data-bs-theme="dark"] .inicio {
+    --ini-acento: #ffd28a;
+    --ini-acento-suave: rgba(206, 149, 26, .18);
+    --ini-acento-borde: rgba(255, 210, 138, .30);
+  }
 
-    /* 3. Contenedor que ocupa toda la pantalla útil para centrar el GIF */
-    .pantalla-bienvenida {
-        width: 100%;
-        height: calc(100vh - var(--nav-h, 80px) - 32px);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding-top: 40px;
-        background-color: var(--bs-body-bg, #ffffff);
-        gap: 1rem;
-        /* Separación entre el saludo y el GIF */
-    }
+  .ini-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 26px;
+    align-items: center;
+    padding: 14px 0 4px;
+  }
 
-    /* 4. Estilo del saludo personalizado */
-    .saludo-bienvenida {
-        text-align: center;
-        font-family: 'Segoe UI', 'Arial', sans-serif;
-        animation: fadeInDown 0.8s ease-out;
-    }
+  .ini-eyebrow {
+    margin: 0 0 6px;
+    font-size: .82rem;
+    font-weight: 600;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--ini-tenue);
+  }
 
-    .saludo-bienvenida .saludo-hora {
-        font-size: 2.5rem;
-        font-weight: 300;
-        color: var(--bs-secondary-color, #6c757d);
-        margin-bottom: 5px;
-        letter-spacing: 1px;
-        margin-top: -20px; /* Ajuste para centrar verticalmente con el GIF */
-    }
+  .ini-nombre {
+    margin: 0;
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.05;
+    color: var(--bs-body-color);
+  }
 
-    .saludo-bienvenida .saludo-nombre {
-        font-size: 3.5rem;
-        font-weight: 900;
-        color: var(--bs-body-color, #212529);
-        letter-spacing: 1px;
-        text-transform: uppercase;
-    }
+  .ini-regla {
+    width: 58px;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--ini-acento), var(--ini-acento-borde));
+    margin: 14px 0 12px;
+  }
 
-    .saludo-bienvenida .saludo-subtitulo {
-        font-size: 2rem;
-        color: var(--bs-secondary-color, #6c757d);
-        margin-top: 5px;
-    }
+  .ini-sub {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--ini-tenue);
+    max-width: 48ch;
+  }
 
-    /* Línea decorativa naranja debajo del nombre */
-    .saludo-bienvenida .saludo-nombre::after {
-        content: "";
-        display: block;
-        width: 80px;
-        height: 4px;
-        background-color: #97271C;
-        margin: 15px auto 0 auto;
-        border-radius: 2px;
-    }
+  .ini-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
-    /* 5. Estilo del GIF */
-    .pantalla-bienvenida img {
-        max-width: 50%;
-        max-height: 60%;
-        width: auto;
-        height: auto;
-        object-fit: contain;
-        animation: fadeInUp 0.8s ease-out;
-        margin-top: -80px;  
-    }
+  .ini-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--ini-borde);
+    background: var(--ini-tarjeta);
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--ini-tenue);
+  }
 
-    /* Animaciones */
-    @keyframes fadeInDown {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
-        }
+  .ini-chip-rol {
+    color: var(--ini-acento);
+    background: var(--ini-acento-suave);
+    border-color: var(--ini-acento-borde);
+  }
 
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
+  .ini-art img {
+    display: block;
+    max-height: 150px;
+    width: auto;
+    padding: 8px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid var(--ini-borde);
+    box-shadow: 0 18px 40px -30px rgba(16, 24, 40, .55);
+  }
 
-    @keyframes fadeInUp {
-        from {
-            opacity: 0;
-            transform: translateY(20px);
-        }
+  .ini-seccion { margin-top: 26px; }
 
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-}
+  .ini-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .ini-head h2 {
+    margin: 0;
+    font-size: .72rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--ini-tenue);
+  }
+
+  .ini-head span { font-size: .74rem; color: var(--ini-tenue); }
+
+  .ini-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  @media (min-width: 620px) {
+    .ini-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (min-width: 940px) {
+    .ini-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @media (min-width: 1080px) {
+    .ini-cards.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
+  .ini-card {
+    display: flex;
+    flex-direction: column;
+    padding: 15px 17px 11px;
+    background: var(--ini-tarjeta);
+    border: 1px solid var(--ini-borde);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  }
+
+  .ini-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: .67rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ini-tenue);
+  }
+
+  .ini-alerta {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #b42318;
+  }
+
+  html[data-bs-theme="dark"] .ini-alerta { background: #ff9b8f; }
+
+  .ini-valor {
+    margin-top: 8px;
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -.025em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: var(--bs-body-color);
+  }
+
+  .ini-valor small {
+    font-size: .78rem;
+    font-weight: 700;
+    color: var(--ini-tenue);
+    margin-left: 4px;
+  }
+
+  .ini-nota {
+    margin: 4px 0 0;
+    font-size: .74rem;
+    color: var(--ini-tenue);
+  }
+
+  .ini-spark {
+    width: 100%;
+    height: 62px;
+    display: block;
+    margin-top: auto;
+    padding-top: 10px;
+    overflow: visible;
+  }
+
+  .ini-grid { stroke: var(--ini-borde); stroke-width: 1; }
+  .ini-line { fill: none; stroke: var(--ini-acento); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .ini-area { fill: var(--ini-acento-suave); }
+  .ini-dot { fill: var(--ini-acento); }
+  .ini-bar { fill: var(--ini-acento-suave); stroke: var(--ini-acento-borde); stroke-width: 1; }
+  .ini-bar.is-last { fill: var(--ini-acento); stroke: var(--ini-acento); }
+
+  .ini-tabla-card {
+    background: var(--ini-tarjeta);
+    border: 1px solid var(--ini-borde);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+    overflow-x: auto;
+  }
+
+  .ini-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .88rem;
+    min-width: 640px;
+  }
+
+  .ini-tabla th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--ini-tenue);
+    border-bottom: 1px solid var(--ini-borde);
+    white-space: nowrap;
+  }
+
+  .ini-tabla td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--ini-borde);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  .ini-tabla tbody tr:last-child td { border-bottom: 0; }
+
+  .ini-tabla .ini-sede {
+    font-weight: 700;
+    color: var(--bs-body-color);
+  }
+
+  .ini-celda { display: inline-flex; align-items: baseline; gap: 5px; }
+  .ini-celda strong { font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+  .ini-celda small { font-size: .66rem; color: var(--ini-tenue); }
+
+  .ini-estado {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: #c9d2dd;
+    vertical-align: middle;
+  }
+
+  .ini-estado.ok { background: #1f7a4d; }
+  .ini-estado.alerta { background: #b42318; }
+
+  html[data-bs-theme="dark"] .ini-estado { background: #55616d; }
+  html[data-bs-theme="dark"] .ini-estado.ok { background: #7cd4a5; }
+  html[data-bs-theme="dark"] .ini-estado.alerta { background: #ff9b8f; }
+
+  .ini-leyenda {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: .72rem;
+    color: var(--ini-tenue);
+  }
+
+  .ini-leyenda .ini-estado { margin-left: 10px; }
+  .ini-leyenda .ini-estado:first-child { margin-left: 0; }
+
+  .ini-vacio {
+    margin: 0;
+    padding: 18px;
+    border: 1px dashed var(--ini-borde);
+    border-radius: 14px;
+    font-size: .86rem;
+    color: var(--ini-tenue);
+  }
+
+  .ini-pie {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--ini-borde);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 16px;
+    font-size: .72rem;
+    color: var(--ini-tenue);
+  }
+
+  @media (max-width: 820px) {
+    .ini-hero { grid-template-columns: 1fr; gap: 18px; }
+    .ini-art { justify-self: start; }
+    .ini-art img { max-height: 120px; }
+  }
 </style>
 
-<div class="pantalla-bienvenida">
+<div class="inicio">
+  <section class="ini-hero">
+    <div>
+      <p class="ini-eyebrow" id="saludoHora">Buenos días,</p>
+      <h1 class="ini-nombre">{{ session.get('user_nombre', 'Usuario') }}</h1>
+      <div class="ini-regla" aria-hidden="true"></div>
+      <p class="ini-sub">Bienvenido al sistema de gestión de datos productivos</p>
+      <div class="ini-chips">
+        <span class="ini-chip ini-chip-rol">
+          <i class="{{ icono_area.get(resumen.get('area'), 'bx bx-grid-alt') }}"></i>
+          {{ resumen.get('etiqueta', 'Resumen') }}
+        </span>
+        <span class="ini-chip" id="inicioFecha"></span>
+      </div>
+    </div>
+    <div class="ini-art">
+      <img src="{{ url_for('static', filename='img/LOGO_AVICOLA_SAN_MARTIN_LOGIN.gif') }}"
+           alt="Avícola San Martín">
+    </div>
+  </section>
 
-    <!-- SALUDO DINÁMICO -->
-    <div class="saludo-bienvenida">
-        <div class="saludo-hora" id="saludoHora">Buenos días,</div>
-        <div class="saludo-nombre">{{ session.get('user_nombre', 'Usuario') }}</div>
-        <div class="saludo-subtitulo">
-            Bienvenido al sistema de gestión de datos productivos
-        </div>
+  <section class="ini-seccion" aria-labelledby="ini-resumen">
+    <div class="ini-head">
+      <h2 id="ini-resumen">{{ resumen.get('etiqueta', 'Resumen') }}</h2>
+      <span>{{ resumen.get('nota', '') }}</span>
     </div>
 
-    <!-- GIF DE BIENVENIDA -->
-    <img src="{{ url_for('static', filename='img/LOGO_AVICOLA_SAN_MARTIN_LOGIN.gif') }}"
-        alt="Bienvenido a Avícola San Martín">
+    {% if resumen.get('tabla') %}
+      <div class="ini-tabla-card">
+        <table class="ini-tabla">
+          <thead>
+            <tr>
+              {% for col in resumen['tabla']['columnas'] %}
+                <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila in resumen['tabla']['filas'] %}
+              <tr>
+                <td class="ini-sede">{{ fila.sede }}</td>
+                {% for valor in fila.valores %}
+                  <td title="{{ valor.fecha }}">
+                    <span class="ini-estado {{ valor.estado }}"></span>
+                    <span class="ini-celda">
+                      <strong>{{ valor.texto }}</strong>
+                      {% if valor.unidad %}<small>{{ valor.unidad }}</small>{% endif %}
+                    </span>
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="ini-leyenda">
+        <span class="ini-estado ok"></span> En rango
+        <span class="ini-estado alerta"></span> Fuera de rango
+        <span class="ini-estado"></span> Sin dato
+      </div>
+    {% elif resumen.get('tarjetas') %}
+      <div class="ini-cards{{ ' is-4' if resumen['tarjetas']|length == 4 }}">
+        {% for c in resumen['tarjetas'] %}
+          <article class="ini-card">
+            <div class="ini-card-head">
+              <span>{{ c.titulo }}</span>
+              {% if c.estado == 'alerta' %}
+                <span class="ini-alerta" title="Fuera de rango"></span>
+              {% endif %}
+            </div>
+            <div class="ini-valor">
+              {{ c.valor }}{% if c.unidad %}<small>{{ c.unidad }}</small>{% endif %}
+            </div>
+            {% if c.nota %}<p class="ini-nota">{{ c.nota }}</p>{% endif %}
+            {% if c.grafica %}
+              <svg class="ini-spark" viewBox="0 0 220 64" preserveAspectRatio="none" aria-hidden="true">
+                {% if c.grafica.tipo == 'barra' %}
+                  <line class="ini-grid" x1="0" y1="63" x2="220" y2="63"></line>
+                  {% for b in c.grafica.barras %}
+                    <rect class="ini-bar{{ ' is-last' if b.ultima }}"
+                          x="{{ b.x }}" y="{{ b.y }}" width="{{ b.ancho }}" height="{{ b.h }}" rx="2.5"></rect>
+                  {% endfor %}
+                {% else %}
+                  <line class="ini-grid" x1="0" y1="63" x2="220" y2="63"></line>
+                  <path class="ini-area" d="{{ c.grafica.area }}"></path>
+                  <polyline class="ini-line" points="{{ c.grafica.puntos }}"></polyline>
+                  <circle class="ini-dot" cx="{{ c.grafica.ultimo[0] }}" cy="{{ c.grafica.ultimo[1] }}" r="3"></circle>
+                {% endif %}
+              </svg>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="ini-vacio">Aún no hay indicadores cargados para tu rol.</p>
+    {% endif %}
+  </section>
 
+  <footer class="ini-pie">
+    <span>Avícola San Martín · Sistema de gestión de datos productivos</span>
+    <span>Actualizado al entrar · caché de 5 minutos</span>
+  </footer>
 </div>
-
 {% endblock %}
 
 {% block scripts %}
@@ -145,9 +441,19 @@
     saludoHora.textContent = saludo;
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    actualizarSaludo();                          // Se ejecuta al cargar
-    setInterval(actualizarSaludo, 60 * 1000);    // Se ejecuta cada 60 segundos (1 minuto)
+  function pintarFecha() {
+    const nodo = document.getElementById('inicioFecha');
+    if (!nodo) return;
+    const texto = new Date().toLocaleDateString('es-CO', {
+      weekday: 'long', day: 'numeric', month: 'long'
+    });
+    nodo.textContent = texto.charAt(0).toUpperCase() + texto.slice(1);
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    actualizarSaludo();
+    pintarFecha();
+    setInterval(actualizarSaludo, 60 * 1000);
   });
 </script>
 {% endblock %}

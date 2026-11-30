@@ -881,8 +881,10 @@ def login_page():
 @bp.route('/pantalla-principal')
 @login_requerido
 def pantalla_principal():
-    # Pantalla de bienvenida con el GIF centrado (solo esto se ve)
-    return render_template('generales/pantalla_principal.html')
+    # Bienvenida con el resumen de indicadores del rol
+    from models import inicio
+    resumen = inicio.para_rol(session.get('user_rol'))
+    return render_template('generales/pantalla_principal.html', resumen=resumen)
 
 
 @bp.route('/inicio')
