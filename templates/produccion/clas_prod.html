@@ -118,7 +118,7 @@
 
   /* Ficha del lote */
   .ps-info-lote {
-    margin-bottom: var(--space-4);
+    margin-bottom: 0.5rem;
     overflow: hidden;
   }
 
@@ -246,6 +246,12 @@
     color: #e9e4c9 !important;
   }
 
+  /* Cumplimiento del peso: verde cuando el promedio alcanza la tabla */
+  .tabla-scroll tbody td.cumple-tabla { background-color: #e3f4e6 !important; }
+  .tabla-scroll tbody td.cumple-tabla input { color: #146c43 !important; font-weight: 700; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.cumple-tabla { background-color: #1e3a2a !important; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.cumple-tabla input { color: #8fd6a8 !important; }
+
   /* Separadores de las columnas fijas */
   .th-fija-1 { box-shadow: 1px 0 0 var(--border) !important; }
   .th-fija-2 { box-shadow: 2px 0 0 var(--border) !important; }
@@ -328,6 +334,13 @@
     </a>
     {% endif %}
 
+    {% if session.get('user_rol') == 'Superadmin' %}
+    <button type="button" id="btn-recalcular" class="btn btn-outline-secondary btn-sm" onclick="recalcularTabla()"
+      title="Recalcula las columnas calculadas de la tabla">
+      <i class='bx bx-refresh'></i> <span class="d-none d-sm-inline">Recalcular</span>
+    </button>
+    {% endif %}
+
     <button class="btn btn-outline-secondary btn-sm collapsed ms-auto" type="button" data-bs-toggle="collapse"
       data-bs-target="#collapseInfoGeneral" aria-expanded="false" aria-controls="collapseInfoGeneral"
       title="Mostrar/ocultar información del lote">
@@ -371,14 +384,6 @@
 {% endif %}
 
 {% if lote_seleccionado %}
-{% if session.get('user_rol') == 'Superadmin' %}
-<div class="d-flex justify-content-end mb-2 pe-1">
-  <button type="button" id="btn-recalcular" class="btn btn-outline-secondary btn-sm" onclick="recalcularTabla()" title="Recalcula las columnas calculadas de la tabla">
-    <i class='bx bx-refresh'></i> Recalcular Tabla
-  </button>
-</div>
-{% endif %}
-
 <div class="tabla-scroll shadow-sm border rounded">
   <table class="table table-sm table-fixed mb-0" style="width: max-content;">
     <colgroup>
@@ -620,9 +625,30 @@
             }
           }
         });
+
+        marcarCumplimientoPeso();
       })
       .catch(err => console.error("Error en la actualización silenciosa:", err));
   }
+
+  // --- CUMPLIMIENTO: Peso H. Prom vs Peso H. Tabla ---
+  function marcarCumplimientoPeso() {
+    document.querySelectorAll('.table-fixed tbody tr[data-id]').forEach(function (fila) {
+      const prom = fila.querySelector('input[data-col="peso_h_prom"]');
+      const tabla = fila.querySelector('input[data-col="peso_h_tabla"]');
+      if (!prom || !tabla) return;
+
+      const valorProm = parseFloat(String(prom.value || '').replace(/,/g, ''));
+      const valorTabla = parseFloat(String(tabla.value || '').replace(/,/g, ''));
+      const cumple = isFinite(valorProm) && isFinite(valorTabla) &&
+                     valorTabla > 0 && valorProm >= valorTabla;
+
+      const celda = prom.closest('td');
+      if (celda) celda.classList.toggle('cumple-tabla', cumple);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', marcarCumplimientoPeso);
 
   // Filtrado para ignorar los inputs del encabezado
   document.querySelectorAll('.table-fixed tbody input:not([readonly])').forEach(function (input) {
