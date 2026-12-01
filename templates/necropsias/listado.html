@@ -6,24 +6,11 @@
 {% endblock %}
 
 {% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
 <div class="nec-page">
 
   <div class="nec-head">
-    {% set ico_modulo = produccion_iconos.get('necropsias') if produccion_iconos else None %}
-    {% set ico_editable = session.get('user_rol') == 'Superadmin' %}
-    <div class="nec-icon page-icon{% if ico_editable %} page-icon-editable{% endif %}"
-         {% if ico_editable %}data-icono-clave="necropsias"
-         data-icono-default="bx-pulse"
-         data-url-edit="{{ url_for('produccion_iconos.guardar', clave='necropsias') }}"
-         data-url-quitar="{{ url_for('produccion_iconos.quitar', clave='necropsias') }}"{% endif %}>
-      {% if ico_modulo %}<img src="{{ ico_modulo }}" alt="">{% else %}<i class='bx bx-pulse'></i>{% endif %}
-      {% if ico_editable %}
-      <button type="button" class="page-icon-edit" title="Cambiar icono"
-              aria-label="Cambiar icono del módulo">
-        <i class="fas fa-pencil-alt" aria-hidden="true"></i>
-      </button>
-      {% endif %}
-    </div>
+    {{ nec_icono('necropsias', 'bx-pulse', 'Control y caracterización') }}
     <div>
       <h1>Control y Caracterización y Análisis de la Mortalidad</h1>
       <p>Registro de necropsias por lote · causas y hallazgos anatopatológicos</p>

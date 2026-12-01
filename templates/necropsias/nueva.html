@@ -6,6 +6,7 @@
 {% endblock %}
 
 {% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
 <div class="nec-page">
 
   <div class="nec-miga">
@@ -15,7 +16,7 @@
   </div>
 
   <div class="nec-head">
-    <div class="nec-icon"><i class='bx bx-plus-medical'></i></div>
+    {{ nec_icono('necropsia_nueva', 'bx-plus-medical', 'Nueva necropsia') }}
     <div>
       <h1>Nueva necropsia</h1>
       <p>Datos generales del evento. Las aves y los hallazgos se registran después.</p>

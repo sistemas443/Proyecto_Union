@@ -1,7 +1,7 @@
 {# Estilos del módulo Necropsias (prefijo nec-) #}
 <style>
-  .nec-page{--ink:#1a202c;--primary:#2c3e50;--gold:#ce951a;--border:#dee2e6;
-    --muted:#5c646d;--surface:#fff;--alt:#f7f9fc;--ok:#198754;--warn:#b07d12;--bad:#b02a37;
+  .nec-page{--ink:#1a202c;--primary:#8a5a00;--gold:#ce951a;--border:#e6e2d8;
+    --muted:#5c646d;--surface:#fff;--alt:#fbf8f1;--ok:#198754;--warn:#b07d12;--bad:#b02a37;
     max-width:1400px;margin:0 auto}
   .nec-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
   .nec-icon{width:52px;height:52px;flex:0 0 52px;border-radius:10px;background:transparent;
@@ -16,7 +16,7 @@
   .nec-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:8px;
     border:1px solid transparent;background:var(--primary);color:#fff;font-size:.82rem;font-weight:600;
     cursor:pointer;text-decoration:none;white-space:nowrap}
-  .nec-btn:hover{background:#1a252f;color:#fff}
+  .nec-btn:hover{background:#6f4800;color:#fff}
   .nec-btn-ghost{background:#fff;border-color:var(--border);color:#495057}
   .nec-btn-ghost:hover{background:var(--alt);color:#212529}
   .nec-btn-sm{height:30px;padding:0 10px;font-size:.76rem}
@@ -44,9 +44,9 @@
   .nec-campo input,.nec-campo select{height:34px;border:1px solid var(--border);border-radius:7px;
     padding:0 9px;font-size:.82rem;background:#fff;color:#212529;font-family:inherit;min-width:0}
   .nec-campo input:focus,.nec-campo select:focus{outline:none;border-color:var(--primary);
-    box-shadow:0 0 0 3px rgba(44,62,80,.12)}
+    box-shadow:0 0 0 3px rgba(138,90,0,.15)}
 
-  .nec-lotes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 15px;background:#fbfcfe}
+  .nec-lotes{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 15px;background:#fdfbf6}
   .nec-lotes-lab{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:700;
     text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
   .nec-lotes .ts-wrapper{min-width:270px}
@@ -60,11 +60,11 @@
   .nec-tabla tbody tr:nth-child(even) td{background:var(--alt)}
   .nec-tabla td.d{text-align:right;font-variant-numeric:tabular-nums}
   .nec-tabla td.fuerte{font-weight:600}
-  .nec-tabla tbody tr:hover td{background:#eef5fc}
-  tr.nec-grupo td{background:#eaf1f8 !important;border-top:1px solid #d3e1f0;
-    border-bottom:1px solid #d3e1f0;padding:8px 12px}
-  .nec-grupo .nec-meta{font-size:.75rem;font-weight:600;color:#1f4e79;margin-left:8px}
-  .nec-pill{display:inline-block;background:#eef3f9;color:#1f4e79;border:1px solid #d8e4f2;
+  .nec-tabla tbody tr:hover td{background:#fdf7e6}
+  tr.nec-grupo td{background:#fdf7e6 !important;border-top:1px solid #f0e0bb;
+    border-bottom:1px solid #f0e0bb;padding:8px 12px}
+  .nec-grupo .nec-meta{font-size:.75rem;font-weight:600;color:#8a5a00;margin-left:8px}
+  .nec-pill{display:inline-block;background:#fdf7e6;color:#8a5a00;border:1px solid #f0e0bb;
     border-radius:6px;padding:2px 8px;font-weight:700;font-size:.78rem}
   .nec-badge{display:inline-block;font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px}
   .nec-badge.ok{background:#e8f5ee;color:#157347;border:1px solid #bfe3cf}
@@ -90,7 +90,7 @@
   .nec-lote{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:8px;
     text-decoration:none;color:#212529;font-size:.81rem;border:1px solid transparent}
   .nec-lote:hover{background:var(--alt);color:#212529}
-  .nec-lote.activo{background:#eef5fc;border-color:#cfe0f3;
+  .nec-lote.activo{background:#fdf7e6;border-color:#f0e0bb;
     box-shadow:inset 3px 0 0 var(--primary)}
   .nec-lote.activo .nec-pill{
     text-decoration:underline;text-decoration-color:var(--primary);
@@ -98,15 +98,15 @@
   }
   .nec-filtro-activo{
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-    background:#eef5fc;border:1px solid #cfe0f3;border-radius:8px;
-    padding:8px 12px;margin-bottom:10px;font-size:.8rem;color:#1f4e79
+    background:#fdf7e6;border:1px solid #f0e0bb;border-radius:8px;
+    padding:8px 12px;margin-bottom:10px;font-size:.8rem;color:#8a5a00
   }
   .nec-filtro-activo b{font-weight:700}
   .nec-filtro-activo a{margin-left:auto;color:#b02a37;font-weight:600;text-decoration:none}
   .nec-h-accion{
     margin-left:auto;display:inline-flex;align-items:center;gap:4px;
     font-size:.72rem;font-weight:700;text-transform:none;letter-spacing:0;
-    color:#1f4e79;text-decoration:none
+    color:#8a5a00;text-decoration:none
   }
   .nec-h-accion:hover{text-decoration:underline}
   .nec-h-accion i{font-size:14px}
@@ -133,13 +133,13 @@
   .nec-nec{background:#fff;border:1px solid var(--border);border-radius:10px;padding:13px 15px;
     box-shadow:0 1px 2px rgba(16,24,40,.05);display:flex;flex-direction:column;gap:8px;
     text-decoration:none;color:inherit;transition:border-color .14s,box-shadow .14s}
-  .nec-nec:hover{border-color:#c9d6e5;box-shadow:0 4px 12px rgba(16,24,40,.08);color:inherit}
+  .nec-nec:hover{border-color:#e0d3b3;box-shadow:0 4px 12px rgba(16,24,40,.08);color:inherit}
   .nec-nec-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .nec-nec-h .f{font-weight:700;font-size:.92rem;color:var(--ink)}
   .nec-nec-h .b{margin-left:auto;display:inline-flex;align-items:center;gap:7px}
   .nec-edit{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;
     border:1px solid var(--border);background:#fff;color:#495057;text-decoration:none}
-  .nec-edit:hover{background:#eef5fc;color:#1f4e79;border-color:#cfe0f3}
+  .nec-edit:hover{background:#fdf7e6;color:#8a5a00;border-color:#f0e0bb}
   .nec-edit i{font-size:15px}
   .nec-nivel{display:inline-block;padding:1px 7px;border-radius:999px;font-size:.7rem;
     font-weight:700;border:1px solid transparent;white-space:nowrap}
@@ -165,7 +165,7 @@
   .nec-nec-aves summary{cursor:pointer;font-size:.76rem;font-weight:600;color:#fff;
     list-style:none;display:flex;align-items:center;justify-content:center;gap:6px;
     background:var(--primary);border:1px solid var(--primary);border-radius:8px;padding:7px 12px}
-  .nec-nec-aves summary:hover{background:#1a252f;border-color:#1a252f}
+  .nec-nec-aves summary:hover{background:#6f4800;border-color:#6f4800}
   .nec-nec-aves summary::-webkit-details-marker{display:none}
   .nec-nec-aves summary i{font-size:15px;color:#fff;transition:transform .15s}
   .nec-nec-aves[open] summary i{transform:rotate(180deg)}
@@ -175,7 +175,7 @@
   .nec-mini-tabla::-webkit-scrollbar-thumb{background:#c1c9d2;border-radius:4px}
   .nec-mini-hint{font-size:.68rem;color:var(--muted);margin:4px 0 2px}
   .nec-mini-tabla table{width:100%;border-collapse:collapse;font-size:.7rem;min-width:900px}
-  .nec-mini-tabla th{background:#f2f5f9;color:#495057;font-size:.62rem;text-transform:uppercase;
+  .nec-mini-tabla th{background:#faf7f0;color:#495057;font-size:.62rem;text-transform:uppercase;
     letter-spacing:.04em;text-align:left;padding:5px 8px;position:sticky;top:0;z-index:1;white-space:nowrap}
   .nec-mini-tabla td{padding:4px 8px;border-top:1px solid #eef1f5;white-space:nowrap}
   .nec-mini-tabla td:first-child{font-weight:600}
@@ -200,14 +200,14 @@
   .nec-ave-btn .n{width:24px;height:24px;border-radius:6px;background:var(--alt);display:grid;
     place-items:center;font-weight:700;font-size:.75rem;flex:0 0 auto}
   .nec-ave-btn .c{margin-left:auto;font-size:.7rem;font-weight:700;color:var(--muted)}
-  .nec-ave-btn.activa{border-color:var(--primary);box-shadow:0 0 0 3px rgba(44,62,80,.10)}
+  .nec-ave-btn.activa{border-color:var(--primary);box-shadow:0 0 0 3px rgba(138,90,0,.12)}
   .nec-ave-btn.completa .n{background:#e8f5ee;color:#157347}
   .nec-buscador{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid #e8ecf1}
   .nec-buscador i{color:var(--muted);font-size:18px}
   .nec-buscador input{flex:1;border:0;outline:0;font-size:.95rem;background:transparent;font-family:inherit;min-width:0}
   .nec-res{max-height:280px;overflow:auto}
   .nec-res-item{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #eef1f5;cursor:pointer}
-  .nec-res-item:hover{background:#eef5fc}
+  .nec-res-item:hover{background:#fdf7e6}
   .nec-res-item .nom{font-size:.84rem;font-weight:600;color:var(--ink)}
   .nec-res-item .sis{font-size:.72rem;color:var(--muted)}
   .nec-res-item .mas{margin-left:auto;width:28px;height:28px;flex:0 0 auto;border-radius:7px;
@@ -221,10 +221,10 @@
     background:#fff;color:var(--muted);display:grid;place-items:center;cursor:pointer}
   .nec-quitar:hover{border-color:#f0c2c7;background:#fdecee;color:#b02a37}
   .nec-barra{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid #e8ecf1;
-    background:#fbfcfe;flex-wrap:wrap}
+    background:#fdfbf6;flex-wrap:wrap}
   .nec-barra .nec-btn{margin-left:auto}
   .nec-add-ave{padding:0 14px 14px}
-  .nec-add-ave summary{cursor:pointer;font-size:.8rem;font-weight:600;color:#1f4e79;padding:8px 0}
+  .nec-add-ave summary{cursor:pointer;font-size:.8rem;font-weight:600;color:#8a5a00;padding:8px 0}
   .nec-add-ave .nec-form{grid-template-columns:repeat(3,minmax(0,1fr));padding:0}
   @media (max-width:900px){
     .nec-captura{grid-template-columns:1fr}
