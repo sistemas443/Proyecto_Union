@@ -145,6 +145,21 @@ def pagina_nueva():
     )
 
 
+@necropsias_bp.route('/necropsias/resumen')
+@login_requerido
+def pagina_resumen():
+    fecha_txt = (request.args.get('fecha') or '').strip()
+    try:
+        fecha = date.fromisoformat(fecha_txt[:10]) if fecha_txt else date.today()
+    except ValueError:
+        fecha = date.today()
+    return render_template(
+        'necropsias/resumen.html',
+        fecha=fecha,
+        filas=Necropsias.resumen_fecha(fecha),
+    )
+
+
 @necropsias_bp.route('/necropsias/catalogos')
 @login_requerido
 def pagina_catalogos():

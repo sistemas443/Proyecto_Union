@@ -56,9 +56,15 @@
           </button>
           <span class="nec-cards-cuenta">{{ total }} necropsia{{ '' if total == 1 else 's' }}</span>
         </div>
-        <a class="nec-btn nec-btn-primary" href="{{ url_for('necropsias.pagina_nueva') }}">
-          <i class='bx bx-plus'></i> Nueva necropsia
-        </a>
+        <div class="nec-cards-top-der">
+          <a class="nec-btn nec-btn-ghost nec-btn-sm" href="{{ url_for('necropsias.pagina_resumen') }}"
+             title="Resumen de necropsias del día">
+            <i class='bx bx-file'></i> Resultados del día
+          </a>
+          <a class="nec-btn nec-btn-primary" href="{{ url_for('necropsias.pagina_nueva') }}">
+            <i class='bx bx-plus'></i> Nueva necropsia
+          </a>
+        </div>
       </div>
 
       <div class="nec-cards">

@@ -643,6 +643,67 @@ class Necropsias:
             cur.close()
             conn.close()
 
+    # ------------------------------------------------------------------
+    # Resumen de necropsias por fecha (reporte imprimible)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def resumen_fecha(fecha):
+        """Datos por lote de todas las necropsias de un día."""
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT
+                    l.id AS id_lote,
+                    l.lote,
+                    (SELECT d.peso_real
+                       FROM data_diario d
+                      WHERE d.id_lote = l.id
+                        AND d.fecha_dia::date <= %s::date
+                        AND d.peso_real IS NOT NULL
+                      ORDER BY d.fecha_dia::date DESC
+                      LIMIT 1) AS peso_lote,
+                    MAX(v.semana) AS semana,
+                    COUNT(a.id) AS aves,
+                    MIN(a.peso) AS peso_min,
+                    MAX(a.peso) AS peso_max,
+                    ROUND(AVG(a.peso), 1) AS peso_promedio,
+                    COUNT(*) FILTER (WHERE a.calcio_nivel = 3) AS ca3,
+                    COUNT(*) FILTER (WHERE a.calcio_nivel = 2) AS ca2,
+                    COUNT(*) FILTER (WHERE a.calcio_nivel = 1) AS ca1,
+                    (SELECT SUM(r.muertas)
+                       FROM reporte_diario r
+                      WHERE r.id_lote = l.id
+                        AND r.fecha BETWEEN %s::date - 6 AND %s::date) AS muertas_sem,
+                    (SELECT SUM(r.muertas)
+                       FROM reporte_diario r
+                      WHERE r.id_lote = l.id AND r.fecha <= %s::date) AS muertas_acu,
+                    COALESCE(l.no_aves_encasetadas, l.no_pollitas_recibidas) AS aves_iniciales
+                FROM necropsia n
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                LEFT JOIN necropsia_ave a ON a.id_necropsia = n.id
+                LEFT JOIN vw_necropsia v ON v.id = n.id
+                WHERE n.fecha = %s AND n.eliminado_en IS NULL
+                GROUP BY l.id, l.lote, l.no_aves_encasetadas, l.no_pollitas_recibidas
+                ORDER BY l.lote
+            """, (fecha, fecha, fecha, fecha, fecha))
+            filas = [dict(f) for f in cur.fetchall()]
+        finally:
+            cur.close()
+            conn.close()
+
+        for f in filas:
+            base = f.get('aves_iniciales') or 0
+            for clave, muertas in (('mortalidad_sem', f.get('muertas_sem')),
+                                   ('mortalidad_acu', f.get('muertas_acu'))):
+                if base and muertas is not None:
+                    f[clave] = round(float(muertas) * 100 / float(base), 2)
+                else:
+                    f[clave] = None
+            for clave in ('peso_lote', 'peso_min', 'peso_max', 'peso_promedio'):
+                f[clave] = _num(f.get(clave))
+        return filas
+
     @staticmethod
     def ruta_archivo(uuid):
         """Devuelve (ruta_absoluta, mime) si el archivo existe dentro de la raíz."""

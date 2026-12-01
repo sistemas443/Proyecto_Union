@@ -1,0 +1,152 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Resultados de necropsias del {{ fecha|fecha_dmy }} — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+<style>
+  .res-bloques{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .res-bloque{border:1px solid #6b7280;border-radius:0;overflow:hidden;background:#fff}
+  .res-bloque table{width:100%;border-collapse:collapse;font-size:.82rem}
+  .res-bloque th,.res-bloque td{border:1px solid #6b7280;padding:5px 9px;text-align:left}
+  .res-bloque .titulo{background:#f3f4f6;font-weight:700;text-align:center;font-size:.88rem}
+  .res-bloque .campo{font-weight:700;width:52%}
+  .res-bloque .valor{text-align:right;font-variant-numeric:tabular-nums}
+  .res-bloque .calcio{font-weight:700;text-align:center}
+  .res-bloque .calcio-valores{font-size:.8rem;line-height:1.55}
+  .res-bloque .calcio-valores span{display:block}
+  .res-titulo{font-size:1.05rem;font-weight:700;margin:0 0 10px}
+  .res-fecha{font-size:.8rem;color:var(--muted);margin:0 0 14px}
+  .res-vacio{background:#fdf7e6;border:1px dashed #f0e0bb;border-radius:8px;
+    padding:26px;text-align:center;color:var(--muted);font-size:.85rem}
+  .res-acciones{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .res-fecha-campo{display:flex;flex-direction:column;gap:4px}
+  .res-fecha-campo label{font-size:.68rem;font-weight:700;text-transform:uppercase;
+    letter-spacing:.05em;color:var(--muted)}
+  .res-fecha-campo input{height:36px;border:1px solid var(--border);border-radius:8px;
+    padding:0 9px;font-size:.82rem;font-family:inherit}
+
+  @media (max-width:820px){.res-bloques{grid-template-columns:minmax(0,1fr)}}
+
+  /* Impresion / Guardar como PDF */
+  @page{size:A4 portrait;margin:12mm}
+  @media print{
+    nav.navbar, .sidebar-rapido, .sidebar-th, .nec-miga, .nec-head,
+    .res-acciones, .nec-miga + * {display:none !important}
+    body{background:#fff !important}
+    .nec-page{max-width:none;margin:0;padding:0}
+    .res-bloques{grid-template-columns:repeat(2,minmax(0,1fr));gap:10mm}
+    .res-bloque{break-inside:avoid}
+    .res-bloque table{font-size:10.5pt}
+    .res-titulo{font-size:14pt}
+    .res-fecha{font-size:10pt;margin-bottom:8mm}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Resultados del día</b>
+  </div>
+
+  <div class="nec-head">
+    {{ nec_icono('necropsias_resumen', 'bx-file', 'Resultados del día') }}
+    <div>
+      <h1>Resultados de necropsias</h1>
+      <p>Resumen automático por lote de las necropsias realizadas en una fecha.</p>
+    </div>
+  </div>
+
+  <div class="nec-card" style="padding:12px 15px;margin-bottom:14px">
+    <form method="get" action="{{ url_for('necropsias.pagina_resumen') }}" class="res-acciones">
+      <div class="res-fecha-campo">
+        <label>Fecha</label>
+        <input type="date" name="fecha" value="{{ fecha.isoformat() }}">
+      </div>
+      <button class="nec-btn nec-btn-primary" type="submit">
+        <i class='bx bx-calendar-check'></i> Generar
+      </button>
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnPdf">
+        <i class='bx bx-printer'></i> Imprimir / PDF
+      </button>
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnImagen">
+        <i class='bx bx-image'></i> Descargar imagen
+      </button>
+    </form>
+  </div>
+
+  <div id="reporte">
+    <p class="res-titulo">Resultados de necropsias.</p>
+    <p class="res-fecha">Fecha: {{ fecha|fecha_dmy }} · {{ filas|length }} lote{{ '' if filas|length == 1 else 's' }}</p>
+
+    {% if filas %}
+    <div class="res-bloques">
+      {% for f in filas %}
+      <div class="res-bloque">
+        <table>
+          <tr><td class="titulo" colspan="2">Lote: {{ f.lote }}</td></tr>
+          <tr><td class="campo">Semana:</td><td class="valor">{{ f.semana if f.semana is not none else '—' }}</td></tr>
+          <tr><td class="campo">Aves evaluadas:</td><td class="valor">{{ f.aves }}</td></tr>
+          <tr><td class="campo">Peso del lote:</td><td class="valor">{{ f.peso_lote|miles if f.peso_lote is not none else '—' }}</td></tr>
+          <tr><td class="campo">Peso máximo:</td><td class="valor">{{ f.peso_max|miles if f.peso_max is not none else '—' }}</td></tr>
+          <tr><td class="campo">Peso mínimo:</td><td class="valor">{{ f.peso_min|miles if f.peso_min is not none else '—' }}</td></tr>
+          <tr><td class="campo">Peso promedio:</td><td class="valor">{{ f.peso_promedio|miles if f.peso_promedio is not none else '—' }}</td></tr>
+          <tr><td class="campo">Mortalidad sem.:</td><td class="valor">{{ f.mortalidad_sem|pct if f.mortalidad_sem is not none else '—' }}</td></tr>
+          <tr><td class="campo">Mortalidad acu.:</td><td class="valor">{{ f.mortalidad_acu|pct if f.mortalidad_acu is not none else '—' }}</td></tr>
+          <tr><td class="calcio" colspan="2">Evaluación de calcio</td></tr>
+          <tr><td colspan="2" class="calcio-valores">
+            <span>- Ca 3: {{ f.ca3 }}</span>
+            <span>- Ca 2: {{ f.ca2 }}</span>
+            <span>- Ca 1: {{ f.ca1 }}</span>
+          </td></tr>
+        </table>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="res-vacio">
+      <i class='bx bx-info-circle'></i>
+      No hay necropsias registradas el {{ fecha|fecha_dmy }}.
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+  document.getElementById('btnPdf').addEventListener('click', function () {
+    window.print();
+  });
+
+  document.getElementById('btnImagen').addEventListener('click', async function () {
+    const boton = this;
+    const reporte = document.getElementById('reporte');
+    boton.disabled = true;
+    const original = boton.innerHTML;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Generando...';
+    try {
+      const lienzo = await html2canvas(reporte, {
+        backgroundColor: '#ffffff',
+        scale: 2,
+        useCORS: true
+      });
+      const enlace = document.createElement('a');
+      enlace.download = 'resultados-necropsias-{{ fecha.isoformat() }}.png';
+      enlace.href = lienzo.toDataURL('image/png');
+      enlace.click();
+    } catch (e) {
+      Swal.fire('No se pudo generar', 'Intenta de nuevo o usa Imprimir / PDF.', 'error');
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = original;
+    }
+  });
+</script>
+{% endblock %}

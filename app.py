@@ -202,6 +202,18 @@ def create_app():
 
     app.jinja_env.filters['miles'] = miles
 
+    def pct(valor, decimales=2):
+        """Porcentaje con coma decimal: 0,04 %."""
+        if valor is None or str(valor).strip() == '':
+            return ''
+        try:
+            numero = float(valor)
+        except (TypeError, ValueError):
+            return ''
+        return f'{numero:.{int(decimales)}f}'.replace('.', ',') + ' %'
+
+    app.jinja_env.filters['pct'] = pct
+
     def fecha_dmy(valor):
         """Fecha ISO (AAAA-MM-DD) a DD/MM/AAAA."""
         if not valor:
