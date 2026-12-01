@@ -33,6 +33,23 @@ def _num(valor):
     return valor
 
 
+def _peso(valor):
+    """Convierte el peso guardado como texto ("1875", "1.875,5") a número."""
+    if valor is None:
+        return None
+    if isinstance(valor, (int, float, Decimal)):
+        return float(valor)
+    limpio = str(valor).strip().replace(' ', '')
+    if not limpio:
+        return None
+    if ',' in limpio:
+        limpio = limpio.replace('.', '').replace(',', '.')
+    try:
+        return float(limpio)
+    except ValueError:
+        return None
+
+
 class Necropsias:
     # ------------------------------------------------------------------
     # Lectura
@@ -656,13 +673,24 @@ class Necropsias:
                 SELECT
                     l.id AS id_lote,
                     l.lote,
-                    (SELECT d.peso_real
-                       FROM data_diario d
-                      WHERE d.id_lote = l.id
-                        AND d.fecha_dia::date <= %s::date
-                        AND d.peso_real IS NOT NULL
-                      ORDER BY d.fecha_dia::date DESC
-                      LIMIT 1) AS peso_lote,
+                    COALESCE(
+                        (SELECT b.peso_ave_real
+                           FROM bd_vargas b
+                          WHERE b.id_lote = l.id
+                            AND NULLIF(BTRIM(b.peso_ave_real), '') IS NOT NULL
+                            AND CASE WHEN b.fecha_fin_sem ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+                                     THEN b.fecha_fin_sem::date END >= %s::date
+                          ORDER BY b.fecha_fin_sem ASC
+                          LIMIT 1),
+                        (SELECT b.peso_ave_real
+                           FROM bd_vargas b
+                          WHERE b.id_lote = l.id
+                            AND NULLIF(BTRIM(b.peso_ave_real), '') IS NOT NULL
+                            AND CASE WHEN b.fecha_fin_sem ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+                                     THEN b.fecha_fin_sem::date END < %s::date
+                          ORDER BY b.fecha_fin_sem DESC
+                          LIMIT 1)
+                    ) AS peso_lote,
                     MAX(v.semana) AS semana,
                     COUNT(a.id) AS aves,
                     MIN(a.peso) AS peso_min,
@@ -686,13 +714,29 @@ class Necropsias:
                 WHERE n.fecha = %s AND n.eliminado_en IS NULL
                 GROUP BY l.id, l.lote, l.no_aves_encasetadas, l.no_pollitas_recibidas
                 ORDER BY l.lote
-            """, (fecha, fecha, fecha, fecha, fecha))
+            """, (fecha, fecha, fecha, fecha, fecha, fecha))
             filas = [dict(f) for f in cur.fetchall()]
+
+            cur.execute("""
+                SELECT n.id_lote, c.nombre, COUNT(*) AS veces
+                FROM necropsia n
+                JOIN necropsia_ave a ON a.id_necropsia = n.id
+                JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE n.fecha = %s AND n.eliminado_en IS NULL
+                GROUP BY n.id_lote, c.nombre
+                ORDER BY n.id_lote, COUNT(*) DESC, c.nombre
+            """, (fecha,))
+            lesiones = {}
+            for fila in cur.fetchall():
+                lesiones.setdefault(fila['id_lote'], []).append(
+                    {'nombre': fila['nombre'], 'veces': fila['veces']}
+                )
         finally:
             cur.close()
             conn.close()
 
         for f in filas:
+            f['lesiones'] = lesiones.get(f['id_lote'], [])
             base = f.get('aves_iniciales') or 0
             for clave, muertas in (('mortalidad_sem', f.get('muertas_sem')),
                                    ('mortalidad_acu', f.get('muertas_acu'))):
@@ -700,8 +744,9 @@ class Necropsias:
                     f[clave] = round(float(muertas) * 100 / float(base), 2)
                 else:
                     f[clave] = None
-            for clave in ('peso_lote', 'peso_min', 'peso_max', 'peso_promedio'):
+            for clave in ('peso_min', 'peso_max', 'peso_promedio'):
                 f[clave] = _num(f.get(clave))
+            f['peso_lote'] = _peso(f.get('peso_lote'))
         return filas
 
     @staticmethod

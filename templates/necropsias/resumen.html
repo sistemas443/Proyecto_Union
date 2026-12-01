@@ -14,6 +14,9 @@
   .res-bloque .calcio{font-weight:700;text-align:center}
   .res-bloque .calcio-valores{font-size:.8rem;line-height:1.55}
   .res-bloque .calcio-valores span{display:block}
+  .res-bloque .calcio-valores.lesiones{padding:7px 12px 9px;min-height:52px}
+  .res-bloque .calcio-valores.lesiones span{text-indent:-0.9em;padding-left:0.9em}
+  .res-bloque .sin-datos{color:var(--muted);font-style:italic}
   .res-titulo{font-size:1.05rem;font-weight:700;margin:0 0 10px}
   .res-fecha{font-size:.8rem;color:var(--muted);margin:0 0 14px}
   .res-vacio{background:#fdf7e6;border:1px dashed #f0e0bb;border-radius:8px;
@@ -76,6 +79,9 @@
       <button class="nec-btn nec-btn-ghost" type="button" id="btnImagen">
         <i class='bx bx-image'></i> Descargar imagen
       </button>
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnCopiar">
+        <i class='bx bx-copy'></i> Copiar para Word
+      </button>
     </form>
   </div>
 
@@ -102,6 +108,14 @@
             <span>- Ca 3: {{ f.ca3 }}</span>
             <span>- Ca 2: {{ f.ca2 }}</span>
             <span>- Ca 1: {{ f.ca1 }}</span>
+          </td></tr>
+          <tr><td class="calcio" colspan="2">Lesiones encontradas</td></tr>
+          <tr><td colspan="2" class="calcio-valores lesiones">
+            {% for l in f.lesiones %}
+            <span>○ {{ l.nombre }}{% if l.veces > 1 %} ({{ l.veces }}){% endif %}</span>
+            {% else %}
+            <span class="sin-datos">Sin lesiones registradas.</span>
+            {% endfor %}
           </td></tr>
         </table>
       </div>
@@ -143,6 +157,86 @@
       enlace.click();
     } catch (e) {
       Swal.fire('No se pudo generar', 'Intenta de nuevo o usa Imprimir / PDF.', 'error');
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = original;
+    }
+  });
+
+  /* Copia el cuadro con estilos para pegarlo en Word. */
+  function clonarConEstilos(nodo) {
+    const copia = nodo.cloneNode(true);
+    const originales = [nodo].concat([].slice.call(nodo.querySelectorAll('*')));
+    const copiados = [copia].concat([].slice.call(copia.querySelectorAll('*')));
+    const props = ['font-family', 'font-size', 'font-weight', 'font-style', 'color',
+      'background-color', 'text-align', 'vertical-align', 'padding', 'line-height',
+      'border-top', 'border-right', 'border-bottom', 'border-left', 'width'];
+    originales.forEach(function (original, i) {
+      const destino = copiados[i];
+      if (!destino || destino.nodeType !== 1) return;
+      const estilo = getComputedStyle(original);
+      const partes = [];
+      props.forEach(function (p) {
+        const valor = estilo.getPropertyValue(p);
+        if (valor) partes.push(p + ':' + valor);
+      });
+      destino.removeAttribute('class');
+      destino.setAttribute('style', partes.join(';'));
+    });
+    return copia;
+  }
+
+  document.getElementById('btnCopiar').addEventListener('click', async function () {
+    const boton = this;
+    const reporte = document.getElementById('reporte');
+    boton.disabled = true;
+    const original = boton.innerHTML;
+    try {
+      const copia = clonarConEstilos(reporte);
+      copia.style.background = '#ffffff';
+      copia.style.padding = '6px';
+      const html = '<html><head><meta charset="utf-8"></head><body>' +
+        copia.outerHTML + '</body></html>';
+
+      let copiado = false;
+      if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([reporte.innerText], { type: 'text/plain' })
+          })]);
+          copiado = true;
+        } catch (e) {
+          copiado = false;
+        }
+      }
+
+      if (!copiado) {
+        // Navegadores sin API de portapapeles (http en red local).
+        const contenedor = document.createElement('div');
+        contenedor.style.cssText = 'position:fixed;left:-9999px;top:0';
+        contenedor.innerHTML = copia.outerHTML;
+        document.body.appendChild(contenedor);
+        const rango = document.createRange();
+        rango.selectNodeContents(contenedor);
+        const seleccion = window.getSelection();
+        seleccion.removeAllRanges();
+        seleccion.addRange(rango);
+        copiado = document.execCommand('copy');
+        seleccion.removeAllRanges();
+        document.body.removeChild(contenedor);
+      }
+
+      if (copiado) {
+        Swal.fire({
+          toast: true, position: 'top-end', icon: 'success',
+          title: 'Cuadro copiado. Pégalo en Word con Ctrl+V',
+          showConfirmButton: false, timer: 2600
+        });
+      } else {
+        Swal.fire('No se pudo copiar',
+                  'Selecciona el cuadro con el mouse y usa Ctrl+C.', 'warning');
+      }
     } finally {
       boton.disabled = false;
       boton.innerHTML = original;
