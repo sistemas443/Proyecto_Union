@@ -27,6 +27,7 @@ CLAVES = {
     'grafico_conversion',
     'necropsias',
     'necropsia_nueva',
+    'necropsias_catalogos',
 }
 
 PERMITIDOS = {

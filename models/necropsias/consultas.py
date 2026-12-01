@@ -9,6 +9,7 @@ import os
 from datetime import date, datetime
 from decimal import Decimal
 
+import psycopg2
 import psycopg2.extras
 
 from models.base import get_db_connection
@@ -421,10 +422,16 @@ class Necropsias:
             cur.execute("SELECT id, codigo_origen, nombre FROM necropsia_causa_muerte WHERE activo ORDER BY nombre")
             causas = cur.fetchall()
 
-            cur.execute("SELECT id, codigo, nombre, galpon FROM cuidador_aves WHERE activo ORDER BY nombre")
+            cur.execute("""SELECT id, codigo, nombre, galpon,
+                                  NULLIF(TRIM(CONCAT_WS(' · ', codigo,
+                                      CASE WHEN galpon IS NOT NULL
+                                           THEN 'galpón ' || galpon END)), '') AS detalle
+                           FROM cuidador_aves WHERE activo ORDER BY nombre""")
             cuidadores = cur.fetchall()
 
-            cur.execute("SELECT id, nombre, cargo FROM catalogo_responsables WHERE activo ORDER BY nombre")
+            cur.execute("""SELECT id, nombre, cargo,
+                                  NULLIF(TRIM(COALESCE(cargo, '')), '') AS detalle
+                           FROM catalogo_responsables WHERE activo ORDER BY nombre""")
             responsables = cur.fetchall()
 
             return {
@@ -433,6 +440,174 @@ class Necropsias:
                 'cuidadores': cuidadores,
                 'responsables': responsables,
             }
+        finally:
+            cur.close()
+            conn.close()
+
+    # ------------------------------------------------------------------
+    # Catálogos: cuidadores de aves y responsables de necropsia
+    # ------------------------------------------------------------------
+    @staticmethod
+    def catalogo_cuidadores(incluir_inactivos=False):
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            filtro = '' if incluir_inactivos else 'WHERE activo'
+            cur.execute(f"""
+                SELECT id, codigo, nombre, galpon, activo
+                FROM cuidador_aves
+                {filtro}
+                ORDER BY activo DESC, nombre
+            """)
+            return [dict(f) for f in cur.fetchall()]
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def catalogo_responsables(incluir_inactivos=False):
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            filtro = '' if incluir_inactivos else 'WHERE activo'
+            cur.execute(f"""
+                SELECT id, nombre, cargo, activo
+                FROM catalogo_responsables
+                {filtro}
+                ORDER BY activo DESC, nombre
+            """)
+            return [dict(f) for f in cur.fetchall()]
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def crear_cuidador(nombre, codigo=None, galpon=None):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                INSERT INTO cuidador_aves (nombre, codigo, galpon)
+                VALUES (%s, %s, %s)
+                RETURNING id, nombre, codigo, galpon
+            """, (nombre, codigo or None, galpon))
+            fila = cur.fetchone()
+            conn.commit()
+            return {'id': fila[0], 'nombre': fila[1],
+                    'codigo': fila[2], 'galpon': fila[3]}
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError('Ya existe un cuidador con ese código.')
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def actualizar_cuidador(id_cuidador, nombre, codigo=None, galpon=None):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE cuidador_aves
+                   SET nombre = %s, codigo = %s, galpon = %s
+                 WHERE id = %s
+                RETURNING id
+            """, (nombre, codigo or None, galpon, id_cuidador))
+            if not cur.fetchone():
+                raise ValueError('El cuidador no existe.')
+            conn.commit()
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError('Ya existe un cuidador con ese código.')
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def estado_cuidador(id_cuidador, activo):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE cuidador_aves SET activo = %s WHERE id = %s RETURNING id
+            """, (bool(activo), id_cuidador))
+            if not cur.fetchone():
+                raise ValueError('El cuidador no existe.')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def crear_responsable(nombre, cargo=None):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                INSERT INTO catalogo_responsables (nombre, cargo)
+                VALUES (%s, %s)
+                RETURNING id, nombre, cargo
+            """, (nombre, cargo or None))
+            fila = cur.fetchone()
+            conn.commit()
+            return {'id': fila[0], 'nombre': fila[1], 'cargo': fila[2]}
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError('Ya existe un responsable con ese nombre.')
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def actualizar_responsable(id_responsable, nombre, cargo=None):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE catalogo_responsables
+                   SET nombre = %s, cargo = %s
+                 WHERE id = %s
+                RETURNING id
+            """, (nombre, cargo or None, id_responsable))
+            if not cur.fetchone():
+                raise ValueError('El responsable no existe.')
+            conn.commit()
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError('Ya existe un responsable con ese nombre.')
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def estado_responsable(id_responsable, activo):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE catalogo_responsables SET activo = %s WHERE id = %s RETURNING id
+            """, (bool(activo), id_responsable))
+            if not cur.fetchone():
+                raise ValueError('El responsable no existe.')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             cur.close()
             conn.close()

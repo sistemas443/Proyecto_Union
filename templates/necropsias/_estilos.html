@@ -110,6 +110,18 @@
   }
   .nec-h-accion:hover{text-decoration:underline}
   .nec-h-accion i{font-size:14px}
+  button.nec-h-accion{background:none;border:0;padding:0;font-family:inherit;cursor:pointer}
+
+  /* Select con botones de agregar y gestionar */
+  .nec-select-acciones{display:flex;align-items:center;gap:6px}
+  .nec-select-acciones select{flex:1 1 auto;min-width:0}
+  .nec-btn-mini{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;
+    border:1px solid var(--border);border-radius:7px;background:#fff;color:#8a5a00;
+    cursor:pointer;text-decoration:none;font-size:16px;line-height:1}
+  .nec-btn-mini:hover{background:#fdf7e6;border-color:#f0e0bb;color:#8a5a00}
+  .nec-catalogos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+  .nec-catalogos > *{min-width:0}
+  @media (max-width:992px){.nec-catalogos{grid-template-columns:minmax(0,1fr)}}
   .nec-lote .n{margin-left:auto;font-weight:700;color:var(--muted);font-size:.74rem}
   .nec-lote .nec-pill{font-size:.72rem;padding:1px 6px}
   .nec-lote.todos{font-weight:700}
@@ -137,8 +149,9 @@
   .nec-nec-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .nec-nec-h .f{font-weight:700;font-size:.92rem;color:var(--ink)}
   .nec-nec-h .b{margin-left:auto;display:inline-flex;align-items:center;gap:7px}
-  .nec-edit{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;
-    border:1px solid var(--border);background:#fff;color:#495057;text-decoration:none}
+  .nec-edit{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:7px;
+    border:1px solid var(--border);background:#fff;color:#495057;text-decoration:none;
+    padding:0;font-family:inherit;cursor:pointer;vertical-align:middle}
   .nec-edit:hover{background:#fdf7e6;color:#8a5a00;border-color:#f0e0bb}
   .nec-edit i{font-size:15px}
   .nec-nivel{display:inline-block;padding:1px 7px;border-radius:999px;font-size:.7rem;

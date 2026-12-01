@@ -145,6 +145,16 @@ def pagina_nueva():
     )
 
 
+@necropsias_bp.route('/necropsias/catalogos')
+@login_requerido
+def pagina_catalogos():
+    return render_template(
+        'necropsias/catalogos.html',
+        cuidadores=Necropsias.catalogo_cuidadores(incluir_inactivos=True),
+        responsables=Necropsias.catalogo_responsables(incluir_inactivos=True),
+    )
+
+
 @necropsias_bp.route('/necropsias/<int:id_necropsia>/captura')
 @login_requerido
 def pagina_captura(id_necropsia):
@@ -211,6 +221,34 @@ def _entero(nombre, defecto):
         return defecto
 
 
+# Roles que pueden crear o modificar registros del módulo.
+ROLES_EDICION = ('Superadmin', 'Editor', 'PRODUCCION')
+
+
+def _puede_editar():
+    return session.get('user_rol') in ROLES_EDICION
+
+
+def _texto(valor, obligatorio=True):
+    limpio = (valor or '').strip()
+    if obligatorio and not limpio:
+        raise ValueError('El nombre es obligatorio.')
+    return limpio or None
+
+
+def _galpon(valor):
+    """Galpón: entero opcional."""
+    if valor in (None, ''):
+        return None
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        raise ValueError('El galpón debe ser un número.')
+    if numero < 0:
+        raise ValueError('El galpón no puede ser negativo.')
+    return numero
+
+
 @necropsias_bp.route('/api/necropsias/lotes')
 @login_requerido
 def api_lotes():
@@ -248,6 +286,75 @@ def api_catalogos():
         return ok(Necropsias.catalogos())
     except Exception as e:
         return error(f'No se pudieron cargar los catálogos: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>', methods=['POST'])
+@login_requerido
+def api_catalogo_crear(tipo):
+    if not _puede_editar():
+        return error('No tienes permiso para modificar los catálogos.', 403)
+    datos = request.get_json(silent=True) or {}
+    try:
+        nombre = _texto(datos.get('nombre'))
+        if tipo == 'cuidador':
+            creado = Necropsias.crear_cuidador(
+                nombre, _texto(datos.get('codigo')), _galpon(datos.get('galpon'))
+            )
+        elif tipo == 'responsable':
+            creado = Necropsias.crear_responsable(nombre, _texto(datos.get('cargo')))
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return jsonify({'status': 'ok', 'data': creado}), 201
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo guardar: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>/<int:id_registro>', methods=['POST'])
+@login_requerido
+def api_catalogo_actualizar(tipo, id_registro):
+    if not _puede_editar():
+        return error('No tienes permiso para modificar los catálogos.', 403)
+    datos = request.get_json(silent=True) or {}
+    try:
+        nombre = _texto(datos.get('nombre'))
+        if tipo == 'cuidador':
+            Necropsias.actualizar_cuidador(
+                id_registro, nombre, _texto(datos.get('codigo')), _galpon(datos.get('galpon'))
+            )
+        elif tipo == 'responsable':
+            Necropsias.actualizar_responsable(
+                id_registro, nombre, _texto(datos.get('cargo'))
+            )
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return ok({'id': id_registro})
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo actualizar: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>/<int:id_registro>/estado', methods=['POST'])
+@login_requerido
+def api_catalogo_estado(tipo, id_registro):
+    if not _puede_editar():
+        return error('No tienes permiso para modificar los catálogos.', 403)
+    datos = request.get_json(silent=True) or {}
+    activo = bool(datos.get('activo'))
+    try:
+        if tipo == 'cuidador':
+            Necropsias.estado_cuidador(id_registro, activo)
+        elif tipo == 'responsable':
+            Necropsias.estado_responsable(id_registro, activo)
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return ok({'id': id_registro, 'activo': activo})
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo cambiar el estado: {e}', 500)
 
 
 @necropsias_bp.route('/api/necropsias/<int:id_necropsia>')
