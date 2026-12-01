@@ -49,7 +49,13 @@
       {% endif %}
 
       <div class="nec-cards-top">
-        <span class="nec-cards-cuenta">{{ total }} necropsia{{ '' if total == 1 else 's' }}</span>
+        <div class="nec-cards-top-izq">
+          <button type="button" class="nec-btn nec-btn-ghost nec-btn-sm" id="btnLotes"
+                  title="Mostrar u ocultar la lista de lotes">
+            <i class='bx bx-layer'></i> <span>Ocultar lotes</span>
+          </button>
+          <span class="nec-cards-cuenta">{{ total }} necropsia{{ '' if total == 1 else 's' }}</span>
+        </div>
         <a class="nec-btn nec-btn-primary" href="{{ url_for('necropsias.pagina_nueva') }}">
           <i class='bx bx-plus'></i> Nueva necropsia
         </a>
@@ -157,4 +163,31 @@
   </div>
 
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const CLAVE = 'nec-lotes-oculto';
+    const split = document.querySelector('.nec-split');
+    const boton = document.getElementById('btnLotes');
+    if (!split || !boton) return;
+
+    function pintar(oculto) {
+      split.classList.toggle('sin-lotes', oculto);
+      boton.querySelector('span').textContent = oculto ? 'Mostrar lotes' : 'Ocultar lotes';
+      boton.setAttribute('aria-pressed', oculto ? 'true' : 'false');
+    }
+
+    let oculto = false;
+    try { oculto = localStorage.getItem(CLAVE) === '1'; } catch (e) { oculto = false; }
+    pintar(oculto);
+
+    boton.addEventListener('click', function () {
+      oculto = !split.classList.contains('sin-lotes');
+      pintar(oculto);
+      try { localStorage.setItem(CLAVE, oculto ? '1' : '0'); } catch (e) {}
+    });
+  })();
+</script>
 {% endblock %}

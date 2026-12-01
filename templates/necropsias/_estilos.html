@@ -135,9 +135,14 @@
     display:flex;align-items:center;justify-content:space-between;
     gap:10px;flex-wrap:wrap;margin-bottom:10px
   }
+  .nec-cards-top-izq{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
   .nec-cards-cuenta{font-size:.78rem;color:var(--muted)}
+  /* Lista de lotes oculta: las tarjetas ganan todo el ancho */
+  .nec-split.sin-lotes{grid-template-columns:minmax(0,1fr)}
+  .nec-split.sin-lotes .nec-sidebar{display:none}
   @media (max-width:600px){
     .nec-cards-top .nec-btn{width:100%;justify-content:center}
+    .nec-cards-top-izq{width:100%;justify-content:space-between}
   }
   .nec-cards-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
     font-size:.78rem;color:var(--muted);margin-bottom:8px}
