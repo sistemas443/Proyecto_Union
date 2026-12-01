@@ -95,17 +95,6 @@
     border-color: var(--ini-acento-borde);
   }
 
-  .ini-art img {
-    display: block;
-    max-height: 150px;
-    width: auto;
-    padding: 8px;
-    border-radius: 16px;
-    background: #ffffff;
-    border: 1px solid var(--ini-borde);
-    box-shadow: 0 18px 40px -30px rgba(16, 24, 40, .55);
-  }
-
   .ini-seccion { margin-top: 26px; }
 
   .ini-head {
@@ -428,8 +417,6 @@
 
   @media (max-width: 820px) {
     .ini-hero { grid-template-columns: 1fr; gap: 18px; }
-    .ini-art { justify-self: start; }
-    .ini-art img { max-height: 120px; }
   }
 </style>
 
@@ -447,10 +434,6 @@
         </span>
         <span class="ini-chip" id="inicioFecha"></span>
       </div>
-    </div>
-    <div class="ini-art">
-      <img src="{{ url_for('static', filename='img/LOGO_AVICOLA_SAN_MARTIN_LOGIN.gif') }}"
-           alt="Avícola San Martín">
     </div>
   </section>
 
