@@ -130,7 +130,18 @@
       try {
         const datos = await pedirDatos(tipo, 'Editar ' + TITULOS[tipo], valores);
         if (!datos) return;
-        await enviar(API + tipo + '/' + editar.dataset.id, datos);
+        const res = await enviar(API + tipo + '/' + editar.dataset.id, datos);
+        const n = res.data && res.data.actualizados;
+        if (n > 0) {
+          await Swal.fire({
+            icon: 'success',
+            title: 'Nombre actualizado',
+            text: 'También se actualizaron ' + n +
+                  (tipo === 'responsable' ? ' lote(s) que usaban el nombre anterior.'
+                                          : ' necropsia(s) que usan este cuidador.'),
+            confirmButtonColor: '#8a5a00'
+          });
+        }
         location.reload();
       } catch (err) {
         Swal.fire('No se pudo actualizar', err.message, 'error');

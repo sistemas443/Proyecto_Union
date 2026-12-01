@@ -506,7 +506,11 @@ class Necropsias:
 
     @staticmethod
     def actualizar_cuidador(id_cuidador, nombre, galpon=None):
-        """Actualiza nombre y galpón. El código migrado no se toca."""
+        """Actualiza nombre y galpón. El código migrado no se toca.
+
+        Las necropsias guardan el id, así que el nombre nuevo se refleja
+        automáticamente en todas; se devuelve cuántas quedan vinculadas.
+        """
         conn = get_db_connection()
         cur = conn.cursor()
         try:
@@ -518,7 +522,13 @@ class Necropsias:
             """, (nombre, galpon, id_cuidador))
             if not cur.fetchone():
                 raise ValueError('El cuidador no existe.')
+            cur.execute("""
+                SELECT COUNT(*) FROM necropsia
+                 WHERE id_cuidador = %s AND eliminado_en IS NULL
+            """, (id_cuidador,))
+            vinculadas = cur.fetchone()[0]
             conn.commit()
+            return vinculadas
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
             raise ValueError('Ya existe un cuidador con ese nombre.')
@@ -572,18 +582,39 @@ class Necropsias:
 
     @staticmethod
     def actualizar_responsable(id_responsable, nombre, cargo=None):
+        """Actualiza el responsable y propaga el nombre a los lotes.
+
+        `cabecera_lotes.responsable_tecnico` guarda el nombre como texto, así
+        que se reescribe en todos los lotes que usaban el nombre anterior.
+        Devuelve cuántos lotes se actualizaron.
+        """
         conn = get_db_connection()
         cur = conn.cursor()
         try:
             cur.execute("""
+                SELECT nombre FROM catalogo_responsables WHERE id = %s FOR UPDATE
+            """, (id_responsable,))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('El responsable no existe.')
+            anterior = (fila[0] or '').strip()
+
+            cur.execute("""
                 UPDATE catalogo_responsables
                    SET nombre = %s, cargo = %s
                  WHERE id = %s
-                RETURNING id
             """, (nombre, cargo or None, id_responsable))
-            if not cur.fetchone():
-                raise ValueError('El responsable no existe.')
+
+            actualizados = 0
+            if anterior and anterior.upper() != nombre.strip().upper():
+                cur.execute("""
+                    UPDATE cabecera_lotes
+                       SET responsable_tecnico = %s
+                     WHERE UPPER(TRIM(responsable_tecnico)) = UPPER(%s)
+                """, (nombre, anterior))
+                actualizados = cur.rowcount
             conn.commit()
+            return actualizados
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
             raise ValueError('Ya existe un responsable con ese nombre.')

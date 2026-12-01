@@ -322,16 +322,16 @@ def api_catalogo_actualizar(tipo, id_registro):
     try:
         nombre = _texto(datos.get('nombre'))
         if tipo == 'cuidador':
-            Necropsias.actualizar_cuidador(
+            actualizados = Necropsias.actualizar_cuidador(
                 id_registro, nombre, _galpon(datos.get('galpon'))
             )
         elif tipo == 'responsable':
-            Necropsias.actualizar_responsable(
+            actualizados = Necropsias.actualizar_responsable(
                 id_registro, nombre, _texto(datos.get('cargo'), obligatorio=False)
             )
         else:
             return error('Tipo de catálogo no válido.', 404)
-        return ok({'id': id_registro})
+        return ok({'id': id_registro, 'actualizados': actualizados})
     except ValueError as e:
         return error(str(e), 400)
     except Exception as e:
