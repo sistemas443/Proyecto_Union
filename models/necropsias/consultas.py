@@ -422,10 +422,9 @@ class Necropsias:
             cur.execute("SELECT id, codigo_origen, nombre FROM necropsia_causa_muerte WHERE activo ORDER BY nombre")
             causas = cur.fetchall()
 
-            cur.execute("""SELECT id, codigo, nombre, galpon,
-                                  NULLIF(TRIM(CONCAT_WS(' · ', codigo,
-                                      CASE WHEN galpon IS NOT NULL
-                                           THEN 'galpón ' || galpon END)), '') AS detalle
+            cur.execute("""SELECT id, nombre, galpon,
+                                  CASE WHEN galpon IS NOT NULL
+                                       THEN 'galpón ' || galpon END AS detalle
                            FROM cuidador_aves WHERE activo ORDER BY nombre""")
             cuidadores = cur.fetchall()
 
@@ -454,7 +453,7 @@ class Necropsias:
         try:
             filtro = '' if incluir_inactivos else 'WHERE activo'
             cur.execute(f"""
-                SELECT id, codigo, nombre, galpon, activo
+                SELECT id, nombre, galpon, activo
                 FROM cuidador_aves
                 {filtro}
                 ORDER BY activo DESC, nombre
@@ -482,22 +481,22 @@ class Necropsias:
             conn.close()
 
     @staticmethod
-    def crear_cuidador(nombre, codigo=None, galpon=None):
+    def crear_cuidador(nombre, galpon=None):
         conn = get_db_connection()
         cur = conn.cursor()
         try:
             cur.execute("""
-                INSERT INTO cuidador_aves (nombre, codigo, galpon)
-                VALUES (%s, %s, %s)
+                INSERT INTO cuidador_aves (nombre, galpon)
+                VALUES (%s, %s)
                 RETURNING id, nombre, codigo, galpon
-            """, (nombre, codigo or None, galpon))
+            """, (nombre, galpon))
             fila = cur.fetchone()
             conn.commit()
             return {'id': fila[0], 'nombre': fila[1],
                     'codigo': fila[2], 'galpon': fila[3]}
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
-            raise ValueError('Ya existe un cuidador con ese código.')
+            raise ValueError('Ya existe un cuidador con ese nombre.')
         except Exception:
             conn.rollback()
             raise
@@ -506,22 +505,23 @@ class Necropsias:
             conn.close()
 
     @staticmethod
-    def actualizar_cuidador(id_cuidador, nombre, codigo=None, galpon=None):
+    def actualizar_cuidador(id_cuidador, nombre, galpon=None):
+        """Actualiza nombre y galpón. El código migrado no se toca."""
         conn = get_db_connection()
         cur = conn.cursor()
         try:
             cur.execute("""
                 UPDATE cuidador_aves
-                   SET nombre = %s, codigo = %s, galpon = %s
+                   SET nombre = %s, galpon = %s
                  WHERE id = %s
                 RETURNING id
-            """, (nombre, codigo or None, galpon, id_cuidador))
+            """, (nombre, galpon, id_cuidador))
             if not cur.fetchone():
                 raise ValueError('El cuidador no existe.')
             conn.commit()
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
-            raise ValueError('Ya existe un cuidador con ese código.')
+            raise ValueError('Ya existe un cuidador con ese nombre.')
         except Exception:
             conn.rollback()
             raise

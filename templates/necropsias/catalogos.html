@@ -44,13 +44,12 @@
       <div class="nec-tabla-wrap">
         <table class="nec-tabla">
           <thead>
-            <tr><th>Nombre</th><th>Código</th><th>Galpón</th><th>Estado</th><th></th></tr>
+            <tr><th>Nombre</th><th>Galpón</th><th>Estado</th><th></th></tr>
           </thead>
           <tbody>
             {% for c in cuidadores %}
             <tr>
               <td class="fuerte">{{ c.nombre }}</td>
-              <td>{{ c.codigo or '—' }}</td>
               <td>{{ c.galpon or '—' }}</td>
               <td>
                 <span class="nec-badge {{ 'ok' if c.activo else 'neu' }}">
@@ -61,7 +60,7 @@
                 {% if puede_editar %}
                 <button type="button" class="nec-edit" title="Editar"
                         data-catalogo-editar="cuidador" data-id="{{ c.id }}"
-                        data-nombre="{{ c.nombre }}" data-codigo="{{ c.codigo or '' }}"
+                        data-nombre="{{ c.nombre }}"
                         data-galpon="{{ c.galpon if c.galpon is not none else '' }}">
                   <i class='bx bx-pencil'></i>
                 </button>

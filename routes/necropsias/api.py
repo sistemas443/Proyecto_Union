@@ -298,10 +298,12 @@ def api_catalogo_crear(tipo):
         nombre = _texto(datos.get('nombre'))
         if tipo == 'cuidador':
             creado = Necropsias.crear_cuidador(
-                nombre, _texto(datos.get('codigo')), _galpon(datos.get('galpon'))
+                nombre, _galpon(datos.get('galpon'))
             )
         elif tipo == 'responsable':
-            creado = Necropsias.crear_responsable(nombre, _texto(datos.get('cargo')))
+            creado = Necropsias.crear_responsable(
+                nombre, _texto(datos.get('cargo'), obligatorio=False)
+            )
         else:
             return error('Tipo de catálogo no válido.', 404)
         return jsonify({'status': 'ok', 'data': creado}), 201
@@ -321,11 +323,11 @@ def api_catalogo_actualizar(tipo, id_registro):
         nombre = _texto(datos.get('nombre'))
         if tipo == 'cuidador':
             Necropsias.actualizar_cuidador(
-                id_registro, nombre, _texto(datos.get('codigo')), _galpon(datos.get('galpon'))
+                id_registro, nombre, _galpon(datos.get('galpon'))
             )
         elif tipo == 'responsable':
             Necropsias.actualizar_responsable(
-                id_registro, nombre, _texto(datos.get('cargo'))
+                id_registro, nombre, _texto(datos.get('cargo'), obligatorio=False)
             )
         else:
             return error('Tipo de catálogo no válido.', 404)

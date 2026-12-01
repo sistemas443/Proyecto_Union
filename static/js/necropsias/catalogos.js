@@ -5,7 +5,6 @@
   const CAMPOS = {
     cuidador: [
       { id: 'nombre', label: 'Nombre completo', tipo: 'text', requerido: true, max: 150 },
-      { id: 'codigo', label: 'Código (opcional)', tipo: 'text', max: 20, placeholder: 'GVD43' },
       { id: 'galpon', label: 'Galpón (opcional)', tipo: 'number', min: 0 }
     ],
     responsable: [
@@ -81,8 +80,7 @@
 
   function etiqueta(tipo, d) {
     if (tipo === 'cuidador') {
-      const partes = [d.codigo, d.galpon ? 'galpón ' + d.galpon : null].filter(Boolean);
-      return d.nombre + (partes.length ? ' · ' + partes.join(' · ') : '');
+      return d.nombre + (d.galpon ? ' · galpón ' + d.galpon : '');
     }
     return d.nombre + (d.cargo ? ' · ' + d.cargo : '');
   }
@@ -126,7 +124,6 @@
       const tipo = editar.dataset.catalogoEditar;
       const valores = {
         nombre: editar.dataset.nombre,
-        codigo: editar.dataset.codigo,
         galpon: editar.dataset.galpon,
         cargo: editar.dataset.cargo
       };
