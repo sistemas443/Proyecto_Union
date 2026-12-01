@@ -883,6 +883,8 @@
       document.querySelectorAll("form").forEach(function (form) {
         // La Central de Carga maneja su propia validación y su propio spinner.
         if (form.id === 'formCarga') return;
+        // Formularios del módulo de necropsias: manejan su propio botón.
+        if (form.hasAttribute('data-form-propio')) return;
 
         const selectLote = form.querySelector('select[name="lote"], select#lote');
         const btnSubmit = form.querySelector('button[type="submit"]');
@@ -951,6 +953,7 @@
       window.addEventListener("pageshow", function () {
         document.querySelectorAll("form").forEach(function (form) {
           if (form.id === 'formCarga') return;
+          if (form.hasAttribute('data-form-propio')) return;
 
           const selectLote = form.querySelector('select[name="lote"], select#lote');
           const btn = form.querySelector('button[type="submit"]');

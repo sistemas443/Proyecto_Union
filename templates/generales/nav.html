@@ -29,14 +29,14 @@
 
         <!-- ROL: PRODUCCION - solo módulo de Producción -->
         {% elif session.get('user_rol') == 'PRODUCCION' %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') or ep.startswith('necropsias.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
           {% include 'generales/_menu_produccion.html' %}
         </ul>
 
         <!-- ROLES: DIRECTOR DE PLANTA - Ven módulos: Producción, Clasificación, Planta de Alimentos -->
         {% elif session.get('user_rol') == 'Director de Planta' %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') or ep.startswith('necropsias.') %}
         {% set en_planta = ep.startswith('planta_alimentos.') or ep.startswith('tablas_nutricionales.') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
@@ -107,7 +107,7 @@
 
         <!-- ROLES: SUPERADMIN, EDITOR, LECTOR - Ven módulos operativos + extras Superadmin -->
         {% else %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') or ep.startswith('necropsias.') %}
         {% set en_planta = ep.startswith('planta_alimentos.') or ep.startswith('tablas_nutricionales.') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
@@ -822,11 +822,44 @@
   }
   .app-navbar .app-brand-suffix { color: #667085; }
 
-  .app-navbar .navbar-nav .nav-link { color: #475467; background-color: #e4e9ef; }
+  /* Enlaces del nav: sin fondo opaco, con subrayado dorado */
+  .app-navbar .navbar-nav .nav-link {
+    color: #1f2430;
+    background-color: transparent;
+    border-bottom: 3px solid transparent;
+    border-radius: 6px 6px 0 0;
+    padding-bottom: 0;
+  }
   .app-navbar .navbar-nav .nav-link:hover,
-  .app-navbar .navbar-nav .nav-link:focus-visible { color: #1f2430; background-color: #d7dee7; }
-  .app-navbar .navbar-nav .nav-link.is-current { color: #8a5a00; background-color: #fdf0d5; }
-  .app-navbar .navbar-nav .nav-link.is-current i { color: #8a5a00; }
+  .app-navbar .navbar-nav .nav-link:focus-visible {
+    color: #000000;
+    background-color: transparent;
+    border-bottom-color: #e3cfa0;
+  }
+  .app-navbar .navbar-nav .nav-link.is-current {
+    color: #1f2430;
+    background-color: transparent;
+    border-bottom-color: #b5761a;
+  }
+  .app-navbar .navbar-nav .nav-link.is-current i { color: #b5761a; }
+
+  /* En el menú desplegable el subrayado pasa a ser una barra lateral */
+  @media (max-width: 991.98px) {
+    .app-navbar .navbar-nav .nav-link {
+      border-bottom: 0;
+      border-left: 3px solid transparent;
+      border-radius: 0 8px 8px 0;
+      padding-bottom: 0;
+    }
+    .app-navbar .navbar-nav .nav-link:hover,
+    .app-navbar .navbar-nav .nav-link:focus-visible {
+      background-color: #eef1f5;
+    }
+    .app-navbar .navbar-nav .nav-link.is-current {
+      background-color: #fdf0d5;
+      border-left-color: #b5761a;
+    }
+  }
 
   .app-navbar .dropdown-menu {
     background-color: #ffffff;
@@ -880,6 +913,78 @@
     .app-navbar .dropdown-menu { background-color: #f8f9fb; border-color: #e7e9ee; }
     .app-navbar .app-user { border-top-color: #e7e9ee; }
     .planta-menu .planta-flyout { border-left-color: #e7e9ee; }
+  }
+
+  /* ============================================================
+     BARRA SUPERIOR: más presencia (marca, hamburguesa y filo)
+     ============================================================ */
+  /* Filo de marca: da profundidad a la barra sin recargarla */
+  .app-navbar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 3px;
+    background: linear-gradient(90deg, #97271c 0%, #b5761a 55%, #ce951a 100%);
+    pointer-events: none;
+  }
+
+  /* En tablet y móvil se muestra el nombre de la empresa junto al logo */
+  @media (max-width: 991.98px) {
+    /* Hamburguesa visible: fondo blanco, borde y trazo oscuro */
+    .app-navbar .navbar-toggler {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border: 1px solid #d7dee7;
+      border-radius: 11px;
+      background-color: #ffffff;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+    }
+
+    .app-navbar .navbar-toggler:focus {
+      box-shadow: 0 0 0 3px rgba(151, 39, 28, 0.18);
+    }
+
+    .app-navbar .navbar-toggler-icon {
+      width: 22px;
+      height: 22px;
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='%231f2430' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2.4' d='M4 8h22M4 15h22M4 22h22'/%3e%3c/svg%3e");
+    }
+
+    .app-navbar .app-brand {
+      gap: 0.55rem;
+      margin-right: 0.4rem;
+      padding: 0.25rem 0;
+    }
+
+    .app-navbar .app-brand-logo {
+      height: 34px;
+    }
+
+    .app-navbar .app-brand .app-brand-name {
+      display: flex !important;
+      flex-direction: column;
+      gap: 1px;
+      max-width: 168px;
+      font-size: 0.74rem;
+      line-height: 1.1;
+      letter-spacing: 0.03em;
+      white-space: normal;
+      color: #1f2430;
+    }
+
+    .app-navbar .app-brand .app-brand-suffix {
+      display: block !important;
+      font-size: 0.6rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #8a5a00;
+    }
   }
 </style>
 

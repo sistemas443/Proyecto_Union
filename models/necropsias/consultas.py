@@ -1,0 +1,663 @@
+# models/necropsias/consultas.py
+"""
+Consultas del módulo Necropsias y mortalidad.
+
+Lee de las tablas y vistas creadas en data_vargas. No escribe fuera de las
+funciones de creación.
+"""
+import os
+from datetime import date, datetime
+from decimal import Decimal
+
+import psycopg2.extras
+
+from models.base import get_db_connection
+
+PROYECTO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RAIZ_ARCHIVOS = os.environ.get(
+    'NECROPSIAS_ARCHIVOS',
+    os.path.join(PROYECTO, 'respaldos', 'appsheet_necropsias', 'fotos'),
+)
+
+
+def _fecha(valor):
+    if isinstance(valor, (date, datetime)):
+        return valor.isoformat()[:10]
+    return valor
+
+
+def _num(valor):
+    if isinstance(valor, Decimal):
+        return float(valor)
+    return valor
+
+
+class Necropsias:
+    # ------------------------------------------------------------------
+    # Lectura
+    # ------------------------------------------------------------------
+    @staticmethod
+    def lotes(desde=None, hasta=None):
+        """Lotes con al menos una necropsia, activos primero."""
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT l.id, l.lote, le.estado, l.variedad,
+                       coalesce(l.fecha_recepcion, l.fecha_encasetamiento) AS fecha,
+                       count(n.id) AS necropsias,
+                       coalesce(sum(x.aves), 0) AS aves,
+                       max(n.fecha) AS ultima
+                FROM cabecera_lotes l
+                JOIN vw_lote_estado le ON le.id = l.id
+                JOIN necropsia n ON n.id_lote = l.id AND n.eliminado_en IS NULL
+                LEFT JOIN LATERAL (
+                    SELECT count(*) AS aves
+                    FROM necropsia_ave a WHERE a.id_necropsia = n.id
+                ) x ON true
+                WHERE (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                GROUP BY l.id, l.lote, le.estado, l.variedad, l.fecha_recepcion, l.fecha_encasetamiento
+                ORDER BY (le.estado = 'ACTIVO') DESC, max(n.fecha) DESC
+            """, {'desde': desde, 'hasta': hasta})
+            filas = cur.fetchall()
+            return [{
+                'id': f['id'], 'lote': f['lote'], 'estado': f['estado'],
+                'variedad': f['variedad'], 'fecha': _fecha(f['fecha']),
+                'necropsias': f['necropsias'], 'aves': int(_num(f['aves']) or 0),
+                'ultima': _fecha(f['ultima']),
+            } for f in filas]
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def lotes_sidebar(desde=None, hasta=None):
+        """Lotes con necropsias ordenados del más antiguo al más nuevo."""
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT l.id, l.lote, le.estado, l.variedad,
+                       coalesce(l.fecha_recepcion, l.fecha_encasetamiento) AS fecha,
+                       count(n.id) AS necropsias,
+                       coalesce(sum(x.aves), 0) AS aves,
+                       max(n.fecha) AS ultima
+                FROM cabecera_lotes l
+                JOIN vw_lote_estado le ON le.id = l.id
+                JOIN necropsia n ON n.id_lote = l.id AND n.eliminado_en IS NULL
+                LEFT JOIN LATERAL (
+                    SELECT count(*) AS aves
+                    FROM necropsia_ave a WHERE a.id_necropsia = n.id
+                ) x ON true
+                WHERE (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                GROUP BY l.id, l.lote, le.estado, l.variedad, l.fecha_recepcion, l.fecha_encasetamiento
+                ORDER BY coalesce(l.fecha_recepcion, l.fecha_encasetamiento) DESC NULLS LAST, l.lote
+            """, {'desde': desde, 'hasta': hasta})
+            filas = cur.fetchall()
+            return [{
+                'id': f['id'], 'lote': f['lote'], 'estado': f['estado'],
+                'variedad': f['variedad'],
+                'necropsias': f['necropsias'], 'aves': int(_num(f['aves']) or 0),
+                'ultima': _fecha(f['ultima']),
+                'fecha': _fecha(f['fecha']),
+            } for f in filas]
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def listar(filtros=None, pagina=1, por_pagina=25, agrupar=False):
+        filtros = filtros or {}
+        lote = filtros.get('lote') or None
+        desde = filtros.get('desde') or None
+        hasta = filtros.get('hasta') or None
+        responsable = filtros.get('responsable') or None
+        causa = filtros.get('causa') or None
+        q = filtros.get('q') or None
+
+        params = {
+            'lote': lote, 'desde': desde, 'hasta': hasta,
+            'responsable': ('%' + responsable + '%') if responsable else None,
+            'causa': causa, 'q': ('%' + q + '%') if q else None,
+        }
+        donde = """
+            WHERE n.eliminado_en IS NULL
+              AND (%(lote)s IS NULL OR n.lote = %(lote)s)
+              AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+              AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+              AND (%(responsable)s IS NULL OR n.responsable ILIKE %(responsable)s)
+              AND (%(q)s IS NULL OR n.lote ILIKE %(q)s
+                   OR coalesce(n.anamnesis,'') ILIKE %(q)s
+                   OR coalesce(n.observaciones,'') ILIKE %(q)s
+                   OR EXISTS (
+                        SELECT 1 FROM necropsia_ave a
+                        JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                        WHERE a.id_necropsia = n.id AND c.nombre ILIKE %(q)s)
+                   OR EXISTS (
+                        SELECT 1 FROM necropsia_hallazgo nh
+                        JOIN necropsia_ave a ON a.id = nh.id_ave
+                        JOIN necropsia_hallazgo_catalogo h ON h.id = nh.id_hallazgo
+                        WHERE a.id_necropsia = n.id AND h.nombre ILIKE %(q)s))
+              AND (%(causa)s IS NULL OR EXISTS (
+                    SELECT 1 FROM necropsia_ave a
+                    JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                    WHERE a.id_necropsia = n.id AND c.nombre = %(causa)s))
+        """
+
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute(f"SELECT count(*) AS total FROM vw_necropsia n {donde}", params)
+            total = cur.fetchone()['total']
+
+            por_pagina = max(1, min(500, int(por_pagina)))
+            pagina = max(1, int(pagina))
+            params['limite'] = por_pagina
+            params['offset'] = (pagina - 1) * por_pagina
+
+            orden = ("ORDER BY (n.estado_lote = 'ACTIVO') DESC, n.lote, n.fecha DESC, n.id DESC"
+                     if agrupar else "ORDER BY n.fecha DESC, n.id DESC")
+
+            cur.execute(f"""
+                SELECT n.id, n.fecha, n.lote, n.semana, n.dia, n.numero_aves,
+                       n.cuidador, n.responsable, n.estado_lote,
+                       cl.variedad,
+                       coalesce(h.total, 0) AS hallazgos,
+                       p.peso_promedio,
+                       av.aves AS aves_detalle,
+                       n.descripcion AS descripcion_general,
+                       c.causa AS causa_principal
+                FROM vw_necropsia n
+                JOIN cabecera_lotes cl ON cl.id = n.id_lote
+                LEFT JOIN LATERAL (
+                    SELECT count(*) AS total
+                    FROM necropsia_hallazgo nh
+                    JOIN necropsia_ave a ON a.id = nh.id_ave
+                    WHERE a.id_necropsia = n.id AND a.duplicado_de IS NULL
+                ) h ON true
+                LEFT JOIN LATERAL (
+                    SELECT round(avg(a.peso), 0) AS peso_promedio
+                    FROM necropsia_ave a
+                    WHERE a.id_necropsia = n.id
+                      AND a.duplicado_de IS NULL
+                      AND a.peso IS NOT NULL
+                ) p ON true
+                LEFT JOIN LATERAL (
+                    SELECT json_agg(json_build_object(
+                               'numero_ave', a.numero_ave,
+                               'peso', a.peso,
+                               'condicion', a.condicion,
+                               'calificacion_calcio', a.calificacion_calcio,
+                               'causa', cm.nombre,
+                               'descripcion', a.descripcion,
+                               'consolidado', (
+                                   SELECT string_agg(h.nombre, ' · ' ORDER BY s.orden, h.nombre)
+                                   FROM necropsia_hallazgo nh
+                                   JOIN necropsia_hallazgo_catalogo h ON h.id = nh.id_hallazgo
+                                   JOIN necropsia_sistema s ON s.id = h.id_sistema
+                                   WHERE nh.id_ave = a.id
+                               ),
+                               'fotos', EXISTS (
+                                   SELECT 1 FROM necropsia_imagen ni WHERE ni.id_ave = a.id
+                               )
+                           ) ORDER BY a.numero_ave) AS aves
+                    FROM necropsia_ave a
+                    LEFT JOIN necropsia_causa_muerte cm ON cm.id = a.id_causa
+                    WHERE a.id_necropsia = n.id AND a.duplicado_de IS NULL
+                ) av ON true
+                LEFT JOIN LATERAL (
+                    SELECT c2.nombre AS causa
+                    FROM necropsia_ave a2
+                    JOIN necropsia_causa_muerte c2 ON c2.id = a2.id_causa
+                    WHERE a2.id_necropsia = n.id
+                    GROUP BY c2.nombre
+                    ORDER BY count(*) DESC, c2.nombre
+                    LIMIT 1
+                ) c ON true
+                {donde}
+                {orden}
+                LIMIT %(limite)s OFFSET %(offset)s
+            """, params)
+            filas = cur.fetchall()
+
+            return {
+                'total': total,
+                'pagina': pagina,
+                'por_pagina': por_pagina,
+                'items': [{
+                    'id': f['id'], 'fecha': _fecha(f['fecha']), 'lote': f['lote'],
+                    'semana': f['semana'], 'dia': f['dia'], 'aves': f['numero_aves'],
+                    'cuidador': f['cuidador'], 'responsable': f['responsable'],
+                    'estado_lote': f['estado_lote'], 'hallazgos': f['hallazgos'],
+                    'variedad': f['variedad'],
+                    'peso_promedio': int(f['peso_promedio']) if f['peso_promedio'] is not None else None,
+                    'aves_detalle': [
+                        {**a,
+                         'descripcion_general': f['descripcion_general'],
+                         'fecha_registro': _fecha(f['fecha'])}
+                        for a in (f['aves_detalle'] or [])
+                    ],
+                    'causa_principal': f['causa_principal'],
+                } for f in filas],
+            }
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def resumen(desde=None, hasta=None):
+        """KPIs del período para la cabecera del listado."""
+        params = {'desde': desde, 'hasta': hasta}
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT count(*) AS necropsias, coalesce(sum(numero_aves), 0) AS aves
+                FROM vw_necropsia
+                WHERE eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR fecha <= %(hasta)s)
+            """, params)
+            base = cur.fetchone()
+
+            cur.execute("""
+                SELECT count(DISTINCT id_lote) AS lotes
+                FROM vw_necropsia
+                WHERE eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR fecha <= %(hasta)s)
+            """, params)
+            lotes = cur.fetchone()['lotes']
+
+            cur.execute("""
+                SELECT h.nombre, count(*) AS n
+                FROM necropsia_hallazgo nh
+                JOIN necropsia_ave a ON a.id = nh.id_ave
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN necropsia_hallazgo_catalogo h ON h.id = nh.id_hallazgo
+                WHERE n.eliminado_en IS NULL AND nh.nivel > 0
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                GROUP BY h.nombre
+                ORDER BY count(*) DESC, h.nombre
+                LIMIT 1
+            """, params)
+            hallazgo = cur.fetchone()
+
+            cur.execute("""
+                SELECT c.nombre, count(*) AS n
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                GROUP BY c.nombre
+                ORDER BY count(*) DESC, c.nombre
+                LIMIT 1
+            """, params)
+            causa = cur.fetchone()
+
+            return {
+                'necropsias': base['necropsias'],
+                'aves': int(_num(base['aves']) or 0),
+                'lotes': lotes,
+                'hallazgo': hallazgo['nombre'] if hallazgo else None,
+                'hallazgo_total': hallazgo['n'] if hallazgo else 0,
+                'causa': causa['nombre'] if causa else None,
+                'causa_total': causa['n'] if causa else 0,
+            }
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def detalle(id_necropsia):
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT id, id_origen, fecha, id_lote, lote, estado_lote,
+                       id_cuidador, id_responsable,
+                       fecha_recepcion, semana, dia, numero_aves,
+                       cuidador, cuidador_codigo, responsable, responsable_cargo,
+                       toma_muestras, anamnesis, descripcion, observaciones
+                FROM vw_necropsia WHERE id = %s AND eliminado_en IS NULL
+            """, (id_necropsia,))
+            nec = cur.fetchone()
+            if not nec:
+                return None
+
+            cur.execute("""
+                SELECT a.id, a.numero_ave, a.peso, a.condicion, a.condicion_nivel,
+                       a.calificacion_calcio, a.calcio_nivel, a.condicion_ave,
+                       a.descripcion, a.duplicado_de, c.nombre AS causa
+                FROM necropsia_ave a
+                LEFT JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE a.id_necropsia = %s
+                ORDER BY a.numero_ave, a.id
+            """, (id_necropsia,))
+            aves = cur.fetchall()
+
+            pesos = [a['peso'] for a in aves
+                     if a['peso'] is not None and a['duplicado_de'] is None]
+            peso_promedio = round(sum(pesos) / len(pesos)) if pesos else None
+
+            cur.execute("""
+                SELECT nh.id, nh.id_hallazgo, a.id AS id_ave, a.numero_ave,
+                       s.nombre AS sistema, h.nombre AS hallazgo,
+                       nh.nivel, nh.observacion
+                FROM necropsia_hallazgo nh
+                JOIN necropsia_ave a ON a.id = nh.id_ave
+                JOIN necropsia_hallazgo_catalogo h ON h.id = nh.id_hallazgo
+                JOIN necropsia_sistema s ON s.id = h.id_sistema
+                WHERE a.id_necropsia = %s
+                ORDER BY s.orden, h.nombre, a.numero_ave
+            """, (id_necropsia,))
+            hallazgos = cur.fetchall()
+
+            cur.execute("""
+                SELECT ni.id, a.id AS id_ave, a.numero_ave, s.nombre AS sistema, ni.orden,
+                       ar.uuid, ar.mime, ar.ruta_orig
+                FROM necropsia_imagen ni
+                JOIN necropsia_ave a ON a.id = ni.id_ave
+                LEFT JOIN necropsia_sistema s ON s.id = ni.id_sistema
+                JOIN archivo ar ON ar.id = ni.id_archivo
+                WHERE a.id_necropsia = %s
+                ORDER BY a.numero_ave, ni.orden
+            """, (id_necropsia,))
+            imagenes = cur.fetchall()
+
+            return {
+                'necropsia': {**{k: _fecha(v) for k, v in nec.items()},
+                              'peso_promedio': peso_promedio},
+                'aves': [{
+                    'id': a['id'], 'numero_ave': a['numero_ave'],
+                    'peso': _num(a['peso']), 'condicion': a['condicion'],
+                    'condicion_nivel': a['condicion_nivel'],
+                    'calificacion_calcio': a['calificacion_calcio'],
+                    'calcio_nivel': a['calcio_nivel'],
+                    'condicion_ave': a['condicion_ave'],
+                    'descripcion': a['descripcion'], 'causa': a['causa'],
+                } for a in aves],
+                'hallazgos': [{
+                    'id': h['id'], 'id_hallazgo': h['id_hallazgo'],
+                    'id_ave': h['id_ave'], 'numero_ave': h['numero_ave'],
+                    'sistema': h['sistema'], 'hallazgo': h['hallazgo'],
+                    'nivel': h['nivel'], 'observacion': h['observacion'],
+                } for h in hallazgos],
+                'imagenes': [{
+                    'id': i['id'], 'id_ave': i['id_ave'], 'numero_ave': i['numero_ave'],
+                    'sistema': i['sistema'], 'orden': i['orden'],
+                    'uuid': str(i['uuid']), 'mime': i['mime'],
+                    'url': f"/archivos/{i['uuid']}",
+                } for i in imagenes],
+            }
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def catalogos():
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT s.id, s.codigo, s.nombre, s.orden,
+                       coalesce(json_agg(json_build_object(
+                           'id', h.id, 'codigo', h.codigo,
+                           'nombre', h.nombre, 'orden', h.orden)
+                           ORDER BY h.orden, h.nombre)
+                           FILTER (WHERE h.id IS NOT NULL), '[]') AS hallazgos
+                FROM necropsia_sistema s
+                LEFT JOIN necropsia_hallazgo_catalogo h ON h.id_sistema = s.id AND h.activo
+                GROUP BY s.id, s.codigo, s.nombre, s.orden
+                ORDER BY s.orden
+            """)
+            sistemas = cur.fetchall()
+
+            cur.execute("SELECT id, codigo_origen, nombre FROM necropsia_causa_muerte WHERE activo ORDER BY nombre")
+            causas = cur.fetchall()
+
+            cur.execute("SELECT id, codigo, nombre, galpon FROM cuidador_aves WHERE activo ORDER BY nombre")
+            cuidadores = cur.fetchall()
+
+            cur.execute("SELECT id, nombre, cargo FROM catalogo_responsables WHERE activo ORDER BY nombre")
+            responsables = cur.fetchall()
+
+            return {
+                'sistemas': sistemas,
+                'causas': causas,
+                'cuidadores': cuidadores,
+                'responsables': responsables,
+            }
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def ruta_archivo(uuid):
+        """Devuelve (ruta_absoluta, mime) si el archivo existe dentro de la raíz."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT ruta_orig, mime FROM archivo WHERE uuid = %s", (uuid,))
+            fila = cur.fetchone()
+            if not fila:
+                return None, None
+            ruta_rel, mime = fila
+        finally:
+            cur.close()
+            conn.close()
+
+        raiz = os.path.realpath(RAIZ_ARCHIVOS)
+        ruta = os.path.realpath(os.path.join(raiz, ruta_rel.replace('/', os.sep)))
+        if not ruta.startswith(raiz + os.sep) or not os.path.isfile(ruta):
+            return None, None
+        return ruta, mime
+
+    # ------------------------------------------------------------------
+    # Escritura
+    # ------------------------------------------------------------------
+    @staticmethod
+    def crear(datos, usuario_id=None):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT id FROM cabecera_lotes WHERE lote = %s", (datos['lote'],))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('El lote no existe en gestión de lotes.')
+            id_lote = fila[0]
+
+            cur.execute("""
+                INSERT INTO necropsia
+                    (id_origen, id_lote, id_cuidador, id_responsable, fecha, anamnesis,
+                     toma_muestras, descripcion, observaciones, creado_por, id_cliente, origen)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'online')
+                RETURNING id
+            """, (
+                datos.get('id_origen'), id_lote, datos.get('id_cuidador'),
+                datos.get('id_responsable'), datos['fecha'], datos.get('anamnesis'),
+                bool(datos.get('toma_muestras')), datos.get('descripcion'),
+                datos.get('observaciones'), usuario_id, datos.get('id_cliente'),
+            ))
+            nuevo = cur.fetchone()[0]
+            conn.commit()
+            return nuevo
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def actualizar(id_necropsia, datos):
+        """Actualiza los datos generales de una necropsia."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT id FROM cabecera_lotes WHERE lote = %s", (datos['lote'],))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('El lote no existe en gestión de lotes.')
+            id_lote = fila[0]
+
+            cur.execute("""
+                UPDATE necropsia
+                   SET id_lote = %s,
+                       id_cuidador = %s,
+                       id_responsable = %s,
+                       fecha = %s,
+                       anamnesis = %s,
+                       toma_muestras = %s,
+                       descripcion = %s,
+                       observaciones = %s,
+                       actualizado_en = now()
+                 WHERE id = %s AND eliminado_en IS NULL
+                 RETURNING id
+            """, (
+                id_lote, datos.get('id_cuidador'), datos.get('id_responsable'),
+                datos['fecha'], datos.get('anamnesis'), bool(datos.get('toma_muestras')),
+                datos.get('descripcion'), datos.get('observaciones'), id_necropsia,
+            ))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('La necropsia no existe o fue eliminada.')
+            conn.commit()
+            return fila[0]
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def detalle_ave(id_ave):
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT a.id, a.id_necropsia, a.numero_ave, a.peso, a.condicion,
+                       a.condicion_nivel, a.calificacion_calcio, a.calcio_nivel,
+                       a.condicion_ave, a.id_causa, a.descripcion, a.duplicado_de,
+                       c.nombre AS causa, l.lote, n.fecha
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                LEFT JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE a.id = %s
+            """, (id_ave,))
+            fila = cur.fetchone()
+            if not fila:
+                return None
+            d = dict(fila)
+            d['fecha'] = _fecha(d['fecha'])
+            d['peso'] = _num(d['peso'])
+            return d
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def actualizar_ave(id_ave, datos):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE necropsia_ave
+                   SET numero_ave = %s, peso = %s, condicion = %s, condicion_nivel = %s,
+                       calificacion_calcio = %s, calcio_nivel = %s, condicion_ave = %s,
+                       id_causa = %s, descripcion = %s
+                 WHERE id = %s
+                 RETURNING id_necropsia
+            """, (
+                datos['numero_ave'], datos.get('peso'), datos.get('condicion'),
+                datos.get('condicion_nivel'), datos.get('calificacion_calcio'),
+                datos.get('calcio_nivel'), datos.get('condicion_ave'),
+                datos.get('id_causa'), datos.get('descripcion'), id_ave,
+            ))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('El ave no existe.')
+            conn.commit()
+            return fila[0]
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError('Ya existe otra ave con ese número en la necropsia.')
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def agregar_ave(id_necropsia, datos):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            numero = datos.get('numero_ave')
+            if not numero:
+                cur.execute("SELECT coalesce(max(numero_ave), 0) + 1 FROM necropsia_ave WHERE id_necropsia = %s", (id_necropsia,))
+                numero = cur.fetchone()[0]
+
+            cur.execute("""
+                INSERT INTO necropsia_ave
+                    (id_necropsia, numero_ave, peso, condicion, condicion_nivel,
+                     calificacion_calcio, calcio_nivel, condicion_ave, id_causa,
+                     descripcion, id_cliente)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+            """, (
+                id_necropsia, numero, datos.get('peso'), datos.get('condicion'),
+                datos.get('condicion_nivel'), datos.get('calificacion_calcio'),
+                datos.get('calcio_nivel'), datos.get('condicion_ave'),
+                datos.get('id_causa'), datos.get('descripcion'), datos.get('id_cliente'),
+            ))
+            nuevo = cur.fetchone()[0]
+            conn.commit()
+            return nuevo
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def guardar_hallazgos(id_ave, hallazgos, reemplazar=False):
+        """Upsert de hallazgos de un ave. Lista de {id_hallazgo, nivel, observacion}."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            if reemplazar:
+                ids = [h['id_hallazgo'] for h in hallazgos]
+                if ids:
+                    cur.execute("""DELETE FROM necropsia_hallazgo
+                                   WHERE id_ave = %s AND NOT (id_hallazgo = ANY(%s))""",
+                                (id_ave, ids))
+                else:
+                    cur.execute("DELETE FROM necropsia_hallazgo WHERE id_ave = %s", (id_ave,))
+
+            for h in hallazgos:
+                cur.execute("""
+                    INSERT INTO necropsia_hallazgo (id_ave, id_hallazgo, nivel, observacion, id_cliente)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (id_ave, id_hallazgo) DO UPDATE
+                    SET nivel = EXCLUDED.nivel,
+                        observacion = EXCLUDED.observacion
+                """, (id_ave, h['id_hallazgo'], int(h.get('nivel', 0)),
+                      h.get('observacion'), h.get('id_cliente')))
+            conn.commit()
+            return len(hallazgos)
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()

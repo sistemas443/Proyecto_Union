@@ -25,6 +25,7 @@ CLAVES = {
     'grafico_semanal_levante',
     'grafico_general',
     'grafico_conversion',
+    'necropsias',
 }
 
 PERMITIDOS = {
@@ -32,7 +33,7 @@ PERMITIDOS = {
     'image/gif', 'image/svg+xml',
 }
 LIMITE_BYTES = 512 * 1024
-TAMANO_THUMB = 40
+TAMANO_THUMB = 128
 LIMITE_INLINE = 16 * 1024
 
 
@@ -54,9 +55,19 @@ def _crear_thumb(data, mime):
                 resample = Image.Resampling.LANCZOS
             except AttributeError:
                 resample = Image.LANCZOS
-            imagen.thumbnail((TAMANO_THUMB, TAMANO_THUMB), resample)
-            if imagen.mode not in ('RGBA', 'RGB'):
+            if imagen.mode != 'RGBA':
                 imagen = imagen.convert('RGBA')
+            # Recorta el margen transparente: el dibujo debe llenar el icono.
+            caja = imagen.split()[3].getbbox()
+            if caja and caja != (0, 0, *imagen.size):
+                margen = max(2, int(max(imagen.size) * 0.015))
+                imagen = imagen.crop((
+                    max(0, caja[0] - margen),
+                    max(0, caja[1] - margen),
+                    min(imagen.size[0], caja[2] + margen),
+                    min(imagen.size[1], caja[3] + margen),
+                ))
+            imagen.thumbnail((TAMANO_THUMB, TAMANO_THUMB), resample)
             salida = io.BytesIO()
             imagen.save(salida, format='PNG', optimize=True)
             return salida.getvalue(), 'image/png'

@@ -29,5 +29,11 @@
                 <i class='bx bx-grid-alt'></i> Consolidados
             </a>
         </li>
+        <li>
+            <a class="dropdown-item{{ ' active' if ep.startswith('necropsias.') }}"
+                href="{{ url_for('necropsias.pagina_listado') }}">
+                <i class='bx bx-pulse'></i> Control y Caracterización y Análisis de la Mortalidad
+            </a>
+        </li>
     </ul>
 </li>
