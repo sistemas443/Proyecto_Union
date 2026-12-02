@@ -76,7 +76,7 @@ def _filtros_pantalla():
 @necropsias_bp.route('/proceso-seguimiento-lotes')
 @login_requerido
 def proceso_seguimiento_lotes():
-    """Portada del proceso de seguimiento de lotes (necropsias y próximos análisis)."""
+    """Portada de procedimientos de lotes (necropsias y próximos análisis)."""
     return render_template('necropsias/proceso_seguimiento_lotes.html')
 
 
