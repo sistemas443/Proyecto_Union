@@ -95,17 +95,6 @@
     border-color: var(--ini-acento-borde);
   }
 
-  .ini-art img {
-    display: block;
-    max-height: 150px;
-    width: auto;
-    padding: 8px;
-    border-radius: 16px;
-    background: #ffffff;
-    border: 1px solid var(--ini-borde);
-    box-shadow: 0 18px 40px -30px rgba(16, 24, 40, .55);
-  }
-
   .ini-seccion { margin-top: 26px; }
 
   .ini-head {
@@ -216,6 +205,133 @@
   .ini-bar { fill: var(--ini-acento-suave); stroke: var(--ini-acento-borde); stroke-width: 1; }
   .ini-bar.is-last { fill: var(--ini-acento); stroke: var(--ini-acento); }
 
+  /* --- Indicadores: contexto y metas --- */
+  .ini-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: .66rem; font-weight: 700; border-radius: 999px;
+    padding: 3px 8px; border: 1px solid transparent; white-space: nowrap;
+  }
+  .ini-tag.ok { color: #1f7a4d; background: rgba(31, 122, 77, .10); border-color: rgba(31, 122, 77, .25); }
+  .ini-tag.alerta { color: #b42318; background: rgba(180, 35, 24, .08); border-color: rgba(180, 35, 24, .22); }
+  html[data-bs-theme="dark"] .ini-tag.ok { color: #7cd4a5; background: rgba(124, 212, 165, .12); border-color: rgba(124, 212, 165, .28); }
+  html[data-bs-theme="dark"] .ini-tag.alerta { color: #ff9b8f; background: rgba(255, 155, 143, .12); border-color: rgba(255, 155, 143, .28); }
+
+  .ini-graf { position: relative; margin-top: auto; padding-top: 14px; }
+  .ini-graf .ini-spark { margin-top: 0; padding-top: 0; height: 64px; }
+  .ini-graf-max, .ini-graf-min {
+    position: absolute; right: 0; font-size: .58rem; color: var(--ini-tenue);
+    font-variant-numeric: tabular-nums;
+  }
+  .ini-graf-max { top: 10px; }
+  .ini-graf-min { bottom: 20px; }
+  .ini-prom { stroke: var(--ini-acento); stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
+  .ini-eje { display: flex; gap: 4px; padding-right: 40px; margin-top: 4px; }
+  .ini-eje span { flex: 1; text-align: center; font-size: .56rem; color: var(--ini-tenue); }
+  .ini-banda { fill: rgba(31, 122, 77, .12); }
+  .ini-meta { stroke: #1f7a4d; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .7; }
+  html[data-bs-theme="dark"] .ini-banda { fill: rgba(124, 212, 165, .12); }
+  html[data-bs-theme="dark"] .ini-meta { stroke: #7cd4a5; }
+  .ini-leyenda-mini {
+    display: flex; gap: 10px; align-items: center;
+    margin-top: 4px; font-size: .6rem; color: var(--ini-tenue);
+  }
+  .ini-leyenda-mini .caja {
+    display: inline-block; width: 10px; height: 8px; vertical-align: middle; margin-right: 3px;
+    background: rgba(31, 122, 77, .12); border: 1px solid rgba(31, 122, 77, .35);
+  }
+  .ini-leyenda-mini .raya {
+    display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 3px;
+    background: var(--ini-acento);
+  }
+
+  .ini-bullet { margin-top: auto; padding-top: 16px; }
+  .ini-bullet-track {
+    position: relative; height: 12px; border-radius: 999px;
+    background: var(--ini-acento-suave); border: 1px solid var(--ini-acento-borde);
+  }
+  .ini-bullet-track i {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    border-radius: 999px; background: var(--ini-acento);
+  }
+  .ini-bullet-track .limite {
+    position: absolute; top: -4px; bottom: -4px; width: 2px;
+    background: var(--bs-body-color);
+  }
+  .ini-bullet-pie {
+    display: flex; justify-content: space-between;
+    margin-top: 8px; font-size: .58rem; color: var(--ini-tenue);
+  }
+
+  .ini-gauge { margin-top: auto; padding-top: 16px; }
+  .ini-gauge-track { position: relative; height: 10px; border-radius: 999px; background: var(--ini-borde); }
+  .ini-gauge-track .meta {
+    position: absolute; top: 0; bottom: 0; border-radius: 999px;
+    background: rgba(31, 122, 77, .18); border: 1px solid rgba(31, 122, 77, .32);
+  }
+  .ini-gauge-track i {
+    position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--ini-tarjeta); border: 3px solid var(--ini-acento);
+    transform: translate(-50%, -50%);
+  }
+  .ini-gauge-track i.alerta { border-color: #b42318; }
+  html[data-bs-theme="dark"] .ini-gauge-track i.alerta { border-color: #ff9b8f; }
+  .ini-gauge-pie {
+    display: flex; justify-content: space-between;
+    margin-top: 6px; font-size: .58rem; color: var(--ini-tenue);
+  }
+  .ini-gauge-nota { margin-top: 6px; font-size: .64rem; color: var(--ini-tenue); }
+
+  .ini-stack { margin-top: auto; padding-top: 14px; }
+  .ini-stack-track {
+    display: flex; height: 12px; border-radius: 999px; overflow: hidden;
+    background: var(--ini-acento-suave); border: 1px solid var(--ini-acento-borde);
+  }
+  .ini-stack-track i { display: block; height: 100%; }
+  .ini-stack-track i.ok { background: #1f7a4d; }
+  html[data-bs-theme="dark"] .ini-stack-track i.ok { background: #7cd4a5; }
+  .ini-stack-pie {
+    display: flex; justify-content: space-between; gap: 8px;
+    margin-top: 8px; font-size: .62rem; color: var(--ini-tenue);
+  }
+  .ini-stack-pie b { color: var(--bs-body-color); }
+
+  .ini-stat { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 14px; }
+  .ini-stat-icono {
+    width: 38px; height: 38px; border-radius: 11px; flex: 0 0 38px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--ini-acento-suave); color: var(--ini-acento); font-size: 1.15rem;
+  }
+  .ini-stat-txt { font-size: .68rem; color: var(--ini-tenue); line-height: 1.35; }
+  .ini-stat-txt strong { display: block; color: var(--bs-body-color); font-size: .78rem; }
+
+  .ini-mini { display: flex; gap: 8px; margin-top: auto; padding-top: 14px; }
+  .ini-mini > div {
+    flex: 1; background: var(--ini-acento-suave);
+    border: 1px solid var(--ini-acento-borde); border-radius: 10px; padding: 7px 9px;
+  }
+  .ini-mini span {
+    display: block; font-size: .56rem; letter-spacing: .05em;
+    text-transform: uppercase; color: var(--ini-tenue);
+  }
+  .ini-mini strong { display: block; margin-top: 2px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .ini-mini strong.alerta { color: #b42318; }
+  html[data-bs-theme="dark"] .ini-mini strong.alerta { color: #ff9b8f; }
+
+  .ini-mini-rango { width: 74px; margin-top: 4px; }
+  .ini-mini-rango .track {
+    position: relative; height: 5px; border-radius: 999px;
+    background: var(--ini-acento-suave); border: 1px solid var(--ini-acento-borde);
+  }
+  .ini-mini-rango .banda {
+    position: absolute; inset: 0; border-radius: 999px; background: rgba(31, 122, 77, .18);
+  }
+  .ini-mini-rango .marca {
+    position: absolute; top: 50%; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--ini-acento); transform: translate(-50%, -50%);
+  }
+  .ini-mini-rango .marca.alerta { background: #b42318; }
+  .ini-celda-fecha { font-size: .62rem; color: var(--ini-tenue); margin-left: 2px; }
+
   .ini-tabla-card {
     background: var(--ini-tarjeta);
     border: 1px solid var(--ini-borde);
@@ -301,8 +417,6 @@
 
   @media (max-width: 820px) {
     .ini-hero { grid-template-columns: 1fr; gap: 18px; }
-    .ini-art { justify-self: start; }
-    .ini-art img { max-height: 120px; }
   }
 </style>
 
@@ -320,10 +434,6 @@
         </span>
         <span class="ini-chip" id="inicioFecha"></span>
       </div>
-    </div>
-    <div class="ini-art">
-      <img src="{{ url_for('static', filename='img/LOGO_AVICOLA_SAN_MARTIN_LOGIN.gif') }}"
-           alt="Avícola San Martín">
     </div>
   </section>
 
@@ -353,7 +463,17 @@
                     <span class="ini-celda">
                       <strong>{{ valor.texto }}</strong>
                       {% if valor.unidad %}<small>{{ valor.unidad }}</small>{% endif %}
+                      {% if valor.fecha %}<span class="ini-celda-fecha">{{ valor.fecha }}</span>{% endif %}
                     </span>
+                    {% if valor.pct is defined and valor.pct is not none %}
+                      <div class="ini-mini-rango">
+                        <div class="track">
+                          <span class="banda"></span>
+                          <span class="marca {{ 'alerta' if valor.estado == 'alerta' else '' }}"
+                                style="left: {{ valor.pct }}%"></span>
+                        </div>
+                      </div>
+                    {% endif %}
                   </td>
                 {% endfor %}
               </tr>
@@ -369,10 +489,13 @@
     {% elif resumen.get('tarjetas') %}
       <div class="ini-cards{{ ' is-4' if resumen['tarjetas']|length == 4 }}">
         {% for c in resumen['tarjetas'] %}
+          {% set g = c.grafica %}
           <article class="ini-card">
             <div class="ini-card-head">
               <span>{{ c.titulo }}</span>
-              {% if c.estado == 'alerta' %}
+              {% if c.chip %}
+                <span class="ini-tag {{ c.chip.tono }}" title="{{ c.chip.detalle or '' }}">{{ c.chip.texto }}</span>
+              {% elif c.estado == 'alerta' %}
                 <span class="ini-alerta" title="Fuera de rango"></span>
               {% endif %}
             </div>
@@ -380,21 +503,98 @@
               {{ c.valor }}{% if c.unidad %}<small>{{ c.unidad }}</small>{% endif %}
             </div>
             {% if c.nota %}<p class="ini-nota">{{ c.nota }}</p>{% endif %}
-            {% if c.grafica %}
-              <svg class="ini-spark" viewBox="0 0 220 64" preserveAspectRatio="none" aria-hidden="true">
-                {% if c.grafica.tipo == 'barra' %}
+
+            {% if g and g.tipo in ('barras', 'barra') %}
+              <div class="ini-graf">
+                {% if g.maximo_txt %}<span class="ini-graf-max">{{ g.maximo_txt }}</span>{% endif %}
+                {% if g.minimo_txt %}<span class="ini-graf-min">{{ g.minimo_txt }}</span>{% endif %}
+                <svg class="ini-spark" viewBox="0 0 220 64" preserveAspectRatio="none" aria-hidden="true">
                   <line class="ini-grid" x1="0" y1="63" x2="220" y2="63"></line>
-                  {% for b in c.grafica.barras %}
+                  <line class="ini-prom" x1="0" y1="{{ g.prom_y }}" x2="220" y2="{{ g.prom_y }}"></line>
+                  {% for b in g.barras %}
                     <rect class="ini-bar{{ ' is-last' if b.ultima }}"
                           x="{{ b.x }}" y="{{ b.y }}" width="{{ b.ancho }}" height="{{ b.h }}" rx="2.5"></rect>
                   {% endfor %}
-                {% else %}
+                </svg>
+                <div class="ini-eje">
+                  {% for e in g.etiquetas %}<span>{{ e }}</span>{% endfor %}
+                </div>
+              </div>
+            {% elif g and g.tipo == 'linea' %}
+              <div class="ini-graf">
+                <svg class="ini-spark" viewBox="0 0 220 64" preserveAspectRatio="none" aria-hidden="true">
+                  {% if g.meta_y is not none %}
+                    <rect class="ini-banda" x="0" y="0" width="220" height="{{ g.meta_y }}"></rect>
+                  {% endif %}
                   <line class="ini-grid" x1="0" y1="63" x2="220" y2="63"></line>
-                  <path class="ini-area" d="{{ c.grafica.area }}"></path>
-                  <polyline class="ini-line" points="{{ c.grafica.puntos }}"></polyline>
-                  <circle class="ini-dot" cx="{{ c.grafica.ultimo[0] }}" cy="{{ c.grafica.ultimo[1] }}" r="3"></circle>
+                  <path class="ini-area" d="{{ g.area }}"></path>
+                  <polyline class="ini-line" points="{{ g.puntos }}"></polyline>
+                  {% if g.meta_y is not none %}
+                    <line class="ini-meta" x1="0" y1="{{ g.meta_y }}" x2="220" y2="{{ g.meta_y }}"></line>
+                  {% endif %}
+                  <circle class="ini-dot" cx="{{ g.ultimo[0] }}" cy="{{ g.ultimo[1] }}" r="3"></circle>
+                </svg>
+                <div class="ini-eje">
+                  {% for e in g.etiquetas %}<span>{{ e }}</span>{% endfor %}
+                </div>
+                {% if g.meta %}
+                  <div class="ini-leyenda-mini">
+                    <span><i class="caja"></i>Meta {{ g.meta }} %</span>
+                    <span><i class="raya"></i>Real</span>
+                  </div>
                 {% endif %}
-              </svg>
+              </div>
+            {% elif g and g.tipo == 'bullet' %}
+              <div class="ini-bullet">
+                <div class="ini-bullet-track">
+                  <i style="width: {{ g.pct }}%"></i>
+                  <span class="limite" style="left: {{ g.limite_pct }}%"></span>
+                </div>
+                <div class="ini-bullet-pie">
+                  <span>0 %</span>
+                  <span>límite {{ g.limite_txt }} %</span>
+                  <span>{{ g.maximo_txt }} %</span>
+                </div>
+              </div>
+            {% elif g and g.tipo == 'gauge' %}
+              <div class="ini-gauge">
+                <div class="ini-gauge-track">
+                  {% if g.meta_pct %}<span class="meta" style="left: {{ g.meta_pct }}%; right: 0;"></span>{% endif %}
+                  <i class="{{ 'alerta' if c.estado == 'alerta' }}" style="left: {{ g.pct }}%"></i>
+                </div>
+                <div class="ini-gauge-pie">
+                  <span>{{ g.minimo_txt }}</span>
+                  <span>{{ g.maximo_txt }}</span>
+                </div>
+                {% if g.nota %}<div class="ini-gauge-nota">{{ g.nota }}</div>{% endif %}
+              </div>
+            {% elif g and g.tipo == 'stack' %}
+              <div class="ini-stack">
+                <div class="ini-stack-track">
+                  <i class="ok" style="width: {{ g.pct }}%"></i>
+                  <i style="flex: 1; background: var(--ini-acento-suave);"></i>
+                </div>
+                <div class="ini-stack-pie">
+                  <span><b>{{ g.aprobadas }}</b> aprobadas</span>
+                  <span><b>{{ g.no_aprobadas }}</b> no aprobadas</span>
+                </div>
+              </div>
+            {% elif g and g.tipo == 'stat' %}
+              <div class="ini-stat">
+                <span class="ini-stat-icono"><i class="{{ g.icono }}"></i></span>
+                <div class="ini-stat-txt">
+                  <strong>{{ g.linea1 }}</strong>{{ g.linea2 }}
+                </div>
+              </div>
+            {% elif g and g.tipo == 'minikpis' %}
+              <div class="ini-mini">
+                {% for item in g.kpis %}
+                  <div>
+                    <span>{{ item.label }}</span>
+                    <strong class="{{ 'alerta' if item.tono == 'alerta' }}">{{ item.valor }}</strong>
+                  </div>
+                {% endfor %}
+              </div>
             {% endif %}
           </article>
         {% endfor %}

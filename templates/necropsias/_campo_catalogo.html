@@ -1,0 +1,25 @@
+{# Campo de catálogo con botones para agregar y gestionar registros. #}
+{% macro campo_catalogo(nombre, etiqueta, tipo, items, seleccionado=None) -%}
+{% set puede_editar = session.get('user_rol') in ('Superadmin', 'Editor', 'PRODUCCION') %}
+<div class="nec-campo">
+  <label>{{ etiqueta }}</label>
+  <div class="nec-select-acciones">
+    <select name="{{ nombre }}" data-catalogo="{{ tipo }}">
+      <option value="">Sin asignar</option>
+      {% for it in items %}
+      <option value="{{ it.id }}" {{ 'selected' if seleccionado and it.id|int == seleccionado|int }}>{{ it.nombre }}{% if it.detalle %} · {{ it.detalle }}{% endif %}</option>
+      {% endfor %}
+    </select>
+    {% if puede_editar %}
+    <button type="button" class="nec-btn-mini" data-catalogo-nuevo="{{ tipo }}"
+            title="Agregar {{ etiqueta|lower }}" aria-label="Agregar {{ etiqueta|lower }}">
+      <i class='bx bx-plus'></i>
+    </button>
+    <a class="nec-btn-mini" href="{{ url_for('necropsias.pagina_catalogos') }}"
+       title="Gestionar {{ etiqueta|lower }}" aria-label="Gestionar {{ etiqueta|lower }}">
+      <i class='bx bx-cog'></i>
+    </a>
+    {% endif %}
+  </div>
+</div>
+{%- endmacro %}

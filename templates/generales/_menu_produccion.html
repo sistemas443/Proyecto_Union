@@ -2,7 +2,7 @@
 <li class="nav-item dropdown">
     <a class="nav-link dropdown-toggle{{ ' is-current' if en_produccion }}" href="#" role="button"
         data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="fas fa-feather"></i> Producción
+        <i class="fas fa-feather"></i><span class="nav-label">Producción</span>
     </a>
     <ul class="dropdown-menu dropdown-menu-dark">
         <li>
@@ -27,6 +27,12 @@
             <a class="dropdown-item{{ ' active' if ep.startswith('consolidados.') }}"
                 href="{{ url_for('consolidados.vista_consolidados') }}">
                 <i class='bx bx-grid-alt'></i> Consolidados
+            </a>
+        </li>
+        <li>
+            <a class="dropdown-item{{ ' active' if ep.startswith('necropsias.') }}"
+                href="{{ url_for('necropsias.pagina_listado') }}">
+                <i class='bx bx-pulse'></i> Control y Caracterización y Análisis de la Mortalidad
             </a>
         </li>
     </ul>
