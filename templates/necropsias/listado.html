@@ -81,6 +81,11 @@
             <span class="b" title="{{ it.variedad or 'Sin variedad' }} · lote {{ it.estado_lote }}">
               <a class="nec-edit" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=it.id) }}"
                  title="Ver y editar necropsia"><i class='bx bx-pencil'></i></a>
+              {% if session.get('user_rol') == 'Superadmin' %}
+              <button type="button" class="nec-edit nec-del" data-eliminar="{{ it.id }}"
+                      data-aves="{{ it.aves or 0 }}" data-hallazgos="{{ it.hallazgos or 0 }}"
+                      title="Eliminar necropsia"><i class='bx bx-trash'></i></button>
+              {% endif %}
               <span class="nec-dot {{ it.variedad|color_variedad }}"></span>
             </span>
           </div>
@@ -178,6 +183,47 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/necropsias/pendientes.js') }}"></script>
+<script>
+  /* Eliminar necropsia (solo Superadmin). */
+  document.addEventListener('click', async function (ev) {
+    const boton = ev.target.closest('[data-eliminar]');
+    if (!boton) return;
+    ev.preventDefault();
+    const id = boton.dataset.eliminar;
+    const aves = boton.dataset.aves || '0';
+    const hallazgos = boton.dataset.hallazgos || '0';
+
+    const res = await Swal.fire({
+      icon: 'warning',
+      title: '¿Eliminar esta necropsia?',
+      html: 'Se borrarán <b>' + aves + '</b> ave(s), <b>' + hallazgos +
+            '</b> hallazgo(s) y las fotos asociadas.<br><br>' +
+            '<b>Esta acción no se puede deshacer.</b>',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#b02a37'
+    });
+    if (!res.isConfirmed) return;
+
+    boton.disabled = true;
+    try {
+      const r = await fetch('/api/necropsias/' + id + '/eliminar', { method: 'POST' });
+      const d = await r.json();
+      if (!r.ok || d.status !== 'ok') throw new Error(d.msg || 'No se pudo eliminar');
+      const tarjeta = boton.closest('.nec-nec');
+      if (tarjeta) tarjeta.remove();
+      Swal.fire({
+        toast: true, position: 'top-end', icon: 'success',
+        title: 'Eliminada: ' + d.data.aves + ' aves, ' + d.data.hallazgos + ' hallazgos',
+        showConfirmButton: false, timer: 2600
+      });
+    } catch (e) {
+      Swal.fire('No se pudo eliminar', e.message, 'error');
+      boton.disabled = false;
+    }
+  });
+</script>
 <script>
   (function () {
     const CLAVE = 'nec-lotes-oculto';

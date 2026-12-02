@@ -429,6 +429,21 @@ def api_crear():
         return error(f'No se pudo crear la necropsia: {e}', 500)
 
 
+@necropsias_bp.route('/api/necropsias/<int:id_necropsia>/eliminar', methods=['POST'])
+@login_requerido
+def api_eliminar(id_necropsia):
+    """Elimina la necropsia y todo lo relacionado. Solo Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return error('Solo el Superadmin puede eliminar necropsias.', 403)
+    try:
+        resultado = Necropsias.eliminar(id_necropsia)
+        return ok(resultado)
+    except ValueError as e:
+        return error(str(e), 404)
+    except Exception as e:
+        return error(f'No se pudo eliminar la necropsia: {e}', 500)
+
+
 @necropsias_bp.route('/api/necropsias/<int:id_necropsia>', methods=['POST'])
 @login_requerido
 def api_actualizar(id_necropsia):

@@ -750,6 +750,72 @@ class Necropsias:
         return filas
 
     @staticmethod
+    def eliminar(id_necropsia):
+        """Borra la necropsia con aves, hallazgos, imágenes y archivos."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT id FROM necropsia WHERE id = %s", (id_necropsia,))
+            if not cur.fetchone():
+                raise ValueError('La necropsia no existe o ya fue eliminada.')
+
+            cur.execute("SELECT count(*) FROM necropsia_ave WHERE id_necropsia = %s",
+                        (id_necropsia,))
+            aves = cur.fetchone()[0]
+
+            cur.execute("""
+                SELECT count(*) FROM necropsia_hallazgo h
+                  JOIN necropsia_ave a ON a.id = h.id_ave
+                 WHERE a.id_necropsia = %s
+            """, (id_necropsia,))
+            hallazgos = cur.fetchone()[0]
+
+            cur.execute("""
+                SELECT DISTINCT ar.id, ar.ruta_orig
+                  FROM necropsia_imagen i
+                  JOIN necropsia_ave a ON a.id = i.id_ave
+                  JOIN archivo ar ON ar.id = i.id_archivo
+                 WHERE a.id_necropsia = %s
+            """, (id_necropsia,))
+            archivos = cur.fetchall()
+
+            # Borra la necropsia: aves, hallazgos e imágenes caen en cascada.
+            cur.execute("DELETE FROM necropsia WHERE id = %s", (id_necropsia,))
+            if archivos:
+                ids = [f[0] for f in archivos]
+                cur.execute("DELETE FROM archivo WHERE id = ANY(%s)", (ids,))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+        # Archivos físicos: se borran después de confirmar la transacción.
+        borrados = 0
+        raiz = os.path.realpath(RAIZ_ARCHIVOS)
+        for _, ruta_rel in archivos:
+            if not ruta_rel:
+                continue
+            ruta = os.path.realpath(os.path.join(raiz, str(ruta_rel).replace('/', os.sep)))
+            if not ruta.startswith(raiz + os.sep):
+                continue
+            try:
+                if os.path.isfile(ruta):
+                    os.remove(ruta)
+                    borrados += 1
+            except OSError:
+                pass
+
+        return {
+            'aves': aves,
+            'hallazgos': hallazgos,
+            'imagenes': len(archivos),
+            'archivos': borrados,
+        }
+
+    @staticmethod
     def ruta_archivo(uuid):
         """Devuelve (ruta_absoluta, mime) si el archivo existe dentro de la raíz."""
         conn = get_db_connection()
