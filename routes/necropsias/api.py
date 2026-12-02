@@ -73,6 +73,7 @@ def _filtros_pantalla():
 
 
 @necropsias_bp.route('/necropsias')
+@necropsias_bp.route('/necropsias/')
 @login_requerido
 def pagina_listado():
     filtros = _filtros_pantalla()
@@ -151,7 +152,7 @@ def service_worker():
     """Service worker con alcance limitado al módulo (/necropsias/)."""
     ruta = os.path.join(current_app.static_folder, 'js', 'necropsias', 'sw.js')
     respuesta = send_file(ruta, mimetype='application/javascript')
-    respuesta.headers['Service-Worker-Allowed'] = '/necropsias/'
+    respuesta.headers['Service-Worker-Allowed'] = '/necropsias'
     respuesta.headers['Cache-Control'] = 'no-cache'
     return respuesta
 

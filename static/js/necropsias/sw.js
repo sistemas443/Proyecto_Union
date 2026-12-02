@@ -1,9 +1,10 @@
 /* Service worker del módulo de mortalidad.
    Alcance: /necropsias/ . No toca el resto del portal. */
-const VERSION = 'necropsias-v1';
+const VERSION = 'necropsias-v2';
 const CACHE = VERSION;
 
 const PRECACHE = [
+  '/necropsias/',
   '/necropsias',
   '/static/js/necropsias/catalogos.js',
   '/static/manifest_necropsias.webmanifest',
@@ -54,7 +55,8 @@ self.addEventListener('fetch', (evento) => {
       } catch (e) {
         const guardado = await caches.match(peticion);
         if (guardado) return guardado;
-        const inicio = await caches.match('/necropsias');
+        const inicio = (await caches.match('/necropsias/')) ||
+                       (await caches.match('/necropsias'));
         if (inicio) return inicio;
         return new Response(
           '<!doctype html><meta charset="utf-8"><title>Sin conexión</title>' +
