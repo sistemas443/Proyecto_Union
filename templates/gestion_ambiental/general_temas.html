@@ -1,6 +1,6 @@
 {% extends 'generales/layout.html' %}
 
-{% block title %}{{ linea.nombre }} · General — Gestión Ambiental{% endblock %}
+{% block title %}{{ linea.nombre }} — Gestión Ambiental{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
@@ -18,13 +18,11 @@
       </h1>
       <p class="ga-subtitle">
         <span>{{ linea.descripcion }}</span>
-        <span class="ga-dot-sep" aria-hidden="true"></span>
-        <span>Selecciona un tema para ver el detalle</span>
       </p>
     </div>
 
     <div class="ga-filters">
-      {% include 'gestion_ambiental/_selector_linea.html' %}
+      {% include 'gestion_ambiental/_volver.html' %}
     </div>
   </header>
 
@@ -32,7 +30,7 @@
     {% for clave, tema in temas.items() %}
       {% if tema.activo %}
       <a class="ga-tema-card" data-vt
-         href="{{ url_for('gestion_ambiental.general_tablero', linea=linea_slug, tema=clave) }}">
+         href="{{ url_for('gestion_ambiental.linea_tablero', linea=linea_slug, tema=clave) }}">
         <span class="ga-tema-art" aria-hidden="true"><i class='bx {{ tema.icono }}'></i></span>
         <span class="ga-tema-name">{{ tema.nombre }}</span>
         <span class="ga-tema-desc">{{ tema.descripcion }}</span>
