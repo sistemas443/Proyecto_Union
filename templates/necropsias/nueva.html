@@ -107,6 +107,20 @@
       Swal.fire('Faltan datos', 'El lote y la fecha son obligatorios.', 'warning');
       return;
     }
+
+    // Sin conexión: se guarda en el dispositivo y se sube al volver la red.
+    if (!navigator.onLine) {
+      await NecOffline.encolar(datos);
+      await Swal.fire({
+        icon: 'success',
+        title: 'Guardado sin conexión',
+        text: 'Queda en la tablet y se enviará solo cuando vuelva la conexión.',
+        confirmButtonColor: '#8a5a00'
+      });
+      window.location.href = '/necropsias/';
+      return;
+    }
+
     boton.disabled = true;
     const textoOriginal = boton.innerHTML;
     boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
@@ -123,7 +137,19 @@
         Swal.fire('No se pudo crear', d.msg || 'Revise los datos.', 'error');
       }
     } catch (err) {
-      Swal.fire('Sin conexión', 'No se pudo guardar. Intente de nuevo.', 'error');
+      try {
+        await NecOffline.encolar(datos);
+        await Swal.fire({
+          icon: 'success',
+          title: 'Guardado sin conexión',
+          text: 'No se pudo contactar el servidor. El registro quedó en la tablet.',
+          confirmButtonColor: '#8a5a00'
+        });
+        window.location.href = '/necropsias/';
+        return;
+      } catch (e) {
+        Swal.fire('Sin conexión', 'No se pudo guardar. Intente de nuevo.', 'error');
+      }
     } finally {
       boton.disabled = false;
       boton.innerHTML = textoOriginal;

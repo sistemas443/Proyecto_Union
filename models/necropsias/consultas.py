@@ -788,17 +788,28 @@ class Necropsias:
                 INSERT INTO necropsia
                     (id_origen, id_lote, id_cuidador, id_responsable, fecha, anamnesis,
                      toma_muestras, descripcion, observaciones, creado_por, id_cliente, origen)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'online')
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
             """, (
                 datos.get('id_origen'), id_lote, datos.get('id_cuidador'),
                 datos.get('id_responsable'), datos['fecha'], datos.get('anamnesis'),
                 bool(datos.get('toma_muestras')), datos.get('descripcion'),
                 datos.get('observaciones'), usuario_id, datos.get('id_cliente'),
+                'offline' if datos.get('origen') == 'offline' else 'online',
             ))
             nuevo = cur.fetchone()[0]
             conn.commit()
             return nuevo
+        except psycopg2.errors.UniqueViolation:
+            # Reintento de una captura offline: devuelve la que ya existe.
+            conn.rollback()
+            cliente = datos.get('id_cliente')
+            if cliente:
+                cur.execute("SELECT id FROM necropsia WHERE id_cliente = %s", (cliente,))
+                fila = cur.fetchone()
+                if fila:
+                    return fila[0]
+            raise
         except Exception:
             conn.rollback()
             raise
