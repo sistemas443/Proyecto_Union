@@ -13,10 +13,11 @@ Rutas:
     GET  /archivos/<uuid>                servir foto autenticada
 """
 from datetime import date
+import os
 from urllib.parse import urlencode
 
-from flask import (Blueprint, jsonify, request, send_file, render_template, abort,
-                   flash, redirect, url_for, session)
+from flask import (Blueprint, current_app, jsonify, request, send_file, render_template,
+                   abort, flash, redirect, url_for, session)
 
 from models.necropsias.consultas import Necropsias
 from routes.routes import login_requerido
@@ -143,6 +144,16 @@ def pagina_nueva():
         catalogos=Necropsias.catalogos(),
         hoy=date.today().isoformat(),
     )
+
+
+@necropsias_bp.route('/necropsias/sw.js')
+def service_worker():
+    """Service worker con alcance limitado al módulo (/necropsias/)."""
+    ruta = os.path.join(current_app.static_folder, 'js', 'necropsias', 'sw.js')
+    respuesta = send_file(ruta, mimetype='application/javascript')
+    respuesta.headers['Service-Worker-Allowed'] = '/necropsias/'
+    respuesta.headers['Cache-Control'] = 'no-cache'
+    return respuesta
 
 
 @necropsias_bp.route('/necropsias/resumen')

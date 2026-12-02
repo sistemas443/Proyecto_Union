@@ -3,6 +3,7 @@
 
 {% block head %}
 {% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
 {% endblock %}
 
 {% block content %}
@@ -57,6 +58,10 @@
           <span class="nec-cards-cuenta">{{ total }} necropsia{{ '' if total == 1 else 's' }}</span>
         </div>
         <div class="nec-cards-top-der">
+          <button type="button" class="nec-btn nec-btn-ghost nec-btn-sm" id="btnInstalar"
+                  style="display:none" title="Instalar el módulo en la tablet">
+            <i class='bx bx-download'></i> Instalar en la tablet
+          </button>
           <a class="nec-btn nec-btn-ghost nec-btn-sm" href="{{ url_for('necropsias.pagina_resumen') }}"
              title="Resumen de necropsias del día">
             <i class='bx bx-file'></i> Resultados del día
