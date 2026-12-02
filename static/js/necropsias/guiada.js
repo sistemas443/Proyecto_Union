@@ -1,0 +1,334 @@
+/* Asistente paso a paso: datos, aves y hallazgos. Guarda un borrador en la tablet. */
+(function () {
+  const bruto = document.getElementById('datosGuiada');
+  if (!bruto) return;
+  const DATOS = JSON.parse(bruto.textContent);
+  const HALLAZGOS = [];
+  (DATOS.sistemas || []).forEach(function (s) {
+    (s.hallazgos || []).forEach(function (h) {
+      HALLAZGOS.push({ id: h.id, nombre: h.nombre, sistema: s.nombre });
+    });
+  });
+
+  const $ = function (id) { return document.getElementById(id); };
+
+  const estado = {
+    id: null,
+    datos: { lote: '', fecha: DATOS.hoy, id_cuidador: null, id_responsable: null,
+             anamnesis: '', observaciones: '' },
+    aves: [],
+    hallazgos: [],
+    paso: 1,
+    numero: 1
+  };
+
+  /* ---------- utilidades ---------- */
+  function normalizar(t) {
+    return String(t || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  let temporizador = null;
+  function guardarBorrador() {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(function () {
+      if (!window.NecOffline) return;
+      NecOffline.guardarBorrador({
+        id: estado.id, datos: estado.datos, aves: estado.aves,
+        paso: estado.paso, numero: estado.numero,
+        actualizado_en: new Date().toISOString()
+      }).catch(function () {});
+    }, 350);
+  }
+
+  function leerDatos() {
+    estado.datos.lote = $('gLote').value;
+    estado.datos.fecha = $('gFecha').value;
+    estado.datos.id_cuidador = $('gCuidador').value ? Number($('gCuidador').value) : null;
+    estado.datos.id_responsable = $('gResponsable').value ? Number($('gResponsable').value) : null;
+    estado.datos.anamnesis = $('gAnamnesis').value;
+    estado.datos.observaciones = $('gObs').value;
+  }
+
+  function pintarDatos() {
+    $('gLote').value = estado.datos.lote || '';
+    $('gFecha').value = estado.datos.fecha || DATOS.hoy;
+    $('gCuidador').value = estado.datos.id_cuidador ? String(estado.datos.id_cuidador) : '';
+    $('gResponsable').value = estado.datos.id_responsable ? String(estado.datos.id_responsable) : '';
+    $('gAnamnesis').value = estado.datos.anamnesis || '';
+    $('gObs').value = estado.datos.observaciones || '';
+  }
+
+  function mostrarPaso(n) {
+    estado.paso = n;
+    [1, 2, 3].forEach(function (i) {
+      $('paso' + i).classList.toggle('activo', i === n);
+      const chip = $('chip' + i);
+      chip.classList.toggle('on', i === n);
+      chip.classList.toggle('hecho', i < n);
+    });
+    if (n === 2) { $('gTituloAve').textContent = 'Ave ' + estado.numero; }
+    if (n === 3) { pintarResumen(); }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function actualizarConteo() {
+    const n = estado.aves.length;
+    $('gConteo').textContent = n + (n === 1 ? ' ave agregada' : ' aves agregadas');
+  }
+
+  /* ---------- hallazgos del ave ---------- */
+  function pintarSeleccionados() {
+    const caja = $('gSeleccionados');
+    caja.innerHTML = '';
+    estado.hallazgos.forEach(function (h, i) {
+      const item = document.createElement('div');
+      item.className = 'g-sel-item';
+      const sel = document.createElement('select');
+      sel.innerHTML = '<option value="1">Leve</option>' +
+                      '<option value="2">Moderado</option>' +
+                      '<option value="3">Grave</option>';
+      sel.value = String(h.nivel || 1);
+      sel.addEventListener('change', function () {
+        estado.hallazgos[i].nivel = Number(sel.value);
+        guardarBorrador();
+      });
+      const nombre = document.createElement('span');
+      nombre.innerHTML = '<b>' + h.nombre + '</b> <span style="color:#5c646d;font-size:.72rem">· ' +
+        h.sistema + '</span>';
+      const quitar = document.createElement('button');
+      quitar.type = 'button';
+      quitar.innerHTML = "<i class='bx bx-x'></i>";
+      quitar.title = 'Quitar';
+      quitar.addEventListener('click', function () {
+        estado.hallazgos.splice(i, 1);
+        pintarSeleccionados();
+        $('gNumHallazgos').textContent = estado.hallazgos.length;
+        guardarBorrador();
+      });
+      item.appendChild(nombre);
+      item.appendChild(sel);
+      item.appendChild(quitar);
+      caja.appendChild(item);
+    });
+    $('gNumHallazgos').textContent = estado.hallazgos.length;
+  }
+
+  function buscar(texto) {
+    const caja = $('gResultados');
+    const t = normalizar(texto);
+    if (!t || t.length < 2) { caja.style.display = 'none'; caja.innerHTML = ''; return; }
+    const usados = estado.hallazgos.map(function (h) { return h.id; });
+    const encontrados = HALLAZGOS.filter(function (h) {
+      return usados.indexOf(h.id) === -1 &&
+        (normalizar(h.nombre).indexOf(t) !== -1 || normalizar(h.sistema).indexOf(t) !== -1);
+    }).slice(0, 14);
+    caja.innerHTML = '';
+    if (!encontrados.length) {
+      caja.innerHTML = '<div class="g-resultado" style="cursor:default">Sin coincidencias</div>';
+      caja.style.display = '';
+      return;
+    }
+    encontrados.forEach(function (h) {
+      const fila = document.createElement('div');
+      fila.className = 'g-resultado';
+      fila.innerHTML = '<span>' + h.nombre + '</span><span class="sis">' + h.sistema + '</span>';
+      fila.addEventListener('click', function () {
+        estado.hallazgos.push({ id_hallazgo: h.id, nombre: h.nombre, sistema: h.sistema, nivel: 1 });
+        $('gBuscar').value = '';
+        caja.style.display = 'none';
+        pintarSeleccionados();
+        guardarBorrador();
+      });
+      caja.appendChild(fila);
+    });
+    caja.style.display = '';
+  }
+
+  /* ---------- ave ---------- */
+  function limpiarAve() {
+    $('gPeso').value = '';
+    $('gCond').value = '';
+    $('gCalcio').value = '';
+    $('gCausa').value = '';
+    $('gCondAve').value = '';
+    $('gDesc').value = '';
+    estado.hallazgos = [];
+    pintarSeleccionados();
+    $('gBuscar').value = '';
+    $('gResultados').style.display = 'none';
+  }
+
+  function nivelDe(valor) {
+    return valor ? Number(String(valor)[0]) : null;
+  }
+
+  function agregarAve() {
+    const peso = $('gPeso').value ? Number($('gPeso').value) : null;
+    const cond = $('gCond').value || null;
+    const calcio = $('gCalcio').value || null;
+    const causa = $('gCausa').value ? Number($('gCausa').value) : null;
+
+    if (!peso && !cond && !calcio && !causa && !estado.hallazgos.length) {
+      Swal.fire('Ave vacía', 'Registra al menos el peso, una condición o un hallazgo.', 'warning');
+      return;
+    }
+
+    estado.aves.push({
+      numero_ave: estado.numero,
+      peso: peso,
+      condicion: cond,
+      condicion_nivel: nivelDe(cond),
+      calificacion_calcio: calcio,
+      calcio_nivel: nivelDe(calcio),
+      id_causa: causa,
+      condicion_ave: $('gCondAve').value || null,
+      descripcion: $('gDesc').value || null,
+      hallazgos: estado.hallazgos.map(function (h) {
+        return { id_hallazgo: h.id_hallazgo, nivel: h.nivel, observacion: null };
+      })
+    });
+
+    estado.numero += 1;
+    limpiarAve();
+    actualizarConteo();
+    $('gTituloAve').textContent = 'Ave ' + estado.numero;
+    $('gEstado').textContent = 'Ave guardada. Registra la siguiente o termina la captura.';
+    guardarBorrador();
+  }
+
+  function pintarResumen() {
+    const caja = $('gResumen');
+    caja.innerHTML = '';
+    if (!estado.aves.length) {
+      caja.innerHTML = '<p style="color:#5c646d;font-size:.85rem">No se registraron aves. ' +
+        'Puedes agregarlas después desde el detalle.</p>';
+      return;
+    }
+    estado.aves.forEach(function (a) {
+      const div = document.createElement('div');
+      div.className = 'g-res-item';
+      div.innerHTML = '<b>Ave ' + a.numero_ave + '</b>' +
+        '<span>' + (a.peso ? a.peso + ' g' : 'sin peso') + '</span>' +
+        '<span>' + (a.condicion || '—') + '</span>' +
+        '<span>' + (a.calificacion_calcio ? 'Ca ' + a.calificacion_calcio : 'Ca —') + '</span>' +
+        '<span class="n">' + (a.hallazgos.length ? a.hallazgos.length + ' hallazgo(s)' : 'sin hallazgos') + '</span>';
+      caja.appendChild(div);
+    });
+  }
+
+  /* ---------- guardado final ---------- */
+  async function guardar() {
+    leerDatos();
+    if (!estado.datos.lote || !estado.datos.fecha) {
+      Swal.fire('Faltan datos', 'El lote y la fecha son obligatorios.', 'warning');
+      mostrarPaso(1);
+      return;
+    }
+
+    const boton = $('gGuardar');
+    boton.disabled = true;
+    try {
+      if (!window.NecOffline) throw new Error('Sin almacenamiento local');
+
+      await NecOffline.encolar(estado.datos, estado.aves);
+      await NecOffline.borrarBorrador(estado.id);
+
+      if (navigator.onLine) {
+        const r = await NecOffline.sincronizar();
+        if (r.subidos) {
+          await Swal.fire({
+            icon: 'success', title: 'Necropsia guardada',
+            text: 'Se envió al servidor con ' + estado.aves.length + ' ave(s).',
+            confirmButtonColor: '#8a5a00'
+          });
+          window.location.href = '/necropsias/';
+          return;
+        }
+      }
+
+      await Swal.fire({
+        icon: 'success', title: 'Guardado sin conexión',
+        text: 'Quedó en la tablet con ' + estado.aves.length +
+              ' ave(s). Se enviará solo cuando vuelva la conexión.',
+        confirmButtonColor: '#8a5a00'
+      });
+      window.location.href = '/necropsias/';
+    } catch (e) {
+      Swal.fire('No se pudo guardar', e.message || 'Intenta de nuevo.', 'error');
+      boton.disabled = false;
+    }
+  }
+
+  /* ---------- arranque ---------- */
+  async function iniciar() {
+    estado.id = (window.NecOffline && NecOffline.uuid) ? NecOffline.uuid() : String(Date.now());
+
+    let borrador = null;
+    if (window.NecOffline) {
+      try { borrador = await NecOffline.leerBorrador(); } catch (e) { borrador = null; }
+    }
+
+    if (borrador && (borrador.aves || []).length + (borrador.datos && borrador.datos.lote ? 1 : 0)) {
+      const res = await Swal.fire({
+        title: 'Captura sin terminar',
+        text: 'Hay una necropsia a medio registrar' +
+              (borrador.datos && borrador.datos.lote ? ' del lote ' + borrador.datos.lote : '') +
+              '. ¿Deseas continuarla?',
+        showDenyButton: true,
+        confirmButtonText: 'Continuar',
+        denyButtonText: 'Empezar de nuevo',
+        confirmButtonColor: '#8a5a00'
+      });
+      if (res.isConfirmed) {
+        estado.id = borrador.id;
+        estado.datos = borrador.datos || estado.datos;
+        estado.aves = borrador.aves || [];
+        estado.numero = borrador.numero || (estado.aves.length + 1);
+        pintarDatos();
+        actualizarConteo();
+        mostrarPaso(borrador.paso === 3 ? 2 : (borrador.paso || 1));
+      } else if (window.NecOffline) {
+        await NecOffline.borrarBorrador(borrador.id);
+      }
+    }
+
+    actualizarConteo();
+    pintarSeleccionados();
+
+    ['gLote', 'gFecha', 'gCuidador', 'gResponsable', 'gAnamnesis', 'gObs'].forEach(function (id) {
+      $(id).addEventListener('change', function () { leerDatos(); guardarBorrador(); });
+      $(id).addEventListener('input', function () { leerDatos(); guardarBorrador(); });
+    });
+
+    $('gContinuar').addEventListener('click', function () {
+      leerDatos();
+      if (!estado.datos.lote || !estado.datos.fecha) {
+        Swal.fire('Faltan datos', 'Selecciona el lote y la fecha.', 'warning');
+        return;
+      }
+      mostrarPaso(2);
+    });
+
+    $('gAtras').addEventListener('click', function () { mostrarPaso(1); });
+    $('gAgregarAve').addEventListener('click', agregarAve);
+    $('gTerminar').addEventListener('click', function () {
+      if (!estado.aves.length) {
+        Swal.fire({
+          icon: 'warning', title: 'Sin aves registradas',
+          text: 'Puedes terminar y agregar las aves después, o registrar al menos una.',
+          showCancelButton: true, confirmButtonText: 'Terminar igual',
+          cancelButtonText: 'Seguir capturando', confirmButtonColor: '#8a5a00'
+        }).then(function (r) { if (r.isConfirmed) mostrarPaso(3); });
+        return;
+      }
+      mostrarPaso(3);
+    });
+    $('gVolverAves').addEventListener('click', function () { mostrarPaso(2); });
+    $('gGuardar').addEventListener('click', guardar);
+
+    $('gBuscar').addEventListener('input', function (e) { buscar(e.target.value); });
+  }
+
+  iniciar();
+})();

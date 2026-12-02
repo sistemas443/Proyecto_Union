@@ -33,6 +33,55 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  /* Muestra las necropsias pendientes como tarjetas dentro del listado. */
+  async function pintarPendientes() {
+    const zona = document.querySelector('.nec-cards');
+    if (!zona) return;
+
+    let contenedor = document.getElementById('necPendientes');
+    let lista = [];
+    try { lista = await NecOffline.pendientes(); } catch (e) { lista = []; }
+
+    if (!lista.length) {
+      if (contenedor) contenedor.remove();
+      return;
+    }
+
+    if (!contenedor) {
+      contenedor = document.createElement('div');
+      contenedor.id = 'necPendientes';
+      contenedor.style.cssText = 'grid-column:1/-1;display:flex;flex-direction:column;gap:8px;margin-bottom:4px';
+      zona.parentNode.insertBefore(contenedor, zona);
+    }
+
+    contenedor.innerHTML = '';
+    const aviso = document.createElement('div');
+    aviso.style.cssText = 'background:#fff8e1;border:1px solid #ffe9a8;border-radius:8px;' +
+      'padding:8px 12px;font-size:.78rem;color:#8a5d00;font-weight:600';
+    aviso.textContent = 'Necropsias guardadas en esta tablet, pendientes de enviar: ' + lista.length;
+    contenedor.appendChild(aviso);
+
+    lista.forEach(function (i) {
+      const f = i.datos.fecha || '';
+      const partes = String(f).slice(0, 10).split('-');
+      const fecha = partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : f;
+      const tarjeta = document.createElement('div');
+      tarjeta.style.cssText = 'background:#fff;border:1px solid #f0e0bb;border-left:4px solid #ce951a;' +
+        'border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap';
+      tarjeta.innerHTML =
+        '<span style="font-weight:700">' + escapar(i.datos.lote) + '</span>' +
+        '<span style="color:#5c646d;font-size:.82rem">' + escapar(fecha) + '</span>' +
+        '<span style="margin-left:auto;background:#fdf7e6;color:#8a5a00;border:1px solid #f0e0bb;' +
+        'border-radius:999px;padding:2px 9px;font-size:.7rem;font-weight:700">Sin enviar</span>';
+      contenedor.appendChild(tarjeta);
+    });
+  }
+
+  async function refrescarTodo() {
+    await refrescar();
+    await pintarPendientes();
+  }
+
   async function abrirModal() {
     const lista = await NecOffline.pendientes();
     if (!lista.length) {
@@ -72,7 +121,7 @@
 
     if (res.isConfirmed) {
       const r = await NecOffline.sincronizar();
-      await refrescar();
+      await refrescarTodo();
       Swal.fire({
         icon: r.fallidos ? 'warning' : 'success',
         title: r.subidos ? 'Enviados: ' + r.subidos : 'Nada enviado',
@@ -88,12 +137,12 @@
 
   async function arrancar() {
     crearBoton();
-    await refrescar();
+    await refrescarTodo();
     if (!navigator.onLine) return;
     try {
       await NecOffline.guardarCatalogos();
       const r = await NecOffline.sincronizar();
-      await refrescar();
+      await refrescarTodo();
       if (r.subidos) {
         Swal.fire({
           toast: true, position: 'top-end', icon: 'success',
@@ -107,6 +156,6 @@
   }
 
   window.addEventListener('online', arrancar);
-  window.addEventListener('offline', refrescar);
+  window.addEventListener('offline', refrescarTodo);
   window.addEventListener('load', arrancar);
 })();

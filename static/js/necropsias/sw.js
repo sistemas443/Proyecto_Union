@@ -1,14 +1,16 @@
 /* Service worker del módulo de mortalidad.
    Alcance: /necropsias/ . No toca el resto del portal. */
-const VERSION = 'necropsias-v3';
+const VERSION = 'necropsias-v4';
 const CACHE = VERSION;
 
 const PRECACHE = [
   '/necropsias/',
   '/necropsias',
   '/necropsias/nueva',
+  '/necropsias/captura-guiada',
   '/static/js/necropsias/catalogos.js',
   '/static/js/necropsias/offline.js',
+  '/static/js/necropsias/guiada.js',
   '/static/js/necropsias/pendientes.js',
   '/static/js/necropsias/pwa.js',
   '/static/manifest_necropsias.webmanifest',

@@ -2,7 +2,7 @@
    Guarda en el dispositivo lo capturado sin conexión y lo sube al volver la red. */
 (function () {
   const DB_NOMBRE = 'necropsias_offline';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const API = '/api/necropsias';
 
   let promesaDb = null;
@@ -27,6 +27,9 @@
         }
         if (!db.objectStoreNames.contains('catalogos')) {
           db.createObjectStore('catalogos', { keyPath: 'clave' });
+        }
+        if (!db.objectStoreNames.contains('borradores')) {
+          db.createObjectStore('borradores', { keyPath: 'id' });
         }
       };
       solicitud.onsuccess = function () { resolver(solicitud.result); };
@@ -61,16 +64,23 @@
     });
   }
 
-  async function encolar(datos) {
+  async function encolar(datos, aves) {
     const item = {
       id_cliente: uuid(),
       datos: datos,
+      aves: aves || [],
       creado_en: new Date().toISOString(),
       estado: 'pendiente',
-      intentos: 0
+      intentos: 0,
+      servidor_id: null,
+      aves_hechas: 0
     };
     await transaccion('cola', 'readwrite', function (store) { store.put(item); });
     return item;
+  }
+
+  async function guardarItem(item) {
+    await transaccion('cola', 'readwrite', function (store) { store.put(item); });
   }
 
   async function pendientes() {
@@ -115,7 +125,38 @@
     if (!r.ok || datos.status !== 'ok') {
       throw new Error(datos.msg || 'El servidor rechazó el registro (' + r.status + ')');
     }
-    return datos.data;
+    const idNec = datos.data.id;
+
+    // Aves y hallazgos: se guarda el avance para no duplicar al reintentar.
+    for (let i = item.aves_hechas || 0; i < (item.aves || []).length; i++) {
+      const ave = item.aves[i];
+      const cuerpoAve = Object.assign({}, ave);
+      delete cuerpoAve.hallazgos;
+
+      const ra = await fetch(API + '/' + idNec + '/aves', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpoAve)
+      });
+      const da = await ra.json();
+      if (!ra.ok || da.status !== 'ok') {
+        throw new Error(da.msg || 'No se pudo guardar un ave');
+      }
+
+      const idAve = da.data.id;
+      if (ave.hallazgos && ave.hallazgos.length) {
+        await fetch('/api/necropsias/aves/' + idAve + '/hallazgos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hallazgos: ave.hallazgos, reemplazar: true })
+        });
+      }
+
+      item.aves_hechas = i + 1;
+      await guardarItem(item);
+    }
+
+    return { id: idNec };
   }
 
   async function sincronizar() {
@@ -168,8 +209,29 @@
     }
   }
 
-  async function exportar() {
-    const lista = await pendientes();
+  async function guardarBorrador(borrador) {
+    await transaccion('borradores', 'readwrite', function (store) {
+      store.put(borrador);
+    });
+    return borrador;
+  }
+
+  async function leerBorrador() {
+    try {
+      const filas = await transaccion('borradores', 'readonly', function (store) {
+        return pedir(store, 'getAll');
+      });
+      return (filas && filas.length) ? filas[0] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function borrarBorrador(id) {
+    await transaccion('borradores', 'readwrite', function (store) { store.delete(id); });
+  }
+
+  async function exportar() {    const lista = await pendientes();
     const contenido = JSON.stringify({
       modulo: 'necropsias',
       exportado_en: new Date().toISOString(),
@@ -190,6 +252,9 @@
     sincronizar: sincronizar,
     guardarCatalogos: guardarCatalogos,
     leerCatalogos: leerCatalogos,
+    guardarBorrador: guardarBorrador,
+    leerBorrador: leerBorrador,
+    borrarBorrador: borrarBorrador,
     exportar: exportar,
     uuid: uuid
   };

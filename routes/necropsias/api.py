@@ -147,6 +147,18 @@ def pagina_nueva():
     )
 
 
+@necropsias_bp.route('/necropsias/captura-guiada')
+@login_requerido
+def pagina_captura_guiada():
+    """Asistente paso a paso: datos, aves una por una y hallazgos."""
+    return render_template(
+        'necropsias/captura_guiada.html',
+        lotes=Necropsias.lotes(),
+        catalogos=Necropsias.catalogos(),
+        hoy=date.today().isoformat(),
+    )
+
+
 @necropsias_bp.route('/necropsias/sw.js')
 def service_worker():
     """Service worker con alcance limitado al módulo (/necropsias/)."""
