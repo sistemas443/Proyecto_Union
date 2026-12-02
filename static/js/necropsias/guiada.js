@@ -234,26 +234,53 @@
       await NecOffline.encolar(estado.datos, estado.aves);
       await NecOffline.borrarBorrador(estado.id);
 
-      if (navigator.onLine) {
-        const r = await NecOffline.sincronizar();
-        if (r.subidos) {
-          await Swal.fire({
-            icon: 'success', title: 'Necropsia guardada',
-            text: 'Se envió al servidor con ' + estado.aves.length + ' ave(s).',
-            confirmButtonColor: '#8a5a00'
-          });
-          window.location.href = '/necropsias/';
-          return;
-        }
+      const resumen = 'Lote <b>' + estado.datos.lote + '</b> · ' +
+        estado.aves.length + ' ave(s)';
+
+      if (!navigator.onLine) {
+        const r = await Swal.fire({
+          icon: 'success',
+          title: 'Guardada en la tablet',
+          html: resumen + '<br><span style="font-size:.82rem;color:#5c646d">' +
+                'Queda en pendientes y se enviará sola al volver la conexión.</span>',
+          confirmButtonText: 'Ver pendientes',
+          showCancelButton: true,
+          cancelButtonText: 'Nueva captura',
+          confirmButtonColor: '#8a5a00'
+        });
+        window.location.href = r.isConfirmed ? '/necropsias/?pendientes=1' : '/necropsias/captura-guiada';
+        return;
       }
 
-      await Swal.fire({
-        icon: 'success', title: 'Guardado sin conexión',
-        text: 'Quedó en la tablet con ' + estado.aves.length +
-              ' ave(s). Se enviará solo cuando vuelva la conexión.',
+      const envio = await NecOffline.sincronizar();
+      const quedan = await NecOffline.contar();
+
+      if (quedan === 0 && envio.subidos > 0) {
+        const r = await Swal.fire({
+          icon: 'success',
+          title: 'Enviada al servidor',
+          html: resumen,
+          confirmButtonText: 'Ver el listado',
+          showCancelButton: true,
+          cancelButtonText: 'Nueva captura',
+          confirmButtonColor: '#8a5a00'
+        });
+        window.location.href = r.isConfirmed ? '/necropsias/' : '/necropsias/captura-guiada';
+        return;
+      }
+
+      const r = await Swal.fire({
+        icon: 'warning',
+        title: 'Guardada, pero sin enviar',
+        html: resumen + '<br><span style="font-size:.82rem;color:#5c646d">' +
+              'No se pudo enviar al servidor. Queda en pendientes; revisa la conexión ' +
+              'o expórtala como respaldo.</span>',
+        confirmButtonText: 'Ver pendientes',
+        showCancelButton: true,
+        cancelButtonText: 'Nueva captura',
         confirmButtonColor: '#8a5a00'
       });
-      window.location.href = '/necropsias/';
+      window.location.href = r.isConfirmed ? '/necropsias/?pendientes=1' : '/necropsias/captura-guiada';
     } catch (e) {
       Swal.fire('No se pudo guardar', e.message || 'Intenta de nuevo.', 'error');
       boton.disabled = false;

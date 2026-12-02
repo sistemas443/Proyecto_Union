@@ -157,5 +157,14 @@
 
   window.addEventListener('online', arrancar);
   window.addEventListener('offline', refrescarTodo);
-  window.addEventListener('load', arrancar);
+  window.addEventListener('load', function () {
+    arrancar().then(function () {
+      // Llegada desde el asistente: abre la lista de pendientes.
+      const params = new URLSearchParams(location.search);
+      if (params.get('pendientes') === '1') {
+        setTimeout(function () { abrirModal(); }, 600);
+        history.replaceState(null, '', location.pathname);
+      }
+    });
+  });
 })();
