@@ -338,6 +338,11 @@ def create_app():
             return {'produccion_iconos': {}}
     # ----------------------------------------------------
 
+    # Detras de nginx con HTTPS: respeta X-Forwarded-Proto/For/Host para que
+    # los enlaces y redirecciones se generen con https.
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     return app
 
 # Instancia global (usada por run.py y servidores WSGI)
