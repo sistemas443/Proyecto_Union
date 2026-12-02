@@ -51,19 +51,24 @@ def _variacion(actual, anterior, decimales=1):
     return f'{signo}{_num(abs(cambio), decimales)} % vs semana anterior'
 
 
-def _linea(valores, ancho=220, alto=64, margen=7):
-    """Puntos y área para una sparkline SVG."""
+def _linea(valores, etiquetas=None, ancho=220, alto=64, margen=7,
+           minimo=None, maximo=None, meta=None):
+    """Puntos y área para una sparkline, con escala y meta opcional."""
     limpios = [float(v) for v in valores if isinstance(v, (int, float, Decimal))]
     if len(limpios) < 2:
         return None
-    minimo, maximo = min(limpios), max(limpios)
-    rango = (maximo - minimo) or 1
+    lo = min(limpios) if minimo is None else float(minimo)
+    hi = max(limpios) if maximo is None else float(maximo)
+    rango = (hi - lo) or 1
     paso = ancho / (len(limpios) - 1)
     puntos = []
     for i, valor in enumerate(limpios):
         x = round(i * paso, 1)
-        y = round(alto - margen - (valor - minimo) / rango * (alto - 2 * margen), 1)
+        y = round(alto - margen - (valor - lo) / rango * (alto - 2 * margen), 1)
         puntos.append((x, y))
+    meta_y = None
+    if meta is not None:
+        meta_y = round(alto - margen - (float(meta) - lo) / rango * (alto - 2 * margen), 1)
     return {
         'tipo': 'linea',
         'puntos': ' '.join(f'{x},{y}' for x, y in puntos),
@@ -71,22 +76,31 @@ def _linea(valores, ancho=220, alto=64, margen=7):
                 ' '.join(f'L{x},{y}' for x, y in puntos) +
                 f' L{puntos[-1][0]},{alto} Z',
         'ultimo': list(puntos[-1]),
+        'meta_y': meta_y,
+        'meta': meta,
+        'minimo': lo,
+        'maximo': hi,
+        'etiquetas': list(etiquetas or []),
     }
 
 
-def _barras(valores, ancho=220, alto=64):
-    """Rectángulos para una sparkline de barras."""
+def _barras(valores, etiquetas=None, ancho=220, alto=64, minimo=None, maximo=None,
+            maximo_txt='', minimo_txt=''):
+    """Barras con escala mínimo-máximo para que la variación sea visible."""
     limpios = [float(v) for v in valores if isinstance(v, (int, float, Decimal))]
     if len(limpios) < 2:
         return None
-    maximo = max(limpios) or 1
+    lo = min(limpios) if minimo is None else float(minimo)
+    hi = max(limpios) if maximo is None else float(maximo)
+    rango = (hi - lo) or 1
     hueco = 8
     ancho_barra = min(28, (ancho - hueco * (len(limpios) - 1)) / len(limpios))
     total = len(limpios) * ancho_barra + (len(limpios) - 1) * hueco
     inicio = (ancho - total) / 2
+    alto_util = alto - 8
     barras = []
     for i, valor in enumerate(limpios):
-        h = max(3, round(valor / maximo * (alto - 8), 1))
+        h = max(4, round((valor - lo) / rango * alto_util, 1))
         x = round(inicio + i * (ancho_barra + hueco), 1)
         barras.append({
             'x': x,
@@ -95,7 +109,45 @@ def _barras(valores, ancho=220, alto=64):
             'ancho': round(ancho_barra, 1),
             'ultima': i == len(limpios) - 1,
         })
-    return {'tipo': 'barra', 'barras': barras}
+    promedio = sum(limpios) / len(limpios)
+    return {
+        'tipo': 'barras',
+        'barras': barras,
+        'minimo': lo,
+        'maximo': hi,
+        'minimo_txt': minimo_txt,
+        'maximo_txt': maximo_txt,
+        'prom_y': round(alto - (promedio - lo) / rango * alto_util, 1),
+        'etiquetas': list(etiquetas or []),
+    }
+
+
+def _semana_iso(fecha):
+    """'2026-11-26' -> 'S48'."""
+    try:
+        if isinstance(fecha, str):
+            anio, mes, dia = fecha[:10].split('-')
+            f = date(int(anio), int(mes), int(dia))
+        else:
+            f = fecha
+        return f'S{f.isocalendar()[1]}'
+    except Exception:
+        return ''
+
+
+def _delta(actual, anterior, decimales=1, mejor='up', detalle='vs semana anterior'):
+    """Chip de variación. `mejor` indica si subir (up) o bajar (down) es bueno."""
+    if actual is None or anterior in (None, 0):
+        return None
+    cambio = (actual - anterior) / abs(anterior) * 100
+    signo = '+' if cambio >= 0 else '−'
+    sube = cambio >= 0
+    tono = 'ok' if sube == (mejor == 'up') else 'alerta'
+    return {
+        'texto': f'{signo}{_num(abs(cambio), decimales)} %',
+        'tono': tono,
+        'detalle': detalle,
+    }
 
 
 def _estado(valor, minimo=None, maximo=None):
@@ -168,6 +220,24 @@ def _resumen_produccion():
     ult = filas[-1]
     prev = filas[-2] if len(filas) > 1 else None
     fecha, huevos, muertes, mort_pct, postura, lotes = ult
+    etiquetas = [_semana_iso(f[0]) for f in filas]
+
+    delta_huevos = _delta(huevos, prev[1] if prev else None, 1, 'up')
+    en_limite = not mort_pct or mort_pct <= 0.5
+    chip_mort = {
+        'texto': 'Dentro del límite' if en_limite else 'Sobre el límite',
+        'tono': 'ok' if en_limite else 'alerta',
+        'detalle': 'límite 0,50 %',
+    }
+
+    chip_postura = None
+    if prev:
+        dif = postura - prev[4]
+        chip_postura = {
+            'texto': f'{dif:+.1f} pts'.replace('.', ','),
+            'tono': 'ok' if dif >= 0 else 'alerta',
+            'detalle': 'vs semana anterior',
+        }
 
     tarjetas = [
         {
@@ -176,24 +246,37 @@ def _resumen_produccion():
             'unidad': '',
             'nota': _variacion(huevos, prev[1] if prev else None) or f'{lotes} lotes en producción',
             'estado': 'neutral',
-            'grafica': _barras([f[1] for f in filas]),
+            'chip': delta_huevos,
+            'grafica': _barras(
+                [f[1] for f in filas], etiquetas,
+                maximo_txt=f'{_num(max(f[1] for f in filas) / 1_000_000, 2)} M',
+                minimo_txt=f'{_num(min(f[1] for f in filas) / 1_000_000, 2)} M',
+            ),
         },
         {
             'titulo': 'Mortalidad semanal',
             'valor': _num(muertes),
             'unidad': 'aves',
             'nota': f'{_num(mort_pct, 2)} % de las aves' if mort_pct else f'{lotes} lotes',
-            'estado': 'alerta' if mort_pct and mort_pct > 0.5 else 'neutral',
-            'grafica': _barras([f[2] for f in filas]),
+            'estado': 'alerta' if not en_limite else 'neutral',
+            'chip': chip_mort,
+            'grafica': {
+                'tipo': 'bullet',
+                'pct': round(min(100.0, float(mort_pct or 0) / 0.6 * 100), 1),
+                'limite_pct': round(0.5 / 0.6 * 100, 1),
+                'limite_txt': _num(0.5, 2),
+                'maximo_txt': _num(0.6, 2),
+            },
         },
         {
             'titulo': 'Postura semanal',
             'valor': _num(postura, 1),
             'unidad': '%',
-            'nota': (f'{postura - prev[4]:+.1f} pts vs semana anterior'.replace('.', ',')
-                     if prev else f'{lotes} lotes en producción'),
+            'nota': f'Meta 80 % · {lotes} lotes en producción',
             'estado': 'ok' if postura >= 80 else 'alerta',
-            'grafica': _linea([f[4] for f in filas]),
+            'chip': chip_postura,
+            'grafica': _linea([f[4] for f in filas], etiquetas,
+                              minimo=0, maximo=100, meta=80),
         },
     ]
 
@@ -241,6 +324,14 @@ def _resumen_planta():
     mes, ton, dietas = filas[-1]
     etiqueta_mes = mes.strftime('%b %Y') if hasattr(mes, 'strftime') else str(mes)
 
+    valores = [float(f[1] or 0) for f in filas]
+    etiquetas = [
+        (f[0].strftime('%b').lower() if hasattr(f[0], 'strftime') else str(f[0])[:3])
+        for f in filas
+    ]
+    ton_prev = valores[-2] if len(valores) > 1 else None
+    chip_ton = _delta(float(ton or 0), ton_prev, 1, 'up', detalle='vs mes anterior')
+
     tarjetas = [
         {
             'titulo': 'Toneladas producidas',
@@ -248,7 +339,12 @@ def _resumen_planta():
             'unidad': 't',
             'nota': f'{etiqueta_mes} · {dietas} dietas',
             'estado': 'neutral',
-            'grafica': _barras([float(f[1] or 0) for f in filas]),
+            'chip': chip_ton,
+            'grafica': _barras(
+                valores, etiquetas,
+                maximo_txt=f'{_num(max(valores), 0)} t',
+                minimo_txt=f'{_num(min(valores), 0)} t',
+            ),
         },
         {
             'titulo': 'Dietas en producción',
@@ -256,7 +352,12 @@ def _resumen_planta():
             'unidad': '',
             'nota': 'Este mes',
             'estado': 'neutral',
-            'grafica': None,
+            'grafica': {
+                'tipo': 'stat',
+                'icono': 'bx bx-restaurant',
+                'linea1': f'{_num(dietas)} dietas activas',
+                'linea2': 'En la formulación del mes',
+            },
         },
         {
             'titulo': 'Ensayos activos',
@@ -264,7 +365,12 @@ def _resumen_planta():
             'unidad': '',
             'nota': f'{materias} materias primas en catálogo',
             'estado': 'neutral',
-            'grafica': None,
+            'grafica': {
+                'tipo': 'stat',
+                'icono': 'bx bx-test-tube',
+                'linea1': f'{_num(ensayos)} ensayos en curso',
+                'linea2': 'Sin finalizar',
+            },
         },
     ]
     return {
@@ -342,18 +448,32 @@ def _ultimo_ambiental(linea, tema, id_indicador, sede, conn):
         'ultimo': valor,
         'estado': _estado(valor, uno.get('limite_min'), uno.get('limite_max')),
         'fecha_txt': _fecha_corta(fecha),
+        'limite_min': uno.get('limite_min'),
+        'limite_max': uno.get('limite_max'),
     }
 
 
 def _celda(kpi, decimales=2, sufijo=''):
     if not kpi or kpi.get('ultimo') is None:
-        return {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''}
-    return {
+        return {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': '', 'pct': None}
+    celda = {
         'texto': _num(kpi['ultimo'], decimales),
         'unidad': sufijo,
         'estado': kpi.get('estado') or 'neutral',
         'fecha': kpi.get('fecha_txt') or '',
+        'pct': None,
     }
+    lo, hi = kpi.get('limite_min'), kpi.get('limite_max')
+    try:
+        if lo is not None and hi is not None and float(hi) > float(lo):
+            pct = (kpi['ultimo'] - float(lo)) / (float(hi) - float(lo)) * 100
+            celda['pct'] = round(max(0.0, min(100.0, pct)), 1)
+            celda['minimo'] = float(lo)
+            celda['maximo'] = float(hi)
+            celda['rango_txt'] = f'{_num(lo, 2)}–{_num(hi, 2)}'
+    except (TypeError, ValueError):
+        pass
+    return celda
 
 
 def _resumen_ambiental():
@@ -428,6 +548,12 @@ def _resumen_talento():
         cur.close()
         conn.close()
 
+    evaluaciones = int(evaluaciones or 0)
+    aprobadas = int(aprobadas or 0)
+    no_aprobadas = max(0, evaluaciones - aprobadas)
+    pct_aprob = round(aprobadas / evaluaciones * 100, 1) if evaluaciones else 0.0
+    bajo_meta = promedio is not None and promedio < 70
+
     tarjetas = [
         {
             'titulo': 'Colaboradores activos',
@@ -435,23 +561,48 @@ def _resumen_talento():
             'unidad': '',
             'nota': f'{_num(capacitaciones)} capacitaciones registradas',
             'estado': 'neutral',
-            'grafica': None,
+            'grafica': {
+                'tipo': 'stat',
+                'icono': 'bx bx-group',
+                'linea1': f'{_num(colaboradores)} personas',
+                'linea2': 'Activas en nómina',
+            },
         },
         {
             'titulo': 'Evaluaciones del año',
             'valor': _num(evaluaciones),
             'unidad': '',
-            'nota': f'{_num(aprobadas)} aprobadas',
+            'nota': f'{_num(aprobadas)} aprobadas · {_num(no_aprobadas)} no aprobadas',
             'estado': 'neutral',
-            'grafica': None,
+            'chip': {
+                'texto': f'{_num(pct_aprob, 0)} % aprobadas',
+                'tono': 'ok' if pct_aprob >= 70 else 'alerta',
+            },
+            'grafica': {
+                'tipo': 'stack',
+                'pct': pct_aprob,
+                'aprobadas': _num(aprobadas),
+                'no_aprobadas': _num(no_aprobadas),
+            },
         },
         {
             'titulo': 'Promedio de desempeño',
             'valor': _num(promedio, 1),
             'unidad': '%',
             'nota': 'Mínimo aprobatorio 70 %',
-            'estado': 'alerta' if promedio is not None and promedio < 70 else 'ok',
-            'grafica': None,
+            'estado': 'alerta' if bajo_meta else 'ok',
+            'chip': {
+                'texto': 'Bajo el mínimo' if bajo_meta else 'Sobre el mínimo',
+                'tono': 'alerta' if bajo_meta else 'ok',
+            },
+            'grafica': {
+                'tipo': 'gauge',
+                'pct': round(float(promedio or 0), 1),
+                'meta_pct': 70,
+                'minimo_txt': '0 %',
+                'maximo_txt': '100 %',
+                'nota': 'La marca debe quedar dentro de la banda verde.',
+            },
         },
     ]
     return {'area': 'talento', 'tarjetas': tarjetas, 'nota': 'Año en curso'}
@@ -478,20 +629,53 @@ def _resumen_global():
         if fila['sede'] == 'Vargas':
             ph_vargas = fila['valores'][1]
     if ph_vargas:
+        en_rango = ph_vargas.get('estado') == 'ok'
+        minimo = ph_vargas.get('minimo')
+        maximo = ph_vargas.get('maximo')
         tarjetas.append({
-            'titulo': 'Ambiental · pH Vargas',
+            'titulo': 'Ambiental · pH',
             'valor': ph_vargas['texto'],
             'unidad': ph_vargas['unidad'],
-            'nota': 'Última medición',
-            'estado': ph_vargas['estado'],
-            'grafica': None,
+            'nota': (f'Vargas · última medición · {ph_vargas["fecha"]}'
+                     if ph_vargas.get('fecha') else 'Vargas · última medición'),
+            'estado': ph_vargas.get('estado'),
+            'chip': {
+                'texto': 'En rango' if en_rango else 'Fuera de rango',
+                'tono': 'ok' if en_rango else 'alerta',
+            },
+            'grafica': {
+                'tipo': 'gauge',
+                'pct': ph_vargas.get('pct') or 0,
+                'minimo_txt': f'{_num(minimo, 2)} mín' if minimo is not None else '',
+                'maximo_txt': f'{_num(maximo, 2)} máx' if maximo is not None else '',
+                'nota': 'Banda = rango de control de la planta',
+            },
         })
 
     talento = _datos_area('talento')
-    if talento.get('tarjetas'):
-        t = dict(talento['tarjetas'][0])
-        t['titulo'] = 'Talento · colaboradores'
-        tarjetas.append(t)
+    if talento.get('tarjetas') and len(talento['tarjetas']) >= 3:
+        colab = talento['tarjetas'][0]
+        eval_c = talento['tarjetas'][1]
+        prom_c = talento['tarjetas'][2]
+        tarjetas.append({
+            'titulo': 'Talento · TH',
+            'valor': colab['valor'],
+            'unidad': colab.get('unidad', ''),
+            'nota': colab.get('nota', ''),
+            'estado': prom_c.get('estado'),
+            'chip': {
+                'texto': 'Bajo meta' if prom_c.get('estado') == 'alerta' else 'En meta',
+                'tono': 'alerta' if prom_c.get('estado') == 'alerta' else 'ok',
+            },
+            'grafica': {
+                'tipo': 'minikpis',
+                'kpis': [
+                    {'label': 'Evaluaciones', 'valor': eval_c['valor']},
+                    {'label': 'Promedio', 'valor': f"{prom_c['valor']} %",
+                     'tono': prom_c.get('estado')},
+                ],
+            },
+        })
 
     return {'area': 'global', 'tarjetas': tarjetas, 'nota': 'Resumen de todas las áreas'}
 

@@ -1,0 +1,134 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Editar ave {{ a.numero_ave }} · {{ a.lote }} — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <a href="{{ url_for('necropsias.pagina_detalle', id_necropsia=a.id_necropsia) }}">
+      {{ a.lote }} · {{ a.fecha|fecha_dmy }}
+    </a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Ave {{ a.numero_ave }}</b>
+  </div>
+
+  <div class="nec-head">
+    <div class="nec-icon"><i class='bx bx-edit'></i></div>
+    <div>
+      <h1>Editar ave {{ a.numero_ave }}</h1>
+      <p>{{ a.lote }} · {{ a.fecha|fecha_dmy }}</p>
+    </div>
+    <div class="nec-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=a.id_necropsia) }}">
+        <i class='bx bx-arrow-back'></i> Volver
+      </a>
+    </div>
+  </div>
+
+  <form class="nec-card" id="formAve" data-form-propio>
+    <div class="nec-form">
+      <div class="nec-campo">
+        <label>N° de ave *</label>
+        <input type="number" name="numero_ave" min="1" value="{{ a.numero_ave }}" required>
+      </div>
+      <div class="nec-campo">
+        <label>Peso (g)</label>
+        <input type="number" name="peso" min="0" step="1" value="{{ a.peso|int if a.peso is not none else '' }}">
+      </div>
+      <div class="nec-campo">
+        <label>Condición corporal</label>
+        <select name="condicion">
+          <option value="">—</option>
+          <option value="1-Bajo" {{ 'selected' if a.condicion == '1-Bajo' }}>1 · Bajo</option>
+          <option value="2-Regular" {{ 'selected' if a.condicion == '2-Regular' }}>2 · Regular</option>
+          <option value="3-Alto" {{ 'selected' if a.condicion == '3-Alto' }}>3 · Alto</option>
+        </select>
+      </div>
+      <div class="nec-campo">
+        <label>Calificación calcio</label>
+        <select name="calificacion_calcio">
+          <option value="">—</option>
+          <option value="1-Bajo" {{ 'selected' if a.calificacion_calcio == '1-Bajo' }}>1 · Bajo</option>
+          <option value="2-Regular" {{ 'selected' if a.calificacion_calcio == '2-Regular' }}>2 · Regular</option>
+          <option value="3-Alto" {{ 'selected' if a.calificacion_calcio == '3-Alto' }}>3 · Alto</option>
+        </select>
+      </div>
+      <div class="nec-campo">
+        <label>Causa de muerte</label>
+        <select name="id_causa">
+          <option value="">—</option>
+          {% for c in catalogos.causas %}
+          <option value="{{ c.id }}" {{ 'selected' if c.id == a.id_causa }}>{{ c.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="nec-campo">
+        <label>Condición del ave</label>
+        <input name="condicion_ave" value="{{ a.condicion_ave or '' }}" placeholder="Opcional">
+      </div>
+      <div class="nec-campo full">
+        <label>Descripción</label>
+        <textarea name="descripcion">{{ a.descripcion or '' }}</textarea>
+      </div>
+    </div>
+
+    <div class="nec-form-pie">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=a.id_necropsia) }}">Cancelar</a>
+      <button class="nec-btn nec-btn-primary" type="submit">
+        <i class='bx bx-save'></i> Guardar ave
+      </button>
+    </div>
+  </form>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('formAve').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const f = e.target;
+    const boton = f.querySelector('button[type=submit]');
+    const cond = f.condicion.value;
+    const calc = f.calificacion_calcio.value;
+    const datos = {
+      numero_ave: Number(f.numero_ave.value),
+      peso: f.peso.value ? Number(f.peso.value) : null,
+      condicion: cond || null,
+      condicion_nivel: cond ? Number(cond[0]) : null,
+      calificacion_calcio: calc || null,
+      calcio_nivel: calc ? Number(calc[0]) : null,
+      id_causa: f.id_causa.value ? Number(f.id_causa.value) : null,
+      condicion_ave: f.condicion_ave.value || null,
+      descripcion: f.descripcion.value || null
+    };
+    boton.disabled = true;
+    const textoOriginal = boton.innerHTML;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
+    try {
+      const r = await fetch('/api/necropsias/aves/{{ a.id }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+      });
+      const d = await r.json();
+      if (d.status === 'ok') {
+        window.location.href = '/necropsias/{{ a.id_necropsia }}';
+      } else {
+        Swal.fire('No se pudo guardar', d.msg || 'Revise los datos.', 'error');
+      }
+    } catch (err) {
+      Swal.fire('Sin conexión', 'No se pudo guardar. Intente de nuevo.', 'error');
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = textoOriginal;
+    }
+  });
+</script>
+{% endblock %}

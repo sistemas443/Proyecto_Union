@@ -1,0 +1,343 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Captura de hallazgos · {{ d.necropsia.lote }} — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <a href="{{ url_for('necropsias.pagina_detalle', id_necropsia=d.necropsia.id) }}">
+      {{ d.necropsia.lote }} · {{ d.necropsia.fecha|fecha_dmy }}
+    </a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Captura</b>
+  </div>
+
+  <div class="nec-head">
+    <div class="nec-icon"><i class='bx bx-list-check'></i></div>
+    <div>
+      <h1>Registrar aves y hallazgos</h1>
+      <p>{{ d.necropsia.lote }} · {{ d.necropsia.fecha|fecha_dmy }} · {{ d.aves|length }} aves registradas</p>
+    </div>
+    <div class="nec-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=d.necropsia.id) }}">
+        <i class='bx bx-arrow-back'></i> Volver al detalle
+      </a>
+    </div>
+  </div>
+
+  <div class="nec-captura">
+    <aside class="nec-card">
+      <div class="nec-card-h"><i class='bx bx-group'></i> Aves <span id="cuentaAves"></span></div>
+      <div class="nec-aves" id="railAves"></div>
+    </aside>
+
+    <div>
+      <div class="nec-card" id="cardAve">
+        <div class="nec-card-h">
+          <i class='bx bx-pencil'></i>
+          <span id="tituloAve">Ave</span>
+          <span id="datosAve"></span>
+        </div>
+
+        <div class="nec-buscador">
+          <i class='bx bx-search'></i>
+          <input id="buscarHallazgo" placeholder="Buscar hallazgo: hígado graso, picaje, aerosaculitis…"
+                 autocomplete="off" disabled>
+        </div>
+        <div class="nec-res" id="resultados"></div>
+
+        <div class="nec-card-h">
+          <i class='bx bx-list-check'></i> Hallazgos del ave
+          <span id="cuentaHall"></span>
+        </div>
+        <div class="nec-reg" id="registrados"></div>
+
+        <div class="nec-barra">
+          <span class="nec-ayuda">0 = sin nivel · 1 · 2 · 3 = + / ++ / +++</span>
+          <button class="nec-btn nec-btn-primary" id="btnGuardar" disabled>
+            <i class='bx bx-save'></i> Guardar hallazgos
+          </button>
+        </div>
+      </div>
+
+      <details class="nec-card nec-add-ave" id="panelAve">
+        <summary><i class='bx bx-plus'></i> Agregar otra ave</summary>
+        <form id="formAve" class="nec-form">
+          <div class="nec-campo">
+            <label>Peso (g)</label>
+            <input type="number" name="peso" min="0" step="1" placeholder="1450">
+          </div>
+          <div class="nec-campo">
+            <label>Condición</label>
+            <select name="condicion">
+              <option value="">—</option>
+              <option value="1-Bajo">1 · Bajo</option>
+              <option value="2-Regular">2 · Regular</option>
+              <option value="3-Alto">3 · Alto</option>
+            </select>
+          </div>
+          <div class="nec-campo">
+            <label>Calcio</label>
+            <select name="calificacion_calcio">
+              <option value="">—</option>
+              <option value="1-Bajo">1 · Bajo</option>
+              <option value="2-Regular">2 · Regular</option>
+              <option value="3-Alto">3 · Alto</option>
+            </select>
+          </div>
+          <div class="nec-campo">
+            <label>Causa de muerte</label>
+            <select name="id_causa">
+              <option value="">—</option>
+              {% for c in catalogos.causas %}
+              <option value="{{ c.id }}">{{ c.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="nec-campo" style="grid-column:span 2">
+            <label>Descripción</label>
+            <input name="descripcion" placeholder="Opcional">
+          </div>
+          <div class="full">
+            <button class="nec-btn nec-btn-gold" type="submit"><i class='bx bx-plus'></i> Agregar ave</button>
+          </div>
+        </form>
+      </details>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const AVES = {{ d.aves|tojson }};
+  const HALLAZGOS = {{ d.hallazgos|tojson }};
+  const SISTEMAS = {{ catalogos.sistemas|tojson }};
+  const ID_NECROPSIA = {{ d.necropsia.id }};
+
+  const CATALOGO = [];
+  SISTEMAS.forEach(function (s) {
+    (s.hallazgos || []).forEach(function (h) {
+      CATALOGO.push({ id: h.id, nombre: h.nombre, sistema: s.nombre, codigo: h.codigo });
+    });
+  });
+
+  const estado = {};
+  AVES.forEach(function (a) { estado[a.id] = []; });
+  HALLAZGOS.forEach(function (h) {
+    if (estado[h.id_ave]) {
+      estado[h.id_ave].push({
+        id_hallazgo: h.id_hallazgo, nombre: h.hallazgo,
+        sistema: h.sistema, nivel: h.nivel
+      });
+    }
+  });
+
+  let aveActual = AVES.length ? AVES[0].id : null;
+  let ultimoAgregado = -1;
+
+  const norm = function (t) {
+    return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  };
+  const $ = function (id) { return document.getElementById(id); };
+
+  function avePorId(id) { return AVES.find(function (a) { return a.id === id; }); }
+
+  function renderRail() {
+    const rail = $('railAves');
+    rail.innerHTML = AVES.map(function (a) {
+      const n = estado[a.id].length;
+      return '<button type="button" class="nec-ave-btn' + (a.id === aveActual ? ' activa' : '') +
+        (n ? ' completa' : '') + '" data-ave="' + a.id + '">' +
+        '<span class="n">' + a.numero_ave + '</span> Ave ' + a.numero_ave +
+        '<span class="c">' + (n ? n + ' hall.' : '—') + '</span></button>';
+    }).join('');
+    $('cuentaAves').textContent = AVES.length + ' aves';
+  }
+
+  function renderAve() {
+    const a = avePorId(aveActual);
+    const input = $('buscarHallazgo');
+    if (!a) {
+      $('tituloAve').textContent = 'Sin aves';
+      $('datosAve').textContent = 'Agrega la primera ave para empezar.';
+      input.disabled = true;
+      $('btnGuardar').disabled = true;
+      $('resultados').innerHTML = '';
+      $('registrados').innerHTML = '<div class="nec-vacio">No hay ave seleccionada.</div>';
+      return;
+    }
+    input.disabled = false;
+    $('tituloAve').textContent = 'Ave ' + a.numero_ave;
+    const datos = [];
+    if (a.peso) datos.push(a.peso + ' g');
+    if (a.condicion) datos.push(a.condicion);
+    if (a.calificacion_calcio) datos.push('calcio ' + a.calificacion_calcio);
+    if (a.causa) datos.push(a.causa);
+    $('datosAve').textContent = datos.join(' · ');
+    $('btnGuardar').disabled = false;
+    renderRegistrados();
+  }
+
+  function renderRegistrados() {
+    const lista = estado[aveActual] || [];
+    $('cuentaHall').textContent = lista.length + ' registrados';
+    $('registrados').innerHTML = lista.map(function (h, i) {
+      const niveles = [0, 1, 2, 3].map(function (n) {
+        const etiqueta = n === 0 ? '0' : '+'.repeat(n);
+        const clase = n === 0 ? '' : ' s' + n;
+        const activo = h.nivel === n ? ' on' : '';
+        return '<span class="nec-sev' + clase + activo + '" data-i="' + i + '" data-nivel="' + n + '" style="cursor:pointer">' + etiqueta + '</span>';
+      }).join(' ');
+      return '<div class="nec-reg-item">' +
+        '<div><div class="nom">' + h.nombre + '</div><div class="sis">' + h.sistema + '</div></div>' +
+        '<div style="display:flex;gap:4px">' + niveles + '</div>' +
+        '<button type="button" class="nec-quitar" data-quitar="' + i + '"><i class="bx bx-x"></i></button>' +
+        '</div>';
+    }).join('') || '<div class="nec-vacio">Sin hallazgos. Busca arriba para agregar.</div>';
+  }
+
+  function renderResultados() {
+    const q = norm($('buscarHallazgo').value.trim());
+    const caja = $('resultados');
+    if (!q || !aveActual) { caja.innerHTML = ''; return; }
+    const ya = (estado[aveActual] || []).map(function (h) { return h.id_hallazgo; });
+    const encontrados = CATALOGO.filter(function (h) {
+      return ya.indexOf(h.id) === -1 &&
+        (norm(h.nombre).indexOf(q) !== -1 || norm(h.sistema).indexOf(q) !== -1);
+    }).slice(0, 10);
+    if (!encontrados.length) {
+      caja.innerHTML = '<div class="nec-vacio">Sin coincidencias. Prueba con otra palabra.</div>';
+      return;
+    }
+    caja.innerHTML = encontrados.map(function (h) {
+      return '<div class="nec-res-item" data-id="' + h.id + '">' +
+        '<div><div class="nom">' + h.nombre + '</div><div class="sis">' + h.sistema + '</div></div>' +
+        '<span class="mas"><i class="bx bx-plus"></i></span></div>';
+    }).join('');
+  }
+
+  function agregarHallazgo(id) {
+    const h = CATALOGO.find(function (x) { return x.id === id; });
+    if (!h) return;
+    const lista = estado[aveActual];
+    if (lista.some(function (x) { return x.id_hallazgo === id; })) return;
+    lista.push({ id_hallazgo: h.id, nombre: h.nombre, sistema: h.sistema, nivel: 0 });
+    ultimoAgregado = lista.length - 1;
+    $('buscarHallazgo').value = '';
+    renderRegistrados();
+    renderResultados();
+    renderRail();
+    $('buscarHallazgo').focus();
+  }
+
+  function guardar() {
+    if (!aveActual) return;
+    const boton = $('btnGuardar');
+    boton.disabled = true;
+    fetch('/api/necropsias/aves/' + aveActual + '/hallazgos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reemplazar: true,
+        hallazgos: (estado[aveActual] || []).map(function (h) {
+          return { id_hallazgo: h.id_hallazgo, nivel: h.nivel };
+        })
+      })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.status === 'ok') {
+        Swal.fire({ icon: 'success', title: 'Guardado', timer: 1100, showConfirmButton: false });
+      } else {
+        Swal.fire('No se pudo guardar', d.msg || '', 'error');
+      }
+    }).catch(function () {
+      Swal.fire('Sin conexión', 'No se pudo guardar. Intente de nuevo.', 'error');
+    }).finally(function () { boton.disabled = false; });
+  }
+
+  // Eventos
+  $('railAves').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-ave]');
+    if (!b) return;
+    aveActual = Number(b.dataset.ave);
+    ultimoAgregado = -1;
+    renderRail();
+    renderAve();
+    renderResultados();
+  });
+
+  $('buscarHallazgo').addEventListener('input', renderResultados);
+  $('buscarHallazgo').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const primero = document.querySelector('#resultados .nec-res-item');
+      if (primero) agregarHallazgo(Number(primero.dataset.id));
+      return;
+    }
+    if (['0', '1', '2', '3'].indexOf(e.key) !== -1 && ultimoAgregado >= 0) {
+      e.preventDefault();
+      estado[aveActual][ultimoAgregado].nivel = Number(e.key);
+      renderRegistrados();
+    }
+  });
+
+  $('resultados').addEventListener('click', function (e) {
+    const it = e.target.closest('[data-id]');
+    if (it) agregarHallazgo(Number(it.dataset.id));
+  });
+
+  $('registrados').addEventListener('click', function (e) {
+    const chip = e.target.closest('[data-nivel]');
+    if (chip) {
+      estado[aveActual][Number(chip.dataset.i)].nivel = Number(chip.dataset.nivel);
+      renderRegistrados();
+      return;
+    }
+    const q = e.target.closest('[data-quitar]');
+    if (q) {
+      estado[aveActual].splice(Number(q.dataset.quitar), 1);
+      renderRegistrados();
+      renderRail();
+    }
+  });
+
+  $('btnGuardar').addEventListener('click', guardar);
+
+  $('formAve').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const f = e.target;
+    const cond = f.condicion.value;
+    const calc = f.calificacion_calcio.value;
+    const datos = {
+      peso: f.peso.value ? Number(f.peso.value) : null,
+      condicion: cond || null,
+      condicion_nivel: cond ? Number(cond[0]) : null,
+      calificacion_calcio: calc || null,
+      calcio_nivel: calc ? Number(calc[0]) : null,
+      id_causa: f.id_causa.value ? Number(f.id_causa.value) : null,
+      descripcion: f.descripcion.value || null
+    };
+    fetch('/api/necropsias/' + ID_NECROPSIA + '/aves', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(datos)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.status === 'ok') {
+        window.location.reload();
+      } else {
+        Swal.fire('No se pudo agregar', d.msg || '', 'error');
+      }
+    });
+  });
+
+  renderRail();
+  renderAve();
+  if (!AVES.length) $('panelAve').open = true;
+</script>
+{% endblock %}

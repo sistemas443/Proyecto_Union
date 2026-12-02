@@ -1,0 +1,199 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Control y Caracterización y Análisis de la Mortalidad — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+<div class="nec-page">
+
+  <div class="nec-head">
+    {{ nec_icono('necropsias', 'bx-pulse', 'Control y caracterización') }}
+    <div>
+      <h1>Control y Caracterización y Análisis de la Mortalidad</h1>
+      <p>Registro de necropsias por lote · causas y hallazgos anatopatológicos</p>
+    </div>
+  </div>
+
+  <div class="nec-split">
+
+    <aside class="nec-card nec-sidebar">
+      <div class="nec-card-h"><i class='bx bx-layer'></i> Lotes <span>{{ lotes|length }}</span></div>
+      <div class="nec-lista">
+        <a class="nec-lote todos {{ 'activo' if not filtros.lote }}" href="?{{ query_sin_lote }}">
+          <i class='bx bx-grid-alt'></i> Todos los lotes
+          <span class="n">{{ total_todos }}</span>
+        </a>
+        {% for l in lotes %}
+        <a class="nec-lote {{ 'activo' if filtros.lote == l.lote }}"
+           href="?{{ query_sin_lote }}&lote={{ l.lote }}"
+           title="{{ l.estado }} · última {{ l.ultima|fecha_dmy }}">
+          <span class="nec-dot {{ l.variedad|color_variedad }}"
+                title="{{ l.variedad or 'Sin variedad' }} · {{ l.estado }}"></span>
+          <span class="nec-pill">{{ l.lote }}</span>
+          <span class="n">{{ l.necropsias }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </aside>
+
+    <div>
+      {% if filtros.lote %}
+      <div class="nec-filtro-activo">
+        <i class='bx bx-filter-alt'></i>
+        Mostrando necropsias del lote <b>{{ filtros.lote }}</b>
+        <a href="?{{ query_sin_lote }}">Quitar filtro</a>
+      </div>
+      {% endif %}
+
+      <div class="nec-cards-top">
+        <div class="nec-cards-top-izq">
+          <button type="button" class="nec-btn nec-btn-ghost nec-btn-sm" id="btnLotes"
+                  title="Mostrar u ocultar la lista de lotes">
+            <i class='bx bx-layer'></i> <span>Ocultar lotes</span>
+          </button>
+          <span class="nec-cards-cuenta">{{ total }} necropsia{{ '' if total == 1 else 's' }}</span>
+        </div>
+        <div class="nec-cards-top-der">
+          <a class="nec-btn nec-btn-ghost nec-btn-sm" href="{{ url_for('necropsias.pagina_resumen') }}"
+             title="Resumen de necropsias del día">
+            <i class='bx bx-file'></i> Resultados del día
+          </a>
+          <a class="nec-btn nec-btn-primary" href="{{ url_for('necropsias.pagina_nueva') }}">
+            <i class='bx bx-plus'></i> Nueva necropsia
+          </a>
+        </div>
+      </div>
+
+      <div class="nec-cards">
+        {% for it in items %}
+        <div class="nec-nec">
+          <div class="nec-nec-h">
+            <span class="f">{{ it.fecha|fecha_dmy }}</span>
+            <span class="nec-pill">{{ it.lote }}</span>
+            <span class="b" title="{{ it.variedad or 'Sin variedad' }} · lote {{ it.estado_lote }}">
+              <a class="nec-edit" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=it.id) }}"
+                 title="Ver y editar necropsia"><i class='bx bx-pencil'></i></a>
+              <span class="nec-dot {{ it.variedad|color_variedad }}"></span>
+            </span>
+          </div>
+
+          <div class="nec-nec-meta">
+            {% if it.semana is not none %}Semana {{ it.semana }} · día {{ it.dia }}{% else %}Edad no calculable{% endif %}
+          </div>
+
+          <div class="nec-nec-datos">
+            <div><b>Aves</b><span class="nec-fuerte">{{ it.aves }}</span></div>
+            <div><b>Peso promedio</b><span class="nec-fuerte">{% if it.peso_promedio is not none %}{{ it.peso_promedio|miles }} g{% else %}—{% endif %}</span></div>
+            <div><b>Hallazgos</b>{{ it.hallazgos }}</div>
+            <div><b>Causa principal</b>{% if it.causa_principal %}<span class="nec-causa">{{ it.causa_principal }}</span>{% else %}—{% endif %}</div>
+          </div>
+
+          <details class="nec-nec-aves">
+            <summary><i class='bx bx-chevron-down'></i> Ver aves evaluadas ({{ it.aves }})</summary>
+            <div class="nec-mini-hint">Desliza horizontalmente para ver todas las columnas →</div>
+            <div class="nec-mini-tabla">
+              <table>
+                <thead>
+                  <tr>
+                    <th>N° Ave</th>
+                    <th style="text-align:right">Peso</th>
+                    <th>Condición corporal</th>
+                    <th>Calificación calcio</th>
+                    <th>Causa de muerte posible</th>
+                    <th>Consolidado de lesiones</th>
+                    <th>Descripción por lesiones</th>
+                    <th>Descripción general</th>
+                    <th>Fotos</th>
+                    <th>Fecha registro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for a in it.aves_detalle %}
+                  <tr>
+                    <td>{{ a.numero_ave }}</td>
+                    <td class="d">{% if a.peso is not none %}{{ a.peso|miles }}{% else %}—{% endif %}</td>
+                    <td>{% if a.condicion %}<span class="nec-nivel {{ a.condicion|nivel_clase }}">{{ a.condicion }}</span>{% else %}—{% endif %}</td>
+                    <td>{% if a.calificacion_calcio %}<span class="nec-nivel {{ a.calificacion_calcio|nivel_clase }}">{{ a.calificacion_calcio }}</span>{% else %}—{% endif %}</td>
+                    <td>{% if a.causa %}<span class="nec-causa">{{ a.causa }}</span>{% else %}—{% endif %}</td>
+                    <td class="wrap">{{ a.consolidado or '—' }}</td>
+                    <td class="wrap">{{ a.descripcion or '—' }}</td>
+                    <td class="wrap">{{ a.descripcion_general or '—' }}</td>
+                    <td>{% if a.fotos %}<span class="nec-badge ok">Sí</span>{% else %}<span class="nec-badge bad">No</span>{% endif %}</td>
+                    <td>{{ a.fecha_registro|fecha_dmy }}</td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="10">Sin aves registradas</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          <div class="nec-nec-pie">
+            <span>{{ it.cuidador or 'Sin cuidador' }} · {{ it.responsable or 'Sin responsable' }}</span>
+            <a class="nec-btn nec-btn-primary nec-btn-sm" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=it.id) }}">Ver detalle</a>
+          </div>
+        </div>
+        {% else %}
+        <div class="nec-vacio-card">No hay necropsias con esos filtros.</div>
+        {% endfor %}
+      </div>
+
+      {% if paginas > 1 %}
+      <div class="nec-card" style="margin-top:12px">
+        <div class="nec-pie">
+          <span>Mostrando {{ (pagina - 1) * por_pagina + 1 }}–{{ [pagina * por_pagina, total]|min }} de {{ total }}</span>
+          <div class="nec-pag">
+            {% if pagina > 1 %}
+            <a href="?{{ query_string }}&pagina={{ pagina - 1 }}" aria-label="Anterior">‹</a>
+            {% endif %}
+            {% for p in range(1, paginas + 1) %}
+              {% if p == pagina %}
+              <span class="on">{{ p }}</span>
+              {% else %}
+              <a href="?{{ query_string }}&pagina={{ p }}">{{ p }}</a>
+              {% endif %}
+            {% endfor %}
+            {% if pagina < paginas %}
+            <a href="?{{ query_string }}&pagina={{ pagina + 1 }}" aria-label="Siguiente">›</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const CLAVE = 'nec-lotes-oculto';
+    const split = document.querySelector('.nec-split');
+    const boton = document.getElementById('btnLotes');
+    if (!split || !boton) return;
+
+    function pintar(oculto) {
+      split.classList.toggle('sin-lotes', oculto);
+      boton.querySelector('span').textContent = oculto ? 'Mostrar lotes' : 'Ocultar lotes';
+      boton.setAttribute('aria-pressed', oculto ? 'true' : 'false');
+    }
+
+    let oculto = false;
+    try { oculto = localStorage.getItem(CLAVE) === '1'; } catch (e) { oculto = false; }
+    pintar(oculto);
+
+    boton.addEventListener('click', function () {
+      oculto = !split.classList.contains('sin-lotes');
+      pintar(oculto);
+      try { localStorage.setItem(CLAVE, oculto ? '1' : '0'); } catch (e) {}
+    });
+  })();
+</script>
+{% endblock %}

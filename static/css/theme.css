@@ -133,15 +133,17 @@ html[data-bs-theme="dark"] .app-navbar {
   box-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 8px 20px rgba(0, 0, 0, .35);
 }
 html[data-bs-theme="dark"] .app-navbar .app-brand-suffix { color: #94a3b3; }
-html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link { color: #bcc6d1; background-color: rgba(255, 255, 255, .06); }
+html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link { color: #bcc6d1; background-color: transparent; border-bottom-color: transparent; }
 html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link:hover,
 html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link:focus-visible {
   color: #ffffff;
-  background-color: #232b34;
+  background-color: transparent;
+  border-bottom-color: rgba(206, 149, 26, .45);
 }
 html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link.is-current {
   color: #ffd28a;
-  background-color: rgba(206, 149, 26, .30);
+  background-color: transparent;
+  border-bottom-color: #ce951a;
 }
 html[data-bs-theme="dark"] .app-navbar .navbar-nav .nav-link.is-current i { color: #ffd28a; }
 html[data-bs-theme="dark"] .app-navbar .dropdown-menu {
