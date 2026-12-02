@@ -140,12 +140,9 @@
       </div>
       <div class="nec-campo">
         <label>Causa de muerte</label>
-        <select id="gCausa">
-          <option value="">—</option>
-          {% for c in catalogos.causas %}
-          <option value="{{ c.id }}">{{ c.nombre }}</option>
-          {% endfor %}
-        </select>
+        <input id="gCausaBuscar" placeholder="Escribe para buscar…" autocomplete="off">
+        <div class="g-resultados" id="gCausaResultados" style="display:none"></div>
+        <div class="g-sel" id="gCausaSel"></div>
       </div>
       <div class="nec-campo">
         <label>Condición del ave</label>
@@ -203,7 +200,7 @@
 <script type="application/json" id="datosGuiada">{{ {
   'hoy': hoy,
   'lotes': lotes|map(attribute='lote')|list,
-  'causas': catalogos.causas|map(attribute='id')|list,
+  'causas': catalogos.causas,
   'sistemas': catalogos.sistemas
 }|tojson }}</script>
 {% endblock %}

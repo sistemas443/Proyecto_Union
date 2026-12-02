@@ -9,6 +9,9 @@
       HALLAZGOS.push({ id: h.id, nombre: h.nombre, sistema: s.nombre });
     });
   });
+  const CAUSAS = (DATOS.causas || []).map(function (c) {
+    return { id: c.id, nombre: c.nombre };
+  });
 
   const $ = function (id) { return document.getElementById(id); };
 
@@ -18,6 +21,7 @@
              anamnesis: '', observaciones: '' },
     aves: [],
     hallazgos: [],
+    causa: null,
     paso: 1,
     numero: 1
   };
@@ -36,6 +40,7 @@
       NecOffline.guardarBorrador({
         id: estado.id, datos: estado.datos, aves: estado.aves,
         paso: estado.paso, numero: estado.numero,
+        hallazgos: estado.hallazgos, causa: estado.causa,
         actualizado_en: new Date().toISOString()
       }).catch(function () {});
     }, 350);
@@ -145,18 +150,72 @@
     caja.style.display = '';
   }
 
+  /* ---------- causa de muerte ---------- */
+  function pintarCausa() {
+    const caja = $('gCausaSel');
+    caja.innerHTML = '';
+    if (!estado.causa) return;
+    const item = document.createElement('div');
+    item.className = 'g-sel-item';
+    item.innerHTML = '<span><b>' + estado.causa.nombre + '</b></span>';
+    const quitar = document.createElement('button');
+    quitar.type = 'button';
+    quitar.innerHTML = "<i class='bx bx-x'></i>";
+    quitar.title = 'Quitar';
+    quitar.addEventListener('click', function () {
+      estado.causa = null;
+      pintarCausa();
+      guardarBorrador();
+    });
+    item.appendChild(quitar);
+    caja.appendChild(item);
+  }
+
+  function buscarCausa(texto) {
+    const caja = $('gCausaResultados');
+    const t = normalizar(texto);
+    if (!t || t.length < 2) { caja.style.display = 'none'; caja.innerHTML = ''; return; }
+    const encontradas = CAUSAS.filter(function (c) {
+      return normalizar(c.nombre).indexOf(t) !== -1;
+    }).slice(0, 14);
+
+    caja.innerHTML = '';
+    if (!encontradas.length) {
+      caja.innerHTML = '<div class="g-resultado" style="cursor:default">Sin coincidencias</div>';
+      caja.style.display = '';
+      return;
+    }
+    encontradas.forEach(function (c) {
+      const fila = document.createElement('div');
+      fila.className = 'g-resultado';
+      fila.innerHTML = '<span>' + c.nombre + '</span>';
+      fila.addEventListener('click', function () {
+        estado.causa = { id: c.id, nombre: c.nombre };
+        $('gCausaBuscar').value = '';
+        caja.style.display = 'none';
+        pintarCausa();
+        guardarBorrador();
+      });
+      caja.appendChild(fila);
+    });
+    caja.style.display = '';
+  }
+
   /* ---------- ave ---------- */
   function limpiarAve() {
     $('gPeso').value = '';
     $('gCond').value = '';
     $('gCalcio').value = '';
-    $('gCausa').value = '';
     $('gCondAve').value = '';
     $('gDesc').value = '';
+    estado.causa = null;
+    pintarCausa();
     estado.hallazgos = [];
     pintarSeleccionados();
     $('gBuscar').value = '';
     $('gResultados').style.display = 'none';
+    $('gCausaBuscar').value = '';
+    $('gCausaResultados').style.display = 'none';
   }
 
   function nivelDe(valor) {
@@ -167,7 +226,7 @@
     const peso = $('gPeso').value ? Number($('gPeso').value) : null;
     const cond = $('gCond').value || null;
     const calcio = $('gCalcio').value || null;
-    const causa = $('gCausa').value ? Number($('gCausa').value) : null;
+    const causa = estado.causa ? estado.causa.id : null;
 
     if (!peso && !cond && !calcio && !causa && !estado.hallazgos.length) {
       Swal.fire('Ave vacía', 'Registra al menos el peso, una condición o un hallazgo.', 'warning');
@@ -182,6 +241,7 @@
       calificacion_calcio: calcio,
       calcio_nivel: nivelDe(calcio),
       id_causa: causa,
+      causa_nombre: estado.causa ? estado.causa.nombre : null,
       condicion_ave: $('gCondAve').value || null,
       descripcion: $('gDesc').value || null,
       hallazgos: estado.hallazgos.map(function (h) {
@@ -212,6 +272,8 @@
         '<span>' + (a.peso ? a.peso + ' g' : 'sin peso') + '</span>' +
         '<span>' + (a.condicion || '—') + '</span>' +
         '<span>' + (a.calificacion_calcio ? 'Ca ' + a.calificacion_calcio : 'Ca —') + '</span>' +
+        '<span style="flex:1 1 100%;font-size:.76rem;color:#5c646d">' +
+          (a.causa_nombre ? 'Causa: ' + a.causa_nombre : 'Sin causa registrada') + '</span>' +
         '<span class="n">' + (a.hallazgos.length ? a.hallazgos.length + ' hallazgo(s)' : 'sin hallazgos') + '</span>';
       caja.appendChild(div);
     });
@@ -312,7 +374,11 @@
         estado.datos = borrador.datos || estado.datos;
         estado.aves = borrador.aves || [];
         estado.numero = borrador.numero || (estado.aves.length + 1);
+        estado.hallazgos = borrador.hallazgos || [];
+        estado.causa = borrador.causa || null;
         pintarDatos();
+        pintarCausa();
+        pintarSeleccionados();
         actualizarConteo();
         mostrarPaso(borrador.paso === 3 ? 2 : (borrador.paso || 1));
       } else if (window.NecOffline) {
@@ -322,6 +388,7 @@
 
     actualizarConteo();
     pintarSeleccionados();
+    pintarCausa();
 
     ['gLote', 'gFecha', 'gCuidador', 'gResponsable', 'gAnamnesis', 'gObs'].forEach(function (id) {
       $(id).addEventListener('change', function () { leerDatos(); guardarBorrador(); });
@@ -355,6 +422,7 @@
     $('gGuardar').addEventListener('click', guardar);
 
     $('gBuscar').addEventListener('input', function (e) { buscar(e.target.value); });
+    $('gCausaBuscar').addEventListener('input', function (e) { buscarCausa(e.target.value); });
   }
 
   iniciar();

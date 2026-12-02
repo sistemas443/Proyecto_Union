@@ -98,4 +98,25 @@
       navigator.serviceWorker.ready.then(pintarEstado).catch(function () {});
     }
   });
+
+  /* Aviso si se intenta abrir una pantalla que aún no está guardada. */
+  let formularioGuardado = false;
+  if ('caches' in window) {
+    caches.match('/necropsias/captura-guiada').then(function (r) {
+      formularioGuardado = !!r;
+    }).catch(function () {});
+    document.addEventListener('click', function (ev) {
+      if (navigator.onLine || formularioGuardado) return;
+      const enlace = ev.target.closest('a[href="/necropsias/captura-guiada"]');
+      if (!enlace) return;
+      ev.preventDefault();
+      Swal.fire({
+        icon: 'warning',
+        title: 'Pantalla sin guardar',
+        text: 'El formulario todavía no está disponible sin conexión. ' +
+              'Conéctate una vez, ábrelo y desde ahí quedará guardado en la tablet.',
+        confirmButtonColor: '#8a5a00'
+      });
+    });
+  }
 })();
