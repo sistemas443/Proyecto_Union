@@ -1,10 +1,14 @@
 """
 Vistas del modulo de Gestion Ambiental.
 
-Navegacion en tres niveles:
-    /ga                         portada con las dos sedes
-    /ga/<sede>                  temas de la sede
-    /ga/<sede>/agua             tablero de indicadores (sidebar + grafico)
+Navegacion:
+    /ga                     hub con General, Produccion y Levante
+    /ga/general             consolidados de empresa (5 modulos)
+    /ga/general/<modulo>    detalle de un consolidado
+    /ga/produccion          temas de la linea Produccion
+    /ga/produccion/<tema>   tablero de la linea
+    /ga/levante             temas de la linea Levante
+    /ga/levante/<tema>      tablero de la linea
 
 El modulo es de solo lectura: lee los indicadores migrados desde los
 aplicativos de AppSheet (base `master_ga`).
@@ -25,7 +29,11 @@ from flask import (
 )
 
 from models.gestion_ambiental import services
-from models.gestion_ambiental.consultas import rango_historico
+from models.gestion_ambiental.estructura import (
+    MODULOS_GENERAL,
+    MODULOS_HUB,
+    modulo_general,
+)
 from models.gestion_ambiental.general import (
     LINEAS_GENERAL,
     SEDES_GENERAL,
@@ -40,27 +48,11 @@ from models.gestion_ambiental.general_services import (
     registros_detalle_general,
     serie_para_grafico_general,
 )
-from models.gestion_ambiental.indicadores import (
-    SEDES,
-    indicadores_de_sede,
-    obtener_indicador,
-)
 from routes.routes import login_requerido
 
 gestion_ambiental_bp = Blueprint('gestion_ambiental', __name__)
 
 ROLES_CON_ACCESO = ('Gestion Ambiental', 'Superadmin')
-
-# Temas disponibles por sede. Por ahora solo agua; se ampliara cuando
-# se migren los demas aplicativos.
-TEMAS = {
-    'agua': {
-        'nombre': 'Parámetros del agua',
-        'descripcion': 'Cloro, pH, hierro PTAP y análisis de laboratorio.',
-        'icono': 'bx-water',
-    },
-}
-TEMA_POR_DEFECTO = 'agua'
 
 # Codigos cortos de rango para la URL.
 RANGOS = {
@@ -200,8 +192,42 @@ def _anios_filtro(primera, ultima):
     return list(range(fin, inicio - 1, -1))
 
 
-def _sede_valida(sede):
-    return sede in SEDES and SEDES[sede]['activa']
+def _migas(*partes):
+    """Arma las migas de pan: cada parte es (nombre, url) o (nombre, None)."""
+    return [{'nombre': nombre, 'url': url} for nombre, url in partes]
+
+
+def _url_linea_con_resto(linea, resto, agua_completa=False):
+    """
+    URL de una linea conservando el resto de la ruta (compatibilidad).
+
+    Las URL antiguas de sede (/ga/lourdes/agua...) mostraban el tablero
+    completo del agua; por eso `agua_completa` las lleva a la vista completa
+    en lugar de a la pagina de submodulos.
+    """
+    partes = [p for p in (resto or '').split('/') if p]
+    if agua_completa and partes and partes[0] == 'agua':
+        destino = ['completo'] + partes[1:]
+        return url_for(
+            'gestion_ambiental.linea_tablero',
+            linea=linea,
+            tema='agua',
+            resto='/'.join(destino),
+        )
+    if not partes:
+        return url_for('gestion_ambiental.linea_temas', linea=linea)
+    if len(partes) == 1:
+        return url_for(
+            'gestion_ambiental.linea_tablero',
+            linea=linea,
+            tema=partes[0],
+        )
+    return url_for(
+        'gestion_ambiental.linea_tablero',
+        linea=linea,
+        tema=partes[0],
+        resto='/'.join(partes[1:]),
+    )
 
 
 @gestion_ambiental_bp.route('/gestion-ambiental')
@@ -215,96 +241,56 @@ def tablero_largo():
 @login_requerido
 @gestion_ambiental_requerido
 def inicio():
-    """Portada: una tarjeta por sede y la tarjeta de General."""
-    conteos = {clave: len(indicadores_de_sede(clave)) for clave in SEDES}
-    temas_activos = sum(
-        1 for linea in LINEAS_GENERAL.values()
-        for tema in linea['temas'].values() if tema['activo']
-    )
-    temas_total = sum(len(linea['temas']) for linea in LINEAS_GENERAL.values())
-    return render_template(
-        'gestion_ambiental/inicio.html',
-        sedes=SEDES,
-        conteos=conteos,
-        lineas_general=LINEAS_GENERAL,
-        general_temas_activos=temas_activos,
-        general_temas_total=temas_total,
-    )
-
-
-@gestion_ambiental_bp.route('/ga/<sede>')
-@login_requerido
-@gestion_ambiental_requerido
-def temas(sede):
-    """Temas disponibles en la sede (por ahora solo Parámetros del agua)."""
-    sede_actual = (sede or '').strip().lower()
-    if sede_actual == 'general':
-        return redirect(url_for('gestion_ambiental.general_lineas'), code=302)
-    if not _sede_valida(sede_actual):
-        return redirect(url_for('gestion_ambiental.inicio'), code=302)
-
-    conteos = {clave: len(indicadores_de_sede(clave)) for clave in SEDES}
-    return render_template(
-        'gestion_ambiental/temas.html',
-        sedes=SEDES,
-        sede=sede_actual,
-        temas=TEMAS,
-        indicadores=conteos[sede_actual],
-        migas=_migas(
-            ('Módulos', url_for('gestion_ambiental.inicio')),
-            (SEDES[sede_actual]['nombre'], None),
-        ),
-    )
-
-
-def _migas(*partes):
-    """Arma las migas de pan: cada parte es (nombre, url) o (nombre, None)."""
-    return [{'nombre': nombre, 'url': url} for nombre, url in partes]
-
-
-def _prefijo_valido(linea, tema, partes):
-    """Indica si una ruta de submódulos existe igual en la otra línea."""
-    if not partes:
-        return False
-    actuales = submodulos_de(linea, tema)
-    if not actuales:
-        return False
-    for parte in partes:
-        encontrado = next((s for s in actuales if s['clave'] == parte), None)
-        if not encontrado:
-            return False
-        actuales = encontrado.get('hijos') or []
-    return True
-
-
-def _url_linea_destino(linea_destino, tema, prefijo=None):
-    """
-    URL para cambiar de línea conservando tema y submódulo cuando existen.
-
-    Si la línea destino no tiene el tema, se abre su listado de temas.
-    """
-    info = LINEAS_GENERAL.get(linea_destino)
-    if not info:
-        return url_for('gestion_ambiental.general_lineas')
-
-    tema_info = info['temas'].get(tema)
-    if tema_info and tema_info['activo']:
-        argumentos = {'linea': linea_destino, 'tema': tema}
-        if prefijo and _prefijo_valido(linea_destino, tema, prefijo):
-            argumentos['resto'] = '/'.join(prefijo)
-        return url_for('gestion_ambiental.general_tablero', **argumentos)
-
-    return url_for('gestion_ambiental.general_temas', linea=linea_destino)
+    """Hub de Gestion Ambiental: General, Produccion y Levante."""
+    modulos = []
+    for info in MODULOS_HUB:
+        clave = info['clave']
+        if clave == 'general':
+            url = url_for('gestion_ambiental.general_consolidados')
+            meta = '%d módulos de empresa' % len(MODULOS_GENERAL)
+        else:
+            linea = LINEAS_GENERAL[clave]
+            activos = sum(
+                1 for tema in linea['temas'].values() if tema['activo'])
+            url = url_for('gestion_ambiental.linea_temas', linea=clave)
+            meta = '%d temas ambientales' % activos
+        modulos.append({
+            'clave': clave,
+            'nombre': info['nombre'],
+            'descripcion': info['descripcion'],
+            'icono': info['icono'],
+            'url': url,
+            'meta': meta,
+        })
+    return render_template('gestion_ambiental/inicio.html', modulos=modulos)
 
 
 @gestion_ambiental_bp.route('/ga/general')
 @login_requerido
 @gestion_ambiental_requerido
-def general_lineas():
-    """Portada de General: Producción (Vargas) y Levante (Lourdes)."""
+def general_consolidados():
+    """Consolidados de empresa que cuelgan de General."""
+    modulos = []
+    for info in MODULOS_GENERAL:
+        fuentes = info['fuentes']
+        if not fuentes:
+            meta = 'En construcción'
+        elif len(fuentes) == 1:
+            meta = '1 fuente · consolidado pendiente'
+        else:
+            meta = '%d fuentes · consolidado pendiente' % len(fuentes)
+        modulos.append({
+            'clave': info['clave'],
+            'nombre': info['nombre'],
+            'descripcion': info['descripcion'],
+            'icono': info['icono'],
+            'meta': meta,
+            'url': url_for(
+                'gestion_ambiental.general_modulo', modulo=info['clave']),
+        })
     return render_template(
-        'gestion_ambiental/general_lineas.html',
-        lineas=LINEAS_GENERAL,
+        'gestion_ambiental/general_consolidados.html',
+        modulos=modulos,
         migas=_migas(
             ('Módulos', url_for('gestion_ambiental.inicio')),
             ('General', None),
@@ -312,14 +298,103 @@ def general_lineas():
     )
 
 
-@gestion_ambiental_bp.route('/ga/general/<linea>')
+@gestion_ambiental_bp.route('/ga/general/<modulo>')
 @login_requerido
 @gestion_ambiental_requerido
-def general_temas(linea):
-    """Temas de la línea de General seleccionada."""
+def general_modulo(modulo):
+    """Detalle de un consolidado de empresa."""
+    clave = (modulo or '').strip().lower()
+    if clave in LINEAS_GENERAL:
+        return redirect(
+            url_for('gestion_ambiental.linea_temas', linea=clave), code=302)
+
+    info = modulo_general(clave)
+    if not info:
+        return redirect(
+            url_for('gestion_ambiental.general_consolidados'), code=302)
+
+    fuentes = []
+    for fuente in info['fuentes']:
+        linea = LINEAS_GENERAL[fuente['linea']]
+        tema = linea['temas'][fuente['tema']]
+        fuentes.append({
+            'linea': linea['nombre'],
+            'tema': tema['nombre'],
+            'descripcion': tema['descripcion'],
+            'icono': tema['icono'],
+            'indicadores': conteo_general(fuente['linea'], fuente['tema']),
+            'url': url_for(
+                'gestion_ambiental.linea_tablero',
+                linea=fuente['linea'],
+                tema=fuente['tema'],
+            ),
+        })
+
+    return render_template(
+        'gestion_ambiental/general_modulo.html',
+        modulo=info,
+        fuentes=fuentes,
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            ('General', url_for('gestion_ambiental.general_consolidados')),
+            (info['nombre'], None),
+        ),
+    )
+
+
+# --- Compatibilidad con las rutas anteriores de General -------------------
+
+@gestion_ambiental_bp.route('/ga/general/produccion')
+@gestion_ambiental_bp.route('/ga/general/produccion/<path:resto>')
+@login_requerido
+@gestion_ambiental_requerido
+def legacy_general_produccion(resto=''):
+    """Redirige la antigua ruta de General/Produccion a la nueva linea."""
+    return redirect(_url_linea_con_resto('produccion', resto), code=301)
+
+
+@gestion_ambiental_bp.route('/ga/general/levante')
+@gestion_ambiental_bp.route('/ga/general/levante/<path:resto>')
+@login_requerido
+@gestion_ambiental_requerido
+def legacy_general_levante(resto=''):
+    """Redirige la antigua ruta de General/Levante a la nueva linea."""
+    return redirect(_url_linea_con_resto('levante', resto), code=301)
+
+
+@gestion_ambiental_bp.route('/ga/lourdes')
+@gestion_ambiental_bp.route('/ga/lourdes/<path:resto>')
+@login_requerido
+@gestion_ambiental_requerido
+def legacy_lourdes(resto=''):
+    """Lourdes corresponde a la linea de Levante."""
+    return redirect(
+        _url_linea_con_resto('levante', resto, agua_completa=True), code=301)
+
+
+@gestion_ambiental_bp.route('/ga/vargas')
+@gestion_ambiental_bp.route('/ga/vargas/<path:resto>')
+@login_requerido
+@gestion_ambiental_requerido
+def legacy_vargas(resto=''):
+    """Vargas corresponde a la linea de Produccion."""
+    return redirect(
+        _url_linea_con_resto('produccion', resto, agua_completa=True), code=301)
+
+
+# --- Lineas de Produccion y Levante ---------------------------------------
+
+@gestion_ambiental_bp.route('/ga/<linea>')
+@login_requerido
+@gestion_ambiental_requerido
+def linea_temas(linea):
+    """Temas de una linea de Gestion Ambiental."""
     linea_actual = (linea or '').strip().lower()
+    if linea_actual == 'general':
+        return redirect(
+            url_for('gestion_ambiental.general_consolidados'), code=302)
     if linea_actual not in LINEAS_GENERAL:
-        return redirect(url_for('gestion_ambiental.general_lineas'), code=302)
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
 
     info = LINEAS_GENERAL[linea_actual]
     etiquetas = {}
@@ -327,59 +402,65 @@ def general_temas(linea):
         if not tema['activo']:
             etiquetas[clave] = 'En construcción'
         elif submodulos_de(linea_actual, clave):
-            etiquetas[clave] = '%d módulos' % len(submodulos_de(linea_actual, clave))
+            etiquetas[clave] = '%d módulos' % len(
+                submodulos_de(linea_actual, clave))
         else:
             n_ind = conteo_general(linea_actual, clave)
-            etiquetas[clave] = '%d indicador%s' % (n_ind, '' if n_ind == 1 else 'es')
+            etiquetas[clave] = '%d indicador%s' % (
+                n_ind, '' if n_ind == 1 else 'es')
 
     return render_template(
         'gestion_ambiental/general_temas.html',
-        lineas=LINEAS_GENERAL,
         linea=info,
         linea_slug=linea_actual,
         temas=info['temas'],
         etiquetas=etiquetas,
+        volver_url=url_for('gestion_ambiental.inicio'),
+        volver_texto='Menú principal',
         migas=_migas(
             ('Módulos', url_for('gestion_ambiental.inicio')),
-            ('General', url_for('gestion_ambiental.general_lineas')),
             (info['nombre'], None),
         ),
-        urls_lineas={
-            clave: url_for('gestion_ambiental.general_temas', linea=clave)
-            for clave in LINEAS_GENERAL
-        },
     )
 
 
-@gestion_ambiental_bp.route('/ga/general/<linea>/<tema>')
-@gestion_ambiental_bp.route('/ga/general/<linea>/<tema>/<path:resto>')
+@gestion_ambiental_bp.route('/ga/<linea>/<tema>')
+@gestion_ambiental_bp.route('/ga/<linea>/<tema>/<path:resto>')
 @login_requerido
 @gestion_ambiental_requerido
-def general_tablero(linea, tema, resto=''):
+def linea_tablero(linea, tema, resto=''):
     """
-    Tema de General: submódulos, tablero o indicador concreto.
+    Tema de una linea: submodulos, tablero o indicador concreto.
 
-    La ruta admite varios niveles: /agua (submódulos), /agua/in-situ
-    (módulos hijos), /agua/in-situ/ph (tablero) y
+    La ruta admite varios niveles: /agua (submodulos), /agua/in-situ
+    (modulos hijos), /agua/in-situ/ph (tablero) y
     /agua/laboratorio/g_turbiedad (indicador dentro de un tablero).
     """
     linea_actual = (linea or '').strip().lower()
+    if linea_actual == 'general':
+        return redirect(
+            url_for('gestion_ambiental.general_consolidados'), code=302)
     if linea_actual not in LINEAS_GENERAL:
-        return redirect(url_for('gestion_ambiental.general_lineas'), code=302)
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
 
     info_linea = LINEAS_GENERAL[linea_actual]
     tema_actual = (tema or '').strip().lower()
     if tema_actual not in info_linea['temas']:
-        return redirect(url_for('gestion_ambiental.general_temas',
-                                linea=linea_actual), code=302)
+        return redirect(url_for(
+            'gestion_ambiental.linea_temas', linea=linea_actual), code=302)
     if not info_linea['temas'][tema_actual]['activo']:
-        flash('Este tema de General estará disponible próximamente.', 'info')
-        return redirect(url_for('gestion_ambiental.general_temas',
-                                linea=linea_actual), code=302)
+        flash('Este tema estará disponible próximamente.', 'info')
+        return redirect(url_for(
+            'gestion_ambiental.linea_temas', linea=linea_actual), code=302)
 
     sede_filtro = info_linea['sede']
     partes = [p for p in (resto or '').split('/') if p]
-    submodulos = submodulos_de(linea_actual, tema_actual)
+    es_completo = (
+        tema_actual == 'agua'
+        and bool(partes)
+        and partes[0] in ('completo', 'todos')
+    )
+    submodulos = [] if es_completo else submodulos_de(linea_actual, tema_actual)
     seccion = None
     hijo = None
 
@@ -388,7 +469,7 @@ def general_tablero(linea, tema, resto=''):
         argumentos = {'linea': linea_actual, 'tema': tema_actual}
         if ruta:
             argumentos['resto'] = '/'.join(ruta)
-        return url_for('gestion_ambiental.general_tablero', **argumentos)
+        return url_for('gestion_ambiental.linea_tablero', **argumentos)
 
     def tarjetas(items, prefijo=None):
         """Copia los submódulos con su URL y el conteo que muestra la tarjeta."""
@@ -399,15 +480,29 @@ def general_tablero(linea, tema, resto=''):
                 ([prefijo] if prefijo else []) + [item['clave']])
             if item.get('hijos'):
                 n_hijos = len(item['hijos'])
-                copia['meta'] = '%d módulo%s' % (n_hijos, '' if n_hijos == 1 else 's')
+                copia['meta'] = '%d módulo%s' % (
+                    n_hijos, '' if n_hijos == 1 else 's')
             else:
-                n_ind = len(indicadores_de_submodulo(linea_actual, item, tema_actual))
-                copia['meta'] = '%d indicador%s' % (n_ind, '' if n_ind == 1 else 'es')
+                n_ind = len(indicadores_de_submodulo(
+                    linea_actual, item, tema_actual))
+                copia['meta'] = '%d indicador%s' % (
+                    n_ind, '' if n_ind == 1 else 'es')
             salida.append(copia)
         return salida
 
+    # --- Vista completa del agua: todos los parametros en un solo tablero ---
+    if es_completo:
+        tema_info = info_linea['temas'][tema_actual]
+        prefijo = ['completo']
+        lista = indicadores_general(linea_actual, tema_actual)
+        titulo = tema_info['nombre']
+        icono = tema_info['icono']
+        volver_url = url_pagina()
+        volver_texto = tema_info['nombre']
+        indicador = partes[1] if len(partes) > 1 else None
+
     # --- Página de submódulos (solo para temas con estructura propia) ---
-    if submodulos:
+    elif submodulos:
         if not partes:
             tema_info = info_linea['temas'][tema_actual]
             return render_template(
@@ -421,19 +516,19 @@ def general_tablero(linea, tema, resto=''):
                 icono=tema_info['icono'],
                 migas=_migas(
                     ('Módulos', url_for('gestion_ambiental.inicio')),
-                    ('General', url_for('gestion_ambiental.general_lineas')),
                     (info_linea['nombre'],
-                     url_for('gestion_ambiental.general_temas', linea=linea_actual)),
+                     url_for('gestion_ambiental.linea_temas',
+                             linea=linea_actual)),
                     (tema_info['nombre'], None),
                 ),
-                volver_url=url_for('gestion_ambiental.general_temas', linea=linea_actual),
+                volver_url=url_for(
+                    'gestion_ambiental.linea_temas', linea=linea_actual),
                 volver_texto=info_linea['nombre'],
                 tarjetas=tarjetas(submodulos),
-                lineas=LINEAS_GENERAL,
-                urls_lineas={
-                    clave: _url_linea_destino(clave, tema_actual)
-                    for clave in LINEAS_GENERAL
-                },
+                ver_todos_url=(
+                    url_pagina(['completo'])
+                    if tema_actual == 'agua' else None
+                ),
             )
 
         seccion = next((s for s in submodulos if s['clave'] == partes[0]), None)
@@ -453,24 +548,21 @@ def general_tablero(linea, tema, resto=''):
                     icono=seccion.get('icono', 'bx-grid-alt'),
                     migas=_migas(
                         ('Módulos', url_for('gestion_ambiental.inicio')),
-                        ('General', url_for('gestion_ambiental.general_lineas')),
                         (info_linea['nombre'],
-                         url_for('gestion_ambiental.general_temas', linea=linea_actual)),
-                        (info_linea['temas'][tema_actual]['nombre'], url_pagina()),
+                         url_for('gestion_ambiental.linea_temas',
+                                 linea=linea_actual)),
+                        (info_linea['temas'][tema_actual]['nombre'],
+                         url_pagina()),
                         (seccion['nombre'], None),
                     ),
                     volver_url=url_pagina(),
                     volver_texto=info_linea['temas'][tema_actual]['nombre'],
-                    tarjetas=tarjetas(seccion['hijos'], prefijo=seccion['clave']),
-                    lineas=LINEAS_GENERAL,
-                    urls_lineas={
-                        clave: _url_linea_destino(
-                            clave, tema_actual, [seccion['clave']])
-                        for clave in LINEAS_GENERAL
-                    },
+                    tarjetas=tarjetas(
+                        seccion['hijos'], prefijo=seccion['clave']),
                 )
 
-            hijo = next((h for h in seccion['hijos'] if h['clave'] == partes[1]), None)
+            hijo = next(
+                (h for h in seccion['hijos'] if h['clave'] == partes[1]), None)
             if not hijo:
                 return redirect(url_pagina([seccion['clave']]), code=302)
 
@@ -483,7 +575,8 @@ def general_tablero(linea, tema, resto=''):
             indicador = partes[2] if len(partes) > 2 else None
         else:
             prefijo = [seccion['clave']]
-            lista = indicadores_de_submodulo(linea_actual, seccion, tema_actual)
+            lista = indicadores_de_submodulo(
+                linea_actual, seccion, tema_actual)
             titulo = seccion['nombre']
             icono = seccion.get('icono', 'bx-grid-alt')
             volver_url = url_pagina()
@@ -494,7 +587,8 @@ def general_tablero(linea, tema, resto=''):
         lista = indicadores_general(linea_actual, tema_actual)
         titulo = info_linea['temas'][tema_actual]['nombre']
         icono = info_linea['temas'][tema_actual]['icono']
-        volver_url = url_for('gestion_ambiental.general_temas', linea=linea_actual)
+        volver_url = url_for(
+            'gestion_ambiental.linea_temas', linea=linea_actual)
         volver_texto = info_linea['nombre']
         indicador = partes[0] if partes else None
 
@@ -529,15 +623,20 @@ def general_tablero(linea, tema, resto=''):
         if (not anio_sel and not desde_param and not hasta_param
                 and codigo_rango != RANGO_POR_DEFECTO):
             argumentos['r'] = codigo_rango
-        return url_for('gestion_ambiental.general_tablero', **argumentos)
+        return url_for('gestion_ambiental.linea_tablero', **argumentos)
 
     migas = _migas(
         ('Módulos', url_for('gestion_ambiental.inicio')),
-        ('General', url_for('gestion_ambiental.general_lineas')),
         (info_linea['nombre'],
-         url_for('gestion_ambiental.general_temas', linea=linea_actual)),
+         url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
     )
-    if submodulos:
+    if es_completo:
+        migas.append({
+            'nombre': info_linea['temas'][tema_actual]['nombre'],
+            'url': url_pagina(),
+        })
+        migas.append({'nombre': 'Vista completa', 'url': None})
+    elif submodulos:
         migas.append({
             'nombre': info_linea['temas'][tema_actual]['nombre'],
             'url': url_pagina(),
@@ -567,11 +666,6 @@ def general_tablero(linea, tema, resto=''):
         'titulo': titulo,
         'icono': icono,
         'migas': migas,
-        'lineas': LINEAS_GENERAL,
-        'urls_lineas': {
-            clave: _url_linea_destino(clave, tema_actual, prefijo)
-            for clave in LINEAS_GENERAL
-        },
         'volver_url': volver_url,
         'volver_texto': volver_texto,
         'rangos': RANGOS,
@@ -600,7 +694,7 @@ def general_tablero(linea, tema, resto=''):
     except Exception as error:
         print('[GESTION AMBIENTAL] Error al consultar General: %s' % error)
         contexto['error'] = (
-            'No fue posible consultar los indicadores de General. '
+            'No fue posible consultar los indicadores. '
             'Verifica la conexión e inténtalo de nuevo.'
         )
         contexto.update({
@@ -612,7 +706,8 @@ def general_tablero(linea, tema, resto=''):
             'export_data': None,
             'historico': (None, None),
         })
-        return render_template('gestion_ambiental/general_tablero.html', **contexto), 503
+        return render_template(
+            'gestion_ambiental/general_tablero.html', **contexto), 503
 
     if not tablero_datos['kpi_foco']:
         return redirect(url_pagina(prefijo), code=302)
@@ -627,7 +722,7 @@ def general_tablero(linea, tema, resto=''):
         export_data = datos_exportacion_general(
             tablero_datos['kpi_foco'], lista_kpis, sede_filtro,
             contexto['rango_texto'],
-            etiqueta='General - %s' % info_linea['nombre'],
+            etiqueta='GA - %s' % info_linea['nombre'],
         )
         export_data['tabla'] = registros_detalle_general(
             tablero_datos['kpi_foco'], sede_filtro, desde, hasta)
@@ -654,161 +749,3 @@ def general_tablero(linea, tema, resto=''):
                       tablero_datos['resumen']['ultima_fecha']),
     })
     return render_template('gestion_ambiental/general_tablero.html', **contexto)
-
-
-@gestion_ambiental_bp.route('/ga/<sede>/<tema>')
-@gestion_ambiental_bp.route('/ga/<sede>/<tema>/<indicador>')
-@login_requerido
-@gestion_ambiental_requerido
-def tablero(sede, tema, indicador=None):
-    """Tablero de indicadores de la sede y tema seleccionados."""
-    sede_actual = (sede or '').strip().lower()
-    if sede_actual == 'general':
-        return redirect(url_for('gestion_ambiental.general_lineas'), code=302)
-    if not _sede_valida(sede_actual):
-        return redirect(url_for('gestion_ambiental.inicio'), code=302)
-
-    tema_actual = (tema or '').strip().lower()
-
-    # Compatibilidad con las URL anteriores (/ga/<sede>/<grupo>/<indicador>).
-    if tema_actual in ('todo', 'diario', 'lab'):
-        return redirect(
-            url_for('gestion_ambiental.tablero', sede=sede_actual,
-                    tema=TEMA_POR_DEFECTO, indicador=indicador),
-            code=301,
-        )
-
-    if tema_actual not in TEMAS:
-        return redirect(url_for('gestion_ambiental.temas', sede=sede_actual), code=302)
-
-    # --- Indicador: debe existir y pertenecer a la sede ---
-    ind_foco = None
-    if indicador:
-        ind_foco = obtener_indicador(indicador.strip().lower())
-        if not ind_foco or sede_actual not in ind_foco.get('sedes', ('lourdes', 'vargas')):
-            return redirect(
-                url_for('gestion_ambiental.tablero', sede=sede_actual, tema=tema_actual),
-                code=302,
-            )
-
-    # --- Filtros de fecha ---
-    desde, hasta, anio_sel, desde_param, hasta_param, codigo_rango = _filtro_fechas(
-        request.args)
-
-    def url_vista(sede_, indicador_=None):
-        """URL del tablero conservando los filtros activos."""
-        argumentos = {'sede': sede_, 'tema': TEMA_POR_DEFECTO}
-        if anio_sel:
-            argumentos['anio'] = anio_sel
-        if desde_param:
-            argumentos['d'] = desde_param.isoformat()
-        if hasta_param:
-            argumentos['h'] = hasta_param.isoformat()
-        if (not anio_sel and not desde_param and not hasta_param
-                and codigo_rango != RANGO_POR_DEFECTO):
-            argumentos['r'] = codigo_rango
-        if indicador_:
-            argumentos['indicador'] = indicador_
-        return url_for('gestion_ambiental.tablero', **argumentos)
-
-    contexto = {
-        'sedes': SEDES,
-        'sede': sede_actual,
-        'tema': TEMAS[tema_actual],
-        'tema_slug': tema_actual,
-        'temas': TEMAS,
-        'rangos': RANGOS,
-        'rango': codigo_rango,
-        'desde_iso': desde.isoformat() if desde else '',
-        'hasta_iso': hasta.isoformat() if hasta else '',
-        'desde_form': desde_param.isoformat() if desde_param else '',
-        'hasta_form': hasta_param.isoformat() if hasta_param else '',
-        'anio_sel': anio_sel,
-        'anios': [],
-        'hoy_iso': date.today().isoformat(),
-        'filtros_activos': bool(anio_sel or desde_param or hasta_param),
-        'rango_texto': _texto_filtro(
-            desde, hasta, anio_sel, desde_param, hasta_param),
-        'url_vista': url_vista,
-        'error': None,
-        'migas': _migas(
-            ('Módulos', url_for('gestion_ambiental.inicio')),
-            (SEDES[sede_actual]['nombre'],
-             url_for('gestion_ambiental.temas', sede=sede_actual)),
-            (TEMAS[tema_actual]['nombre'], None),
-        ),
-    }
-
-    try:
-        tablero_datos = services.construir_tablero(
-            sede_actual, desde=desde, hasta=hasta,
-            grupo='resumen',
-            indicador_id=ind_foco['id'] if ind_foco else None,
-        )
-    except Exception as error:
-        print('[GESTION AMBIENTAL] Error al consultar master_ga: %s' % error)
-        contexto['error'] = (
-            'No fue posible consultar la base de datos ambiental. '
-            'Verifica la conexión e inténtalo de nuevo.'
-        )
-        contexto.update({
-            'kpi_foco': None,
-            'lista': [],
-            'resumen': None,
-            'grafico': None,
-            'tabla_detalle': {'columnas': [], 'filas': []},
-            'export_data': None,
-            'historico': (None, None),
-        })
-        return render_template('gestion_ambiental/tablero.html', **contexto), 503
-
-    # El selector de año debe ofrecer todo el histórico, no solo los años que
-    # quedan dentro del filtro activo (si no, no se podria cambiar de año).
-    contexto['anios'] = _anios_filtro(None, None)
-
-    formato = (request.args.get('formato') or '').strip().lower()
-    if formato == 'tabla':
-        return jsonify(services.registros_detalle(
-            tablero_datos['kpi_foco'], sede_actual, desde, hasta))
-    if formato == 'export':
-        export_data = services.datos_exportacion(
-            tablero_datos,
-            SEDES[sede_actual]['nombre'],
-            contexto['rango_texto'],
-        )
-        export_data['tabla'] = services.registros_detalle(
-            tablero_datos['kpi_foco'], sede_actual, desde, hasta)
-        return jsonify(export_data)
-
-    # Lista plana para la barra lateral: todos los indicadores de la sede.
-    lista = []
-    for ind in indicadores_de_sede(sede_actual):
-        kpi = tablero_datos['kpis'].get(ind['id'])
-        if not kpi:
-            continue
-        lista.append({
-            'id': ind['id'],
-            'nombre': ind['nombre'],
-            'unidad': ind['unidad'],
-            'estado': kpi['estado'],
-            'ultimo_txt': kpi['ultimo_txt'],
-        })
-
-    grafico = services.serie_para_grafico(tablero_datos['kpi_foco'])
-    grafico['opcionales'] = services.opcionales_para_grafico(
-        tablero_datos['kpi_foco']['indicador'],
-        sede_actual,
-        desde,
-        hasta,
-        grafico['fechas'],
-    )
-
-    contexto.update({
-        'kpi_foco': tablero_datos['kpi_foco'],
-        'resumen': tablero_datos['resumen'],
-        'grafico': grafico,
-        'historico': (tablero_datos['resumen']['primera_fecha'],
-                      tablero_datos['resumen']['ultima_fecha']),
-        'lista': lista,
-    })
-    return render_template('gestion_ambiental/tablero.html', **contexto)

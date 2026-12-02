@@ -1,0 +1,80 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}{{ modulo.nombre }} · General — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>General</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>{{ modulo.descripcion }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>
+          {% if modulo.estado == 'sin_fuente' %}
+          Pendiente de fuente de datos
+          {% elif modulo.estado == 'parcial' %}
+          Consolidado parcial · pendiente de completar
+          {% else %}
+          Fuentes disponibles · consolidado pendiente
+          {% endif %}
+        </span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      <a class="ga-btn ga-btn-sm"
+         href="{{ url_for('gestion_ambiental.general_consolidados') }}"
+         title="Volver a General">
+        <i class='bx bx-arrow-back' aria-hidden="true"></i>
+        <span>Volver</span>
+      </a>
+    </div>
+  </header>
+
+  <p class="ga-subtitle">Fuentes del consolidado</p>
+  <div class="ga-temas">
+    {% for fuente in fuentes %}
+    <a class="ga-tema-card" data-vt href="{{ fuente.url }}">
+      <span class="ga-tema-art" aria-hidden="true">
+        <i class='bx {{ fuente.icono }}'></i>
+      </span>
+      <span class="ga-tema-name">{{ fuente.linea }} · {{ fuente.tema }}</span>
+      <span class="ga-tema-desc">{{ fuente.descripcion }}</span>
+      <span class="ga-tema-meta">{{ fuente.indicadores }} indicadores</span>
+    </a>
+    {% else %}
+    <div class="ga-empty">
+      Este consolidado todavía no tiene una fuente de datos conectada.
+      La lógica se agregará en la siguiente iteración.
+    </div>
+    {% endfor %}
+  </div>
+
+  <p class="ga-subtitle">Bloques previstos</p>
+  <div class="ga-temas">
+    {% for bloque in modulo.bloques %}
+    <span class="ga-tema-card is-disabled" aria-disabled="true">
+      <span class="ga-tema-name">{{ bloque }}</span>
+      <span class="ga-tema-meta">Próxima iteración</span>
+    </span>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}
