@@ -1,6 +1,6 @@
 {% extends 'generales/layout.html' %}
 
-{% block title %}{{ titulo }} · {{ linea.nombre }} · General — Gestión Ambiental{% endblock %}
+{% block title %}{{ titulo }} · {{ linea.nombre }} — Gestión Ambiental{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
@@ -30,7 +30,7 @@
     </div>
 
     <div class="ga-filters">
-      {% include 'gestion_ambiental/_selector_linea.html' %}
+      {% include 'gestion_ambiental/_volver.html' %}
 
       <button type="button" class="ga-btn" id="ga-export-xlsx">
         <i class='bx bx-spreadsheet' aria-hidden="true"></i> Excel

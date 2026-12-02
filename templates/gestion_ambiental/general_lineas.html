@@ -34,7 +34,7 @@
 
   <div class="ga-sedes ga-lineas">
     {% for clave, linea in lineas.items() %}
-    <a class="ga-sede-card" data-vt href="{{ url_for('gestion_ambiental.general_temas', linea=clave) }}">
+    <a class="ga-sede-card" data-vt href="{{ url_for('gestion_ambiental.linea_temas', linea=clave) }}">
       <span class="ga-sede-icon" aria-hidden="true"><i class='bx {{ linea.icono }}'></i></span>
       <span class="ga-sede-body">
         <span class="ga-sede-name">{{ linea.nombre }}</span>

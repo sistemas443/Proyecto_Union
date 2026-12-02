@@ -19,37 +19,21 @@
   </header>
 
   <div class="ga-sedes">
-    {% for clave, info in sedes.items() %}
-      {% if info.activa %}
-      <a class="ga-sede-card" data-vt href="{{ url_for('gestion_ambiental.temas', sede=clave) }}">
-        <span class="ga-sede-icon" aria-hidden="true"><i class='bx bx-buildings'></i></span>
-        <span class="ga-sede-body">
-          <span class="ga-sede-name">{{ info.nombre }}</span>
-          <span class="ga-sede-meta">{{ conteos[clave] }} indicadores ambientales</span>
-        </span>
-        <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
-      </a>
-      {% else %}
-      <span class="ga-sede-card is-disabled" aria-disabled="true">
-        <span class="ga-sede-icon" aria-hidden="true"><i class='bx bx-buildings'></i></span>
-        <span class="ga-sede-body">
-          <span class="ga-sede-name">{{ info.nombre }}</span>
-          <span class="ga-sede-meta">Disponible próximamente</span>
-        </span>
+    {% for modulo in modulos %}
+    <a class="ga-sede-card" data-vt href="{{ modulo.url }}">
+      <span class="ga-sede-icon" aria-hidden="true">
+        <i class='bx {{ modulo.icono }}'></i>
       </span>
-      {% endif %}
-    {% endfor %}
-
-    <a class="ga-sede-card is-general" data-vt href="{{ url_for('gestion_ambiental.general_lineas') }}">
-      <span class="ga-sede-icon" aria-hidden="true"><i class='bx bx-globe'></i></span>
       <span class="ga-sede-body">
-        <span class="ga-sede-name">General</span>
-        <span class="ga-sede-meta">
-          Producción y Levante · {{ general_temas_activos }} de {{ general_temas_total }} temas activos
-        </span>
+        <span class="ga-sede-name">{{ modulo.nombre }}</span>
+        <span class="ga-sede-meta">{{ modulo.descripcion }}</span>
+        <span class="ga-sede-meta">{{ modulo.meta }}</span>
       </span>
-      <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
+      <span class="ga-sede-go" aria-hidden="true">
+        <i class='bx bx-right-arrow-alt'></i>
+      </span>
     </a>
+    {% endfor %}
   </div>
 
 </div>
