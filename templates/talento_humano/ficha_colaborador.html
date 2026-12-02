@@ -3,151 +3,7 @@
 {% block title %}Hoja de Vida - {{ c.nombre_completo }}{% endblock %}
 
 {% block head %}
-<style>
-    :root {
-        --fh-ink: #1f2430;
-        --fh-muted: #667085;
-        --fh-line: #e7e9ee;
-        --fh-accent: #1d4ed8;
-        --fh-accent-soft: #e8f1fd;
-    }
-
-    .ficha-wrap { max-width: 1140px; margin: 0 auto; }
-
-    .ficha-acciones {
-        position: sticky; top: .5rem; z-index: 20;
-        background: rgba(255,255,255,.92);
-        backdrop-filter: blur(8px);
-        border: 1px solid var(--fh-line); border-radius: 12px;
-        padding: .5rem .7rem;
-        box-shadow: 0 2px 8px rgba(16,24,40,.08);
-    }
-
-    /* --- Portada (perfil) --- */
-    .ficha-portada {
-        position: relative; overflow: hidden;
-        background: #fff; border: 1px solid var(--fh-line); border-radius: 16px;
-        padding: 1.7rem 1.8rem;
-        display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
-        box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 10px 28px rgba(16,24,40,.07);
-    }
-    .ficha-portada::before {
-        content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
-        background: linear-gradient(90deg, var(--fh-accent) 0%, #0ea5e9 100%);
-    }
-    .ficha-foto {
-        width: 104px; height: 104px; border-radius: 50%; object-fit: cover;
-        border: 3px solid #fff; background: #fff; flex: 0 0 auto;
-        box-shadow: 0 0 0 1px var(--fh-line), 0 8px 20px rgba(16,24,40,.12);
-    }
-    .ficha-foto-vacia {
-        width: 104px; height: 104px; border-radius: 50%;
-        border: 3px solid #fff; flex: 0 0 auto;
-        display: flex; align-items: center; justify-content: center;
-        background: var(--fh-accent-soft); color: var(--fh-accent);
-        box-shadow: 0 0 0 1px var(--fh-line), 0 8px 20px rgba(16,24,40,.12);
-    }
-    .ficha-portada h1 { font-size: 1.5rem; font-weight: 700; margin: 0; color: var(--fh-ink); letter-spacing: -0.01em; }
-    .ficha-portada .doc { color: var(--fh-muted); font-size: .9rem; margin-top: .15rem; }
-    .ficha-chip {
-        display: inline-flex; align-items: center; gap: .4rem;
-        background: #f6f7f9; border: 1px solid var(--fh-line);
-        border-radius: 50px; padding: .26rem .8rem; font-size: .78rem;
-        color: #344054; font-weight: 500;
-    }
-    .ficha-chip i { color: var(--fh-accent); font-size: .95rem; }
-
-    /* --- Cards de sección --- */
-    .ficha-card {
-        border: 1px solid var(--fh-line); border-radius: 14px; background: #fff;
-        box-shadow: 0 1px 2px rgba(16,24,40,.04);
-        overflow: hidden;
-    }
-    .ficha-card .card-header {
-        display: flex; align-items: center; gap: .65rem;
-        background: #fff; border-bottom: 1px solid var(--fh-line);
-        font-weight: 600; font-size: .98rem; color: var(--fh-ink);
-        padding: .8rem 1.1rem;
-    }
-    .ficha-card .card-header > i {
-        display: inline-flex; align-items: center; justify-content: center;
-        width: 32px; height: 32px; border-radius: 9px;
-        background: var(--fh-accent-soft); color: var(--fh-accent);
-        font-size: 1.1rem; flex: 0 0 auto;
-    }
-    .ficha-card .card-body { padding: 1.1rem 1.2rem; }
-
-    /* --- Campos --- */
-    .campo { margin-bottom: .85rem; }
-    .campo .etiqueta {
-        display: block; font-size: .75rem; text-transform: uppercase;
-        letter-spacing: .045em; color: var(--fh-muted); font-weight: 600;
-        line-height: 1.3; margin-bottom: .12rem;
-    }
-    .campo .valor { display: block; font-size: .9rem; color: var(--fh-ink); font-weight: 500; word-break: break-word; }
-    .campo .valor.vacio { color: var(--fh-muted); font-weight: 400; }
-
-    /* --- Mini estadísticas --- */
-    .mini-stat {
-        display: flex; align-items: center; gap: .7rem;
-        padding: .8rem .9rem; border-radius: 12px; background: #fff;
-        border: 1px solid var(--fh-line);
-        box-shadow: 0 1px 2px rgba(16,24,40,.04);
-    }
-    .mini-stat .ico {
-        width: 40px; height: 40px; border-radius: 10px; flex: 0 0 auto;
-        display: inline-flex; align-items: center; justify-content: center;
-        font-size: 1.3rem;
-    }
-    .mini-stat .num { display: block; font-size: 1.35rem; font-weight: 700; color: var(--fh-ink); line-height: 1.1; font-variant-numeric: tabular-nums; }
-    .mini-stat .lbl { font-size: .75rem; color: var(--fh-muted); font-weight: 600; letter-spacing: .02em; }
-
-    /* --- Tablas --- */
-    .tabla-ficha { font-size: .8rem; margin: 0; }
-    .tabla-ficha thead th {
-        background: #f6f7f9; font-size: .75rem; text-transform: uppercase;
-        letter-spacing: .04em; color: #475467; white-space: nowrap;
-        border-bottom: 1px solid var(--fh-line);
-    }
-    .tabla-ficha td, .tabla-ficha th { padding: .5rem .6rem; vertical-align: middle; border-color: var(--fh-line); }
-    .tabla-ficha tbody tr:hover { background: #fafbfc; }
-    .tabla-ficha td.num { background: #fff; }
-
-    .vacio-tabla { font-size: .82rem; color: var(--fh-muted); padding: 1rem; text-align: center; }
-
-    .epp-chip {
-        display: inline-block; font-size: .74rem; padding: .2rem .6rem;
-        border-radius: 50px; background: #e9f7ef; color: #1e7e45;
-        border: 1px solid #b7e4c7; margin: 0 .2rem .3rem 0;
-    }
-
-    .epp-grupo { border: 1px solid var(--fh-line); border-radius: 10px; background: #fff; margin-bottom: .5rem; }
-    .epp-grupo summary {
-        list-style: none; cursor: pointer; display: flex; align-items: center; gap: .55rem;
-        padding: .55rem .7rem; font-size: .85rem; font-weight: 600; color: var(--fh-ink);
-    }
-    .epp-grupo summary::-webkit-details-marker { display: none; }
-    .epp-grupo summary > i.fa-solid { color: var(--fh-accent); font-size: 1rem; width: 1.2rem; text-align: center; }
-    .epp-grupo-count { margin-left: auto; font-size: .75rem; color: var(--fh-muted); font-weight: 500; white-space: nowrap; }
-    .epp-grupo summary .chev { color: var(--fh-muted); transition: transform .15s ease; }
-    .epp-grupo[open] summary .chev { transform: rotate(180deg); }
-    .epp-grupo-body { padding: .3rem .7rem .6rem; border-top: 1px solid var(--fh-line); }
-    .epp-grupo-body .table { font-size: .8rem; }
-
-    @media print {
-        details.epp-grupo:not([open]) > :not(summary) { display: block !important; }
-        details.epp-grupo summary .chev { display: none !important; }
-        .sidebar-rapido, .sidebar-th, .navbar, .no-print, .toast-container { display: none !important; }
-        body { background: #fff !important; }
-        main.container-fluid { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
-        .ficha-wrap { max-width: 100%; }
-        .ficha-card { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; }
-        .ficha-portada { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none !important; }
-        .tabla-ficha thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        a[href]:after { content: ""; }
-        @page { size: A4; margin: 12mm; }
-    }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ficha_colaborador.css', v='20261202') }}">
 {% endblock %}
 
 {% macro f(v) -%}
@@ -166,19 +22,19 @@
 {%- endmacro %}
 
 {% block content %}
-<div class="ficha-wrap py-3">
+<div class="ficha-wrap">
 
     <!-- BOTONES -->
     <div class="d-flex justify-content-between align-items-center mb-3 no-print ficha-acciones">
-        <a href="{{ url_for('talento_humano.colaboradores') }}" class="btn btn-sm btn-outline-secondary">
+        <a href="{{ url_for('talento_humano.colaboradores') }}" class="btn btn-sm btn-outline-secondary ficha-btn-volver">
             <i class='bx bx-arrow-back'></i> Volver al panel de colaboradores
         </a>
         <div class="d-flex gap-2">
             <a href="{{ url_for('talento_humano.documentos_colaborador', colaborador_id=c.id) }}"
-               class="btn btn-sm btn-outline-primary">
+               class="btn btn-sm btn-outline-primary ficha-btn-docs">
                 <i class='bx bx-file'></i> Documentos
             </a>
-            <button type="button" class="btn btn-sm btn-dark fw-bold" onclick="window.print()">
+            <button type="button" class="btn btn-sm btn-dark fw-bold ficha-btn-print" onclick="window.print()">
                 <i class='bx bx-printer'></i> Imprimir / Guardar PDF
             </button>
         </div>
@@ -186,13 +42,16 @@
 
     <!-- PORTADA -->
     {% set estado_clase = 'bg-success' if c.estado == 'Activo' else ('bg-secondary' if c.estado == 'Inactivo' else ('bg-warning text-dark' if c.estado == 'Licencia' else ('bg-danger' if c.estado in ['Retirado','Fallecido'] else 'bg-secondary'))) %}
+    {% set estado_icono = 'bx-check-circle' if c.estado == 'Activo' else ('bx-pause-circle' if c.estado == 'Inactivo' else ('bx-time-five' if c.estado == 'Licencia' else ('bx-x-circle' if c.estado in ['Retirado','Fallecido'] else 'bx-minus-circle'))) %}
     <div class="ficha-portada mb-4">
+        <i class='bx bx-id-card ficha-marca' aria-hidden="true"></i>
         {% if c.foto_perfil %}
         <img src="{{ url_for('static', filename=c.foto_perfil) }}" alt="{{ c.nombre_completo }}" class="ficha-foto">
         {% else %}
         <div class="ficha-foto-vacia"><i class='bx bxs-user' style="font-size:2.8rem;"></i></div>
         {% endif %}
         <div class="flex-grow-1">
+            <span class="ficha-eyebrow">Hoja de vida</span>
             <h1>{{ c.nombre_completo }}</h1>
             <div class="doc">
                 {{ c.tipo_doc or 'Documento' }} {{ c.num_doc }}
@@ -200,7 +59,7 @@
                 {% if c.area %} &middot; {{ c.area }}{% endif %}
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-                <span class="badge fw-semibold {{ estado_clase }}" style="font-size:.75rem; padding:.3rem .6rem;"><i class='bx bx-check-circle me-1'></i>{{ c.estado or 'Sin estado' }}</span>
+                <span class="badge fw-semibold ficha-estado {{ estado_clase }}"><i class='bx {{ estado_icono }}'></i>{{ c.estado or 'Sin estado' }}</span>
                 {% if c.fecha_ingreso %}
                 <span class="ficha-chip"><i class='bx bx-calendar'></i>Ingreso {{ f(c.fecha_ingreso) }}</span>
                 <span class="ficha-chip"><i class='bx bx-time'></i>{{ c.fecha_ingreso|tiempo_transcurrido }}</span>
@@ -214,26 +73,26 @@
     <!-- RESUMEN -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
-            <div class="mini-stat">
-                <span class="ico" style="background:#e8f1fd;color:#1d4ed8;"><i class='bx bx-folder'></i></span>
+            <div class="mini-stat ms-docs">
+                <span class="ico"><i class='bx bx-folder'></i></span>
                 <div><span class="num">{{ resumen_docs.total or 0 }}</span><span class="lbl">Documentos</span></div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="mini-stat">
-                <span class="ico" style="background:#fdecea;color:#d92d20;"><i class='bx bx-error-circle'></i></span>
+            <div class="mini-stat ms-vencidos">
+                <span class="ico"><i class='bx bx-error-circle'></i></span>
                 <div><span class="num">{{ resumen_docs.vencidos or 0 }}</span><span class="lbl">Vencidos</span></div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="mini-stat">
-                <span class="ico" style="background:#fef3e2;color:#b45309;"><i class='bx bx-certification'></i></span>
+            <div class="mini-stat ms-caps">
+                <span class="ico"><i class='bx bx-certification'></i></span>
                 <div><span class="num">{{ capacitaciones|length }}</span><span class="lbl">Capacitaciones</span></div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="mini-stat">
-                <span class="ico" style="background:#e7f5ef;color:#0f766e;"><i class='bx bx-briefcase'></i></span>
+            <div class="mini-stat ms-exp">
+                <span class="ico"><i class='bx bx-briefcase'></i></span>
                 <div><span class="num">{{ experiencia|length }}</span><span class="lbl">Experiencias</span></div>
             </div>
         </div>
@@ -242,7 +101,7 @@
     <div class="row g-3">
         <!-- DATOS PERSONALES -->
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-id-card me-1'></i> Datos personales</div>
                 <div class="card-body">
                     <div class="row g-2">
@@ -286,7 +145,7 @@
 
         <!-- CONTACTO -->
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-phone me-1'></i> Contacto y emergencia</div>
                 <div class="card-body">
                     <div class="row g-2">
@@ -322,7 +181,7 @@
     <!-- INFORMACIÓN LABORAL -->
     <div class="row g-3 mt-1">
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-briefcase me-1'></i> Información laboral</div>
                 <div class="card-body">
                     <div class="row g-2">
@@ -348,7 +207,7 @@
 
         <!-- SEGURIDAD SOCIAL Y DATOS BANCARIOS -->
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-shield-quarter me-1'></i> Seguridad social y datos bancarios</div>
                 <div class="card-body">
                     <div class="row g-2">
@@ -371,7 +230,7 @@
     <!-- SALUD OCUPACIONAL -->
     <div class="row g-3 mt-1">
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-plus-medical me-1'></i> Salud ocupacional</div>
                 <div class="card-body">
                     <div class="row g-2">
@@ -455,7 +314,7 @@
     <!-- FORMACIÓN ACADÉMICA -->
     <div class="row g-3 mt-1">
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-book me-1'></i> Formación académica</div>
                 <div class="card-body">
                     <div class="row g-2 mb-2">
@@ -498,7 +357,7 @@
         </div>
 
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-certification me-1'></i> Cursos complementarios</div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -541,7 +400,7 @@
     <!-- EXPERIENCIA LABORAL -->
     <div class="row g-3 mt-1">
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-history me-1'></i> Experiencia laboral</div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -580,7 +439,7 @@
 
         <!-- CAPACITACIONES -->
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-chalkboard me-1'></i> Capacitaciones</div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -625,7 +484,7 @@
 
         <!-- FAMILIARES -->
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-group me-1'></i> Grupo familiar</div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -662,9 +521,9 @@
 
         <!-- DOCUMENTOS -->
         <div class="col-12">
-            <div class="ficha-card shadow-sm">
+            <div class="ficha-card">
                 <div class="card-header"><i class='bx bx-folder me-1'></i> Documentos
-                    <span class="float-end text-muted fw-normal" style="font-size:.78rem; text-transform:none;">
+                    <span class="ficha-card-meta text-muted">
                         {{ resumen_docs.total or 0 }} en total · {{ resumen_docs.vencidos or 0 }} vencidos · {{ resumen_docs.por_vencer or 0 }} por vencer
                     </span>
                 </div>
@@ -717,7 +576,7 @@
         </div>
     </div>
 
-    <div class="text-center text-muted mt-3 mb-2" style="font-size:.78rem;">
+    <div class="ficha-footer">
         Hoja de vida generada el {{ hoy.strftime('%d/%m/%Y') }} · Avícola San Martín
     </div>
 
