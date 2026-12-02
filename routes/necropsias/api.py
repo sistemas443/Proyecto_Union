@@ -13,6 +13,7 @@ Rutas:
     GET  /archivos/<uuid>                servir foto autenticada
 """
 from datetime import date
+import io
 import os
 from urllib.parse import urlencode
 
@@ -70,6 +71,13 @@ def _filtros_pantalla():
         'causa': (request.args.get('causa') or '').strip() or None,
         'q': (request.args.get('q') or '').strip() or None,
     }
+
+
+@necropsias_bp.route('/proceso-seguimiento-lotes')
+@login_requerido
+def proceso_seguimiento_lotes():
+    """Portada del proceso de seguimiento de lotes (necropsias y próximos análisis)."""
+    return render_template('necropsias/proceso_seguimiento_lotes.html')
 
 
 @necropsias_bp.route('/necropsias')
@@ -500,6 +508,54 @@ def api_guardar_hallazgos(id_ave):
         return ok({'guardados': total})
     except Exception as e:
         return error(f'No se pudieron guardar los hallazgos: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/aves/<int:id_ave>/imagenes', methods=['POST'])
+@login_requerido
+def api_subir_imagen(id_ave):
+    """Adjunta una foto a un ave. Campo 'foto', opcional 'id_sistema' y 'orden'."""
+    archivo = request.files.get('foto')
+    if not archivo or not archivo.filename:
+        return error('Selecciona una imagen.', 400)
+
+    mime = (archivo.mimetype or '').lower()
+    if not mime.startswith('image/'):
+        return error('El archivo debe ser una imagen.', 400)
+
+    datos = archivo.read()
+    if not datos:
+        return error('La imagen está vacía.', 400)
+    if len(datos) > 8 * 1024 * 1024:
+        return error('La imagen no puede superar 8 MB.', 400)
+
+    # Verifica que sea una imagen real, no solo la extensión.
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(datos)) as imagen:
+            imagen.verify()
+    except Exception:
+        return error('El archivo no es una imagen válida.', 400)
+
+    try:
+        id_sistema = int(request.form.get('id_sistema')) if request.form.get('id_sistema') else None
+    except (TypeError, ValueError):
+        id_sistema = None
+
+    try:
+        orden = int(request.form.get('orden') or 1)
+    except (TypeError, ValueError):
+        orden = 1
+    if orden < 1 or orden > 3:
+        orden = 1
+
+    try:
+        id_imagen = Necropsias.guardar_imagen(
+            id_ave, datos, mime, id_sistema=id_sistema, orden=orden,
+            nombre=archivo.filename[:160],
+        )
+        return jsonify({'status': 'ok', 'data': {'id': id_imagen}}), 201
+    except Exception as e:
+        return error(f'No se pudo guardar la imagen: {e}', 500)
 
 
 @necropsias_bp.route('/archivos/<uuid_archivo>')

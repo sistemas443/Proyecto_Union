@@ -30,6 +30,14 @@
   .g-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .g-acciones .nec-btn{flex:1 1 auto;justify-content:center}
   .g-estado{font-size:.78rem;color:var(--muted);margin-top:8px}
+  .g-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .g-foto{position:relative;width:88px}
+  .g-foto img{width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--border);display:block}
+  .g-foto small{display:block;font-size:.62rem;color:var(--muted);margin-top:2px;line-height:1.15;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .g-foto button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;
+    border:1px solid #f5c2c7;background:#fff;color:#b02a37;display:grid;place-items:center;
+    cursor:pointer;font-size:13px;padding:0}
 </style>
 {% endblock %}
 
@@ -152,6 +160,25 @@
         <label>Descripción</label>
         <textarea id="gDesc" placeholder="Opcional"></textarea>
       </div>
+    </div>
+
+    <div style="padding:0 15px 15px">
+      <label style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+             color:var(--muted);display:block;margin-bottom:5px">Fotos del ave</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="gFotoSistema" style="flex:1 1 170px;height:38px;border:1px solid var(--border);
+                border-radius:8px;padding:0 9px;font-family:inherit;font-size:.85rem">
+          <option value="">Sin sistema</option>
+          {% for s in catalogos.sistemas %}
+          <option value="{{ s.id }}">{{ s.nombre }}</option>
+          {% endfor %}
+        </select>
+        <label class="nec-btn nec-btn-ghost" style="cursor:pointer;margin:0">
+          <i class='bx bx-camera'></i> Tomar foto
+          <input type="file" id="gFoto" accept="image/*" capture="environment" style="display:none">
+        </label>
+      </div>
+      <div class="g-fotos" id="gFotos"></div>
     </div>
 
     <div class="nec-card-h" style="border-top:1px solid #e8ecf1">

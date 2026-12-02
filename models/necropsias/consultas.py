@@ -750,6 +750,69 @@ class Necropsias:
         return filas
 
     @staticmethod
+    def guardar_imagen(id_ave, datos, mime, id_sistema=None, orden=1, nombre=None):
+        """Guarda una foto de un ave: archivo en disco + registro en base."""
+        import hashlib
+        import uuid as uuidlib
+
+        extensiones = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'}
+        ext = extensiones.get(mime, 'jpg')
+
+        # Deduplicación por contenido.
+        sha = hashlib.sha256(datos).hexdigest()
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        ruta_nueva = None
+        try:
+            cur.execute("SELECT id, ruta_orig FROM archivo WHERE sha256 = %s", (sha,))
+            existente = cur.fetchone()
+
+            if existente:
+                id_archivo = existente[0]
+            else:
+                identificador = str(uuidlib.uuid4())
+                relativa = 'necropsias/%s.%s' % (identificador, ext)
+                absoluta = os.path.join(RAIZ_ARCHIVOS, 'necropsias',
+                                        '%s.%s' % (identificador, ext))
+                os.makedirs(os.path.dirname(absoluta), exist_ok=True)
+                with open(absoluta, 'wb') as f:
+                    f.write(datos)
+                ruta_nueva = absoluta
+
+                cur.execute("""
+                    INSERT INTO archivo (uuid, sha256, mime, bytes, ruta_orig)
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING id
+                """, (identificador, sha, mime, len(datos), relativa))
+                id_archivo = cur.fetchone()[0]
+
+            # Un registro por (ave, sistema, orden): reemplaza si ya existía.
+            cur.execute("""
+                INSERT INTO necropsia_imagen (id_ave, id_sistema, orden, id_archivo, descripcion)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (id_ave, id_sistema, orden)
+                DO UPDATE SET id_archivo = EXCLUDED.id_archivo,
+                              descripcion = EXCLUDED.descripcion
+                RETURNING id
+            """, (id_ave, id_sistema, orden, id_archivo, nombre))
+            id_imagen = cur.fetchone()[0]
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            if ruta_nueva and os.path.isfile(ruta_nueva):
+                try:
+                    os.remove(ruta_nueva)
+                except OSError:
+                    pass
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+        return id_imagen
+
+    @staticmethod
     def eliminar(id_necropsia):
         """Borra la necropsia con aves, hallazgos, imágenes y archivos."""
         conn = get_db_connection()

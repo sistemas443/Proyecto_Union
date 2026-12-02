@@ -22,6 +22,7 @@
     aves: [],
     hallazgos: [],
     causa: null,
+    fotos: [],
     paso: 1,
     numero: 1
   };
@@ -40,7 +41,7 @@
       NecOffline.guardarBorrador({
         id: estado.id, datos: estado.datos, aves: estado.aves,
         paso: estado.paso, numero: estado.numero,
-        hallazgos: estado.hallazgos, causa: estado.causa,
+        hallazgos: estado.hallazgos, causa: estado.causa, fotos: estado.fotos,
         actualizado_en: new Date().toISOString()
       }).catch(function () {});
     }, 350);
@@ -201,6 +202,91 @@
     caja.style.display = '';
   }
 
+  /* ---------- fotos del ave ---------- */
+  function comprimirArchivo(archivo) {
+    return new Promise(function (resolver) {
+      const url = URL.createObjectURL(archivo);
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const max = 1280;
+          let w = img.width;
+          let h = img.height;
+          if (Math.max(w, h) > max) {
+            const factor = max / Math.max(w, h);
+            w = Math.round(w * factor);
+            h = Math.round(h * factor);
+          }
+          const lienzo = document.createElement('canvas');
+          lienzo.width = w;
+          lienzo.height = h;
+          lienzo.getContext('2d').drawImage(img, 0, 0, w, h);
+          lienzo.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            resolver(blob || archivo);
+          }, 'image/jpeg', 0.82);
+        } catch (e) {
+          URL.revokeObjectURL(url);
+          resolver(archivo);
+        }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolver(archivo); };
+      img.src = url;
+    });
+  }
+
+  function pintarFotos() {
+    const caja = $('gFotos');
+    caja.innerHTML = '';
+    estado.fotos.forEach(function (f, i) {
+      const div = document.createElement('div');
+      div.className = 'g-foto';
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(f.blob);
+      img.alt = 'Foto ' + (i + 1);
+      const quitar = document.createElement('button');
+      quitar.type = 'button';
+      quitar.innerHTML = "<i class='bx bx-x'></i>";
+      quitar.title = 'Quitar foto';
+      quitar.addEventListener('click', function () {
+        estado.fotos.splice(i, 1);
+        pintarFotos();
+        guardarBorrador();
+      });
+      const nombre = document.createElement('small');
+      nombre.textContent = f.sistema_nombre || 'Sin sistema';
+      div.appendChild(img);
+      div.appendChild(quitar);
+      div.appendChild(nombre);
+      caja.appendChild(div);
+    });
+  }
+
+  async function agregarFoto(archivo) {
+    const sistema = $('gFotoSistema');
+    const idSistema = sistema.value ? Number(sistema.value) : null;
+    const nombreSistema = idSistema ? sistema.options[sistema.selectedIndex].text : 'Sin sistema';
+
+    const mismoSistema = estado.fotos.filter(function (f) {
+      return (f.id_sistema || null) === idSistema;
+    }).length;
+    if (mismoSistema >= 3) {
+      Swal.fire('Límite alcanzado', 'Máximo 3 fotos por sistema en cada ave.', 'warning');
+      return;
+    }
+
+    const blob = await comprimirArchivo(archivo);
+    estado.fotos.push({
+      id_sistema: idSistema,
+      sistema_nombre: nombreSistema,
+      orden: mismoSistema + 1,
+      nombre: archivo.name || ('foto-' + Date.now() + '.jpg'),
+      blob: blob
+    });
+    pintarFotos();
+    guardarBorrador();
+  }
+
   /* ---------- ave ---------- */
   function limpiarAve() {
     $('gPeso').value = '';
@@ -212,6 +298,8 @@
     pintarCausa();
     estado.hallazgos = [];
     pintarSeleccionados();
+    estado.fotos = [];
+    pintarFotos();
     $('gBuscar').value = '';
     $('gResultados').style.display = 'none';
     $('gCausaBuscar').value = '';
@@ -246,6 +334,14 @@
       descripcion: $('gDesc').value || null,
       hallazgos: estado.hallazgos.map(function (h) {
         return { id_hallazgo: h.id_hallazgo, nivel: h.nivel, observacion: null };
+      }),
+      imagenes: estado.fotos.map(function (f) {
+        return {
+          id_sistema: f.id_sistema,
+          orden: f.orden,
+          nombre: f.nombre,
+          blob: f.blob
+        };
       })
     });
 
@@ -274,7 +370,8 @@
         '<span>' + (a.calificacion_calcio ? 'Ca ' + a.calificacion_calcio : 'Ca —') + '</span>' +
         '<span style="flex:1 1 100%;font-size:.76rem;color:#5c646d">' +
           (a.causa_nombre ? 'Causa: ' + a.causa_nombre : 'Sin causa registrada') + '</span>' +
-        '<span class="n">' + (a.hallazgos.length ? a.hallazgos.length + ' hallazgo(s)' : 'sin hallazgos') + '</span>';
+        '<span class="n">' + (a.hallazgos.length ? a.hallazgos.length + ' hallazgo(s)' : 'sin hallazgos') +
+          ((a.imagenes && a.imagenes.length) ? ' · ' + a.imagenes.length + ' foto(s)' : '') + '</span>';
       caja.appendChild(div);
     });
   }
@@ -376,9 +473,11 @@
         estado.numero = borrador.numero || (estado.aves.length + 1);
         estado.hallazgos = borrador.hallazgos || [];
         estado.causa = borrador.causa || null;
+        estado.fotos = borrador.fotos || [];
         pintarDatos();
         pintarCausa();
         pintarSeleccionados();
+        pintarFotos();
         actualizarConteo();
         mostrarPaso(borrador.paso === 3 ? 2 : (borrador.paso || 1));
       } else if (window.NecOffline) {
@@ -423,6 +522,12 @@
 
     $('gBuscar').addEventListener('input', function (e) { buscar(e.target.value); });
     $('gCausaBuscar').addEventListener('input', function (e) { buscarCausa(e.target.value); });
+    $('gFoto').addEventListener('change', async function (e) {
+      const archivo = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!archivo) return;
+      await agregarFoto(archivo);
+    });
   }
 
   iniciar();

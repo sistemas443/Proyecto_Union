@@ -132,6 +132,7 @@
       const ave = item.aves[i];
       const cuerpoAve = Object.assign({}, ave);
       delete cuerpoAve.hallazgos;
+      delete cuerpoAve.imagenes;
 
       const ra = await fetch(API + '/' + idNec + '/aves', {
         method: 'POST',
@@ -150,6 +151,27 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hallazgos: ave.hallazgos, reemplazar: true })
         });
+      }
+
+      // Fotos del ave: se suben una por una.
+      for (const foto of (ave.imagenes || [])) {
+        if (!foto || !foto.blob) continue;
+        const fd = new FormData();
+        if (foto.id_sistema) fd.append('id_sistema', foto.id_sistema);
+        fd.append('orden', foto.orden || 1);
+        fd.append('foto', foto.blob, foto.nombre || 'foto.jpg');
+        const rf = await fetch('/api/necropsias/aves/' + idAve + '/imagenes', {
+          method: 'POST',
+          body: fd
+        });
+        if (!rf.ok) {
+          let mensaje = 'No se pudo subir una foto';
+          try {
+            const df = await rf.json();
+            mensaje = df.msg || mensaje;
+          } catch (e) {}
+          throw new Error(mensaje);
+        }
       }
 
       item.aves_hechas = i + 1;
@@ -231,11 +253,25 @@
     await transaccion('borradores', 'readwrite', function (store) { store.delete(id); });
   }
 
-  async function exportar() {    const lista = await pendientes();
+  async function exportar() {
+    const lista = await pendientes();
+    // Las fotos no se incluyen en el archivo: se quedan en la tablet.
+    const limpio = lista.map(function (i) {
+      return Object.assign({}, i, {
+        aves: (i.aves || []).map(function (a) {
+          return Object.assign({}, a, {
+            imagenes: (a.imagenes || []).map(function (im) {
+              return { id_sistema: im.id_sistema, orden: im.orden, nombre: im.nombre };
+            })
+          });
+        })
+      });
+    });
     const contenido = JSON.stringify({
       modulo: 'necropsias',
       exportado_en: new Date().toISOString(),
-      registros: lista
+      nota: 'Las fotos no se incluyen en este respaldo.',
+      registros: limpio
     }, null, 2);
     const blob = new Blob([contenido], { type: 'application/json' });
     const enlace = document.createElement('a');
