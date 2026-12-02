@@ -1,0 +1,67 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Procedimientos Lotes — Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      <h1 class="ga-title">Procedimientos Lotes</h1>
+      <p class="ga-subtitle">
+        Selecciona el procedimiento o evaluación para consultar su información
+      </p>
+    </div>
+  </header>
+
+  <div class="ga-sedes">
+
+    <a class="ga-sede-card" href="{{ url_for('necropsias.pagina_listado') }}">
+      <span class="ga-sede-icon" aria-hidden="true"><i class='bx bx-pulse'></i></span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Control y Caracterización y Análisis de la Mortalidad</span>
+        <span class="ga-sede-meta">Necropsias y análisis de mortalidad</span>
+      </span>
+      <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
+    </a>
+
+    <span class="ga-sede-card is-disabled" aria-disabled="true">
+      <span class="ga-sede-icon" aria-hidden="true"><i class='bx bx-body'></i></span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Evaluación de sistema digestivo · semana 6</span>
+        <span class="ga-sede-meta">Próximamente</span>
+      </span>
+    </span>
+
+    <span class="ga-sede-card is-disabled" aria-disabled="true">
+      <span class="ga-sede-icon" aria-hidden="true"><i class='bx bx-body'></i></span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Evaluación de sistema digestivo · semana 12</span>
+        <span class="ga-sede-meta">Próximamente</span>
+      </span>
+    </span>
+
+    <span class="ga-sede-card is-disabled" aria-disabled="true">
+      <span class="ga-sede-icon" aria-hidden="true"><i class='bx bx-sun'></i></span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Tomas de luxometría de galpones</span>
+        <span class="ga-sede-meta">Próximamente</span>
+      </span>
+    </span>
+
+    <span class="ga-sede-card is-disabled" aria-disabled="true">
+      <span class="ga-sede-icon" aria-hidden="true"><i class='fa-solid fa-microscope'></i></span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Histopatologías</span>
+        <span class="ga-sede-meta">Próximamente</span>
+      </span>
+    </span>
+
+  </div>
+
+</div>
+{% endblock %}

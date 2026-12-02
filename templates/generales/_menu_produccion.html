@@ -1,38 +1,46 @@
 {# Menú Producción (compartido por Director de Planta, PRODUCCION y demás roles) #}
+{% set en_seguimiento_lotes = ep.startswith('lotes.') or ep.startswith('reporte_diario.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') %}
 <li class="nav-item dropdown">
     <a class="nav-link dropdown-toggle{{ ' is-current' if en_produccion }}" href="#" role="button"
         data-bs-toggle="dropdown" aria-expanded="false">
         <i class="fas fa-feather"></i><span class="nav-label">Producción</span>
     </a>
     <ul class="dropdown-menu dropdown-menu-dark">
-        <li>
-            <a class="dropdown-item fw-semibold" href="{{ url_for('lotes.vista_lotes') }}"
-                onclick="toggleSidebarLotes(event)">
-                <i class='bx bx-sidebar'></i> Lotes
+        <li class="dropdown-submenu">
+            <a class="dropdown-item dropdown-toggle fw-semibold{{ ' active' if en_seguimiento_lotes }}" href="#">
+                <i class='bx bx-line-chart'></i> Seguimiento Lotes
             </a>
-        </li>
-        <li>
-            <a class="dropdown-item{{ ' active' if ep.startswith('reporte_diario.') }}"
-                href="{{ url_for('reporte_diario.reporte_diario') }}">
-                <i class='bx bx-clipboard'></i> Reporte Diario
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item{{ ' active' if ep.startswith('calificacion_lotes.') }}"
-                href="{{ url_for('calificacion_lotes.vista_calificacion') }}">
-                <i class='bx bx-medal'></i> Calificación de lotes
-            </a>
-        </li>
-        <li>
-            <a class="dropdown-item{{ ' active' if ep.startswith('consolidados.') }}"
-                href="{{ url_for('consolidados.vista_consolidados') }}">
-                <i class='bx bx-grid-alt'></i> Consolidados
-            </a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+                <li>
+                    <a class="dropdown-item fw-semibold{{ ' active' if ep.startswith('lotes.') }}"
+                        href="{{ url_for('lotes.vista_lotes') }}" onclick="toggleSidebarLotes(event)">
+                        <i class='bx bx-sidebar'></i> Lotes
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item{{ ' active' if ep.startswith('reporte_diario.') }}"
+                        href="{{ url_for('reporte_diario.reporte_diario') }}">
+                        <i class='bx bx-clipboard'></i> Reporte Diario
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item{{ ' active' if ep.startswith('calificacion_lotes.') }}"
+                        href="{{ url_for('calificacion_lotes.vista_calificacion') }}">
+                        <i class='bx bx-medal'></i> Calificación de lotes
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item{{ ' active' if ep.startswith('consolidados.') }}"
+                        href="{{ url_for('consolidados.vista_consolidados') }}">
+                        <i class='bx bx-grid-alt'></i> Consolidados
+                    </a>
+                </li>
+            </ul>
         </li>
         <li>
             <a class="dropdown-item{{ ' active' if ep.startswith('necropsias.') }}"
-                href="{{ url_for('necropsias.pagina_listado') }}">
-                <i class='bx bx-pulse'></i> Control y Caracterización y Análisis de la Mortalidad
+                href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">
+                <i class='bx bx-list-ul'></i> Procedimientos Lotes
             </a>
         </li>
     </ul>
