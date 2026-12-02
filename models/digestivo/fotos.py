@@ -1,0 +1,81 @@
+# models/digestivo/fotos.py
+"""Almacenamiento de las fotos del sistema digestivo."""
+import io
+import os
+import uuid
+from pathlib import Path
+
+from PIL import Image
+from werkzeug.utils import secure_filename
+
+from models.digestivo.schemas import (
+    MAX_FOTO_BYTES, MIMES_PERMITIDOS, ErrorValidacion,
+)
+
+RAIZ_PROYECTO = Path(__file__).resolve().parents[2]
+CARPETA_SUBIDAS = RAIZ_PROYECTO / 'static' / 'uploads'
+CARPETA_DIGESTIVO = CARPETA_SUBIDAS / 'digestivo'
+LADO_MAXIMO = 1600
+CALIDAD_JPEG = 85
+
+
+def _extension(mime):
+    return {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp'}.get(mime, '.jpg')
+
+
+def guardar_foto(archivo, id_evaluacion):
+    """Valida, comprime y guarda una foto. Devuelve sus metadatos."""
+    if archivo is None or not getattr(archivo, 'filename', ''):
+        raise ErrorValidacion('No se recibió ninguna imagen.')
+
+    mime = (archivo.mimetype or '').lower()
+    if mime not in MIMES_PERMITIDOS:
+        raise ErrorValidacion('Solo se permiten imágenes JPG, PNG o WebP.')
+
+    contenido = archivo.read()
+    if not contenido:
+        raise ErrorValidacion('La imagen está vacía.')
+    if len(contenido) > MAX_FOTO_BYTES:
+        raise ErrorValidacion('La imagen supera el máximo de 5 MB.')
+
+    try:
+        imagen = Image.open(io.BytesIO(contenido))
+        imagen.load()
+    except Exception:
+        raise ErrorValidacion('El archivo no es una imagen válida.')
+
+    if imagen.mode not in ('RGB', 'L'):
+        imagen = imagen.convert('RGB')
+    imagen.thumbnail((LADO_MAXIMO, LADO_MAXIMO), Image.Resampling.LANCZOS)
+
+    carpeta = CARPETA_DIGESTIVO / str(id_evaluacion)
+    carpeta.mkdir(parents=True, exist_ok=True)
+
+    nombre_archivo = f'{uuid.uuid4().hex}.jpg'
+    destino = carpeta / nombre_archivo
+    imagen.save(destino, 'JPEG', quality=CALIDAD_JPEG, optimize=True)
+
+    ruta_relativa = f'digestivo/{id_evaluacion}/{nombre_archivo}'
+    return {
+        'ruta': ruta_relativa,
+        'nombre_original': secure_filename(archivo.filename)[:255],
+        'mime': 'image/jpeg',
+        'tamano_bytes': destino.stat().st_size,
+    }
+
+
+def ruta_fisica(ruta_relativa):
+    """Convierte la ruta guardada en base de datos a ruta absoluta."""
+    return CARPETA_SUBIDAS / Path(ruta_relativa)
+
+
+def eliminar_archivo(ruta_relativa):
+    """Borra el archivo del disco si existe."""
+    if not ruta_relativa:
+        return
+    ruta = ruta_fisica(ruta_relativa)
+    try:
+        if ruta.is_file() and CARPETA_SUBIDAS in ruta.parents:
+            os.remove(ruta)
+    except OSError as error:
+        print(f'[DIGESTIVO FOTOS] No se pudo borrar {ruta}: {error}')

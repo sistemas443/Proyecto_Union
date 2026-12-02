@@ -18,6 +18,7 @@ from routes.calificacion_lotes.vistas import calificacion_bp
 from routes.eventualidades.vistas import eventualidades_bp
 from routes.catalogos.api import catalogos_bp
 from routes.consolidados.vistas import consolidados_bp
+from routes.digestivo.vistas import digestivo_bp
 from routes.carga_datos.vistas import carga_datos_bp
 from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Humano
 from routes.gestion_ambiental.vistas import gestion_ambiental_bp  # NUEVO: Gestion Ambiental
@@ -218,6 +219,7 @@ def create_app():
     app.register_blueprint(eventualidades_bp)      # Eventualidades por lote (notas en gráficos)
     app.register_blueprint(catalogos_bp)           # Blueprint de catálogos con foto (Superadmin)
     app.register_blueprint(consolidados_bp)         # Blueprint de consolidados L+P
+    app.register_blueprint(digestivo_bp)            # Evaluacion de sistema digestivo del ave
     app.register_blueprint(carga_datos_bp)         # Blueprint modular de carga masiva de datos
     app.register_blueprint(talento_humano_bp)      # NUEVO: Talento Humano
     app.register_blueprint(gestion_ambiental_bp)   # NUEVO: Gestion Ambiental (master_ga)

@@ -8,11 +8,26 @@ class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
     APP_VERSION = '1.0.0'
 
+    # Entorno de ejecucion. En 'local' la aplicacion solo arranca si la conexion
+    # apunta a una base de pruebas local terminada en _test. Asi se evita que una
+    # prueba de escritura llegue por error a la base de produccion.
+    ENTORNO = os.environ.get('ENTORNO', 'produccion').strip().lower()
+    ES_ENTORNO_LOCAL = ENTORNO in ('local', 'dev', 'development', 'pruebas', 'test')
+
     DB_HOST = os.environ.get('DB_HOST', '136.114.241.97')
     DB_NAME = os.environ.get('DB_NAME', 'data_vargas')
     DB_USER = os.environ.get('DB_USER', 'admin_app')
     DB_PASSWORD = os.environ.get('DB_PASSWORD')
     DB_PORT = os.environ.get('DB_PORT', '5432')
+
+    if ES_ENTORNO_LOCAL:
+        _host_local = DB_HOST in ('127.0.0.1', 'localhost', '::1')
+        if not _host_local or not DB_NAME.endswith('_test'):
+            raise RuntimeError(
+                'ENTORNO local exige una base de pruebas local terminada en _test. '
+                f'Configuracion actual: {DB_HOST}/{DB_NAME}. '
+                'Corrige .env antes de arrancar.'
+            )
 
     # Segunda base (seguridad y salud en el trabajo). Reutiliza las credenciales
     # principales salvo que se definan variables MASTER_SST_* propias.

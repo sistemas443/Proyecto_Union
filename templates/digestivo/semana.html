@@ -1,0 +1,289 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Semana {{ semana }} · Sistema digestivo{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="dg-page" id="dgSemana"
+     data-semana="{{ semana }}"
+     data-puede-editar="{{ '1' if puede_editar else '0' }}"
+     data-puede-eliminar="{{ '1' if puede_eliminar else '0' }}"
+     data-consulta-inicial="{{ consulta_inicial }}">
+
+  <div class="dg-breadcrumb">
+    <a href="{{ url_for('consolidados.vista_consolidados') }}">Consolidados</a>
+    <span class="mx-1">/</span>
+    <a href="{{ url_for('digestivo.portada') }}">Evaluaciones del ave</a>
+    <span class="mx-1">/</span> Semana {{ semana }}
+  </div>
+
+  <div class="dg-page-head">
+    <div class="page-icon dg-chicken-icon">
+      <img src="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}" alt="Sistema digestivo">
+    </div>
+    <div>
+      <h4>Semana {{ semana }} · Sistema digestivo</h4>
+      <p>Mediciones por ave, fotos y observaciones. Los promedios se calculan como en el formato LE-F 22.</p>
+    </div>
+    <div class="dg-page-actions">
+      {% if puede_editar %}
+      <button type="button" class="btn btn-sm btn-primary" id="btnNuevoRegistro">
+        <i class="fas fa-plus me-1"></i> Registrar evaluación
+      </button>
+      {% endif %}
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAbrirConsulta">
+        <i class="fas fa-magnifying-glass me-1"></i> Consultar lote
+      </button>
+    </div>
+  </div>
+
+  <div class="dg-card">
+    <h6>Resumen de la semana</h6>
+    <div id="resumenSemana" class="dg-consulta-grid">
+      <div><span>Evaluaciones</span><strong id="resumenTotal">—</strong></div>
+      <div><span>Aves evaluadas</span><strong id="resumenAves">—</strong></div>
+      <div><span>Última fecha</span><strong id="resumenFecha">—</strong></div>
+      <div><span>Estado</span><strong id="resumenEstado">—</strong></div>
+    </div>
+    <div class="dg-legend mt-3">
+      <span><span class="dg-dot dg-dot-hyline"></span>HY LINE</span>
+      <span><span class="dg-dot dg-dot-lohmann"></span>LOHMANN</span>
+      <span><span class="dg-dot dg-dot-otro"></span>Sin variedad</span>
+    </div>
+  </div>
+
+  <div class="dg-card">
+    <h6>Evaluaciones registradas</h6>
+    <div class="dg-scroll">
+      <table class="table dg-table" id="tablaSemana">
+        <thead>
+          <tr>
+            <th>Lote</th><th>Variedad</th><th>Fecha</th><th>Aves</th>
+            <th>Peso prom.</th><th>Índ. bursal prom.</th><th>% Molleja</th>
+            <th>Intestino 4-5x</th><th>Estado</th><th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tablaSemanaBody">
+          <tr><td colspan="10" class="dg-empty">Cargando evaluaciones…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dg-scroll-hint"><i class="fas fa-arrows-left-right"></i> Desliza para ver todas las columnas</div>
+  </div>
+</div>
+
+<!-- Registro / edición -->
+<div class="modal fade" id="modalRegistro" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header dg-modal-head">
+        <h5 class="modal-title d-flex align-items-center gap-2" id="modalRegistroLabel" style="font-size:.92rem;">
+          <span class="page-icon dg-chicken-icon" style="width:32px;height:32px;box-shadow:none;">
+            <img src="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}" alt="">
+          </span>
+          Registrar evaluación · Semana {{ semana }}
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="formRegistro" novalidate>
+        <div class="modal-body">
+          <div class="modal-section-title">Lote y fecha</div>
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label-design">Lote</label>
+              <div class="dg-lot-select" id="loteRegistroSelect">
+                <button type="button" class="dg-lot-trigger" id="loteRegistroTrigger">
+                  <span class="dg-dot dg-dot-otro"></span>
+                  <span class="dg-lot-text">Seleccionar lote…</span>
+                  <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="dg-lot-panel" id="loteRegistroPanel" hidden></div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label-design" for="fechaRegistro">Fecha de la evaluación</label>
+              <input type="date" class="form-control form-control-sm" id="fechaRegistro" name="fecha">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label-design" for="pesoRegistro">Peso promedio Semana {{ semana }}</label>
+              <input type="text" class="form-control form-control-sm" id="pesoRegistro" readonly placeholder="Selecciona un lote">
+              <div class="dg-note" id="pesoOrigen">Fuente: semanal levante.</div>
+            </div>
+          </div>
+          <div class="dg-alert-pocas" id="alertaPocas">
+            <i class="fas fa-triangle-exclamation me-1"></i>
+            Se registraron menos de 3 aves. La evaluación se guarda, pero la muestra es baja.
+          </div>
+
+          <div class="modal-section-title d-flex align-items-center">
+            Aves evaluadas
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" id="btnAgregarAve">
+              <i class="fas fa-plus me-1"></i> Agregar ave
+            </button>
+          </div>
+          <div class="dg-bird-head">
+            <div>Ave</div><div>Peso (g)</div><div>Long. (cm)</div><div>Long. patas</div>
+            <div>P. bolsa</div><div>Índ. bursal</div><div>Tamaño</div><div>P. bazo</div>
+            <div>L. intestino</div><div>P. molleja</div><div>% Molleja</div>
+            <div>Intestino 4-5x</div><div>Observación</div>
+          </div>
+          <div class="dg-bird-list" id="avesBody"></div>
+          <div class="dg-note">Todos los datos son obligatorios. El índice bursal, el % de molleja y la relación de intestino se calculan automáticamente.</div>
+
+          <div class="modal-section-title">Observaciones generales</div>
+          <textarea class="form-control form-control-sm" id="observacionesRegistro" rows="2" maxlength="4000"
+                    placeholder="Observaciones de la evaluación (opcional)"></textarea>
+
+          <div class="dg-legend-rules">
+            <div class="dg-legend-title">Reglas de color (molleja e intestino 4 y 5x)</div>
+            <span class="dg-rule-dot red"></span><strong>Rojo</strong> 2.00 – 3.45
+            <span class="dg-rule-dot yellow"></span><strong>Amarillo</strong> 3.50 – 3.99
+            <span class="dg-rule-dot green"></span><strong>Verde</strong> 4.00 – 5.50
+            <div class="dg-legend-muted mt-1">El índice bursal no lleva color. Los valores fuera de los rangos quedan sin color, igual que el Excel.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-danger btn-sm me-auto" id="btnEliminarRegistro" style="display:none;">
+            <i class="fas fa-trash me-1"></i> Eliminar registro
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnGuardar">
+            <i class="fas fa-save me-1"></i> Guardar evaluación
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Consulta -->
+<div class="modal fade" id="modalConsulta" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:.92rem;">
+          <i class="fas fa-magnifying-glass me-2"></i> Consultar lote · Semana {{ semana }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-7">
+            <label class="form-label-design">Lote con evaluación</label>
+            <div class="dg-lot-select" id="loteConsultaSelect">
+              <button type="button" class="dg-lot-trigger" id="loteConsultaTrigger">
+                <span class="dg-dot dg-dot-otro"></span>
+                <span class="dg-lot-text">Seleccionar lote evaluado…</span>
+                <i class="fas fa-chevron-down"></i>
+              </button>
+              <div class="dg-lot-panel" id="loteConsultaPanel" hidden></div>
+            </div>
+          </div>
+          <div class="col-md-5">
+            <div class="dg-note mb-0">Solo se listan lotes con evaluación registrada, activos o concluidos.</div>
+          </div>
+        </div>
+
+        <div id="consultaContenido">
+          <div class="dg-empty">Selecciona un lote para ver su evaluación.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-danger btn-sm me-auto" id="btnAnularConsulta" style="display:none;">
+          <i class="fas fa-trash me-1"></i> Anular evaluación
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnEditarConsulta" disabled>
+          <i class="fas fa-pen me-1"></i> Editar evaluación
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Fotos -->
+<div class="modal fade" id="modalFotos" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:.9rem;" id="modalFotosLabel">Fotos</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="dg-upload" for="archivoFoto">
+          <i class="fas fa-camera"></i>
+          <div>
+            <strong>Agregar foto</strong>
+            <span>JPG, PNG o WebP · máximo 5 MB · hasta 3 por ítem</span>
+          </div>
+          <input type="file" id="archivoFoto" accept="image/jpeg,image/png,image/webp" hidden>
+        </label>
+        <div class="dg-thumbs" id="fotosLista"></div>
+        <div class="dg-note" id="fotosNota"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Observación por ave -->
+<div class="modal fade" id="modalObservacion" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:.9rem;" id="modalObservacionLabel">Observación del ave</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <textarea class="form-control form-control-sm" id="textoObservacion" rows="3" maxlength="2000"
+                  placeholder="Escribe la observación de esta ave"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnGuardarObservacion">Aplicar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Eliminar -->
+<div class="modal fade" id="modalEliminar" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background-color:#7f1d1d;color:#fff;border-bottom:none;">
+        <h5 class="modal-title" style="font-size:.95rem;"><i class="fas fa-trash me-2"></i>Eliminar registro</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">¿Está seguro de eliminar esta evaluación?</p>
+        <p class="mb-2 text-muted" style="font-size:.78rem;">
+          La eliminación es lógica: el registro queda en auditoría y el lote se libera para volver a evaluarlo.
+        </p>
+        <label class="form-label-design" for="motivoEliminar">Motivo (opcional)</label>
+        <input type="text" class="form-control form-control-sm" id="motivoEliminar" maxlength="500">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnConfirmarEliminar">
+          <i class="fas fa-trash me-1"></i> Eliminar registro
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="dg-toast" id="dgToast"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.DG_CONFIG = {
+    semana: {{ semana }},
+    puedeEditar: {{ 'true' if puede_editar else 'false' }},
+    puedeEliminar: {{ 'true' if puede_eliminar else 'false' }},
+    consultaInicial: {{ consulta_inicial|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/digestivo.js') }}"></script>
+{% endblock %}
