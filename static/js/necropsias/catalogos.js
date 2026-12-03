@@ -93,6 +93,7 @@
     opt.textContent = etiqueta(tipo, d);
     select.appendChild(opt);
     select.value = String(d.id);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   const enGestion = document.body.dataset.catalogoPagina === '1';

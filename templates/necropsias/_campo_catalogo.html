@@ -1,10 +1,10 @@
 {# Campo de catálogo con botones para agregar y gestionar registros. #}
-{% macro campo_catalogo(nombre, etiqueta, tipo, items, seleccionado=None) -%}
+{% macro campo_catalogo(nombre, etiqueta, tipo, items, seleccionado=None, id=None) -%}
 {% set puede_editar = session.get('user_rol') in ('Superadmin', 'Editor', 'PRODUCCION') %}
 <div class="nec-campo">
   <label>{{ etiqueta }}</label>
   <div class="nec-select-acciones">
-    <select name="{{ nombre }}" data-catalogo="{{ tipo }}">
+    <select name="{{ nombre }}"{% if id %} id="{{ id }}"{% endif %} data-catalogo="{{ tipo }}">
       <option value="">Sin asignar</option>
       {% for it in items %}
       <option value="{{ it.id }}" {{ 'selected' if seleccionado and it.id|int == seleccionado|int }}>{{ it.nombre }}{% if it.detalle %} · {{ it.detalle }}{% endif %}</option>

@@ -43,6 +43,7 @@
 
 {% block content %}
 {% from 'necropsias/_icono.html' import nec_icono with context %}
+{% from 'necropsias/_campo_catalogo.html' import campo_catalogo with context %}
 <div class="nec-page">
 
   <div class="nec-miga">
@@ -71,35 +72,28 @@
     <div class="nec-form">
       <div class="nec-campo">
         <label>Lote *</label>
-        <select id="gLote">
-          <option value="">-- Seleccione --</option>
-          {% for l in lotes %}
-          <option value="{{ l.lote }}">LOTE {{ l.lote }}</option>
-          {% endfor %}
-        </select>
+        <div class="lote-picker">
+          <select id="gLote" data-lote-picker>
+            <option value="">-- Seleccione --</option>
+            {% for l in lotes %}
+            <option value="{{ l.lote }}"
+                    data-estado="{{ l.estado }}"
+                    data-prefijo="{{ l.lote.split('-')[0] }}"
+                    data-fecha="{{ l.fecha or '' }}"
+                    data-variedad="{{ l.variedad or '' }}">LOTE {{ l.lote }}</option>
+            {% endfor %}
+          </select>
+        </div>
       </div>
       <div class="nec-campo">
         <label>Fecha *</label>
         <input type="date" id="gFecha" value="{{ hoy }}">
       </div>
-      <div class="nec-campo">
-        <label>Cuidador de aves</label>
-        <select id="gCuidador">
-          <option value="">Sin asignar</option>
-          {% for c in catalogos.cuidadores %}
-          <option value="{{ c.id }}">{{ c.nombre }}{% if c.detalle %} · {{ c.detalle }}{% endif %}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="nec-campo">
-        <label>Responsable de necropsia</label>
-        <select id="gResponsable">
-          <option value="">Sin asignar</option>
-          {% for r in catalogos.responsables %}
-          <option value="{{ r.id }}">{{ r.nombre }}{% if r.detalle %} · {{ r.detalle }}{% endif %}</option>
-          {% endfor %}
-        </select>
-      </div>
+      {{ campo_catalogo('id_cuidador_guiada', 'Cuidador de aves', 'cuidador',
+                        catalogos.cuidadores, id='gCuidador') }}
+
+      {{ campo_catalogo('id_responsable_guiada', 'Responsable de necropsia', 'responsable',
+                        catalogos.responsables, id='gResponsable') }}
       <div class="nec-campo full">
         <label>Anamnesis</label>
         <textarea id="gAnamnesis" placeholder="Antecedentes, manejo, cambios de dieta…"></textarea>
@@ -233,5 +227,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/necropsias/catalogos.js') }}"></script>
 <script src="{{ url_for('static', filename='js/necropsias/guiada.js') }}"></script>
 {% endblock %}
