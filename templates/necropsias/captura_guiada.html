@@ -21,6 +21,24 @@
   .g-sel-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);
     border-radius:8px;background:#fff;font-size:.8rem;flex-wrap:wrap}
   .g-sel-item select{height:30px;font-size:.76rem;border:1px solid var(--border);border-radius:6px}
+  .g-sev{display:flex;gap:4px;flex:0 0 auto}
+  .g-sev-btn{border:1px solid;border-radius:999px;padding:2px 9px;font-size:.68rem;
+    font-weight:700;cursor:pointer;background:#fff;font-family:inherit;line-height:1.5}
+  .g-sev-btn.n1{color:#8a6d00;border-color:#ffe9a8;background:#fff8e1}
+  .g-sev-btn.n2{color:#b45309;border-color:#f5d3a3;background:#fff3e0}
+  .g-sev-btn.n3{color:#b02a37;border-color:#f5c2c7;background:#fdecee}
+  .g-sev-btn.on.n1{background:#c99a00;border-color:#c99a00;color:#fff}
+  .g-sev-btn.on.n2{background:#d97706;border-color:#d97706;color:#fff}
+  .g-sev-btn.on.n3{background:#b02a37;border-color:#b02a37;color:#fff}
+  /* Niveles (condición corporal y calcio) */
+  #gCond, #gCalcio{font-weight:700;transition:background-color .15s ease, color .15s ease,
+    border-color .15s ease}
+  select.nivel-1{background:#fdecee;border-color:#f5c2c7;color:#b02a37}
+  select.nivel-2{background:#fff3e0;border-color:#f5d3a3;color:#b45309}
+  select.nivel-3{background:#e8f5ee;border-color:#bfe3cf;color:#157347}
+  #gCond option[value="1-Bajo"], #gCalcio option[value="1-Bajo"]{color:#b02a37}
+  #gCond option[value="2-Regular"], #gCalcio option[value="2-Regular"]{color:#b45309}
+  #gCond option[value="3-Alto"], #gCalcio option[value="3-Alto"]{color:#157347}
   .g-sel-item button{margin-left:auto;border:0;background:none;color:#b02a37;cursor:pointer;font-size:16px}
   .g-resumen{display:flex;flex-direction:column;gap:8px}
   .g-res-item{border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:.82rem;
@@ -30,7 +48,12 @@
   .g-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .g-acciones .nec-btn{flex:1 1 auto;justify-content:center}
   .g-estado{font-size:.78rem;color:var(--muted);margin-top:8px}
-  .g-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .g-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .g-foto-grupo{margin-top:10px}
+  .g-foto-titulo{display:flex;align-items:center;gap:6px;font-size:.68rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.05em;color:#8a5a00}
+  .g-foto-titulo b{margin-left:auto;background:#fdf7e6;border:1px solid #f0e0bb;
+    border-radius:999px;padding:0 8px;font-size:.66rem;letter-spacing:0}
   .g-foto{position:relative;width:88px}
   .g-foto img{width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--border);display:block}
   .g-foto small{display:block;font-size:.62rem;color:var(--muted);margin-top:2px;line-height:1.15;
@@ -142,7 +165,14 @@
       </div>
       <div class="nec-campo">
         <label>Causa de muerte</label>
-        <input id="gCausaBuscar" placeholder="Escribe para buscar…" autocomplete="off">
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="gCausaBuscar" placeholder="Escribe para buscar…" autocomplete="off"
+                 style="flex:1 1 auto;min-width:0">
+          <button type="button" class="nec-btn-mini" id="gCausaNueva"
+                  title="Agregar causa de muerte"><i class='bx bx-plus'></i></button>
+          <a class="nec-btn-mini" href="{{ url_for('necropsias.pagina_catalogos') }}"
+             title="Gestionar causas de muerte"><i class='bx bx-cog'></i></a>
+        </div>
         <div class="g-resultados" id="gCausaResultados" style="display:none"></div>
         <div class="g-sel" id="gCausaSel"></div>
       </div>
@@ -173,6 +203,9 @@
         </label>
       </div>
       <div class="g-fotos" id="gFotos"></div>
+      <p style="font-size:.72rem;color:var(--muted);margin:6px 0 0">
+        Cambia el sistema arriba para agregar fotos de otro. Cada sistema se guarda por separado.
+      </p>
     </div>
 
     <div class="nec-card-h" style="border-top:1px solid #e8ecf1">

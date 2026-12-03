@@ -63,6 +63,12 @@
     $('gResponsable').value = estado.datos.id_responsable ? String(estado.datos.id_responsable) : '';
     $('gAnamnesis').value = estado.datos.anamnesis || '';
     $('gObs').value = estado.datos.observaciones || '';
+    // Avisa a los selectores propios (lote, cuidador, responsable) para que
+    // refresquen su etiqueta y su chip de color.
+    ['gLote', 'gCuidador', 'gResponsable'].forEach(function (id) {
+      const el = $(id);
+      if (el) el.dispatchEvent(new Event('change'));
+    });
   }
 
   function mostrarPaso(n) {
@@ -90,18 +96,25 @@
     estado.hallazgos.forEach(function (h, i) {
       const item = document.createElement('div');
       item.className = 'g-sel-item';
-      const sel = document.createElement('select');
-      sel.innerHTML = '<option value="1">Leve</option>' +
-                      '<option value="2">Moderado</option>' +
-                      '<option value="3">Grave</option>';
-      sel.value = String(h.nivel || 1);
-      sel.addEventListener('change', function () {
-        estado.hallazgos[i].nivel = Number(sel.value);
-        guardarBorrador();
-      });
       const nombre = document.createElement('span');
       nombre.innerHTML = '<b>' + h.nombre + '</b> <span style="color:#5c646d;font-size:.72rem">· ' +
         h.sistema + '</span>';
+
+      const severidad = document.createElement('div');
+      severidad.className = 'g-sev';
+      [['1', 'Leve'], ['2', 'Moderado'], ['3', 'Grave']].forEach(function (par) {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'g-sev-btn n' + par[0] + (String(h.nivel) === par[0] ? ' on' : '');
+        boton.textContent = par[1];
+        boton.addEventListener('click', function () {
+          estado.hallazgos[i].nivel = Number(par[0]);
+          pintarSeleccionados();
+          guardarBorrador();
+        });
+        severidad.appendChild(boton);
+      });
+
       const quitar = document.createElement('button');
       quitar.type = 'button';
       quitar.innerHTML = "<i class='bx bx-x'></i>";
@@ -112,8 +125,9 @@
         $('gNumHallazgos').textContent = estado.hallazgos.length;
         guardarBorrador();
       });
+
       item.appendChild(nombre);
-      item.appendChild(sel);
+      item.appendChild(severidad);
       item.appendChild(quitar);
       caja.appendChild(item);
     });
@@ -207,11 +221,16 @@
     return new Promise(function (resolver) {
       const url = URL.createObjectURL(archivo);
       const img = new Image();
-      img.onload = function () {
+      let hecho = false;
+
+      function dibujar() {
+        if (hecho) return;
+        hecho = true;
         try {
           const max = 1280;
-          let w = img.width;
-          let h = img.height;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (!w || !h) { URL.revokeObjectURL(url); resolver(archivo); return; }
           if (Math.max(w, h) > max) {
             const factor = max / Math.max(w, h);
             w = Math.round(w * factor);
@@ -229,36 +248,71 @@
           URL.revokeObjectURL(url);
           resolver(archivo);
         }
-      };
+      }
+
+      img.onload = dibujar;
       img.onerror = function () { URL.revokeObjectURL(url); resolver(archivo); };
       img.src = url;
+      // En Android la foto puede no estar decodificada al disparar onload;
+      // decode() garantiza que el canvas no salga en negro.
+      if (img.decode) {
+        img.decode().then(dibujar).catch(function () {});
+      }
     });
   }
 
   function pintarFotos() {
     const caja = $('gFotos');
     caja.innerHTML = '';
-    estado.fotos.forEach(function (f, i) {
-      const div = document.createElement('div');
-      div.className = 'g-foto';
-      const img = document.createElement('img');
-      img.src = URL.createObjectURL(f.blob);
-      img.alt = 'Foto ' + (i + 1);
-      const quitar = document.createElement('button');
-      quitar.type = 'button';
-      quitar.innerHTML = "<i class='bx bx-x'></i>";
-      quitar.title = 'Quitar foto';
-      quitar.addEventListener('click', function () {
-        estado.fotos.splice(i, 1);
-        pintarFotos();
-        guardarBorrador();
+    if (!estado.fotos.length) return;
+
+    const grupos = [];
+    estado.fotos.forEach(function (f, indice) {
+      const nombre = f.sistema_nombre || 'Sin sistema';
+      let grupo = grupos.find(function (g) { return g.nombre === nombre; });
+      if (!grupo) { grupo = { nombre: nombre, items: [] }; grupos.push(grupo); }
+      grupo.items.push({ foto: f, indice: indice });
+    });
+
+    grupos.forEach(function (g) {
+      const bloque = document.createElement('div');
+      bloque.className = 'g-foto-grupo';
+
+      const titulo = document.createElement('div');
+      titulo.className = 'g-foto-titulo';
+      const nombre = document.createElement('span');
+      nombre.textContent = g.nombre;
+      const cuenta = document.createElement('b');
+      cuenta.textContent = g.items.length;
+      titulo.appendChild(nombre);
+      titulo.appendChild(cuenta);
+
+      const fila = document.createElement('div');
+      fila.className = 'g-fotos';
+
+      g.items.forEach(function (item) {
+        const div = document.createElement('div');
+        div.className = 'g-foto';
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(item.foto.blob);
+        img.alt = 'Foto ' + (item.indice + 1);
+        const quitar = document.createElement('button');
+        quitar.type = 'button';
+        quitar.innerHTML = "<i class='bx bx-x'></i>";
+        quitar.title = 'Quitar foto';
+        quitar.addEventListener('click', function () {
+          estado.fotos.splice(item.indice, 1);
+          pintarFotos();
+          guardarBorrador();
+        });
+        div.appendChild(img);
+        div.appendChild(quitar);
+        fila.appendChild(div);
       });
-      const nombre = document.createElement('small');
-      nombre.textContent = f.sistema_nombre || 'Sin sistema';
-      div.appendChild(img);
-      div.appendChild(quitar);
-      div.appendChild(nombre);
-      caja.appendChild(div);
+
+      bloque.appendChild(titulo);
+      bloque.appendChild(fila);
+      caja.appendChild(bloque);
     });
   }
 
@@ -287,11 +341,50 @@
     guardarBorrador();
   }
 
+  async function crearCausa() {
+    const res = await Swal.fire({
+      title: 'Nueva causa de muerte',
+      input: 'text',
+      inputPlaceholder: 'Nombre de la causa',
+      showCancelButton: true,
+      confirmButtonText: 'Guardar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#8a5a00',
+      inputValidator: function (v) {
+        return (!v || !v.trim()) ? 'Escribe el nombre de la causa' : null;
+      }
+    });
+    if (!res.isConfirmed) return;
+
+    const nombre = res.value.trim();
+    try {
+      const r = await fetch('/api/necropsias/catalogos/causa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: nombre })
+      });
+      const d = await r.json();
+      if (!r.ok || d.status !== 'ok') throw new Error(d.msg || 'No se pudo guardar');
+      CAUSAS.push({ id: d.data.id, nombre: d.data.nombre });
+      estado.causa = { id: d.data.id, nombre: d.data.nombre };
+      pintarCausa();
+      guardarBorrador();
+      Swal.fire({
+        toast: true, position: 'top-end', icon: 'success',
+        title: 'Causa agregada', showConfirmButton: false, timer: 1600
+      });
+    } catch (e) {
+      Swal.fire('No se pudo guardar', e.message, 'error');
+    }
+  }
+
   /* ---------- ave ---------- */
   function limpiarAve() {
     $('gPeso').value = '';
     $('gCond').value = '';
     $('gCalcio').value = '';
+    pintarNivel($('gCond'));
+    pintarNivel($('gCalcio'));
     $('gCondAve').value = '';
     $('gDesc').value = '';
     estado.causa = null;
@@ -308,6 +401,16 @@
 
   function nivelDe(valor) {
     return valor ? Number(String(valor)[0]) : null;
+  }
+
+  /* Colorea el select de nivel: 1 rojo, 2 naranja, 3 verde. */
+  function pintarNivel(select) {
+    if (!select) return;
+    select.classList.remove('nivel-1', 'nivel-2', 'nivel-3');
+    const valor = String(select.value || '');
+    if (valor.indexOf('1') === 0) select.classList.add('nivel-1');
+    else if (valor.indexOf('2') === 0) select.classList.add('nivel-2');
+    else if (valor.indexOf('3') === 0) select.classList.add('nivel-3');
   }
 
   function agregarAve() {
@@ -522,6 +625,13 @@
 
     $('gBuscar').addEventListener('input', function (e) { buscar(e.target.value); });
     $('gCausaBuscar').addEventListener('input', function (e) { buscarCausa(e.target.value); });
+    $('gCausaNueva').addEventListener('click', crearCausa);
+    ['gCond', 'gCalcio'].forEach(function (id) {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('change', function () { pintarNivel(el); });
+      pintarNivel(el);
+    });
     $('gFoto').addEventListener('change', async function (e) {
       const archivo = e.target.files && e.target.files[0];
       e.target.value = '';

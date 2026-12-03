@@ -10,12 +10,17 @@
     responsable: [
       { id: 'nombre', label: 'Nombre completo', tipo: 'text', requerido: true, max: 150 },
       { id: 'cargo', label: 'Cargo (opcional)', tipo: 'text', max: 100, placeholder: 'Líder de producción' }
+    ],
+    causa: [
+      { id: 'nombre', label: 'Nombre de la causa', tipo: 'text', requerido: true, max: 120,
+        placeholder: 'Ej: PERITONITIS' }
     ]
   };
 
   const TITULOS = {
     cuidador: 'cuidador de aves',
-    responsable: 'responsable de necropsia'
+    responsable: 'responsable de necropsia',
+    causa: 'causa de muerte'
   };
 
   function escapar(texto) {
@@ -91,6 +96,10 @@
     const opt = document.createElement('option');
     opt.value = d.id;
     opt.textContent = etiqueta(tipo, d);
+    opt.dataset.nombre = d.nombre || '';
+    opt.dataset.detalle = tipo === 'cuidador'
+      ? (d.galpon ? 'galpón ' + d.galpon : '')
+      : (d.cargo || '');
     select.appendChild(opt);
     select.value = String(d.id);
     select.dispatchEvent(new Event('change', { bubbles: true }));

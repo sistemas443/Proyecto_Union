@@ -129,6 +129,12 @@ def pagina_detalle(id_necropsia):
     for i in datos['imagenes']:
         imagenes.setdefault(i['numero_ave'], []).append(i)
 
+    # Fotos agrupadas por sistema para el consolidado.
+    fotos_por_sistema = {}
+    for i in datos['imagenes']:
+        clave = i.get('sistema') or 'Sin sistema'
+        fotos_por_sistema.setdefault(clave, []).append(i)
+
     causas = {}
     for a in datos['aves']:
         if a['causa']:
@@ -140,6 +146,7 @@ def pagina_detalle(id_necropsia):
         d=datos,
         sistemas=sistemas,
         imagenes=imagenes,
+        fotos_por_sistema=fotos_por_sistema,
         causas=causas,
     )
 
@@ -199,6 +206,7 @@ def pagina_catalogos():
         'necropsias/catalogos.html',
         cuidadores=Necropsias.catalogo_cuidadores(incluir_inactivos=True),
         responsables=Necropsias.catalogo_responsables(incluir_inactivos=True),
+        causas=Necropsias.catalogo_causas(incluir_inactivas=True),
     )
 
 
@@ -351,6 +359,8 @@ def api_catalogo_crear(tipo):
             creado = Necropsias.crear_responsable(
                 nombre, _texto(datos.get('cargo'), obligatorio=False)
             )
+        elif tipo == 'causa':
+            creado = Necropsias.crear_causa(nombre)
         else:
             return error('Tipo de catálogo no válido.', 404)
         return jsonify({'status': 'ok', 'data': creado}), 201
@@ -376,6 +386,8 @@ def api_catalogo_actualizar(tipo, id_registro):
             actualizados = Necropsias.actualizar_responsable(
                 id_registro, nombre, _texto(datos.get('cargo'), obligatorio=False)
             )
+        elif tipo == 'causa':
+            actualizados = Necropsias.actualizar_causa(id_registro, nombre)
         else:
             return error('Tipo de catálogo no válido.', 404)
         return ok({'id': id_registro, 'actualizados': actualizados})
@@ -397,6 +409,8 @@ def api_catalogo_estado(tipo, id_registro):
             Necropsias.estado_cuidador(id_registro, activo)
         elif tipo == 'responsable':
             Necropsias.estado_responsable(id_registro, activo)
+        elif tipo == 'causa':
+            Necropsias.estado_causa(id_registro, activo)
         else:
             return error('Tipo de catálogo no válido.', 404)
         return ok({'id': id_registro, 'activo': activo})

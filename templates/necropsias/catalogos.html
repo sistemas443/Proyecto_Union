@@ -129,6 +129,53 @@
       </div>
     </div>
 
+    <div class="nec-card">
+      <div class="nec-card-h">
+        <i class='bx bx-pulse'></i> Causas de muerte
+        <span>{{ causas|selectattr('activo')|list|length }} activas</span>
+        {% if puede_editar %}
+        <button type="button" class="nec-h-accion" data-catalogo-nuevo="causa">
+          <i class='bx bx-plus'></i> Agregar
+        </button>
+        {% endif %}
+      </div>
+      <div class="nec-tabla-wrap">
+        <table class="nec-tabla">
+          <thead>
+            <tr><th>Nombre</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for c in causas %}
+            <tr>
+              <td class="fuerte">{{ c.nombre }}</td>
+              <td>
+                <span class="nec-badge {{ 'ok' if c.activo else 'neu' }}">
+                  {{ 'Activa' if c.activo else 'Inactiva' }}
+                </span>
+              </td>
+              <td class="d">
+                {% if puede_editar %}
+                <button type="button" class="nec-edit" title="Editar"
+                        data-catalogo-editar="causa" data-id="{{ c.id }}"
+                        data-nombre="{{ c.nombre }}">
+                  <i class='bx bx-pencil'></i>
+                </button>
+                <button type="button" class="nec-edit" title="{{ 'Desactivar' if c.activo else 'Activar' }}"
+                        data-catalogo-estado="causa" data-id="{{ c.id }}"
+                        data-activo="{{ '1' if c.activo else '0' }}">
+                  <i class='bx {{ 'bx-block' if c.activo else 'bx-check' }}'></i>
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="nec-vacio">Todavía no hay causas registradas.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </div>
 
 </div>

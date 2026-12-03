@@ -464,6 +464,88 @@ class Necropsias:
     # Catálogos: cuidadores de aves y responsables de necropsia
     # ------------------------------------------------------------------
     @staticmethod
+    def catalogo_causas(incluir_inactivas=False):
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            filtro = '' if incluir_inactivas else 'WHERE activo'
+            cur.execute(f"""
+                SELECT id, nombre, activo
+                FROM necropsia_causa_muerte
+                {filtro}
+                ORDER BY activo DESC, nombre
+            """)
+            return [dict(f) for f in cur.fetchall()]
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def crear_causa(nombre):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                INSERT INTO necropsia_causa_muerte (nombre)
+                VALUES (%s)
+                RETURNING id, nombre
+            """, (nombre,))
+            fila = cur.fetchone()
+            conn.commit()
+            return {'id': fila[0], 'nombre': fila[1]}
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError('Ya existe una causa con ese nombre.')
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def actualizar_causa(id_causa, nombre):
+        """Renombra la causa. El nombre se lee por join, así que cambia en todos lados."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE necropsia_causa_muerte SET nombre = %s
+                 WHERE id = %s RETURNING id
+            """, (nombre, id_causa))
+            if not cur.fetchone():
+                raise ValueError('La causa no existe.')
+            conn.commit()
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError('Ya existe una causa con ese nombre.')
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def estado_causa(id_causa, activo):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE necropsia_causa_muerte SET activo = %s
+                 WHERE id = %s RETURNING id
+            """, (bool(activo), id_causa))
+            if not cur.fetchone():
+                raise ValueError('La causa no existe.')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
     def catalogo_cuidadores(incluir_inactivos=False):
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)

@@ -132,13 +132,23 @@
         <div class="nec-card-h"><i class='bx bx-image'></i> Fotos
           <span>{{ d.imagenes|length }} imágenes</span>
         </div>
-        <div class="nec-fotos">
-          {% for i in d.imagenes %}
-          <div class="nec-foto">
-            <a href="{{ i.url }}" target="_blank" rel="noopener">
-              <img src="{{ i.url }}" alt="Foto ave {{ i.numero_ave }}" loading="lazy">
-            </a>
-            <small>Ave {{ i.numero_ave }}{% if i.sistema %} · {{ i.sistema }}{% endif %}</small>
+        <div style="padding:14px">
+          {% for sistema, fotos in fotos_por_sistema.items() %}
+          <div class="nec-fotos-grupo">
+            <div class="nec-fotos-titulo">
+              <i class='bx bx-purchase-tag-alt'></i> {{ sistema }}
+              <span>{{ fotos|length }}</span>
+            </div>
+            <div class="nec-fotos">
+              {% for i in fotos %}
+              <div class="nec-foto">
+                <a href="{{ i.url }}" target="_blank" rel="noopener">
+                  <img src="{{ i.url }}" alt="Foto ave {{ i.numero_ave }}" loading="lazy">
+                </a>
+                <small>Ave {{ i.numero_ave }}</small>
+              </div>
+              {% endfor %}
+            </div>
           </div>
           {% else %}
           <p class="nec-vacio">Sin fotos asociadas.</p>
