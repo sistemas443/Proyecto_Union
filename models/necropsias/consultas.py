@@ -50,6 +50,23 @@ def _peso(valor):
         return None
 
 
+def _pct_texto(valor):
+    """Porcentaje guardado como texto ("0.13", "0,13", "0.13 %") a número."""
+    if valor is None:
+        return None
+    if isinstance(valor, (int, float, Decimal)):
+        return float(valor)
+    limpio = str(valor).strip().replace('%', '').replace(' ', '')
+    if not limpio:
+        return None
+    if ',' in limpio:
+        limpio = limpio.replace('.', '').replace(',', '.')
+    try:
+        return float(limpio)
+    except ValueError:
+        return None
+
+
 class Necropsias:
     # ------------------------------------------------------------------
     # Lectura
@@ -824,24 +841,6 @@ class Necropsias:
                 SELECT
                     l.id AS id_lote,
                     l.lote,
-                    COALESCE(
-                        (SELECT b.peso_ave_real
-                           FROM bd_vargas b
-                          WHERE b.id_lote = l.id
-                            AND NULLIF(BTRIM(b.peso_ave_real), '') IS NOT NULL
-                            AND CASE WHEN b.fecha_fin_sem ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
-                                     THEN b.fecha_fin_sem::date END >= %s::date
-                          ORDER BY b.fecha_fin_sem ASC
-                          LIMIT 1),
-                        (SELECT b.peso_ave_real
-                           FROM bd_vargas b
-                          WHERE b.id_lote = l.id
-                            AND NULLIF(BTRIM(b.peso_ave_real), '') IS NOT NULL
-                            AND CASE WHEN b.fecha_fin_sem ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
-                                     THEN b.fecha_fin_sem::date END < %s::date
-                          ORDER BY b.fecha_fin_sem DESC
-                          LIMIT 1)
-                    ) AS peso_lote,
                     MAX(v.semana) AS semana,
                     COUNT(a.id) AS aves,
                     MIN(a.peso) AS peso_min,
@@ -865,8 +864,27 @@ class Necropsias:
                 WHERE n.fecha = %s AND n.eliminado_en IS NULL
                 GROUP BY l.id, l.lote, l.no_aves_encasetadas, l.no_pollitas_recibidas
                 ORDER BY l.lote
-            """, (fecha, fecha, fecha, fecha, fecha, fecha))
+            """, (fecha, fecha, fecha, fecha))
             filas = [dict(f) for f in cur.fetchall()]
+
+            # Peso y mortalidad de la semana de producción (bd_vargas).
+            ids = [f['id_lote'] for f in filas]
+            semana_prod = {}
+            if ids:
+                cur.execute("""
+                    SELECT id_lote, sem_prod,
+                           CASE WHEN fecha_fin_sem ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+                                THEN fecha_fin_sem::date END AS fecha_fin,
+                           peso_ave_real, percent_mort_sem, percent_mort_acum,
+                           porcentaje_mort_acum_graf
+                    FROM bd_vargas
+                    WHERE id_lote = ANY(%s)
+                    ORDER BY id_lote, sem_prod
+                """, (ids,))
+                for registro in cur.fetchall():
+                    if not registro['fecha_fin']:
+                        continue
+                    semana_prod.setdefault(registro['id_lote'], []).append(dict(registro))
 
             cur.execute("""
                 SELECT n.id_lote, c.nombre, COUNT(*) AS veces
@@ -950,15 +968,68 @@ class Necropsias:
             f['hallazgos_sistema'] = grupos_hall
 
             base = f.get('aves_iniciales') or 0
+
+            # Semana de edad de la necropsia: manda sobre la fecha.
+            registros = semana_prod.get(f['id_lote'], [])
+            objetivo = f.get('semana')
+            de_la_semana = next(
+                (r for r in registros if objetivo is not None and r.get('sem_prod') == objetivo),
+                None
+            )
+
+            # Peso: el de esa misma semana; si no tiene, la semana anterior con peso.
+            con_peso = [r for r in registros
+                        if r.get('peso_ave_real') and str(r['peso_ave_real']).strip()]
+            if de_la_semana and de_la_semana.get('peso_ave_real') \
+                    and str(de_la_semana['peso_ave_real']).strip():
+                f['peso_lote'] = _peso(de_la_semana['peso_ave_real'])
+            else:
+                if objetivo is not None:
+                    previos = [r for r in con_peso if r.get('sem_prod') is not None
+                               and r['sem_prod'] < objetivo]
+                else:
+                    previos = [r for r in con_peso
+                               if r.get('fecha_fin') and r['fecha_fin'] <= fecha]
+                if previos:
+                    f['peso_lote'] = _peso(max(previos, key=lambda r: r['sem_prod'])['peso_ave_real'])
+                elif con_peso:
+                    f['peso_lote'] = _peso(min(con_peso, key=lambda r: r['sem_prod'])['peso_ave_real'])
+                else:
+                    f['peso_lote'] = None
+
+            # Mortalidad: de la semana de edad; si no existe, la última anterior.
+            fuente = de_la_semana
+            if not fuente:
+                if objetivo is not None:
+                    previos = [r for r in registros if r.get('sem_prod') is not None
+                               and r['sem_prod'] < objetivo]
+                else:
+                    previos = [r for r in registros
+                               if r.get('fecha_fin') and r['fecha_fin'] <= fecha]
+                fuente = max(previos, key=lambda r: r['sem_prod']) if previos else None
+
+            if fuente:
+                f['mortalidad_sem'] = _pct_texto(fuente.get('percent_mort_sem'))
+                acum = fuente.get('porcentaje_mort_acum_graf')
+                if acum is None:
+                    acum = fuente.get('percent_mort_acum')
+                f['mortalidad_acu'] = _pct_texto(acum)
+            else:
+                f['mortalidad_sem'] = None
+                f['mortalidad_acu'] = None
+
+            # Respaldo: si la semana no tiene datos, se calcula con reporte_diario.
             for clave, muertas in (('mortalidad_sem', f.get('muertas_sem')),
                                    ('mortalidad_acu', f.get('muertas_acu'))):
+                if f.get(clave) is not None:
+                    continue
                 if base and muertas is not None:
                     f[clave] = round(float(muertas) * 100 / float(base), 2)
                 else:
                     f[clave] = None
+
             for clave in ('peso_min', 'peso_max', 'peso_promedio'):
                 f[clave] = _num(f.get(clave))
-            f['peso_lote'] = _peso(f.get('peso_lote'))
         return filas
 
     @staticmethod
