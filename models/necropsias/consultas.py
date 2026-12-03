@@ -901,6 +901,26 @@ class Necropsias:
                     'uuid': str(fila['uuid']),
                     'numero_ave': fila['numero_ave'],
                 })
+
+            cur.execute("""
+                SELECT n.id_lote, COALESCE(s.nombre, 'Sin sistema') AS sistema,
+                       hc.nombre AS hallazgo, count(*) AS veces, s.orden AS orden_sistema
+                FROM necropsia_hallazgo h
+                JOIN necropsia_ave a ON a.id = h.id_ave
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN necropsia_hallazgo_catalogo hc ON hc.id = h.id_hallazgo
+                LEFT JOIN necropsia_sistema s ON s.id = hc.id_sistema
+                WHERE n.fecha = %s AND n.eliminado_en IS NULL
+                GROUP BY n.id_lote, s.nombre, hc.nombre, s.orden
+                ORDER BY n.id_lote, orden_sistema NULLS LAST, hc.nombre
+            """, (fecha,))
+            hallazgos = {}
+            for fila in cur.fetchall():
+                hallazgos.setdefault(fila['id_lote'], []).append({
+                    'sistema': fila['sistema'],
+                    'hallazgo': fila['hallazgo'],
+                    'veces': fila['veces'],
+                })
         finally:
             cur.close()
             conn.close()
@@ -918,6 +938,16 @@ class Necropsias:
                 grupo['fotos'].append(foto)
             f['fotos_sistema'] = grupos_fotos
             f['total_fotos'] = sum(len(g['fotos']) for g in grupos_fotos)
+
+            # Lesiones (hallazgos) agrupadas por sistema.
+            grupos_hall = []
+            for item in hallazgos.get(f['id_lote'], []):
+                grupo = next((g for g in grupos_hall if g['sistema'] == item['sistema']), None)
+                if grupo is None:
+                    grupo = {'sistema': item['sistema'], 'items': []}
+                    grupos_hall.append(grupo)
+                grupo['items'].append({'hallazgo': item['hallazgo'], 'veces': item['veces']})
+            f['hallazgos_sistema'] = grupos_hall
 
             base = f.get('aves_iniciales') or 0
             for clave, muertas in (('mortalidad_sem', f.get('muertas_sem')),

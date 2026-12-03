@@ -18,6 +18,9 @@
   .res-bloque .calcio-valores.lesiones{padding:7px 12px 9px;min-height:52px}
   .res-bloque .calcio-valores.lesiones span{text-indent:-0.9em;padding-left:0.9em}
   .res-bloque .sin-datos{color:var(--muted);font-style:italic}
+  .res-sis{margin:4px 0 2px;font-size:.66rem;font-weight:700;text-transform:uppercase;
+    letter-spacing:.05em;color:#8a5a00}
+  .res-sis:first-child{margin-top:0}
   .res-fotos{padding:8px 10px}
   .res-foto-grupo{margin-bottom:8px}
   .res-foto-grupo:last-child{margin-bottom:0}
@@ -124,10 +127,21 @@
             <span>- Ca 2: {{ f.ca2 }}</span>
             <span>- Ca 1: {{ f.ca1 }}</span>
           </td></tr>
-          <tr><td class="calcio" colspan="2">Lesiones encontradas</td></tr>
+          <tr><td class="calcio" colspan="2">Causas de muerte encontradas</td></tr>
           <tr><td colspan="2" class="calcio-valores lesiones">
             {% for l in f.lesiones %}
             <span>○ {{ l.nombre }}{% if l.veces > 1 %} ({{ l.veces }}){% endif %}</span>
+            {% else %}
+            <span class="sin-datos">Sin causas registradas.</span>
+            {% endfor %}
+          </td></tr>
+          <tr><td class="calcio" colspan="2">Lesiones encontradas</td></tr>
+          <tr><td colspan="2" class="calcio-valores lesiones">
+            {% for grupo in f.hallazgos_sistema %}
+            <div class="res-sis">{{ grupo.sistema }}</div>
+            {% for it in grupo['items'] %}
+            <span>○ {{ it.hallazgo }}{% if it.veces > 1 %} ({{ it.veces }}){% endif %}</span>
+            {% endfor %}
             {% else %}
             <span class="sin-datos">Sin lesiones registradas.</span>
             {% endfor %}
