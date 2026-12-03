@@ -183,7 +183,7 @@
                 <span class="voz-control">
                     <label for="vozSelect" class="voz-label"><i class='bx bx-microphone'></i> Voz</label>
                     <select id="vozSelect" class="form-select form-select-sm voz-select">
-                        <option value="">Automática (la más natural)</option>
+                        <option value="">Cargando voces…</option>
                     </select>
                 </span>
             </div>
@@ -402,11 +402,28 @@
       return p;
     }
 
+    // Voz predeterminada: Google español de Estados Unidos (es-US).
+    // Va primera en la lista y se selecciona cuando no hay una voz guardada.
+    function esVozPredeterminada(v) {
+      const nombre = (v.name || '').toLowerCase();
+      const lang = (v.lang || '').toLowerCase().replace('_', '-');
+      return lang === 'es-us' && nombre.indexOf('google') !== -1;
+    }
+
     function vocesEspanol() {
       const todas = synth.getVoices ? synth.getVoices() : [];
       return todas
         .filter(v => /^es[-_]/i.test(v.lang))
-        .sort((a, b) => puntaje(b) - puntaje(a));
+        .sort((a, b) => {
+          const predA = esVozPredeterminada(a) ? 1 : 0;
+          const predB = esVozPredeterminada(b) ? 1 : 0;
+          if (predA !== predB) return predB - predA;
+          return puntaje(b) - puntaje(a) || (a.name || '').localeCompare(b.name || '');
+        });
+    }
+
+    function vozPredeterminada(voces) {
+      return voces.find(esVozPredeterminada) || voces[0] || null;
     }
 
     function vozPreferida() {
@@ -417,21 +434,32 @@
         const encontrada = voces.find(v => v.name === guardada);
         if (encontrada) return encontrada;
       }
-      return voces[0];
+      return vozPredeterminada(voces);
     }
 
     function poblarSelect() {
       if (!sel) return;
       const voces = vocesEspanol();
       const guardada = localStorage.getItem(CLAVE_VOZ) || '';
-      sel.innerHTML = '<option value="">Automática (la más natural)</option>';
+      sel.innerHTML = '';
+
+      if (!voces.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Voz del sistema';
+        sel.appendChild(opt);
+        return;
+      }
+
       voces.forEach(function (v) {
         const opt = document.createElement('option');
         opt.value = v.name;
         opt.textContent = v.name + ' (' + v.lang + ')';
-        if (v.name === guardada) opt.selected = true;
         sel.appendChild(opt);
       });
+
+      const seleccionada = (guardada && voces.find(v => v.name === guardada)) || vozPredeterminada(voces);
+      if (seleccionada) sel.value = seleccionada.name;
     }
 
     poblarSelect();
