@@ -182,13 +182,15 @@
   }
 
   async function sincronizar() {
-    if (!navigator.onLine) return { subidos: 0, fallidos: 0, pendientes: await contar() };
+    if (!navigator.onLine) return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [] };
     const lista = await pendientes();
     let subidos = 0;
     let fallidos = 0;
+    const ids = [];
     for (const item of lista) {
       try {
-        await enviar(item);
+        const r = await enviar(item);
+        if (r && r.id) ids.push(r.id);
         await borrar(item.id_cliente);
         subidos++;
       } catch (e) {
@@ -197,7 +199,7 @@
         if (!navigator.onLine) break;
       }
     }
-    return { subidos: subidos, fallidos: fallidos, pendientes: await contar() };
+    return { subidos: subidos, fallidos: fallidos, pendientes: await contar(), ids: ids };
   }
 
   async function guardarCatalogos() {

@@ -546,6 +546,75 @@ class Necropsias:
             conn.close()
 
     @staticmethod
+    def eliminar_cuidador(id_cuidador):
+        """Borra el cuidador. Las necropsias quedan sin cuidador (FK SET NULL)."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT nombre FROM cuidador_aves WHERE id = %s", (id_cuidador,))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('El cuidador no existe.')
+            nombre = fila[0]
+            cur.execute("SELECT count(*) FROM necropsia WHERE id_cuidador = %s", (id_cuidador,))
+            usos = cur.fetchone()[0]
+            cur.execute("DELETE FROM cuidador_aves WHERE id = %s", (id_cuidador,))
+            conn.commit()
+            return {'nombre': nombre, 'usos': usos}
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def eliminar_responsable(id_responsable):
+        """Borra el responsable. Las necropsias quedan sin responsable (FK SET NULL)."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT nombre FROM catalogo_responsables WHERE id = %s", (id_responsable,))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('El responsable no existe.')
+            nombre = fila[0]
+            cur.execute("SELECT count(*) FROM necropsia WHERE id_responsable = %s", (id_responsable,))
+            usos = cur.fetchone()[0]
+            cur.execute("DELETE FROM catalogo_responsables WHERE id = %s", (id_responsable,))
+            conn.commit()
+            return {'nombre': nombre, 'usos': usos}
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def eliminar_causa(id_causa):
+        """Borra la causa. Las aves quedan sin causa (FK SET NULL)."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT nombre FROM necropsia_causa_muerte WHERE id = %s", (id_causa,))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('La causa no existe.')
+            nombre = fila[0]
+            cur.execute("SELECT count(*) FROM necropsia_ave WHERE id_causa = %s", (id_causa,))
+            usos = cur.fetchone()[0]
+            cur.execute("DELETE FROM necropsia_causa_muerte WHERE id = %s", (id_causa,))
+            conn.commit()
+            return {'nombre': nombre, 'usos': usos}
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
     def catalogo_cuidadores(incluir_inactivos=False):
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)

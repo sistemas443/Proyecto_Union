@@ -9,6 +9,7 @@
 {% block content %}
 {% from 'necropsias/_icono.html' import nec_icono with context %}
 {% set puede_editar = session.get('user_rol') in ('Superadmin', 'Editor', 'PRODUCCION') %}
+{% set puede_eliminar = session.get('user_rol') == 'Superadmin' %}
 <div class="nec-page" data-catalogo-pagina="1">
 
   <div class="nec-miga">
@@ -71,6 +72,13 @@
                   <i class='bx {{ 'bx-block' if c.activo else 'bx-check' }}'></i>
                 </button>
                 {% endif %}
+                {% if puede_eliminar %}
+                <button type="button" class="nec-edit nec-del" title="Eliminar"
+                        data-catalogo-eliminar="cuidador" data-id="{{ c.id }}"
+                        data-nombre="{{ c.nombre }}">
+                  <i class='bx bx-trash'></i>
+                </button>
+                {% endif %}
               </td>
             </tr>
             {% else %}
@@ -119,6 +127,13 @@
                   <i class='bx {{ 'bx-block' if r.activo else 'bx-check' }}'></i>
                 </button>
                 {% endif %}
+                {% if puede_eliminar %}
+                <button type="button" class="nec-edit nec-del" title="Eliminar"
+                        data-catalogo-eliminar="responsable" data-id="{{ r.id }}"
+                        data-nombre="{{ r.nombre }}">
+                  <i class='bx bx-trash'></i>
+                </button>
+                {% endif %}
               </td>
             </tr>
             {% else %}
@@ -164,6 +179,13 @@
                         data-catalogo-estado="causa" data-id="{{ c.id }}"
                         data-activo="{{ '1' if c.activo else '0' }}">
                   <i class='bx {{ 'bx-block' if c.activo else 'bx-check' }}'></i>
+                </button>
+                {% endif %}
+                {% if puede_eliminar %}
+                <button type="button" class="nec-edit nec-del" title="Eliminar"
+                        data-catalogo-eliminar="causa" data-id="{{ c.id }}"
+                        data-nombre="{{ c.nombre }}">
+                  <i class='bx bx-trash'></i>
                 </button>
                 {% endif %}
               </td>

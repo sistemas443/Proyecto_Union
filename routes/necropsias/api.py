@@ -420,6 +420,28 @@ def api_catalogo_estado(tipo, id_registro):
         return error(f'No se pudo cambiar el estado: {e}', 500)
 
 
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>/<int:id_registro>/eliminar', methods=['POST'])
+@login_requerido
+def api_catalogo_eliminar(tipo, id_registro):
+    """Elimina un registro de catálogo. Solo Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return error('Solo el Superadmin puede eliminar registros de catálogo.', 403)
+    try:
+        if tipo == 'cuidador':
+            resultado = Necropsias.eliminar_cuidador(id_registro)
+        elif tipo == 'responsable':
+            resultado = Necropsias.eliminar_responsable(id_registro)
+        elif tipo == 'causa':
+            resultado = Necropsias.eliminar_causa(id_registro)
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return ok(resultado)
+    except ValueError as e:
+        return error(str(e), 404)
+    except Exception as e:
+        return error(f'No se pudo eliminar: {e}', 500)
+
+
 @necropsias_bp.route('/api/necropsias/<int:id_necropsia>')
 @login_requerido
 def api_detalle(id_necropsia):

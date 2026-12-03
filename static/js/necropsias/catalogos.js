@@ -170,6 +170,32 @@
       } catch (err) {
         Swal.fire('No se pudo cambiar', err.message, 'error');
       }
+      return;
+    }
+
+    const eliminar = ev.target.closest('[data-catalogo-eliminar]');
+    if (eliminar) {
+      ev.preventDefault();
+      const tipo = eliminar.dataset.catalogoEliminar;
+      const nombre = eliminar.dataset.nombre || '';
+      const res = await Swal.fire({
+        icon: 'warning',
+        title: '¿Eliminar el registro?',
+        html: 'Se eliminará <b>' + nombre + '</b> del catálogo.<br><br>' +
+              'Las necropsias que lo usen quedarán sin ese dato. ' +
+              '<b>Esta acción no se puede deshacer.</b>',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#b02a37'
+      });
+      if (!res.isConfirmed) return;
+      try {
+        await enviar(API + tipo + '/' + eliminar.dataset.id + '/eliminar', {});
+        location.reload();
+      } catch (err) {
+        Swal.fire('No se pudo eliminar', err.message, 'error');
+      }
     }
   });
 })();

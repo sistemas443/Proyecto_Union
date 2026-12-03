@@ -518,16 +518,20 @@
       const quedan = await NecOffline.contar();
 
       if (quedan === 0 && envio.subidos > 0) {
+        const idNuevo = (envio.ids && envio.ids[0]) || null;
         const r = await Swal.fire({
           icon: 'success',
-          title: 'Enviada al servidor',
-          html: resumen,
-          confirmButtonText: 'Ver el listado',
+          title: 'Necropsia guardada',
+          html: resumen + '<br><span style="font-size:.82rem;color:#5c646d">' +
+                'Ya está en el servidor' + (idNuevo ? ' (registro #' + idNuevo + ')' : '') + '.</span>',
+          confirmButtonText: 'Ver la necropsia',
           showCancelButton: true,
-          cancelButtonText: 'Nueva captura',
+          cancelButtonText: 'Volver al listado',
           confirmButtonColor: '#8a5a00'
         });
-        window.location.href = r.isConfirmed ? '/necropsias/' : '/necropsias/captura-guiada';
+        window.location.href = (r.isConfirmed && idNuevo)
+          ? '/necropsias/' + idNuevo
+          : '/necropsias/';
         return;
       }
 
