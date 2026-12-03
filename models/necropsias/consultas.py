@@ -872,14 +872,14 @@ class Necropsias:
             semana_prod = {}
             if ids:
                 cur.execute("""
-                    SELECT id_lote,
+                    SELECT id_lote, sem_prod,
                            CASE WHEN fecha_fin_sem ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
                                 THEN fecha_fin_sem::date END AS fecha_fin,
                            peso_ave_real, percent_mort_sem, percent_mort_acum,
                            porcentaje_mort_acum_graf
                     FROM bd_vargas
                     WHERE id_lote = ANY(%s)
-                    ORDER BY id_lote, fecha_fin_sem
+                    ORDER BY id_lote, sem_prod
                 """, (ids,))
                 for registro in cur.fetchall():
                     if not registro['fecha_fin']:
@@ -969,28 +969,52 @@ class Necropsias:
 
             base = f.get('aves_iniciales') or 0
 
-            # Peso del lote y mortalidad: misma fila de producción semanal.
+            # Semana de edad de la necropsia: manda sobre la fecha.
             registros = semana_prod.get(f['id_lote'], [])
+            objetivo = f.get('semana')
+            de_la_semana = next(
+                (r for r in registros if objetivo is not None and r.get('sem_prod') == objetivo),
+                None
+            )
+
+            # Peso: el de esa misma semana; si no tiene, la semana anterior con peso.
             con_peso = [r for r in registros
                         if r.get('peso_ave_real') and str(r['peso_ave_real']).strip()]
-            elegido = None
-            posteriores = [r for r in con_peso if r['fecha_fin'] >= fecha]
-            if posteriores:
-                elegido = min(posteriores, key=lambda r: r['fecha_fin'])
+            if de_la_semana and de_la_semana.get('peso_ave_real') \
+                    and str(de_la_semana['peso_ave_real']).strip():
+                f['peso_lote'] = _peso(de_la_semana['peso_ave_real'])
             else:
-                anteriores = [r for r in con_peso if r['fecha_fin'] < fecha]
-                if anteriores:
-                    elegido = max(anteriores, key=lambda r: r['fecha_fin'])
+                if objetivo is not None:
+                    previos = [r for r in con_peso if r.get('sem_prod') is not None
+                               and r['sem_prod'] < objetivo]
+                else:
+                    previos = [r for r in con_peso
+                               if r.get('fecha_fin') and r['fecha_fin'] <= fecha]
+                if previos:
+                    f['peso_lote'] = _peso(max(previos, key=lambda r: r['sem_prod'])['peso_ave_real'])
+                elif con_peso:
+                    f['peso_lote'] = _peso(min(con_peso, key=lambda r: r['sem_prod'])['peso_ave_real'])
+                else:
+                    f['peso_lote'] = None
 
-            if elegido:
-                f['peso_lote'] = _peso(elegido['peso_ave_real'])
-                f['mortalidad_sem'] = _pct_texto(elegido.get('percent_mort_sem'))
-                acum = elegido.get('porcentaje_mort_acum_graf')
+            # Mortalidad: de la semana de edad; si no existe, la última anterior.
+            fuente = de_la_semana
+            if not fuente:
+                if objetivo is not None:
+                    previos = [r for r in registros if r.get('sem_prod') is not None
+                               and r['sem_prod'] < objetivo]
+                else:
+                    previos = [r for r in registros
+                               if r.get('fecha_fin') and r['fecha_fin'] <= fecha]
+                fuente = max(previos, key=lambda r: r['sem_prod']) if previos else None
+
+            if fuente:
+                f['mortalidad_sem'] = _pct_texto(fuente.get('percent_mort_sem'))
+                acum = fuente.get('porcentaje_mort_acum_graf')
                 if acum is None:
-                    acum = elegido.get('percent_mort_acum')
+                    acum = fuente.get('percent_mort_acum')
                 f['mortalidad_acu'] = _pct_texto(acum)
             else:
-                f['peso_lote'] = None
                 f['mortalidad_sem'] = None
                 f['mortalidad_acu'] = None
 
