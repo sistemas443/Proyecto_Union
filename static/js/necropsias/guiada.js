@@ -413,18 +413,19 @@
     else if (valor.indexOf('3') === 0) select.classList.add('nivel-3');
   }
 
-  function agregarAve() {
+  function leerAve() {
     const peso = $('gPeso').value ? Number($('gPeso').value) : null;
     const cond = $('gCond').value || null;
     const calcio = $('gCalcio').value || null;
     const causa = estado.causa ? estado.causa.id : null;
+    const condAve = ($('gCondAve').value || '').trim();
+    const desc = ($('gDesc').value || '').trim();
 
-    if (!peso && !cond && !calcio && !causa && !estado.hallazgos.length) {
-      Swal.fire('Ave vacía', 'Registra al menos el peso, una condición o un hallazgo.', 'warning');
-      return;
-    }
+    const vacia = !peso && !cond && !calcio && !causa &&
+                  !estado.hallazgos.length && !condAve && !desc;
+    if (vacia) return null;
 
-    estado.aves.push({
+    return {
       numero_ave: estado.numero,
       peso: peso,
       condicion: cond,
@@ -433,8 +434,8 @@
       calcio_nivel: nivelDe(calcio),
       id_causa: causa,
       causa_nombre: estado.causa ? estado.causa.nombre : null,
-      condicion_ave: $('gCondAve').value || null,
-      descripcion: $('gDesc').value || null,
+      condicion_ave: condAve || null,
+      descripcion: desc || null,
       hallazgos: estado.hallazgos.map(function (h) {
         return { id_hallazgo: h.id_hallazgo, nivel: h.nivel, observacion: null };
       }),
@@ -446,14 +447,28 @@
           blob: f.blob
         };
       })
-    });
+    };
+  }
 
+  /* Guarda el ave que está en el formulario. Devuelve true si la agregó. */
+  function guardarAveActual() {
+    const ave = leerAve();
+    if (!ave) return false;
+    estado.aves.push(ave);
     estado.numero += 1;
     limpiarAve();
     actualizarConteo();
     $('gTituloAve').textContent = 'Ave ' + estado.numero;
-    $('gEstado').textContent = 'Ave guardada. Registra la siguiente o termina la captura.';
     guardarBorrador();
+    return true;
+  }
+
+  function agregarAve() {
+    if (!guardarAveActual()) {
+      Swal.fire('Ave vacía', 'Registra al menos el peso, una condición o un hallazgo.', 'warning');
+      return;
+    }
+    $('gEstado').textContent = 'Ave guardada. Registra la siguiente o termina la captura.';
   }
 
   function pintarResumen() {
@@ -613,6 +628,9 @@
     $('gAtras').addEventListener('click', function () { mostrarPaso(1); });
     $('gAgregarAve').addEventListener('click', agregarAve);
     $('gTerminar').addEventListener('click', function () {
+      // Si el formulario tiene datos, esa ave se incluye al terminar.
+      guardarAveActual();
+
       if (!estado.aves.length) {
         Swal.fire({
           icon: 'warning', title: 'Sin aves registradas',
