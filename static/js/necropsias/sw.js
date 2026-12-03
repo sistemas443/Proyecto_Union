@@ -1,6 +1,6 @@
 /* Service worker del módulo de mortalidad.
    Alcance: /necropsias/ . No toca el resto del portal. */
-const VERSION = 'necropsias-v17';
+const VERSION = 'necropsias-v18';
 const CACHE = VERSION;
 
 const PRECACHE = [
