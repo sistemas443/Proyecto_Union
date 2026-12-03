@@ -229,7 +229,7 @@
     const copiados = [copia].concat([].slice.call(copia.querySelectorAll('*')));
     const props = ['font-family', 'font-size', 'font-weight', 'font-style', 'color',
       'background-color', 'text-align', 'vertical-align', 'padding', 'line-height',
-      'border-top', 'border-right', 'border-bottom', 'border-left', 'width'];
+      'border-top', 'border-right', 'border-bottom', 'border-left', 'width', 'height'];
     originales.forEach(function (original, i) {
       const destino = copiados[i];
       if (!destino || destino.nodeType !== 1) return;
@@ -245,15 +245,68 @@
     return copia;
   }
 
+  function blobADataUrl(blob) {
+    return new Promise(function (resolver, rechazar) {
+      const lector = new FileReader();
+      lector.onload = function () { resolver(lector.result); };
+      lector.onerror = rechazar;
+      lector.readAsDataURL(blob);
+    });
+  }
+
+  /* Reduce la foto para que el portapapeles no quede gigante. */
+  async function reducirImagen(blob, maximo) {
+    try {
+      const bitmap = await createImageBitmap(blob);
+      let ancho = bitmap.width;
+      let alto = bitmap.height;
+      if (Math.max(ancho, alto) > maximo) {
+        const factor = maximo / Math.max(ancho, alto);
+        ancho = Math.round(ancho * factor);
+        alto = Math.round(alto * factor);
+      }
+      const lienzo = document.createElement('canvas');
+      lienzo.width = ancho;
+      lienzo.height = alto;
+      lienzo.getContext('2d').drawImage(bitmap, 0, 0, ancho, alto);
+      return await new Promise(function (resolver) {
+        lienzo.toBlob(function (b) { resolver(b || blob); }, 'image/jpeg', 0.82);
+      });
+    } catch (e) {
+      return blob;
+    }
+  }
+
+  async function imagenADataUri(src) {
+    const respuesta = await fetch(src, { credentials: 'same-origin' });
+    if (!respuesta.ok) throw new Error('No se pudo leer la imagen');
+    const blob = await respuesta.blob();
+    const reducido = await reducirImagen(blob, 460);
+    return await blobADataUrl(reducido);
+  }
+
   document.getElementById('btnCopiar').addEventListener('click', async function () {
     const boton = this;
     const reporte = document.getElementById('reporte');
     boton.disabled = true;
     const original = boton.innerHTML;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Copiando…';
     try {
       const copia = clonarConEstilos(reporte);
       copia.style.background = '#ffffff';
       copia.style.padding = '6px';
+
+      // Las fotos se incrustan dentro del HTML para que viajen a Word.
+      const origenes = Array.prototype.slice.call(reporte.querySelectorAll('img'));
+      const destinos = Array.prototype.slice.call(copia.querySelectorAll('img'));
+      for (let i = 0; i < origenes.length; i++) {
+        try {
+          destinos[i].src = await imagenADataUri(origenes[i].src);
+        } catch (e) {
+          // Si una foto falla, se deja el enlace original.
+        }
+      }
+
       const html = '<html><head><meta charset="utf-8"></head><body>' +
         copia.outerHTML + '</body></html>';
 
