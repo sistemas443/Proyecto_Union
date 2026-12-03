@@ -60,7 +60,7 @@
         <div class="nec-reg" id="registrados"></div>
 
         <div class="nec-barra">
-          <span class="nec-ayuda">0 = sin nivel · 1 · 2 · 3 = + / ++ / +++</span>
+          <span class="nec-ayuda">Severidad: Leve · Moderado · Grave</span>
           <button class="nec-btn nec-btn-primary" id="btnGuardar" disabled>
             <i class='bx bx-save'></i> Guardar hallazgos
           </button>
@@ -189,9 +189,10 @@
   function renderRegistrados() {
     const lista = estado[aveActual] || [];
     $('cuentaHall').textContent = lista.length + ' registrados';
+    const ETIQUETAS = { 0: 'Sin nivel', 1: 'Leve', 2: 'Moderado', 3: 'Grave' };
     $('registrados').innerHTML = lista.map(function (h, i) {
       const niveles = [0, 1, 2, 3].map(function (n) {
-        const etiqueta = n === 0 ? '0' : '+'.repeat(n);
+        const etiqueta = ETIQUETAS[n];
         const clase = n === 0 ? '' : ' s' + n;
         const activo = h.nivel === n ? ' on' : '';
         return '<span class="nec-sev' + clase + activo + '" data-i="' + i + '" data-nivel="' + n + '" style="cursor:pointer">' + etiqueta + '</span>';

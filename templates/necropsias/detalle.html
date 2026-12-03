@@ -115,9 +115,9 @@
             <div class="nec-hall">
               <div><b>{{ h.hallazgo }}</b><small>Ave {{ h.numero_ave }}</small></div>
               {% if h.nivel == 0 %}
-              <span class="nec-sev">sin nivel</span>
+              <span class="nec-sev">—</span>
               {% else %}
-              <span class="nec-sev s{{ h.nivel }}">{{ '+' * h.nivel }}</span>
+              <span class="nec-sev s{{ h.nivel }}">{{ {1: 'Leve', 2: 'Moderado', 3: 'Grave'}.get(h.nivel, '—') }}</span>
               {% endif %}
             </div>
             {% endfor %}
