@@ -882,12 +882,43 @@ class Necropsias:
                 lesiones.setdefault(fila['id_lote'], []).append(
                     {'nombre': fila['nombre'], 'veces': fila['veces']}
                 )
+
+            cur.execute("""
+                SELECT n.id_lote, COALESCE(s.nombre, 'Sin sistema') AS sistema,
+                       ar.uuid, a.numero_ave, s.orden AS orden_sistema
+                FROM necropsia_imagen i
+                JOIN necropsia_ave a ON a.id = i.id_ave
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN archivo ar ON ar.id = i.id_archivo
+                LEFT JOIN necropsia_sistema s ON s.id = i.id_sistema
+                WHERE n.fecha = %s AND n.eliminado_en IS NULL
+                ORDER BY n.id_lote, orden_sistema NULLS LAST, a.numero_ave, i.orden
+            """, (fecha,))
+            fotos = {}
+            for fila in cur.fetchall():
+                fotos.setdefault(fila['id_lote'], []).append({
+                    'sistema': fila['sistema'],
+                    'uuid': str(fila['uuid']),
+                    'numero_ave': fila['numero_ave'],
+                })
         finally:
             cur.close()
             conn.close()
 
         for f in filas:
             f['lesiones'] = lesiones.get(f['id_lote'], [])
+
+            # Fotos agrupadas por sistema para el consolidado.
+            grupos_fotos = []
+            for foto in fotos.get(f['id_lote'], []):
+                grupo = next((g for g in grupos_fotos if g['sistema'] == foto['sistema']), None)
+                if grupo is None:
+                    grupo = {'sistema': foto['sistema'], 'fotos': []}
+                    grupos_fotos.append(grupo)
+                grupo['fotos'].append(foto)
+            f['fotos_sistema'] = grupos_fotos
+            f['total_fotos'] = sum(len(g['fotos']) for g in grupos_fotos)
+
             base = f.get('aves_iniciales') or 0
             for clave, muertas in (('mortalidad_sem', f.get('muertas_sem')),
                                    ('mortalidad_acu', f.get('muertas_acu'))):

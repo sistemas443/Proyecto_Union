@@ -18,6 +18,18 @@
   .res-bloque .calcio-valores.lesiones{padding:7px 12px 9px;min-height:52px}
   .res-bloque .calcio-valores.lesiones span{text-indent:-0.9em;padding-left:0.9em}
   .res-bloque .sin-datos{color:var(--muted);font-style:italic}
+  .res-fotos{padding:8px 10px}
+  .res-foto-grupo{margin-bottom:8px}
+  .res-foto-grupo:last-child{margin-bottom:0}
+  .res-foto-sis{display:flex;align-items:center;gap:6px;font-size:.66rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.05em;color:#8a5a00;margin-bottom:5px}
+  .res-foto-sis span{margin-left:auto;background:#fdf7e6;border:1px solid #f0e0bb;
+    border-radius:999px;padding:0 7px;font-size:.64rem;letter-spacing:0}
+  .res-foto-fila{display:flex;gap:6px;flex-wrap:wrap}
+  .res-foto-fila figure{margin:0;width:86px}
+  .res-foto-fila img{width:86px;height:86px;object-fit:cover;border:1px solid #6b7280;
+    border-radius:4px;display:block;background:#f3f4f6}
+  .res-foto-fila figcaption{font-size:.62rem;color:#5c646d;text-align:center;margin-top:2px}
   .res-titulo{font-size:1.05rem;font-weight:700;margin:0 0 10px}
   .res-fecha{font-size:.8rem;color:var(--muted);margin:0 0 14px}
   .res-vacio{background:#fdf7e6;border:1px dashed #f0e0bb;border-radius:8px;
@@ -41,6 +53,8 @@
     .res-bloques{grid-template-columns:repeat(2,minmax(0,1fr));gap:10mm}
     .res-bloque{break-inside:avoid}
     .res-bloque table{font-size:10.5pt}
+    .res-foto-fila img{width:70px;height:70px}
+    .res-foto-fila figure{width:70px}
     .res-titulo{font-size:14pt}
     .res-fecha{font-size:10pt;margin-bottom:8mm}
   }
@@ -118,6 +132,27 @@
             <span class="sin-datos">Sin lesiones registradas.</span>
             {% endfor %}
           </td></tr>
+          {% if f.fotos_sistema %}
+          <tr><td class="calcio" colspan="2">Fotos por sistema</td></tr>
+          <tr><td colspan="2" class="res-fotos">
+            {% for grupo in f.fotos_sistema %}
+            <div class="res-foto-grupo">
+              <div class="res-foto-sis">{{ grupo.sistema }}
+                <span>{{ grupo.fotos|length }}</span>
+              </div>
+              <div class="res-foto-fila">
+                {% for foto in grupo.fotos %}
+                <figure>
+                  <img src="{{ url_for('necropsias.archivo', uuid_archivo=foto.uuid) }}"
+                       alt="Ave {{ foto.numero_ave }}">
+                  <figcaption>Ave {{ foto.numero_ave }}</figcaption>
+                </figure>
+                {% endfor %}
+              </div>
+            </div>
+            {% endfor %}
+          </td></tr>
+          {% endif %}
         </table>
       </div>
       {% endfor %}
@@ -147,6 +182,15 @@
     const original = boton.innerHTML;
     boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Generando...';
     try {
+      // Espera a que carguen las miniaturas antes de capturar.
+      const imagenes = Array.prototype.slice.call(reporte.querySelectorAll('img'));
+      await Promise.all(imagenes.map(function (img) {
+        if (img.complete) return Promise.resolve();
+        return new Promise(function (resolver) {
+          img.onload = resolver;
+          img.onerror = resolver;
+        });
+      }));
       const lienzo = await html2canvas(reporte, {
         backgroundColor: '#ffffff',
         scale: 2,
