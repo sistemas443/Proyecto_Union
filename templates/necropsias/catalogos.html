@@ -1,0 +1,208 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Catálogos de necropsias — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+{% set puede_editar = session.get('user_rol') in ('Superadmin', 'Editor', 'PRODUCCION') %}
+{% set puede_eliminar = session.get('user_rol') == 'Superadmin' %}
+<div class="nec-page" data-catalogo-pagina="1">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Catálogos</b>
+  </div>
+
+  <div class="nec-head">
+    {{ nec_icono('necropsias_catalogos', 'bx-cog', 'Catálogos') }}
+    <div>
+      <h1>Catálogos de necropsias</h1>
+      <p>Cuidadores de aves y responsables de necropsia.</p>
+    </div>
+    <div class="nec-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
+        <i class='bx bx-arrow-back'></i> Volver
+      </a>
+    </div>
+  </div>
+
+  <div class="nec-catalogos">
+
+    <div class="nec-card">
+      <div class="nec-card-h">
+        <i class='bx bx-user'></i> Cuidadores de aves
+        <span>{{ cuidadores|selectattr('activo')|list|length }} activos</span>
+        {% if puede_editar %}
+        <button type="button" class="nec-h-accion" data-catalogo-nuevo="cuidador">
+          <i class='bx bx-plus'></i> Agregar
+        </button>
+        {% endif %}
+      </div>
+      <div class="nec-tabla-wrap">
+        <table class="nec-tabla">
+          <thead>
+            <tr><th>Nombre</th><th>Galpón</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for c in cuidadores %}
+            <tr>
+              <td class="fuerte">{{ c.nombre }}</td>
+              <td>{{ c.galpon or '—' }}</td>
+              <td>
+                <span class="nec-badge {{ 'ok' if c.activo else 'neu' }}">
+                  {{ 'Activo' if c.activo else 'Inactivo' }}
+                </span>
+              </td>
+              <td class="d">
+                {% if puede_editar %}
+                <button type="button" class="nec-edit" title="Editar"
+                        data-catalogo-editar="cuidador" data-id="{{ c.id }}"
+                        data-nombre="{{ c.nombre }}"
+                        data-galpon="{{ c.galpon if c.galpon is not none else '' }}">
+                  <i class='bx bx-pencil'></i>
+                </button>
+                <button type="button" class="nec-edit" title="{{ 'Desactivar' if c.activo else 'Activar' }}"
+                        data-catalogo-estado="cuidador" data-id="{{ c.id }}"
+                        data-activo="{{ '1' if c.activo else '0' }}">
+                  <i class='bx {{ 'bx-block' if c.activo else 'bx-check' }}'></i>
+                </button>
+                {% endif %}
+                {% if puede_eliminar %}
+                <button type="button" class="nec-edit nec-del" title="Eliminar"
+                        data-catalogo-eliminar="cuidador" data-id="{{ c.id }}"
+                        data-nombre="{{ c.nombre }}">
+                  <i class='bx bx-trash'></i>
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="nec-vacio">Todavía no hay cuidadores registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="nec-card">
+      <div class="nec-card-h">
+        <i class='bx bx-id-card'></i> Responsables de necropsia
+        <span>{{ responsables|selectattr('activo')|list|length }} activos</span>
+        {% if puede_editar %}
+        <button type="button" class="nec-h-accion" data-catalogo-nuevo="responsable">
+          <i class='bx bx-plus'></i> Agregar
+        </button>
+        {% endif %}
+      </div>
+      <div class="nec-tabla-wrap">
+        <table class="nec-tabla">
+          <thead>
+            <tr><th>Nombre</th><th>Cargo</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for r in responsables %}
+            <tr>
+              <td class="fuerte">{{ r.nombre }}</td>
+              <td>{{ r.cargo or '—' }}</td>
+              <td>
+                <span class="nec-badge {{ 'ok' if r.activo else 'neu' }}">
+                  {{ 'Activo' if r.activo else 'Inactivo' }}
+                </span>
+              </td>
+              <td class="d">
+                {% if puede_editar %}
+                <button type="button" class="nec-edit" title="Editar"
+                        data-catalogo-editar="responsable" data-id="{{ r.id }}"
+                        data-nombre="{{ r.nombre }}" data-cargo="{{ r.cargo or '' }}">
+                  <i class='bx bx-pencil'></i>
+                </button>
+                <button type="button" class="nec-edit" title="{{ 'Desactivar' if r.activo else 'Activar' }}"
+                        data-catalogo-estado="responsable" data-id="{{ r.id }}"
+                        data-activo="{{ '1' if r.activo else '0' }}">
+                  <i class='bx {{ 'bx-block' if r.activo else 'bx-check' }}'></i>
+                </button>
+                {% endif %}
+                {% if puede_eliminar %}
+                <button type="button" class="nec-edit nec-del" title="Eliminar"
+                        data-catalogo-eliminar="responsable" data-id="{{ r.id }}"
+                        data-nombre="{{ r.nombre }}">
+                  <i class='bx bx-trash'></i>
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="nec-vacio">Todavía no hay responsables registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="nec-card">
+      <div class="nec-card-h">
+        <i class='bx bx-pulse'></i> Causas de muerte
+        <span>{{ causas|selectattr('activo')|list|length }} activas</span>
+        {% if puede_editar %}
+        <button type="button" class="nec-h-accion" data-catalogo-nuevo="causa">
+          <i class='bx bx-plus'></i> Agregar
+        </button>
+        {% endif %}
+      </div>
+      <div class="nec-tabla-wrap">
+        <table class="nec-tabla">
+          <thead>
+            <tr><th>Nombre</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for c in causas %}
+            <tr>
+              <td class="fuerte">{{ c.nombre }}</td>
+              <td>
+                <span class="nec-badge {{ 'ok' if c.activo else 'neu' }}">
+                  {{ 'Activa' if c.activo else 'Inactiva' }}
+                </span>
+              </td>
+              <td class="d">
+                {% if puede_editar %}
+                <button type="button" class="nec-edit" title="Editar"
+                        data-catalogo-editar="causa" data-id="{{ c.id }}"
+                        data-nombre="{{ c.nombre }}">
+                  <i class='bx bx-pencil'></i>
+                </button>
+                <button type="button" class="nec-edit" title="{{ 'Desactivar' if c.activo else 'Activar' }}"
+                        data-catalogo-estado="causa" data-id="{{ c.id }}"
+                        data-activo="{{ '1' if c.activo else '0' }}">
+                  <i class='bx {{ 'bx-block' if c.activo else 'bx-check' }}'></i>
+                </button>
+                {% endif %}
+                {% if puede_eliminar %}
+                <button type="button" class="nec-edit nec-del" title="Eliminar"
+                        data-catalogo-eliminar="causa" data-id="{{ c.id }}"
+                        data-nombre="{{ c.nombre }}">
+                  <i class='bx bx-trash'></i>
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="nec-vacio">Todavía no hay causas registradas.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/necropsias/catalogos.js') }}"></script>
+{% endblock %}

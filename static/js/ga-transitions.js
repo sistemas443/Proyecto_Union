@@ -51,5 +51,19 @@
     saliendo = false;
     var contenedor = paginaActual();
     if (contenedor) contenedor.classList.remove('is-leaving');
+    mostrarMigaActual();
   });
+
+  // En pantallas pequenas las migas hacen scroll horizontal: deja visible
+  // siempre el nivel actual (el ultimo).
+  function mostrarMigaActual() {
+    var migas = document.querySelector('.ga-crumbs');
+    if (migas) migas.scrollLeft = migas.scrollWidth;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mostrarMigaActual);
+  } else {
+    mostrarMigaActual();
+  }
 })();

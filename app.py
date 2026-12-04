@@ -19,9 +19,11 @@ from routes.eventualidades.vistas import eventualidades_bp
 from routes.catalogos.api import catalogos_bp
 from routes.consolidados.vistas import consolidados_bp
 from routes.digestivo.vistas import digestivo_bp
+from routes.produccion_iconos import produccion_iconos_bp
 from routes.carga_datos.vistas import carga_datos_bp
 from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Humano
 from routes.gestion_ambiental.vistas import gestion_ambiental_bp  # NUEVO: Gestion Ambiental
+from routes.necropsias.api import necropsias_bp  # NUEVO: Necropsias y mortalidad (API)
 
 # --- INICIO DEL FILTRO INFALIBLE PARA OCULTAR GET ---
 class ManejadorSilencioso(werkzeug.serving.WSGIRequestHandler):
@@ -200,6 +202,75 @@ def create_app():
             return ''
 
     app.jinja_env.filters['miles'] = miles
+
+    def pct(valor, decimales=2):
+        """Porcentaje con coma decimal: 0,04 %."""
+        if valor is None or str(valor).strip() == '':
+            return ''
+        try:
+            numero = float(valor)
+        except (TypeError, ValueError):
+            return ''
+        return f'{numero:.{int(decimales)}f}'.replace('.', ',') + ' %'
+
+    app.jinja_env.filters['pct'] = pct
+
+    def fecha_dmy(valor):
+        """Fecha ISO (AAAA-MM-DD) a DD/MM/AAAA."""
+        if not valor:
+            return '—'
+        texto = str(valor)[:10]
+        partes = texto.split('-')
+        if len(partes) == 3:
+            return f'{partes[2]}/{partes[1]}/{partes[0]}'
+        return texto
+
+    app.jinja_env.filters['fecha_dmy'] = fecha_dmy
+
+    def color_variedad(variedad):
+        """Clase de color del punto según la variedad del lote."""
+        v = (variedad or '').upper()
+        if 'LOHMANN' in v:
+            return 'azul'
+        if 'HY' in v:
+            return 'naranja'
+        return 'gris'
+
+    app.jinja_env.filters['color_variedad'] = color_variedad
+
+    def corta_variedad(variedad):
+        v = (variedad or '').upper()
+        if 'LOHMANN' in v:
+            return 'Lohmann'
+        if 'HY' in v:
+            return 'Hy-Line'
+        return 'Sin variedad'
+
+    app.jinja_env.filters['corta_variedad'] = corta_variedad
+
+    def nivel_clase(valor):
+        """Clase de color para Condición corporal y Calificación calcio."""
+        v = str(valor or '').strip()
+        if v.startswith('1'):
+            return 'bajo'
+        if v.startswith('2'):
+            return 'regular'
+        if v.startswith('3'):
+            return 'alto'
+        return ''
+
+    app.jinja_env.filters['nivel_clase'] = nivel_clase
+
+    def clase_variedad(variedad):
+        """Clase CSS del encabezado de lote según la variedad."""
+        v = (variedad or '').upper()
+        if 'LOHMANN' in v:
+            return 'lote-lohmann'
+        if 'HY LINE' in v:
+            return 'lote-hyline'
+        return ''
+
+    app.jinja_env.filters['clase_variedad'] = clase_variedad
     # ---------------------------------------
 
     app.config.from_object(Config)
@@ -220,9 +291,11 @@ def create_app():
     app.register_blueprint(catalogos_bp)           # Blueprint de catálogos con foto (Superadmin)
     app.register_blueprint(consolidados_bp)         # Blueprint de consolidados L+P
     app.register_blueprint(digestivo_bp)            # Evaluacion de sistema digestivo del ave
+    app.register_blueprint(produccion_iconos_bp)   # Iconos personalizados de los encabezados de Produccion
     app.register_blueprint(carga_datos_bp)         # Blueprint modular de carga masiva de datos
     app.register_blueprint(talento_humano_bp)      # NUEVO: Talento Humano
     app.register_blueprint(gestion_ambiental_bp)   # NUEVO: Gestion Ambiental (master_ga)
+    app.register_blueprint(necropsias_bp)          # NUEVO: Necropsias y mortalidad
 
     # --- CANDADO GLOBAL: el rol Gestion Ambiental solo puede navegar su modulo ---
     @app.before_request
@@ -250,6 +323,27 @@ def create_app():
     # --- COMPRESION GZIP DE LAS RESPUESTAS DE TEXTO ---
     configurar_compresion(app)
     # --------------------------------------------------
+
+    # --- ICONOS PERSONALIZADOS DE LOS ENCABEZADOS DE PRODUCCION ---
+    # Se incrustan en el HTML para que el encabezado no pida imagenes al cargar.
+    @app.context_processor
+    def _inyectar_produccion_iconos():
+        try:
+            if not session.get('user_id'):
+                return {'produccion_iconos': {}}
+            if session.get('user_rol') in ('Talento humano', 'Gestion Ambiental'):
+                return {'produccion_iconos': {}}
+            from models.produccion_iconos import iconos_inline
+            return {'produccion_iconos': iconos_inline()}
+        except Exception as e:
+            print(f"[PRODUCCION ICONOS] Contexto no disponible: {e}")
+            return {'produccion_iconos': {}}
+    # ----------------------------------------------------
+
+    # Detras de nginx con HTTPS: respeta X-Forwarded-Proto/For/Host para que
+    # los enlaces y redirecciones se generen con https.
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     # El despliegue no ejecuta migraciones: asegura las tablas del modulo
     # digestivo de forma idempotente antes de recibir trafico.

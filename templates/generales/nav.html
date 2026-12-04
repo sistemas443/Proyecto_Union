@@ -21,25 +21,26 @@
         {% if session.get('user_rol') == 'Talento humano' %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
           <li class="nav-item">
-            <a class="nav-link{{ ' is-current' if ep.startswith('talento_humano.') }}" href="#" onclick="toggleSidebarTH(event)">
-              <i class='bx bx-sidebar'></i> Talento Humano
+            <a class="nav-link{{ ' is-current' if ep.startswith('talento_humano.') or ep == 'main.pantalla_principal' }}" href="#" onclick="toggleSidebarTH(event)">
+              <i class='bx bx-sidebar'></i><span class="nav-label">Talento Humano</span>
             </a>
           </li>
         </ul>
 
         <!-- ROL: PRODUCCION - solo módulo de Producción -->
         {% elif session.get('user_rol') == 'PRODUCCION' %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep == 'main.pantalla_principal' or ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') or ep.startswith('necropsias.') or ep.startswith('digestivo.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
           {% include 'generales/_menu_produccion.html' %}
         </ul>
 
         <!-- ROLES: DIRECTOR DE PLANTA - Ven módulos: Producción, Clasificación, Planta de Alimentos -->
         {% elif session.get('user_rol') == 'Director de Planta' %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep == 'main.pantalla_principal' or ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') or ep.startswith('necropsias.') or ep.startswith('digestivo.') %}
         {% set en_planta = ep.startswith('planta_alimentos.') or ep.startswith('tablas_nutricionales.') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
-        <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
+        {% set hay_actual = en_produccion or en_planta or en_clasificacion %}
+        <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0 nav-dock{{ ' nav-sin-activo' if not hay_actual }}">
 
           <!-- PRODUCCIÓN -->
           {% include 'generales/_menu_produccion.html' %}
@@ -48,7 +49,7 @@
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle{{ ' is-current' if en_planta }}" href="#" id="plantaDropdown"
               role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fas fa-wheat-awn"></i> Planta de Alimentos
+              <i class="fas fa-wheat-awn"></i><span class="nav-label">Planta de Alimentos</span>
             </a>
             {% include 'generales/_menu_planta.html' %}
           </li>
@@ -56,7 +57,7 @@
           <!-- CLASIFICACIÓN -->
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle{{ ' is-current' if en_clasificacion }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fas fa-egg"></i> Clasificación
+              <i class="fas fa-egg"></i><span class="nav-label">Clasificación</span>
             </a>
             <ul class="dropdown-menu dropdown-menu-dark">
               <li class="dropdown-submenu">
@@ -76,8 +77,8 @@
         {% elif session.get('user_rol') in ('Líder de proceso', 'Coordinador administrativo') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
           <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle{{ ' is-current' if ep.startswith('talento_humano.evaluacion') }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fas fa-clipboard-check"></i> Evaluaciones
+            <a class="nav-link dropdown-toggle{{ ' is-current' if ep.startswith('talento_humano.evaluacion') or ep == 'main.pantalla_principal' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="fas fa-clipboard-check"></i><span class="nav-label">Evaluaciones</span>
             </a>
             <ul class="dropdown-menu dropdown-menu-dark">
               <li>
@@ -98,27 +99,20 @@
         {% elif session.get('user_rol') == 'Gestion Ambiental' %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
           <li class="nav-item">
-            <a class="nav-link{{ ' is-current' if ep.startswith('gestion_ambiental.') }}"
+            <a class="nav-link{{ ' is-current' if ep.startswith('gestion_ambiental.') or ep == 'main.pantalla_principal' }}"
                href="{{ url_for('gestion_ambiental.inicio') }}">
-              <i class='bx bx-leaf'></i> Gestión Ambiental
+              <i class='bx bx-leaf'></i><span class="nav-label">Gestión Ambiental</span>
             </a>
           </li>
         </ul>
 
         <!-- ROLES: SUPERADMIN, EDITOR, LECTOR - Ven módulos operativos + extras Superadmin -->
         {% else %}
-        {% set en_produccion = ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') %}
+        {% set en_produccion = ep == 'main.pantalla_principal' or ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') or ep.startswith('necropsias.') or ep.startswith('digestivo.') %}
         {% set en_planta = ep.startswith('planta_alimentos.') or ep.startswith('tablas_nutricionales.') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
-        <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
-
-          <!-- GESTIÓN AMBIENTAL (indicadores, solo lectura) -->
-          <li class="nav-item">
-            <a class="nav-link{{ ' is-current' if ep.startswith('gestion_ambiental.') }}"
-               href="{{ url_for('gestion_ambiental.inicio') }}">
-              <i class='bx bx-leaf'></i> Gestión Ambiental
-            </a>
-          </li>
+        {% set hay_actual = en_produccion or en_planta or en_clasificacion %}
+        <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0 nav-dock{{ ' nav-sin-activo' if not hay_actual }}">
 
           <!-- PRODUCCIÓN -->
           {% include 'generales/_menu_produccion.html' %}
@@ -127,7 +121,7 @@
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle{{ ' is-current' if en_planta }}" href="#" id="plantaDropdown"
               role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fas fa-wheat-awn"></i> Planta de Alimentos
+              <i class="fas fa-wheat-awn"></i><span class="nav-label">Planta de Alimentos</span>
             </a>
             {% include 'generales/_menu_planta.html' %}
           </li>
@@ -135,7 +129,7 @@
           <!-- CLASIFICACIÓN -->
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle{{ ' is-current' if en_clasificacion }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fas fa-egg"></i> Clasificación
+              <i class="fas fa-egg"></i><span class="nav-label">Clasificación</span>
             </a>
             <ul class="dropdown-menu dropdown-menu-dark">
               <li class="dropdown-submenu">
@@ -147,6 +141,14 @@
                 </ul>
               </li>
             </ul>
+          </li>
+
+          <!-- GESTIÓN AMBIENTAL (indicadores, solo lectura) -->
+          <li class="nav-item">
+            <a class="nav-link{{ ' is-current' if ep.startswith('gestion_ambiental.') }}"
+               href="{{ url_for('gestion_ambiental.inicio') }}">
+              <i class='bx bx-leaf'></i><span class="nav-label">Gestión Ambiental</span>
+            </a>
           </li>
 
         </ul>
@@ -278,33 +280,39 @@
     }
   }
 
-  /* Pantallas medianas: solo el símbolo de marca, para no partir el menú en dos filas */
+  /* Pantallas medianas: nombre más compacto, sin el sufijo S.A.S */
   @media (min-width: 992px) and (max-width: 1199.98px) {
     .app-navbar .app-brand-name {
+      display: inline;
+      font-size: 0.82rem;
+      letter-spacing: 0.03em;
+    }
+
+    .app-navbar .app-brand-suffix {
       display: none;
     }
 
     .app-navbar .app-brand {
-      padding-right: 0;
-      border-right: 0;
-      margin-right: 0.95rem;
+      padding-right: 0.55rem;
+      border-right: 1px solid rgba(255, 255, 255, 0.10);
+      margin-right: 0.55rem;
     }
   }
 
   /* --- Enlaces principales --- */
   .app-navbar .navbar-nav {
-    gap: 0.15rem;
+    gap: 0.24rem;
   }
 
   .app-navbar .navbar-nav .nav-link {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    height: 37px;
-    padding: 0 0.78rem;
+    gap: 0.38rem;
+    height: 33px;
+    padding: 0 0.62rem;
     border-radius: 7px;
     color: #c4c9d2;
-    font-size: 0.95rem;
+    font-size: 0.86rem;
     font-weight: 500;
     transition: color 0.15s ease, background-color 0.15s ease;
   }
@@ -322,11 +330,11 @@
 
   .app-navbar .navbar-nav .nav-link.is-current {
     color: #ffffff;
-    background-color: rgba(151, 39, 28, 0.30);
+    background-color: rgba(206, 149, 26, 0.32);
   }
 
   .app-navbar .navbar-nav .nav-link.is-current i {
-    color: #ffb3a8;
+    color: #ffd28a;
   }
 
   .app-navbar .navbar-nav .dropdown-toggle::after {
@@ -359,11 +367,11 @@
   .app-navbar .dropdown-item {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
-    padding: 0.46rem 0.65rem;
+    gap: 0.45rem;
+    padding: 0.38rem 0.55rem;
     border-radius: 6px;
     color: #c7ccd4;
-    font-size: 0.875rem;
+    font-size: 0.82rem;
     font-weight: 450;
     transition: background-color 0.14s ease, color 0.14s ease;
   }
@@ -380,7 +388,7 @@
   }
 
   .app-navbar .dropdown-item i {
-    width: 1rem;
+    width: 0.95rem;
     text-align: center;
     color: #8e959f;
     transition: color 0.14s ease;
@@ -392,12 +400,12 @@
   }
 
   .app-navbar .dropdown-item.active {
-    background-color: rgba(151, 39, 28, 0.30);
+    background-color: rgba(206, 149, 26, 0.28);
     color: #ffffff;
   }
 
   .app-navbar .dropdown-item.active i {
-    color: #ffb3a8;
+    color: #ffd28a;
   }
 
   .app-navbar .dropdown-item.disabled {
@@ -583,8 +591,12 @@
   .app-navbar .app-user-role {
     display: inline-flex;
     align-items: center;
+    align-self: flex-start;
     gap: 0.32rem;
     margin-top: 0.16rem;
+    padding: 0.05rem 0.45rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
     color: #ffc4bc;
     font-size: 0.75rem;
     font-weight: 600;
@@ -717,7 +729,7 @@
   }
 
   .app-navbar .app-logout:focus-visible {
-    outline: 2px solid #97271C;
+    outline: 2px solid #b07d12;
     outline-offset: 2px;
   }
 
@@ -812,11 +824,44 @@
   }
   .app-navbar .app-brand-suffix { color: #667085; }
 
-  .app-navbar .navbar-nav .nav-link { color: #475467; }
+  /* Enlaces del nav: sin fondo opaco, con subrayado dorado */
+  .app-navbar .navbar-nav .nav-link {
+    color: #1f2430;
+    background-color: transparent;
+    border-bottom: 3px solid transparent;
+    border-radius: 6px 6px 0 0;
+    padding-bottom: 0;
+  }
   .app-navbar .navbar-nav .nav-link:hover,
-  .app-navbar .navbar-nav .nav-link:focus-visible { color: #1f2430; background-color: #e6e9ee; }
-  .app-navbar .navbar-nav .nav-link.is-current { color: #97271C; background-color: #fbeae7; }
-  .app-navbar .navbar-nav .nav-link.is-current i { color: #97271C; }
+  .app-navbar .navbar-nav .nav-link:focus-visible {
+    color: #000000;
+    background-color: transparent;
+    border-bottom-color: #e3cfa0;
+  }
+  .app-navbar .navbar-nav .nav-link.is-current {
+    color: #1f2430;
+    background-color: transparent;
+    border-bottom-color: #b5761a;
+  }
+  .app-navbar .navbar-nav .nav-link.is-current i { color: #b5761a; }
+
+  /* En el menú desplegable el subrayado pasa a ser una barra lateral */
+  @media (max-width: 991.98px) {
+    .app-navbar .navbar-nav .nav-link {
+      border-bottom: 0;
+      border-left: 3px solid transparent;
+      border-radius: 0 8px 8px 0;
+      padding-bottom: 0;
+    }
+    .app-navbar .navbar-nav .nav-link:hover,
+    .app-navbar .navbar-nav .nav-link:focus-visible {
+      background-color: #eef1f5;
+    }
+    .app-navbar .navbar-nav .nav-link.is-current {
+      background-color: #fdf0d5;
+      border-left-color: #b5761a;
+    }
+  }
 
   .app-navbar .dropdown-menu {
     background-color: #ffffff;
@@ -829,15 +874,15 @@
   .app-navbar .dropdown-item i { color: #667085; }
   .app-navbar .dropdown-item:hover i,
   .app-navbar .dropdown-item:focus i { color: #1f2430; }
-  .app-navbar .dropdown-item.active { background-color: #fbeae7; color: #97271C; }
-  .app-navbar .dropdown-item.active i { color: #97271C; }
+  .app-navbar .dropdown-item.active { background-color: #fdf0d5; color: #8a5a00; }
+  .app-navbar .dropdown-item.active i { color: #8a5a00; }
   .app-navbar .dropdown-item.disabled { color: #98a2b3; }
   .app-navbar .dropdown-item.disabled i { color: #98a2b3; }
 
   .app-navbar .dropdown-item .nav-ico { color: #667085; }
   .app-navbar .dropdown-item:hover .nav-ico,
   .app-navbar .dropdown-item:focus .nav-ico { color: #1f2430; }
-  .app-navbar .dropdown-item.active .nav-ico { color: #97271C; }
+  .app-navbar .dropdown-item.active .nav-ico { color: #8a5a00; }
 
   .planta-menu .dropdown-header { color: #667085 !important; }
   .planta-menu .dropdown-header::after { background: #e7e9ee; }
@@ -845,23 +890,23 @@
   .app-navbar .app-avatar { background-color: #e2e6eb; color: #475467; border-color: #d6dce2; }
   .app-navbar .app-avatar i { color: #475467; }
   .app-navbar .app-user-name { color: #1f2430; }
-  .app-navbar .app-user-role { color: #97271C; }
-  .app-navbar .app-user-role::before { background-color: #97271C; }
+  .app-navbar .app-user-role { color: #8a5a00; background-color: #fdf0d5; border-color: #f0d9a8; }
+  .app-navbar .app-user-role::before { background-color: #b07d12; }
 
   .app-navbar .app-config-btn { background-color: #e2e6eb; color: #475467; border-color: #d6dce2; }
   .app-navbar .app-config-btn:hover,
   .app-navbar .app-config-btn:focus-visible { background-color: #d7dce2; border-color: #c6cdd4; }
   .app-navbar .app-config-btn[aria-expanded="true"] { background-color: #d7dce2; border-color: #c6cdd4; }
-  .app-navbar .app-config.activo .app-config-btn { color: #97271C; border-color: #f3c5bd; }
-  .app-navbar .app-config.activo .app-config-btn::after { background-color: #97271C; }
+  .app-navbar .app-config.activo .app-config-btn { color: #8a5a00; border-color: #edd6a4; }
+  .app-navbar .app-config.activo .app-config-btn::after { background-color: #b07d12; }
 
   .app-navbar .app-separador { background-color: #e7e9ee; }
   .app-navbar .app-config-menu .dropdown-header { color: #667085; }
   .app-navbar .app-config-menu .dropdown-item.active,
-  .app-navbar .app-config-menu .dropdown-item:active { background-color: #fbeae7; color: #97271C; }
+  .app-navbar .app-config-menu .dropdown-item:active { background-color: #fdf0d5; color: #8a5a00; }
 
-  .app-navbar .app-logout { color: #97271C; border-color: rgba(151, 39, 28, 0.45); }
-  .app-navbar .app-logout:hover { background-color: rgba(151, 39, 28, 0.08); border-color: rgba(151, 39, 28, 0.75); color: #97271C; }
+  .app-navbar .app-logout { color: #ffffff; background-color: #8a5a00; border-color: #8a5a00; }
+  .app-navbar .app-logout:hover { background-color: #6f4800; border-color: #6f4800; color: #ffffff; }
 
   .app-navbar .navbar-toggler { border-color: #e7e9ee; }
 
@@ -870,6 +915,240 @@
     .app-navbar .dropdown-menu { background-color: #f8f9fb; border-color: #e7e9ee; }
     .app-navbar .app-user { border-top-color: #e7e9ee; }
     .planta-menu .planta-flyout { border-left-color: #e7e9ee; }
+  }
+
+  /* ============================================================
+     BARRA SUPERIOR: más presencia (marca, hamburguesa y filo)
+     ============================================================ */
+  /* Filo de marca: da profundidad a la barra sin recargarla */
+  .app-navbar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 3px;
+    background: linear-gradient(90deg, #97271c 0%, #b5761a 55%, #ce951a 100%);
+    pointer-events: none;
+  }
+
+  /* En tablet y móvil se muestra el nombre de la empresa junto al logo */
+  @media (max-width: 991.98px) {
+    /* Hamburguesa visible: fondo blanco, borde y trazo oscuro */
+    .app-navbar .navbar-toggler {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border: 1px solid #d7dee7;
+      border-radius: 11px;
+      background-color: #ffffff;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+    }
+
+    .app-navbar .navbar-toggler:focus {
+      box-shadow: 0 0 0 3px rgba(151, 39, 28, 0.18);
+    }
+
+    .app-navbar .navbar-toggler-icon {
+      width: 22px;
+      height: 22px;
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='%231f2430' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2.4' d='M4 8h22M4 15h22M4 22h22'/%3e%3c/svg%3e");
+    }
+
+    .app-navbar .app-brand {
+      gap: 0.55rem;
+      margin-right: 0.4rem;
+      padding: 0.25rem 0;
+    }
+
+    .app-navbar .app-brand-logo {
+      height: 34px;
+    }
+
+    .app-navbar .app-brand .app-brand-name {
+      display: flex !important;
+      flex-direction: column;
+      gap: 1px;
+      max-width: 168px;
+      font-size: 0.74rem;
+      line-height: 1.1;
+      letter-spacing: 0.03em;
+      white-space: normal;
+      color: #1f2430;
+    }
+
+    .app-navbar .app-brand .app-brand-suffix {
+      display: block !important;
+      font-size: 0.6rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #8a5a00;
+    }
+  }
+  /* ============================================================
+     MENÚ DOCK (opción B)
+     - Módulos como iconos; el activo y el que se usa muestran etiqueta.
+     - Solo en escritorio con puntero; en móvil/táctil quedan las etiquetas.
+     ============================================================ */
+  @media (min-width: 992px) and (hover: hover) {
+    .app-navbar .navbar-nav.nav-dock > .nav-item {
+      display: flex;
+      align-items: center;
+    }
+
+    /* Reposo: solo el icono */
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link {
+      height: 38px;
+      padding: 0 9px;
+      gap: 0;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      box-shadow: none;
+      transition: height 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+        padding 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+        gap 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+        background-color 0.16s ease, color 0.16s ease,
+        box-shadow 0.18s ease, transform 0.18s ease;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link > i {
+      font-size: 0.95rem;
+      color: #667085;
+      transition: color 0.16s ease;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link .nav-label {
+      display: inline-block;
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      transition: max-width 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.18s ease;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link.dropdown-toggle::after {
+      display: none;
+    }
+
+    /* Al pasar el cursor o enfocar, el módulo se despliega */
+    .app-navbar .navbar-nav.nav-dock > .nav-item:hover > .nav-link,
+    .app-navbar .navbar-nav.nav-dock > .nav-item:focus-within > .nav-link {
+      gap: 0.4rem;
+      padding: 0 14px 0 10px;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item:hover > .nav-link .nav-label,
+    .app-navbar .navbar-nav.nav-dock > .nav-item:focus-within > .nav-link .nav-label {
+      max-width: 220px;
+      opacity: 1;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item:hover > .nav-link.dropdown-toggle::after,
+    .app-navbar .navbar-nav.nav-dock > .nav-item:focus-within > .nav-link.dropdown-toggle::after {
+      display: inline-block;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item:hover > .nav-link:not(.is-current),
+    .app-navbar .navbar-nav.nav-dock > .nav-item:focus-within > .nav-link:not(.is-current) {
+      background: #fdf0d5;
+      color: #5a3d06;
+      font-weight: 600;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item:hover > .nav-link:not(.is-current) > i,
+    .app-navbar .navbar-nav.nav-dock > .nav-item:focus-within > .nav-link:not(.is-current) > i {
+      color: #8a5a00;
+    }
+
+    /* Portada sin módulo activo: las etiquetas quedan visibles */
+    .app-navbar .navbar-nav.nav-dock.nav-sin-activo > .nav-item > .nav-link {
+      gap: 0.4rem;
+      padding: 0 12px;
+    }
+
+    .app-navbar .navbar-nav.nav-dock.nav-sin-activo > .nav-item > .nav-link .nav-label {
+      max-width: 240px;
+      opacity: 1;
+    }
+
+    .app-navbar .navbar-nav.nav-dock.nav-sin-activo > .nav-item > .nav-link.dropdown-toggle::after {
+      display: inline-block;
+    }
+
+    /* La pastilla activa se contrae cuando el puntero está en otro módulo */
+    .app-navbar .navbar-nav.nav-dock:has(> .nav-item:hover > .nav-link:not(.is-current))
+      > .nav-item > .nav-link.is-current {
+      height: 40px;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(138, 90, 0, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    /* Modo oscuro: el hover es un velo ámbar, no una pastilla clara */
+    html[data-bs-theme="dark"] .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link > i {
+      color: #8f949e;
+    }
+
+    html[data-bs-theme="dark"] .app-navbar .navbar-nav.nav-dock > .nav-item:hover > .nav-link:not(.is-current),
+    html[data-bs-theme="dark"] .app-navbar .navbar-nav.nav-dock > .nav-item:focus-within > .nav-link:not(.is-current) {
+      background: rgba(206, 149, 26, 0.18);
+      color: #ffffff;
+    }
+
+    html[data-bs-theme="dark"] .app-navbar .navbar-nav.nav-dock > .nav-item:hover > .nav-link:not(.is-current) > i,
+    html[data-bs-theme="dark"] .app-navbar .navbar-nav.nav-dock > .nav-item:focus-within > .nav-link:not(.is-current) > i {
+      color: #ffd28a;
+    }
+  }
+
+  @media (min-width: 992px) {
+    /* Los menús de módulo se abren debajo del nav, no encima de la etiqueta */
+    .app-navbar .navbar-nav > .nav-item > .dropdown-menu {
+      top: 100%;
+      left: 0;
+    }
+
+    /* El módulo activo es una pastilla ámbar con su etiqueta, en todos los roles */
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link.is-current,
+    .app-navbar .navbar-nav:not(.nav-dock) > .nav-item > .nav-link.is-current {
+      height: 42px;
+      padding: 0 16px 0 12px;
+      gap: 0.45rem;
+      background: linear-gradient(180deg, #f4d68d 0%, #e5bc60 100%);
+      color: #3f2d07;
+      font-weight: 700;
+      border: 0;
+      border-radius: 999px;
+      box-shadow: 0 6px 16px rgba(138, 90, 0, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.50);
+      transform: translateY(-2px);
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link.is-current > i,
+    .app-navbar .navbar-nav:not(.nav-dock) > .nav-item > .nav-link.is-current > i {
+      color: #7a4e07;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link.is-current .nav-label {
+      max-width: 240px;
+      opacity: 1;
+    }
+
+    .app-navbar .navbar-nav.nav-dock > .nav-item > .nav-link.is-current.dropdown-toggle::after,
+    .app-navbar .navbar-nav:not(.nav-dock) > .nav-item > .nav-link.is-current.dropdown-toggle::after {
+      display: inline-block;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-navbar .nav-label {
+      transition: none !important;
+    }
   }
 </style>
 

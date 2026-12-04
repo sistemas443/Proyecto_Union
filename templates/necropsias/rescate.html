@@ -1,0 +1,191 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Rescate de datos sin conexión — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
+<style>
+  .res-tabla{width:100%;border-collapse:collapse;font-size:.8rem}
+  .res-tabla th{background:#1f2430;color:#fff;font-size:.66rem;text-transform:uppercase;
+    letter-spacing:.05em;text-align:left;padding:7px 9px;white-space:nowrap}
+  .res-tabla td{padding:7px 9px;border-bottom:1px solid #eef1f5;vertical-align:top}
+  .res-item{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
+  .res-item h3{margin:0 0 4px;font-size:.9rem}
+  .res-item .meta{font-size:.76rem;color:var(--muted);margin-bottom:8px}
+  .res-estado{font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px}
+  .res-estado.ok{background:#e8f5ee;color:#157347;border:1px solid #bfe3cf}
+  .res-estado.mal{background:#fdecee;color:#b02a37;border:1px solid #f5c2c7}
+  .res-estado.pend{background:#fff8e1;color:#8a6d00;border:1px solid #ffe9a8}
+  .res-datos{font-size:.78rem;background:#fbf8f1;border:1px solid #f0e0bb;border-radius:8px;
+    padding:8px 10px;margin-top:8px;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+  .res-vacio{background:#fdf7e6;border:1px dashed #f0e0bb;border-radius:8px;padding:22px;
+    text-align:center;color:var(--muted);font-size:.84rem}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Rescate de datos</b>
+  </div>
+
+  <div class="nec-head">
+    <div class="nec-icon"><i class='bx bx-data'></i></div>
+    <div>
+      <h1>Rescate de datos sin conexión</h1>
+      <p>Registros guardados en esta tablet que no llegaron al servidor.</p>
+    </div>
+    <div class="nec-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
+        <i class='bx bx-arrow-back'></i> Volver
+      </a>
+    </div>
+  </div>
+
+  <div class="nec-card" style="padding:12px 15px;margin-bottom:14px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button type="button" class="nec-btn nec-btn-ghost" id="btnActualizar">
+        <i class='bx bx-refresh'></i> Actualizar
+      </button>
+      <button type="button" class="nec-btn nec-btn-primary" id="btnReintentar">
+        <i class='bx bx-cloud-upload'></i> Reintentar envío
+      </button>
+      <button type="button" class="nec-btn nec-btn-gold" id="btnExportar">
+        <i class='bx bx-download'></i> Descargar respaldo
+      </button>
+      <span id="diagnostico" style="font-size:.76rem;color:#5c646d"></span>
+    </div>
+  </div>
+
+  <div class="nec-card">
+    <div class="nec-card-h"><i class='bx bx-list-ul'></i> Registros en cola
+      <span id="cuentaCola">0</span>
+    </div>
+    <div style="padding:14px" id="listaCola">
+      <div class="res-vacio">Leyendo el almacenamiento de la tablet…</div>
+    </div>
+  </div>
+
+  <div class="nec-card">
+    <div class="nec-card-h"><i class='bx bx-edit'></i> Capturas sin terminar
+      <span id="cuentaBorradores">0</span>
+    </div>
+    <div style="padding:14px" id="listaBorradores">
+      <div class="res-vacio">Leyendo borradores…</div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/necropsias/offline.js') }}"></script>
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+
+  function fecha(iso) {
+    if (!iso) return '—';
+    var p = String(iso).slice(0, 10).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+  }
+
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  }
+
+  function estadoTexto(item) {
+    if (item.estado === 'error') {
+      return '<span class="res-estado mal">Error: ' + esc(item.error || 'sin detalle') + '</span>';
+    }
+    return '<span class="res-estado pend">Pendiente</span>';
+  }
+
+  async function pintar() {
+    var enLinea = navigator.onLine;
+    var control = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+    $('diagnostico').textContent =
+      (enLinea ? 'En línea' : 'Sin conexión') +
+      ' · origen: ' + location.origin +
+      ' · modo offline: ' + (control ? 'activo' : 'no activo');
+
+    var cola = [];
+    try { cola = await NecOffline.pendientes(); } catch (e) { cola = []; }
+
+    $('cuentaCola').textContent = cola.length;
+    var caja = $('listaCola');
+
+    if (!cola.length) {
+      caja.innerHTML = '<div class="res-vacio">No hay registros en cola en este navegador. ' +
+        'Si los guardaste desde otra dirección (por ejemplo la IP local en vez del portal), ' +
+        'ábrelos desde esa misma dirección.</div>';
+    } else {
+      caja.innerHTML = cola.map(function (i) {
+        var aves = (i.aves || []);
+        var hallazgos = aves.reduce(function (n, a) { return n + ((a.hallazgos || []).length); }, 0);
+        var fotos = aves.reduce(function (n, a) { return n + ((a.imagenes || []).length); }, 0);
+        return '<div class="res-item">' +
+          '<h3>Lote ' + esc(i.datos && i.datos.lote) + ' · ' + fecha(i.datos && i.datos.fecha) + '</h3>' +
+          '<div class="meta">Guardado: ' + fecha(i.creado_en) +
+            ' · aves: ' + aves.length + ' · hallazgos: ' + hallazgos + ' · fotos: ' + fotos +
+            ' · ' + estadoTexto(i) + '</div>' +
+          '<div class="res-datos">' + esc(JSON.stringify(i.datos, null, 1)) + '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    var borradores = [];
+    try { borradores = await NecOffline.listarBorradores(); } catch (e) { borradores = []; }
+    $('cuentaBorradores').textContent = borradores.length;
+    var cajaB = $('listaBorradores');
+    if (!borradores.length) {
+      cajaB.innerHTML = '<div class="res-vacio">Sin borradores a medio llenar.</div>';
+    } else {
+      cajaB.innerHTML = borradores.map(function (b) {
+        return '<div class="res-item">' +
+          '<h3>Lote ' + esc(b.datos && b.datos.lote) + ' · ' + fecha(b.datos && b.datos.fecha) + '</h3>' +
+          '<div class="meta">Actualizado: ' + fecha(b.actualizado_en) +
+            ' · aves: ' + ((b.aves || []).length) + '</div>' +
+          '<div class="res-datos">' + esc(JSON.stringify(b.datos, null, 1)) + '</div>' +
+          '</div>';
+      }).join('');
+    }
+  }
+
+  $('btnActualizar').addEventListener('click', pintar);
+
+  $('btnExportar').addEventListener('click', async function () {
+    await NecOffline.exportar();
+  });
+
+  $('btnReintentar').addEventListener('click', async function () {
+    var boton = this;
+    boton.disabled = true;
+    var original = boton.innerHTML;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando…';
+    try {
+      var r = await NecOffline.sincronizar();
+      if (r.subidos) {
+        Swal.fire({
+          icon: 'success',
+          title: 'Enviados: ' + r.subidos,
+          text: r.pendientes ? 'Quedan ' + r.pendientes + ' pendientes.' : 'Todos quedaron en el servidor.',
+          confirmButtonColor: '#8a5a00'
+        });
+      } else {
+        Swal.fire('No se pudo enviar', 'Revisa la conexión. Los datos siguen guardados.', 'warning');
+      }
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = original;
+      pintar();
+    }
+  });
+
+  pintar();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,266 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Captura guiada de necropsia — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
+<style>
+  .g-paso{display:none}
+  .g-paso.activo{display:block}
+  .g-pasos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .g-chip{font-size:.72rem;font-weight:700;padding:4px 10px;border-radius:999px;
+    background:#f1f3f5;color:#5c646d;border:1px solid #e2e6eb}
+  .g-chip.on{background:#fdf7e6;color:#8a5a00;border-color:#f0e0bb}
+  .g-chip.hecho{background:#e8f5ee;color:#157347;border-color:#bfe3cf}
+  .g-resultados{max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:6px}
+  .g-resultado{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #eef1f5;
+    cursor:pointer;font-size:.82rem}
+  .g-resultado:hover{background:#fdf7e6}
+  .g-resultado .sis{margin-left:auto;font-size:.68rem;color:var(--muted)}
+  .g-sel{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .g-sel-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);
+    border-radius:8px;background:#fff;font-size:.8rem;flex-wrap:wrap}
+  .g-sel-item select{height:30px;font-size:.76rem;border:1px solid var(--border);border-radius:6px}
+  .g-sev{display:flex;gap:4px;flex:0 0 auto}
+  .g-sev-btn{border:1px solid;border-radius:999px;padding:2px 9px;font-size:.68rem;
+    font-weight:700;cursor:pointer;background:#fff;font-family:inherit;line-height:1.5}
+  .g-sev-btn.n1{color:#8a6d00;border-color:#ffe9a8;background:#fff8e1}
+  .g-sev-btn.n2{color:#b45309;border-color:#f5d3a3;background:#fff3e0}
+  .g-sev-btn.n3{color:#b02a37;border-color:#f5c2c7;background:#fdecee}
+  .g-sev-btn.on.n1{background:#c99a00;border-color:#c99a00;color:#fff}
+  .g-sev-btn.on.n2{background:#d97706;border-color:#d97706;color:#fff}
+  .g-sev-btn.on.n3{background:#b02a37;border-color:#b02a37;color:#fff}
+  /* Niveles (condición corporal y calcio) */
+  #gCond, #gCalcio{font-weight:700;transition:background-color .15s ease, color .15s ease,
+    border-color .15s ease}
+  select.nivel-1{background:#fdecee;border-color:#f5c2c7;color:#b02a37}
+  select.nivel-2{background:#fff3e0;border-color:#f5d3a3;color:#b45309}
+  select.nivel-3{background:#e8f5ee;border-color:#bfe3cf;color:#157347}
+  #gCond option[value="1-Bajo"], #gCalcio option[value="1-Bajo"]{color:#b02a37}
+  #gCond option[value="2-Regular"], #gCalcio option[value="2-Regular"]{color:#b45309}
+  #gCond option[value="3-Alto"], #gCalcio option[value="3-Alto"]{color:#157347}
+  .g-sel-item button{margin-left:auto;border:0;background:none;color:#b02a37;cursor:pointer;font-size:16px}
+  .g-resumen{display:flex;flex-direction:column;gap:8px}
+  .g-res-item{border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:.82rem;
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .g-res-item b{font-weight:700}
+  .g-res-item .n{margin-left:auto;color:var(--muted);font-size:.75rem}
+  .g-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .g-acciones .nec-btn{flex:1 1 auto;justify-content:center}
+  .g-estado{font-size:.78rem;color:var(--muted);margin-top:8px}
+  .g-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .g-foto-grupo{margin-top:10px}
+  .g-foto-titulo{display:flex;align-items:center;gap:6px;font-size:.68rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.05em;color:#8a5a00}
+  .g-foto-titulo b{margin-left:auto;background:#fdf7e6;border:1px solid #f0e0bb;
+    border-radius:999px;padding:0 8px;font-size:.66rem;letter-spacing:0}
+  .g-foto{position:relative;width:88px}
+  .g-foto img{width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--border);display:block}
+  .g-foto small{display:block;font-size:.62rem;color:var(--muted);margin-top:2px;line-height:1.15;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .g-foto button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;
+    border:1px solid #f5c2c7;background:#fff;color:#b02a37;display:grid;place-items:center;
+    cursor:pointer;font-size:13px;padding:0}
+</style>
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+{% from 'necropsias/_campo_catalogo.html' import campo_catalogo with context %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Captura guiada</b>
+  </div>
+
+  <div class="nec-head">
+    {{ nec_icono('necropsia_nueva', 'bx-plus-medical', 'Captura guiada') }}
+    <div>
+      <h1>Captura guiada</h1>
+      <p>Crea una necropsia nueva: datos generales, aves una por una y sus hallazgos.
+         Se guarda a medida que avanzas.</p>
+    </div>
+  </div>
+
+  <div class="g-pasos">
+    <span class="g-chip" id="chip1">1 · Datos</span>
+    <span class="g-chip" id="chip2">2 · Aves</span>
+    <span class="g-chip" id="chip3">3 · Resumen</span>
+  </div>
+
+  <!-- Paso 1 -->
+  <div class="nec-card g-paso activo" id="paso1">
+    <div class="nec-card-h"><i class='bx bx-detail'></i> Datos de la necropsia</div>
+    <div class="nec-form">
+      <div class="nec-campo">
+        <label>Lote *</label>
+        <div class="lote-picker">
+          <select id="gLote" data-lote-picker>
+            <option value="">-- Seleccione --</option>
+            {% for l in lotes %}
+            <option value="{{ l.lote }}"
+                    data-estado="{{ l.estado }}"
+                    data-prefijo="{{ l.lote.split('-')[0] }}"
+                    data-fecha="{{ l.fecha or '' }}"
+                    data-variedad="{{ l.variedad or '' }}">LOTE {{ l.lote }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="nec-campo">
+        <label>Fecha *</label>
+        <input type="date" id="gFecha" value="{{ hoy }}">
+      </div>
+      {{ campo_catalogo('id_cuidador_guiada', 'Cuidador de aves', 'cuidador',
+                        catalogos.cuidadores, id='gCuidador') }}
+
+      {{ campo_catalogo('id_responsable_guiada', 'Responsable de necropsia', 'responsable',
+                        catalogos.responsables, id='gResponsable') }}
+      <div class="nec-campo full">
+        <label>Anamnesis</label>
+        <textarea id="gAnamnesis" placeholder="Antecedentes, manejo, cambios de dieta…"></textarea>
+      </div>
+      <div class="nec-campo full">
+        <label>Observaciones generales</label>
+        <textarea id="gObs" placeholder="Opcional"></textarea>
+      </div>
+    </div>
+    <div class="g-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">Cancelar</a>
+      <button type="button" class="nec-btn nec-btn-primary" id="gContinuar">
+        Continuar con las aves <i class='bx bx-right-arrow-alt'></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Paso 2 -->
+  <div class="nec-card g-paso" id="paso2">
+    <div class="nec-card-h">
+      <i class='bx bx-group'></i> <span id="gTituloAve">Ave 1</span>
+      <span id="gConteo">0 aves agregadas</span>
+    </div>
+    <div class="nec-form">
+      <div class="nec-campo">
+        <label>Peso (g)</label>
+        <input type="number" id="gPeso" min="0" step="1" inputmode="numeric">
+      </div>
+      <div class="nec-campo">
+        <label>Condición corporal</label>
+        <select id="gCond">
+          <option value="">—</option>
+          <option value="1-Bajo">1 · Bajo</option>
+          <option value="2-Regular">2 · Regular</option>
+          <option value="3-Alto">3 · Alto</option>
+        </select>
+      </div>
+      <div class="nec-campo">
+        <label>Calificación calcio</label>
+        <select id="gCalcio">
+          <option value="">—</option>
+          <option value="1-Bajo">1 · Bajo</option>
+          <option value="2-Regular">2 · Regular</option>
+          <option value="3-Alto">3 · Alto</option>
+        </select>
+      </div>
+      <div class="nec-campo">
+        <label>Causa de muerte</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="gCausaBuscar" placeholder="Escribe para buscar…" autocomplete="off"
+                 style="flex:1 1 auto;min-width:0">
+          <button type="button" class="nec-btn-mini" id="gCausaNueva"
+                  title="Agregar causa de muerte"><i class='bx bx-plus'></i></button>
+          <a class="nec-btn-mini" href="{{ url_for('necropsias.pagina_catalogos') }}"
+             title="Gestionar causas de muerte"><i class='bx bx-cog'></i></a>
+        </div>
+        <div class="g-resultados" id="gCausaResultados" style="display:none"></div>
+        <div class="g-sel" id="gCausaSel"></div>
+      </div>
+      <div class="nec-campo">
+        <label>Condición del ave</label>
+        <input id="gCondAve" placeholder="Opcional">
+      </div>
+      <div class="nec-campo full">
+        <label>Descripción</label>
+        <textarea id="gDesc" placeholder="Opcional"></textarea>
+      </div>
+    </div>
+
+    <div style="padding:0 15px 15px">
+      <label style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+             color:var(--muted);display:block;margin-bottom:5px">Fotos del ave</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="gFotoSistema" style="flex:1 1 170px;height:38px;border:1px solid var(--border);
+                border-radius:8px;padding:0 9px;font-family:inherit;font-size:.85rem">
+          <option value="">Sin sistema</option>
+          {% for s in catalogos.sistemas %}
+          <option value="{{ s.id }}">{{ s.nombre }}</option>
+          {% endfor %}
+        </select>
+        <label class="nec-btn nec-btn-ghost" style="cursor:pointer;margin:0">
+          <i class='bx bx-camera'></i> Tomar foto
+          <input type="file" id="gFoto" accept="image/*" capture="environment" style="display:none">
+        </label>
+      </div>
+      <div class="g-fotos" id="gFotos"></div>
+      <p style="font-size:.72rem;color:var(--muted);margin:6px 0 0">
+        Cambia el sistema arriba para agregar fotos de otro. Cada sistema se guarda por separado.
+      </p>
+    </div>
+
+    <div class="nec-card-h" style="border-top:1px solid #e8ecf1">
+      <i class='bx bx-list-check'></i> Hallazgos de esta ave
+      <span id="gNumHallazgos">0</span>
+    </div>
+    <div style="padding:12px 15px 15px">
+      <label style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+             color:var(--muted);display:block;margin-bottom:5px">Buscar hallazgo</label>
+      <input id="gBuscar" placeholder="Escribe para buscar… (hígado, ovario, calcio…)"
+             style="width:100%;height:38px;border:1px solid var(--border);border-radius:8px;padding:0 11px;
+                    font-family:inherit;font-size:.85rem">
+      <div class="g-resultados" id="gResultados" style="display:none"></div>
+      <div class="g-sel" id="gSeleccionados"></div>
+    </div>
+
+    <div class="g-acciones" style="padding:0 15px 15px">
+      <button type="button" class="nec-btn nec-btn-ghost" id="gAtras">Volver a datos</button>
+      <button type="button" class="nec-btn nec-btn-primary" id="gAgregarAve">
+        <i class='bx bx-plus'></i> Agregar ave
+      </button>
+      <button type="button" class="nec-btn nec-btn-gold" id="gTerminar">
+        Terminar captura <i class='bx bx-check'></i>
+      </button>
+    </div>
+    <div class="g-estado" id="gEstado" style="padding:0 15px 15px"></div>
+  </div>
+
+  <!-- Paso 3 -->
+  <div class="nec-card g-paso" id="paso3">
+    <div class="nec-card-h"><i class='bx bx-check-double'></i> Resumen</div>
+    <div style="padding:14px 15px">
+      <div class="g-resumen" id="gResumen"></div>
+    </div>
+    <div class="g-acciones" style="padding:0 15px 15px">
+      <button type="button" class="nec-btn nec-btn-ghost" id="gVolverAves">Volver a las aves</button>
+      <button type="button" class="nec-btn nec-btn-primary" id="gGuardar">
+        <i class='bx bx-save'></i> Guardar necropsia
+      </button>
+    </div>
+    <div class="g-estado" id="gEstado2" style="padding:0 15px 15px"></div>
+  </div>
+
+</div>
+
+<script type="application/json" id="datosGuiada">{{ {
+  'hoy': hoy,
+  'lotes': lotes|map(attribute='lote')|list,
+  'causas': catalogos.causas,
+  'sistemas': catalogos.sistemas
+}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/necropsias/catalogos.js') }}"></script>
+<script src="{{ url_for('static', filename='js/necropsias/guiada.js') }}"></script>
+{% endblock %}

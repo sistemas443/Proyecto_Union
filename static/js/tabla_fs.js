@@ -48,12 +48,32 @@
     if (contenedor.classList.contains('tabla-fs-fallback')) {
       contenedor.classList.remove('tabla-fs-fallback');
       document.body.classList.remove('tabla-fs-abierta');
+      moverPanel(contenedor, false);
     }
+  }
+
+  function moverPanel(contenedor, activo) {
+    const panel = document.getElementById('panelSeleccion');
+    if (!panel) return;
+
+    if (activo) {
+      if (contenedor.contains(panel)) return;
+      panel._origenFs = { padre: panel.parentNode, siguiente: panel.nextSibling };
+      contenedor.insertBefore(panel, contenedor.firstChild);
+      panel.classList.add('ps-seleccion-fs');
+      return;
+    }
+
+    if (!panel._origenFs || !contenedor.contains(panel)) return;
+    panel._origenFs.padre.insertBefore(panel, panel._origenFs.siguiente);
+    delete panel._origenFs;
+    panel.classList.remove('ps-seleccion-fs');
   }
 
   function activarRespaldo(contenedor) {
     contenedor.classList.add('tabla-fs-fallback');
     document.body.classList.add('tabla-fs-abierta');
+    moverPanel(contenedor, true);
   }
 
   function iniciar() {
@@ -118,6 +138,7 @@
       function actualizar() {
         contenedor.classList.remove('tabla-fs-fallback');
         document.body.classList.remove('tabla-fs-abierta');
+        moverPanel(contenedor, estaActivo(contenedor));
         pintar(boton, contenedor);
       }
       document.addEventListener('fullscreenchange', actualizar);

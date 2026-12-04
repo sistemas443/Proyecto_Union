@@ -1,0 +1,53 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}General — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-globe'></i></span>
+        <span class="ga-title-text">General</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>Consolidados de toda la empresa</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Lourdes + Vargas · Producción + Levante</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      <a class="ga-btn ga-btn-sm" href="{{ url_for('gestion_ambiental.inicio') }}"
+         title="Volver al menú principal">
+        <i class='bx bx-arrow-back' aria-hidden="true"></i>
+        <span>Volver</span>
+      </a>
+    </div>
+  </header>
+
+  <div class="ga-temas">
+    {% for modulo in modulos %}
+    <a class="ga-tema-card" data-vt href="{{ modulo.url }}">
+      <span class="ga-tema-art" aria-hidden="true">
+        <i class='bx {{ modulo.icono }}'></i>
+      </span>
+      <span class="ga-tema-name">{{ modulo.nombre }}</span>
+      <span class="ga-tema-desc">{{ modulo.descripcion }}</span>
+      <span class="ga-tema-meta">{{ modulo.meta }}</span>
+    </a>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

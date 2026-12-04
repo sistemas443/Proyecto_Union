@@ -1,6 +1,6 @@
 {% extends 'generales/layout.html' %}
 
-{% block title %}{{ titulo }} · {{ linea.nombre }} · General — Gestión Ambiental{% endblock %}
+{% block title %}{{ titulo }} · {{ linea.nombre }} — Gestión Ambiental{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
@@ -26,7 +26,7 @@
     </div>
 
     <div class="ga-filters">
-      {% include 'gestion_ambiental/_selector_linea.html' %}
+      {% include 'gestion_ambiental/_volver.html' %}
     </div>
   </header>
 
@@ -39,6 +39,17 @@
       <span class="ga-tema-meta">{{ item.meta }}</span>
     </a>
     {% endfor %}
+
+    {% if ver_todos_url %}
+    <a class="ga-tema-card" data-vt href="{{ ver_todos_url }}">
+      <span class="ga-tema-art" aria-hidden="true"><i class='bx bx-list-ul'></i></span>
+      <span class="ga-tema-name">Ver todos los parámetros</span>
+      <span class="ga-tema-desc">
+        Listado completo del agua con tablas, gráficas y exportación.
+      </span>
+      <span class="ga-tema-meta">Vista completa</span>
+    </a>
+    {% endif %}
   </div>
 
 </div>

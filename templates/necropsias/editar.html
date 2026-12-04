@@ -1,0 +1,139 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Editar necropsia · {{ d.necropsia.lote }} — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_campo_catalogo.html' import campo_catalogo with context %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <a href="{{ url_for('necropsias.pagina_detalle', id_necropsia=d.necropsia.id) }}">
+      {{ d.necropsia.lote }} · {{ d.necropsia.fecha|fecha_dmy }}
+    </a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Editar</b>
+  </div>
+
+  <div class="nec-head">
+    <div class="nec-icon"><i class='bx bx-edit'></i></div>
+    <div>
+      <h1>Editar necropsia</h1>
+      <p>{{ d.necropsia.lote }} · {{ d.necropsia.fecha|fecha_dmy }} · {{ d.aves|length }} aves</p>
+    </div>
+    <div class="nec-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=d.necropsia.id) }}">
+        <i class='bx bx-arrow-back'></i> Volver
+      </a>
+    </div>
+  </div>
+
+  <form class="nec-card" id="formEditar" data-form-propio>
+    <div class="nec-form">
+      <div class="nec-campo">
+        <label>Lote *</label>
+        <div class="lote-picker">
+          <select name="lote" id="loteEditar" data-lote-picker>
+            <option value="">-- Seleccione --</option>
+            {% for l in lotes %}
+            <option value="{{ l.lote }}"
+                    data-estado="{{ l.estado }}"
+                    data-prefijo="{{ l.lote.split('-')[0] }}"
+                    data-fecha="{{ l.fecha or '' }}"
+                    data-variedad="{{ l.variedad or '' }}"
+                    {{ 'selected' if l.lote == d.necropsia.lote }}>LOTE {{ l.lote }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="nec-campo">
+        <label>Fecha *</label>
+        <input type="date" name="fecha" value="{{ d.necropsia.fecha }}" required>
+      </div>
+
+      {{ campo_catalogo('id_cuidador', 'Cuidador de aves', 'cuidador', catalogos.cuidadores, d.necropsia.id_cuidador) }}
+
+      {{ campo_catalogo('id_responsable', 'Responsable de necropsia', 'responsable', catalogos.responsables, d.necropsia.id_responsable) }}
+
+      <div class="nec-campo">
+        <label>Toma de muestras</label>
+        <select name="toma_muestras">
+          <option value="0" {{ 'selected' if not d.necropsia.toma_muestras }}>No</option>
+          <option value="1" {{ 'selected' if d.necropsia.toma_muestras }}>Sí</option>
+        </select>
+      </div>
+
+      <div class="nec-campo full">
+        <label>Anamnesis</label>
+        <textarea name="anamnesis">{{ d.necropsia.anamnesis or '' }}</textarea>
+      </div>
+
+      <div class="nec-campo full">
+        <label>Descripción general</label>
+        <textarea name="descripcion">{{ d.necropsia.descripcion or '' }}</textarea>
+      </div>
+
+      <div class="nec-campo full">
+        <label>Observaciones</label>
+        <textarea name="observaciones">{{ d.necropsia.observaciones or '' }}</textarea>
+      </div>
+    </div>
+
+    <div class="nec-form-pie">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_detalle', id_necropsia=d.necropsia.id) }}">Cancelar</a>
+      <button class="nec-btn nec-btn-primary" type="submit">
+        <i class='bx bx-save'></i> Guardar cambios
+      </button>
+    </div>
+  </form>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/necropsias/catalogos.js') }}"></script>
+<script>
+  document.getElementById('formEditar').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const f = e.target;
+    const boton = f.querySelector('button[type=submit]');
+    const datos = {
+      lote: f.lote.value,
+      fecha: f.fecha.value,
+      anamnesis: f.anamnesis.value,
+      descripcion: f.descripcion.value,
+      observaciones: f.observaciones.value,
+      toma_muestras: f.toma_muestras.value === '1',
+      id_cuidador: f.id_cuidador.value ? Number(f.id_cuidador.value) : null,
+      id_responsable: f.id_responsable.value ? Number(f.id_responsable.value) : null
+    };
+    boton.disabled = true;
+    const textoOriginal = boton.innerHTML;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
+    try {
+      const r = await fetch('/api/necropsias/{{ d.necropsia.id }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+      });
+      const d = await r.json();
+      if (d.status === 'ok') {
+        window.location.href = '/necropsias/{{ d.necropsia.id }}';
+      } else {
+        Swal.fire('No se pudo guardar', d.msg || 'Revise los datos.', 'error');
+      }
+    } catch (err) {
+      Swal.fire('Sin conexión', 'No se pudo guardar. Intente de nuevo.', 'error');
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = textoOriginal;
+    }
+  });
+</script>
+{% endblock %}

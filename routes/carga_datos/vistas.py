@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request, session, redirect, url_for, flash
 from routes.routes import login_requerido
 from models.base import traducir_error, get_db_connection
-from models.lotes.services import get_lotes_distintos
+from models.lotes.services import get_lotes_distintos, get_lotes_agrupados
 
 carga_datos_bp = Blueprint('carga_datos', __name__)
 
@@ -53,6 +53,7 @@ def carga_datos_vista():
         return "Acceso denegado. Solo Superadmin.", 403
 
     return render_template('generales/carga_datos.html', lotes=get_lotes_distintos(),
+                           lotes_agrupados=get_lotes_agrupados(session.get('user_rol')),
                            lotes_con_dia2=_lotes_con_dia2())
 
 

@@ -32,3 +32,7 @@ fix-*.png
 # Entornos virtuales
 .venv/
 
+# Prototipos y piezas sueltas de trabajo (barrido pendiente)
+/mockups/
+/_*.html
+

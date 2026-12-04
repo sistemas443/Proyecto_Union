@@ -1,0 +1,447 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Resultados de necropsias del {{ fecha|fecha_dmy }} — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
+<style>
+  .res-bloques{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .res-bloque{border:1px solid #6b7280;border-radius:0;overflow:hidden;background:#fff}
+  .res-bloque table{width:100%;border-collapse:collapse;font-size:.82rem}
+  .res-bloque th,.res-bloque td{border:1px solid #6b7280;padding:5px 9px;text-align:left}
+  .res-bloque .titulo{background:#f3f4f6;font-weight:700;text-align:center;font-size:.88rem}
+  .res-bloque .campo{font-weight:700;width:52%}
+  .res-bloque .valor{text-align:right;font-variant-numeric:tabular-nums}
+  .res-bloque .calcio{font-weight:700;text-align:center}
+  .res-bloque .calcio-valores{font-size:.8rem;line-height:1.55}
+  .res-bloque .calcio-valores span{display:block}
+  .res-bloque .calcio-valores.lesiones{padding:7px 12px 9px;min-height:52px}
+  .res-bloque .calcio-valores.lesiones span{text-indent:-0.9em;padding-left:0.9em}
+  .res-bloque .sin-datos{color:var(--muted);font-style:italic}
+  .res-sis{margin:4px 0 2px;font-size:.66rem;font-weight:700;text-transform:uppercase;
+    letter-spacing:.05em;color:#8a5a00}
+  .res-sis:first-child{margin-top:0}
+  .res-fotos{padding:8px 10px}
+  .res-foto-grupo{margin-bottom:8px}
+  .res-foto-grupo:last-child{margin-bottom:0}
+  .res-foto-sis{display:flex;align-items:center;gap:6px;font-size:.66rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.05em;color:#8a5a00;margin-bottom:5px}
+  .res-foto-sis span{margin-left:auto;background:#fdf7e6;border:1px solid #f0e0bb;
+    border-radius:999px;padding:0 7px;font-size:.64rem;letter-spacing:0}
+  .res-foto-fila{display:flex;gap:6px;flex-wrap:wrap}
+  .res-foto-fila figure{margin:0;width:86px}
+  .res-foto-fila img{width:86px;height:86px;object-fit:cover;border:1px solid #6b7280;
+    border-radius:4px;display:block;background:#f3f4f6;cursor:zoom-in}
+  .res-foto-fila figcaption{font-size:.62rem;color:#5c646d;text-align:center;margin-top:2px}
+
+  /* Visor de fotos */
+  .res-lightbox{position:fixed;inset:0;z-index:2000;background:rgba(15,20,25,.94);
+    display:flex;align-items:center;justify-content:center;padding:24px}
+  .res-lightbox[hidden]{display:none}
+  .res-lightbox img{max-width:92vw;max-height:82vh;object-fit:contain;border-radius:6px;
+    background:#0e1116;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  .res-lb-cerrar,.res-lb-prev,.res-lb-next{position:absolute;display:grid;place-items:center;
+    width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.28);
+    background:rgba(255,255,255,.12);color:#fff;font-size:22px;cursor:pointer;line-height:1}
+  .res-lb-cerrar{top:16px;right:18px}
+  .res-lb-prev{left:16px;top:50%;transform:translateY(-50%)}
+  .res-lb-next{right:16px;top:50%;transform:translateY(-50%)}
+  .res-lb-cerrar:hover,.res-lb-prev:hover,.res-lb-next:hover{background:rgba(255,255,255,.24)}
+  .res-lb-pie{position:absolute;bottom:16px;left:0;right:0;text-align:center;
+    color:#e9e7e4;font-size:.8rem;font-weight:600}
+  @media print{.res-lightbox{display:none !important}}
+  .res-titulo{font-size:1.05rem;font-weight:700;margin:0 0 10px}
+  .res-fecha{font-size:.8rem;color:var(--muted);margin:0 0 14px}
+  .res-vacio{background:#fdf7e6;border:1px dashed #f0e0bb;border-radius:8px;
+    padding:26px;text-align:center;color:var(--muted);font-size:.85rem}
+  .res-acciones{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .res-fecha-campo{display:flex;flex-direction:column;gap:4px}
+  .res-fecha-campo label{font-size:.68rem;font-weight:700;text-transform:uppercase;
+    letter-spacing:.05em;color:var(--muted)}
+  .res-fecha-campo input{height:36px;border:1px solid var(--border);border-radius:8px;
+    padding:0 9px;font-size:.82rem;font-family:inherit}
+
+  @media (max-width:820px){.res-bloques{grid-template-columns:minmax(0,1fr)}}
+
+  /* Impresion / Guardar como PDF */
+  @page{size:A4 portrait;margin:12mm}
+  @media print{
+    nav.navbar, .sidebar-rapido, .sidebar-th, .nec-miga, .nec-head,
+    .res-acciones, .nec-miga + * {display:none !important}
+    body{background:#fff !important}
+    .nec-page{max-width:none;margin:0;padding:0}
+    .res-bloques{grid-template-columns:repeat(2,minmax(0,1fr));gap:10mm}
+    .res-bloque{break-inside:avoid}
+    .res-bloque table{font-size:10.5pt}
+    .res-foto-fila img{width:70px;height:70px}
+    .res-foto-fila figure{width:70px}
+    .res-titulo{font-size:14pt}
+    .res-fecha{font-size:10pt;margin-bottom:8mm}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Resultados del día</b>
+  </div>
+
+  <div class="nec-head">
+    {{ nec_icono('necropsias_resumen', 'bx-file', 'Resultados del día') }}
+    <div>
+      <h1>Resultados de necropsias</h1>
+      <p>Resumen automático por lote de las necropsias realizadas en una fecha.</p>
+    </div>
+  </div>
+
+  <div class="nec-card" style="padding:12px 15px;margin-bottom:14px">
+    <form method="get" action="{{ url_for('necropsias.pagina_resumen') }}" class="res-acciones">
+      <div class="res-fecha-campo">
+        <label>Fecha</label>
+        <input type="date" name="fecha" value="{{ fecha.isoformat() }}">
+      </div>
+      <button class="nec-btn nec-btn-primary" type="submit">
+        <i class='bx bx-calendar-check'></i> Generar
+      </button>
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnPdf">
+        <i class='bx bx-printer'></i> Imprimir / PDF
+      </button>
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnImagen">
+        <i class='bx bx-image'></i> Descargar imagen
+      </button>
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnCopiar">
+        <i class='bx bx-copy'></i> Copiar para Word
+      </button>
+    </form>
+  </div>
+
+  <div id="reporte">
+    <p class="res-titulo">Resultados de necropsias.</p>
+    <p class="res-fecha">Fecha: {{ fecha|fecha_dmy }} · {{ filas|length }} lote{{ '' if filas|length == 1 else 's' }}</p>
+
+    {% if filas %}
+    <div class="res-bloques">
+      {% for f in filas %}
+      <div class="res-bloque">
+        <table>
+          <tr><td class="titulo" colspan="2">Lote: {{ f.lote }}</td></tr>
+          <tr><td class="campo">Semana:</td><td class="valor">{{ f.semana if f.semana is not none else '—' }}</td></tr>
+          <tr><td class="campo">Aves evaluadas:</td><td class="valor">{{ f.aves }}</td></tr>
+          <tr><td class="campo">Peso del lote:</td><td class="valor">{{ f.peso_lote|miles if f.peso_lote is not none else '—' }}</td></tr>
+          <tr><td class="campo">Peso máximo:</td><td class="valor">{{ f.peso_max|miles if f.peso_max is not none else '—' }}</td></tr>
+          <tr><td class="campo">Peso mínimo:</td><td class="valor">{{ f.peso_min|miles if f.peso_min is not none else '—' }}</td></tr>
+          <tr><td class="campo">Peso promedio:</td><td class="valor">{{ f.peso_promedio|miles if f.peso_promedio is not none else '—' }}</td></tr>
+          <tr><td class="campo">Mortalidad sem.:</td><td class="valor">{{ f.mortalidad_sem|pct if f.mortalidad_sem is not none else '—' }}</td></tr>
+          <tr><td class="campo">Mortalidad acu.:</td><td class="valor">{{ f.mortalidad_acu|pct if f.mortalidad_acu is not none else '—' }}</td></tr>
+          <tr><td class="calcio" colspan="2">Evaluación de calcio</td></tr>
+          <tr><td colspan="2" class="calcio-valores">
+            <span>- Ca 3: {{ f.ca3 }}</span>
+            <span>- Ca 2: {{ f.ca2 }}</span>
+            <span>- Ca 1: {{ f.ca1 }}</span>
+          </td></tr>
+          <tr><td class="calcio" colspan="2">Causas de muerte encontradas</td></tr>
+          <tr><td colspan="2" class="calcio-valores lesiones">
+            {% for l in f.lesiones %}
+            <span>○ {{ l.nombre }}{% if l.veces > 1 %} ({{ l.veces }}){% endif %}</span>
+            {% else %}
+            <span class="sin-datos">Sin causas registradas.</span>
+            {% endfor %}
+          </td></tr>
+          <tr><td class="calcio" colspan="2">Lesiones encontradas</td></tr>
+          <tr><td colspan="2" class="calcio-valores lesiones">
+            {% for grupo in f.hallazgos_sistema %}
+            <div class="res-sis">{{ grupo.sistema }}</div>
+            {% for it in grupo['items'] %}
+            <span>○ {{ it.hallazgo }}{% if it.veces > 1 %} ({{ it.veces }}){% endif %}</span>
+            {% endfor %}
+            {% else %}
+            <span class="sin-datos">Sin lesiones registradas.</span>
+            {% endfor %}
+          </td></tr>
+          {% if f.fotos_sistema %}
+          <tr><td class="calcio" colspan="2">Fotos por sistema</td></tr>
+          <tr><td colspan="2" class="res-fotos">
+            {% for grupo in f.fotos_sistema %}
+            <div class="res-foto-grupo">
+              <div class="res-foto-sis">{{ grupo.sistema }}
+                <span>{{ grupo.fotos|length }}</span>
+              </div>
+              <div class="res-foto-fila">
+                {% for foto in grupo.fotos %}
+                <figure>
+                  <img src="{{ url_for('necropsias.archivo', uuid_archivo=foto.uuid) }}"
+                       alt="Ave {{ foto.numero_ave }}">
+                  <figcaption>Ave {{ foto.numero_ave }}</figcaption>
+                </figure>
+                {% endfor %}
+              </div>
+            </div>
+            {% endfor %}
+          </td></tr>
+          {% endif %}
+        </table>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="res-vacio">
+      <i class='bx bx-info-circle'></i>
+      No hay necropsias registradas el {{ fecha|fecha_dmy }}.
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<div class="res-lightbox" id="resLightbox" hidden>
+  <button type="button" class="res-lb-cerrar" id="resLbCerrar" aria-label="Cerrar">✕</button>
+  <button type="button" class="res-lb-prev" id="resLbPrev" aria-label="Anterior">‹</button>
+  <img id="resLbImg" alt="">
+  <button type="button" class="res-lb-next" id="resLbNext" aria-label="Siguiente">›</button>
+  <div class="res-lb-pie" id="resLbPie"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+  document.getElementById('btnPdf').addEventListener('click', function () {
+    window.print();
+  });
+
+  document.getElementById('btnImagen').addEventListener('click', async function () {
+    const boton = this;
+    const reporte = document.getElementById('reporte');
+    boton.disabled = true;
+    const original = boton.innerHTML;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Generando...';
+    try {
+      // Espera a que carguen las miniaturas antes de capturar.
+      const imagenes = Array.prototype.slice.call(reporte.querySelectorAll('img'));
+      await Promise.all(imagenes.map(function (img) {
+        if (img.complete) return Promise.resolve();
+        return new Promise(function (resolver) {
+          img.onload = resolver;
+          img.onerror = resolver;
+        });
+      }));
+      const lienzo = await html2canvas(reporte, {
+        backgroundColor: '#ffffff',
+        scale: 2,
+        useCORS: true
+      });
+      const enlace = document.createElement('a');
+      enlace.download = 'resultados-necropsias-{{ fecha.isoformat() }}.png';
+      enlace.href = lienzo.toDataURL('image/png');
+      enlace.click();
+    } catch (e) {
+      Swal.fire('No se pudo generar', 'Intenta de nuevo o usa Imprimir / PDF.', 'error');
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = original;
+    }
+  });
+
+  /* Copia el cuadro con estilos para pegarlo en Word. */
+  function clonarConEstilos(nodo) {
+    const copia = nodo.cloneNode(true);
+    const originales = [nodo].concat([].slice.call(nodo.querySelectorAll('*')));
+    const copiados = [copia].concat([].slice.call(copia.querySelectorAll('*')));
+    const props = ['font-family', 'font-size', 'font-weight', 'font-style', 'color',
+      'background-color', 'text-align', 'vertical-align', 'padding', 'line-height',
+      'border-top', 'border-right', 'border-bottom', 'border-left', 'width', 'height'];
+    originales.forEach(function (original, i) {
+      const destino = copiados[i];
+      if (!destino || destino.nodeType !== 1) return;
+      const estilo = getComputedStyle(original);
+      const partes = [];
+      props.forEach(function (p) {
+        const valor = estilo.getPropertyValue(p);
+        if (valor) partes.push(p + ':' + valor);
+      });
+      destino.removeAttribute('class');
+      destino.setAttribute('style', partes.join(';'));
+    });
+    return copia;
+  }
+
+  function blobADataUrl(blob) {
+    return new Promise(function (resolver, rechazar) {
+      const lector = new FileReader();
+      lector.onload = function () { resolver(lector.result); };
+      lector.onerror = rechazar;
+      lector.readAsDataURL(blob);
+    });
+  }
+
+  /* Reduce la foto para que el portapapeles no quede gigante. */
+  async function reducirImagen(blob, maximo) {
+    try {
+      const bitmap = await createImageBitmap(blob);
+      let ancho = bitmap.width;
+      let alto = bitmap.height;
+      if (Math.max(ancho, alto) > maximo) {
+        const factor = maximo / Math.max(ancho, alto);
+        ancho = Math.round(ancho * factor);
+        alto = Math.round(alto * factor);
+      }
+      const lienzo = document.createElement('canvas');
+      lienzo.width = ancho;
+      lienzo.height = alto;
+      lienzo.getContext('2d').drawImage(bitmap, 0, 0, ancho, alto);
+      return await new Promise(function (resolver) {
+        lienzo.toBlob(function (b) { resolver(b || blob); }, 'image/jpeg', 0.82);
+      });
+    } catch (e) {
+      return blob;
+    }
+  }
+
+  async function imagenADataUri(src) {
+    const respuesta = await fetch(src, { credentials: 'same-origin' });
+    if (!respuesta.ok) throw new Error('No se pudo leer la imagen');
+    const blob = await respuesta.blob();
+    const reducido = await reducirImagen(blob, 460);
+    return await blobADataUrl(reducido);
+  }
+
+  document.getElementById('btnCopiar').addEventListener('click', async function () {
+    const boton = this;
+    const reporte = document.getElementById('reporte');
+    boton.disabled = true;
+    const original = boton.innerHTML;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Copiando…';
+    try {
+      const copia = clonarConEstilos(reporte);
+      copia.style.background = '#ffffff';
+      copia.style.padding = '6px';
+
+      // Las fotos se incrustan dentro del HTML para que viajen a Word.
+      const origenes = Array.prototype.slice.call(reporte.querySelectorAll('img'));
+      const destinos = Array.prototype.slice.call(copia.querySelectorAll('img'));
+      for (let i = 0; i < origenes.length; i++) {
+        try {
+          destinos[i].src = await imagenADataUri(origenes[i].src);
+        } catch (e) {
+          // Si una foto falla, se deja el enlace original.
+        }
+      }
+
+      const html = '<html><head><meta charset="utf-8"></head><body>' +
+        copia.outerHTML + '</body></html>';
+
+      let copiado = false;
+      if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([reporte.innerText], { type: 'text/plain' })
+          })]);
+          copiado = true;
+        } catch (e) {
+          copiado = false;
+        }
+      }
+
+      if (!copiado) {
+        // Navegadores sin API de portapapeles (http en red local).
+        const contenedor = document.createElement('div');
+        contenedor.style.cssText = 'position:fixed;left:-9999px;top:0';
+        contenedor.innerHTML = copia.outerHTML;
+        document.body.appendChild(contenedor);
+        const rango = document.createRange();
+        rango.selectNodeContents(contenedor);
+        const seleccion = window.getSelection();
+        seleccion.removeAllRanges();
+        seleccion.addRange(rango);
+        copiado = document.execCommand('copy');
+        seleccion.removeAllRanges();
+        document.body.removeChild(contenedor);
+      }
+
+      if (copiado) {
+        Swal.fire({
+          toast: true, position: 'top-end', icon: 'success',
+          title: 'Cuadro copiado. Pégalo en Word con Ctrl+V',
+          showConfirmButton: false, timer: 2600
+        });
+      } else {
+        Swal.fire('No se pudo copiar',
+                  'Selecciona el cuadro con el mouse y usa Ctrl+C.', 'warning');
+      }
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = original;
+    }
+  });
+  /* Visor de fotos: tocar para ampliar, cerrar o pasar a la siguiente. */
+  (function () {
+    const caja = document.getElementById('resLightbox');
+    const imgEl = document.getElementById('resLbImg');
+    const pie = document.getElementById('resLbPie');
+    if (!caja || !imgEl) return;
+
+    const fotos = Array.prototype.slice.call(
+      document.querySelectorAll('#reporte .res-foto-fila img')
+    );
+    if (!fotos.length) return;
+    let indice = 0;
+
+    function pintar() {
+      const actual = fotos[indice];
+      imgEl.src = actual.currentSrc || actual.src;
+      imgEl.alt = actual.alt || '';
+      const grupo = actual.closest('.res-foto-grupo');
+      const sistema = grupo ? grupo.querySelector('.res-foto-sis') : null;
+      let etiqueta = '';
+      if (sistema && sistema.firstChild) {
+        etiqueta = sistema.firstChild.textContent.trim();
+      }
+      pie.textContent = (indice + 1) + ' de ' + fotos.length +
+        (etiqueta ? ' · ' + etiqueta : '');
+    }
+
+    function abrir(i) {
+      indice = i;
+      pintar();
+      caja.hidden = false;
+      document.body.style.overflow = 'hidden';
+    }
+
+    function cerrar() {
+      caja.hidden = true;
+      imgEl.removeAttribute('src');
+      document.body.style.overflow = '';
+    }
+
+    function mover(paso) {
+      indice = (indice + paso + fotos.length) % fotos.length;
+      pintar();
+    }
+
+    fotos.forEach(function (img, i) {
+      img.addEventListener('click', function () { abrir(i); });
+    });
+
+    document.getElementById('resLbCerrar').addEventListener('click', cerrar);
+    document.getElementById('resLbPrev').addEventListener('click', function (e) {
+      e.stopPropagation(); mover(-1);
+    });
+    document.getElementById('resLbNext').addEventListener('click', function (e) {
+      e.stopPropagation(); mover(1);
+    });
+    caja.addEventListener('click', function (e) { if (e.target === caja) cerrar(); });
+    document.addEventListener('keydown', function (e) {
+      if (caja.hidden) return;
+      if (e.key === 'Escape') cerrar();
+      else if (e.key === 'ArrowLeft') mover(-1);
+      else if (e.key === 'ArrowRight') mover(1);
+    });
+  })();
+</script>
+{% endblock %}

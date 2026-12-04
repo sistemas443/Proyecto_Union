@@ -548,8 +548,24 @@ def gestion_usuarios():
     activos = sum(1 for u in usuarios if u[3])
     inactivos = total - activos
 
+    # Agrupación por rol para la vista. Se respeta el orden del catálogo de roles
+    # y dentro de cada grupo los usuarios quedan por id ascendente.
+    orden_roles = {r[1]: i for i, r in enumerate(roles)}
+    agrupados = {}
+    for u in usuarios:
+        agrupados.setdefault(u[4], []).append(u)
+    grupos = [
+        {
+            'rol': rol,
+            'usuarios': filas,
+            'total': len(filas),
+            'activos': sum(1 for x in filas if x[3]),
+        }
+        for rol, filas in sorted(agrupados.items(), key=lambda kv: orden_roles.get(kv[0], 999))
+    ]
+
     return render_template('auth/usuarios.html', usuarios=usuarios, roles=roles, areas=areas,
-                           total=total, activos=activos, inactivos=inactivos)
+                           grupos=grupos, total=total, activos=activos, inactivos=inactivos)
 
 @bp.route('/api/usuarios/<int:id>/foto')
 def foto_usuario(id):
@@ -746,6 +762,79 @@ def toggle_estado_usuario(id):
         cur.close()
         conn.close()
 
+@bp.route('/api/usuarios/<int:id>/eliminar', methods=['POST'])
+@login_requerido
+@superadmin_requerido
+def eliminar_usuario(id):
+    """Elimina definitivamente una cuenta (exclusivo de Superadmin).
+
+    Antes de borrar libera las columnas de trazabilidad que apuntan al usuario
+    (quién creó/actualizó registros). Esos registros del negocio no se tocan,
+    solo pierden la referencia a la persona. El historial de auditoría conserva
+    sus filas porque guarda el nombre del usuario, no una llave foránea.
+    """
+    if int(id) == int(session.get('user_id')):
+        return jsonify({'status': 'error', 'msg': 'No puedes eliminar tu propia cuenta.'}), 400
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT u.username, r.nombre
+            FROM usuarios u
+            LEFT JOIN roles r ON r.id = u.rol_id
+            WHERE u.id = %s
+        """, (id,))
+        fila = cur.fetchone()
+        if not fila:
+            return jsonify({'status': 'error', 'msg': 'El usuario ya no existe.'}), 404
+
+        username, rol_nombre = fila[0], fila[1]
+
+        # Candado: el sistema no puede quedarse sin ningún Superadmin activo
+        if rol_nombre == 'Superadmin':
+            cur.execute("""
+                SELECT COUNT(*)
+                FROM usuarios u
+                JOIN roles r ON r.id = u.rol_id
+                WHERE r.nombre = 'Superadmin' AND u.activo = TRUE AND u.id <> %s
+            """, (id,))
+            if cur.fetchone()[0] == 0:
+                return jsonify({'status': 'error',
+                                'msg': 'No se puede eliminar al último Superadministrador activo.'}), 400
+
+        # Columnas de trazabilidad (todas nullables) que referencian usuarios
+        referencias = {}
+        for tabla, columna in (
+            ('colaboradores', 'creado_por'),
+            ('colaboradores', 'actualizado_por'),
+            ('colaborador_cursos', 'creado_por'),
+            ('colaborador_estudios', 'creado_por'),
+            ('colaborador_documentos', 'subido_por'),
+            ('cotizaciones', 'usuario_id'),
+        ):
+            cur.execute(f"UPDATE {tabla} SET {columna} = NULL WHERE {columna} = %s", (id,))
+            if cur.rowcount:
+                referencias[f'{tabla}.{columna}'] = cur.rowcount
+
+        cur.execute("DELETE FROM usuarios WHERE id = %s", (id,))
+        conn.commit()
+
+        liberadas = sum(referencias.values())
+        mensaje = f"Usuario '{username}' eliminado."
+        if liberadas:
+            mensaje += f" Se liberaron {liberadas} referencia(s) de trazabilidad."
+
+        return jsonify({'status': 'ok', 'msg': mensaje, 'referencias': referencias})
+    except Exception as e:
+        conn.rollback()
+        print(f"[ERROR ELIMINANDO USUARIO]: {e}")
+        return jsonify({'status': 'error', 'msg': 'No se pudo eliminar el usuario. Intente de nuevo.'}), 500
+    finally:
+        cur.close()
+        conn.close()
+
+
 @bp.route('/api/roles/crear', methods=['POST'])
 @login_requerido
 @superadmin_requerido
@@ -792,8 +881,10 @@ def login_page():
 @bp.route('/pantalla-principal')
 @login_requerido
 def pantalla_principal():
-    # Pantalla de bienvenida con el GIF centrado (solo esto se ve)
-    return render_template('generales/pantalla_principal.html')
+    # Bienvenida con el resumen de indicadores del rol
+    from models import inicio
+    resumen = inicio.para_rol(session.get('user_rol'))
+    return render_template('generales/pantalla_principal.html', resumen=resumen)
 
 
 @bp.route('/inicio')

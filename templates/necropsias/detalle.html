@@ -1,0 +1,199 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Necropsia {{ d.necropsia.lote }} · {{ d.necropsia.fecha|fecha_dmy }} — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>{{ d.necropsia.lote }} · {{ d.necropsia.fecha|fecha_dmy }}</b>
+  </div>
+
+  <div class="nec-head">
+    <div class="nec-icon"><i class='bx bx-file'></i></div>
+    <div>
+      <h1>Necropsia {{ d.necropsia.lote }} · {{ d.necropsia.fecha|fecha_dmy }}</h1>
+      <p>
+        {{ d.necropsia.numero_aves }} aves
+        {% if d.necropsia.semana is not none %} · semana {{ d.necropsia.semana }}{% endif %}
+        {% if d.necropsia.responsable %} · {{ d.necropsia.responsable }}{% endif %}
+      </p>
+    </div>
+    <div class="nec-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
+        <i class='bx bx-arrow-back'></i> Volver
+      </a>
+      <a class="nec-btn nec-btn-gold" href="{{ url_for('necropsias.pagina_captura', id_necropsia=d.necropsia.id) }}">
+        <i class='bx bx-list-check'></i> Agregar aves a esta necropsia
+      </a>
+    </div>
+  </div>
+
+  <div class="nec-dos">
+    <div>
+      <div class="nec-card">
+        <div class="nec-card-h">
+          <i class='bx bx-detail'></i> Datos de la necropsia
+          <a class="nec-h-accion" href="{{ url_for('necropsias.pagina_editar', id_necropsia=d.necropsia.id) }}">
+            <i class='bx bx-pencil'></i> Editar
+          </a>
+        </div>
+        <div style="padding:15px">
+          <dl class="nec-def">
+            <dt>Lote</dt><dd><span class="nec-pill">{{ d.necropsia.lote }}</span>
+              {% if d.necropsia.fecha_recepcion %} · recepción {{ d.necropsia.fecha_recepcion|fecha_dmy }}{% endif %}</dd>
+            <dt>Fecha</dt><dd>{{ d.necropsia.fecha|fecha_dmy }}</dd>
+            <dt>Edad</dt><dd>
+              {% if d.necropsia.semana is not none %}{{ d.necropsia.semana }} semanas · día {{ d.necropsia.dia }}{% else %}—{% endif %}
+            </dd>
+            <dt>Cuidador</dt><dd>{{ d.necropsia.cuidador or '—' }}{% if d.necropsia.cuidador_codigo %} <small>({{ d.necropsia.cuidador_codigo }})</small>{% endif %}</dd>
+            <dt>Responsable</dt><dd>{{ d.necropsia.responsable or '—' }}{% if d.necropsia.responsable_cargo %} · {{ d.necropsia.responsable_cargo }}{% endif %}</dd>
+            <dt>Muestras</dt><dd>{{ 'Sí' if d.necropsia.toma_muestras else 'No' }}</dd>
+            <dt>Anamnesis</dt><dd>{{ d.necropsia.anamnesis or '—' }}</dd>
+            <dt>Observaciones</dt><dd>{{ d.necropsia.observaciones or '—' }}</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="nec-card">
+        <div class="nec-card-h">
+          <i class='bx bx-group'></i> Aves
+          <span>{{ d.aves|length }} registradas</span>
+          <a class="nec-h-accion" href="{{ url_for('necropsias.pagina_captura', id_necropsia=d.necropsia.id) }}">
+            <i class='bx bx-plus'></i> Agregar / editar
+          </a>
+        </div>
+        <div class="nec-tabla-wrap">
+          <table class="nec-tabla">
+            <thead>
+              <tr>
+                <th style="text-align:right">N°</th><th style="text-align:right">Peso (g)</th>
+                <th>Condición</th><th>Calcio</th><th>Causa de muerte</th><th>Descripción</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in d.aves %}
+              <tr>
+                <td class="d fuerte">{{ a.numero_ave }}</td>
+                <td class="d">{{ a.peso|int if a.peso is not none else '—' }}</td>
+                <td>{% if a.condicion %}<span class="nec-nivel {{ a.condicion|nivel_clase }}">{{ a.condicion }}</span>{% else %}—{% endif %}</td>
+                <td>{% if a.calificacion_calcio %}<span class="nec-nivel {{ a.calificacion_calcio|nivel_clase }}">{{ a.calificacion_calcio }}</span>{% else %}—{% endif %}</td>
+                <td>{% if a.causa %}<span class="nec-causa">{{ a.causa }}</span>{% else %}—{% endif %}</td>
+                <td>{{ a.descripcion or '—' }}</td>
+                <td class="d">
+                  <a class="nec-edit" href="{{ url_for('necropsias.pagina_editar_ave', id_ave=a.id) }}"
+                     title="Editar ave"><i class='bx bx-pencil'></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="7" class="nec-vacio">Esta necropsia no tiene aves registradas.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="nec-card">
+        <div class="nec-card-h">
+          <i class='bx bx-list-check'></i> Hallazgos por sistema
+          <span>{{ d.hallazgos|length }} registros</span>
+          <a class="nec-h-accion" href="{{ url_for('necropsias.pagina_captura', id_necropsia=d.necropsia.id) }}">
+            <i class='bx bx-pencil'></i> Editar
+          </a>
+        </div>
+        <div style="padding:12px">
+          {% for sistema, lista in sistemas.items() %}
+          <div class="nec-sistema">
+            <div class="nec-sistema-h">{{ sistema }}<span>{{ lista|length }}</span></div>
+            {% for h in lista %}
+            <div class="nec-hall">
+              <div><b>{{ h.hallazgo }}</b><small>Ave {{ h.numero_ave }}</small></div>
+              {% if h.nivel == 0 %}
+              <span class="nec-sev">—</span>
+              {% else %}
+              <span class="nec-sev s{{ h.nivel }}">{{ {1: 'Leve', 2: 'Moderado', 3: 'Grave'}.get(h.nivel, '—') }}</span>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="nec-vacio">Esta necropsia no tiene hallazgos registrados.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="nec-card">
+        <div class="nec-card-h"><i class='bx bx-image'></i> Fotos
+          <span>{{ d.imagenes|length }} imágenes</span>
+        </div>
+        <div style="padding:14px">
+          {% for sistema, fotos in fotos_por_sistema.items() %}
+          <div class="nec-fotos-grupo">
+            <div class="nec-fotos-titulo">
+              <i class='bx bx-purchase-tag-alt'></i> {{ sistema }}
+              <span>{{ fotos|length }}</span>
+            </div>
+            <div class="nec-fotos">
+              {% for i in fotos %}
+              <div class="nec-foto">
+                <a href="{{ i.url }}" target="_blank" rel="noopener">
+                  <img src="{{ i.url }}" alt="Foto ave {{ i.numero_ave }}" loading="lazy">
+                </a>
+                <small>Ave {{ i.numero_ave }}</small>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% else %}
+          <p class="nec-vacio">Sin fotos asociadas.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="nec-card">
+        <div class="nec-card-h"><i class='bx bx-pie-chart-alt-2'></i> Causas</div>
+        <div style="padding:13px">
+          {% for causa, n in causas %}
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:.8rem;padding:5px 0;border-bottom:1px dashed #eef1f5">
+            <span style="color:#495057">{{ causa }}</span><b>{{ n }}</b>
+          </div>
+          {% else %}
+          <p class="nec-vacio">Sin causas registradas.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="nec-card">
+        <div class="nec-card-h"><i class='bx bx-info-circle'></i> Resumen</div>
+        <div style="padding:13px">
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:5px 0">
+            <span style="color:#5c646d">Aves</span><b>{{ d.aves|length }}</b>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:5px 0">
+            <span style="color:#5c646d">Peso promedio</span>
+            <b>{% if d.necropsia.peso_promedio is not none %}{{ d.necropsia.peso_promedio|miles }} g{% else %}—{% endif %}</b>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:5px 0">
+            <span style="color:#5c646d">Hallazgos</span><b>{{ d.hallazgos|length }}</b>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:5px 0">
+            <span style="color:#5c646d">Fotos</span><b>{{ d.imagenes|length }}</b>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:.8rem;padding:5px 0">
+            <span style="color:#5c646d">Sistemas</span><b>{{ sistemas|length }}</b>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+</div>
+{% endblock %}

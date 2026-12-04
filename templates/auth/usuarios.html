@@ -100,6 +100,44 @@
     .tabla-usuarios tbody tr:last-child td { border-bottom: 0; }
     .tabla-usuarios tbody tr:hover td { background-color: #eef1f4; }
 
+    /* ---- Filas separadoras por rol ---- */
+    .tabla-usuarios tbody tr.fila-grupo > td {
+        background-color: #e9edf1 !important;
+        border-top: 1px solid #d3dae1;
+        border-bottom: 1px solid #d3dae1;
+        padding: 0.45rem 0.85rem;
+    }
+    .tabla-usuarios tbody tr.fila-grupo:hover > td { background-color: #e2e8ee !important; }
+    .grupo-rol-nombre {
+        font-size: 0.74rem; font-weight: 700;
+        letter-spacing: 0.06em; text-transform: uppercase;
+        color: #2c3e50;
+    }
+    .grupo-rol-icono { color: #5b7691; font-size: 1rem; }
+    .grupo-rol-chip {
+        display: inline-flex; align-items: center;
+        padding: 0.05rem 0.45rem;
+        border: 1px solid #cfd6dd; border-radius: 999px;
+        background: #fff; color: #495057;
+        font-size: 0.7rem; font-weight: 600;
+    }
+
+    /* ---- Grupos colapsables ---- */
+    .tabla-usuarios tbody tr.fila-grupo { cursor: pointer; user-select: none; }
+    .tabla-usuarios tbody tr.fila-grupo:focus-visible {
+        outline: 2px solid #5b7691; outline-offset: -2px;
+    }
+    .grupo-rol-flecha {
+        color: #5b7691; font-size: 1.1rem;
+        transition: transform 0.15s ease;
+    }
+    .tabla-usuarios tbody:not(.grupo-colapsado) .grupo-rol-flecha { transform: rotate(90deg); }
+    .tabla-usuarios tbody.grupo-colapsado > tr.fila-usuario-grupo { display: none; }
+    /* Mientras se busca, los grupos con coincidencias se muestran desplegados */
+    .tabla-usuarios.filtrando tbody.grupo-colapsado > tr.fila-usuario-grupo { display: table-row; }
+    .tabla-usuarios.filtrando tbody.grupo-colapsado .grupo-rol-flecha { transform: rotate(90deg); }
+    .tabla-usuarios > tbody > tr.filtro-oculto { display: none !important; }
+
     .avatar-user {
         width: 38px; height: 38px; flex: 0 0 38px;
         display: inline-flex; align-items: center; justify-content: center;
@@ -136,6 +174,7 @@
     .btn-accion.accion-off:hover { color: #dc3545; border-color: #f5c2c7; background-color: #fdecee; }
     .btn-accion.accion-on:hover { color: #198754; border-color: #bfe3cf; background-color: #e8f5ee; }
     .btn-accion.accion-login:hover { color: #2c3e50; border-color: #b9c3cc; background-color: #eef1f4; }
+    .btn-accion.accion-eliminar:hover { color: #dc3545; border-color: #f5c2c7; background-color: #fdecee; }
     .btn-accion:disabled { opacity: .5; cursor: not-allowed; }
 
     /* ---- Formularios (modales) ---- */
@@ -199,11 +238,24 @@
                         <th class="text-center pe-3">Acciones</th>
                     </tr>
                 </thead>
-                <tbody>
 
-                    <!-- BUCLE JINJA: Recorre la lista de 'usuarios' que Python nos envia desde la BD -->
-                    {% for u in usuarios %}
-                    <tr>
+                <!-- BUCLE JINJA: cada rol es un bloque colapsable con sus usuarios -->
+                {% for g in grupos %}
+                <tbody class="grupo-rol grupo-colapsado" data-grupo="{{ g.rol }}">
+                    <tr class="fila-grupo" tabindex="0" role="button" aria-expanded="false"
+                        title="Mostrar u ocultar los usuarios de este rol">
+                        <td colspan="7">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <i class='bx bx-chevron-right grupo-rol-flecha'></i>
+                                <i class='bx bx-group grupo-rol-icono'></i>
+                                <span class="grupo-rol-nombre">{{ g.rol }}</span>
+                                <span class="grupo-rol-chip">{{ g.total }} usuario{% if g.total != 1 %}s{% endif %}</span>
+                                <span class="text-muted" style="font-size: .72rem;">{{ g.activos }} activo{% if g.activos != 1 %}s{% endif %}</span>
+                            </div>
+                        </td>
+                    </tr>
+                    {% for u in g.usuarios %}
+                    <tr class="fila-usuario-grupo">
                         <td class="ps-3">
                             <span class="avatar-user">
                                 {% if u[6] %}
@@ -259,15 +311,26 @@
                                     onclick="suplantarUsuario('{{ u[0] }}', '{{ u[1] }}')">
                                     <i class='bx bx-user-circle'></i>
                                 </button>
+
+                                {% if session.get('user_rol') == 'Superadmin' and session.get('user_id') != u[0] %}
+                                <button class="btn-accion accion-eliminar btn-eliminar-usuario"
+                                    data-id="{{ u[0] }}" data-nombre="{{ u[1] }}" data-user="{{ u[2] }}"
+                                    title="Eliminar usuario definitivamente">
+                                    <i class='bx bx-trash'></i>
+                                </button>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>
-                    {% else %}
+                    {% endfor %}
+                </tbody>
+                {% else %}
+                <tbody>
                     <tr>
                         <td colspan="7" class="text-center py-4 text-muted">No hay usuarios registrados.</td>
                     </tr>
-                    {% endfor %}
                 </tbody>
+                {% endfor %}
             </table>
         </div>
     </div>
@@ -459,22 +522,39 @@
         modalRolUI = new bootstrap.Modal(document.getElementById('modalRol'));
         modalAreasUI = new bootstrap.Modal(document.getElementById('modalAreas'));
 
+        // GRUPOS POR ROL: siempre cerrados al cargar; se abren al hacer clic
+        document.querySelectorAll('tr.fila-grupo').forEach(function (cabecera) {
+            cabecera.addEventListener('click', function () {
+                alternarGrupo(this.closest('tbody'));
+            });
+            cabecera.addEventListener('keydown', function (evento) {
+                if (evento.key === 'Enter' || evento.key === ' ') {
+                    evento.preventDefault();
+                    alternarGrupo(this.closest('tbody'));
+                }
+            });
+        });
+
         // BUSCADOR EN TIEMPO REAL DE USUARIOS
         const buscador = document.getElementById('buscadorUsuarios');
         if (buscador) {
             buscador.addEventListener('input', function () {
-                const textoFiltro = this.value.toLowerCase();
-                const filas = document.querySelectorAll('table tbody tr');
+                const textoFiltro = this.value.trim().toLowerCase();
+                const tabla = document.querySelector('.tabla-usuarios');
+                const hayFiltro = textoFiltro !== '';
 
-                filas.forEach(fila => {
-                    if (fila.querySelector('td') && fila.querySelector('td').colSpan === 7) return;
-                    const textoFila = fila.textContent.toLowerCase();
+                tabla.classList.toggle('filtrando', hayFiltro);
 
-                    if (textoFila.includes(textoFiltro)) {
-                        fila.style.display = '';
-                    } else {
-                        fila.style.display = 'none';
-                    }
+                document.querySelectorAll('tr.fila-usuario-grupo').forEach(fila => {
+                    const coincide = !hayFiltro || fila.textContent.toLowerCase().includes(textoFiltro);
+                    fila.classList.toggle('filtro-oculto', !coincide);
+                });
+
+                // Un rol sin coincidencias oculta también su encabezado
+                document.querySelectorAll('tbody.grupo-rol').forEach(cuerpo => {
+                    const cabecera = cuerpo.querySelector('tr.fila-grupo');
+                    const visibles = cuerpo.querySelectorAll('tr.fila-usuario-grupo:not(.filtro-oculto)').length;
+                    cabecera.classList.toggle('filtro-oculto', hayFiltro && visibles === 0);
                 });
             });
         }
@@ -491,6 +571,15 @@
                 const area = this.getAttribute('data-area');
 
                 editarUsuario(id, nombre, user, rol, foto, correo, area);
+            });
+        });
+
+        // ESCUCHADOR DE EVENTOS PARA BOTONES DE ELIMINACIÓN DEFINITIVA
+        document.querySelectorAll('.btn-eliminar-usuario').forEach(btn => {
+            btn.addEventListener('click', function () {
+                eliminarUsuario(this.getAttribute('data-id'),
+                                this.getAttribute('data-nombre'),
+                                this.getAttribute('data-user'));
             });
         });
 
@@ -611,6 +700,49 @@
         const div = document.createElement('div');
         div.textContent = texto || '';
         return div.innerHTML;
+    }
+
+    // --- GRUPOS POR ROL COLAPSABLES ---
+    function alternarGrupo(cuerpo) {
+        if (!cuerpo) return;
+        cuerpo.classList.toggle('grupo-colapsado');
+        const abierto = !cuerpo.classList.contains('grupo-colapsado');
+        const cabecera = cuerpo.querySelector('tr.fila-grupo');
+        if (cabecera) cabecera.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+    }
+
+    function eliminarUsuario(id, nombre, username) {
+        Swal.fire({
+            title: '¿Eliminar usuario definitivamente?',
+            html: 'Se borrará la cuenta <strong>@' + escaparHtmlUsuario(username) + '</strong> de <strong>'
+                + escaparHtmlUsuario(nombre) + '</strong>.<br><br>'
+                + '<span class="text-danger fw-semibold">Esta acción no se puede deshacer.</span><br>'
+                + '<small class="text-muted">El historial de auditoría se conserva. Si el usuario creó o actualizó '
+                + 'registros, esos registros se mantienen y solo se borra la referencia a quién los hizo.</small>',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, eliminar',
+            cancelButtonText: 'Cancelar',
+            reverseButtons: true,
+            focusCancel: true,
+            confirmButtonColor: '#dc3545',
+            cancelButtonColor: '#6c757d'
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+            fetch(`/api/usuarios/${id}/eliminar`, { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        window.location.reload();
+                    } else {
+                        appError(data.msg, 'No se pudo eliminar el usuario');
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    appError('No se pudo conectar con el servidor para eliminar el usuario.', 'Error de conexión');
+                });
+        });
     }
 
     function abrirModalRol() {

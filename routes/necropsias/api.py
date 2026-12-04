@@ -1,0 +1,610 @@
+# routes/necropsias/api.py
+"""
+API JSON del módulo Necropsias y mortalidad.
+
+Rutas:
+    GET  /api/necropsias                 listado con filtros y paginación
+    GET  /api/necropsias/lotes           lotes con necropsias (activos primero)
+    GET  /api/necropsias/catalogos       sistemas, hallazgos, causas, cuidadores
+    GET  /api/necropsias/<id>            detalle con aves, hallazgos e imágenes
+    POST /api/necropsias                 crear necropsia
+    POST /api/necropsias/<id>/aves       agregar ave
+    POST /api/necropsias/aves/<id>/hallazgos   guardar hallazgos del ave
+    GET  /archivos/<uuid>                servir foto autenticada
+"""
+from datetime import date
+import io
+import os
+from urllib.parse import urlencode
+
+from flask import (Blueprint, current_app, jsonify, request, send_file, render_template,
+                   abort, flash, redirect, url_for, session)
+
+from models.necropsias.consultas import Necropsias
+from routes.routes import login_requerido
+
+necropsias_bp = Blueprint('necropsias', __name__)
+
+# Roles que pueden ver el módulo (los mismos que ven Producción)
+ROLES_NECROPSIAS = ('Superadmin', 'Editor', 'Lector', 'PRODUCCION', 'Director de Planta')
+
+
+@necropsias_bp.before_request
+def _restringir_rol():
+    if 'user_id' not in session:
+        return None
+    if session.get('user_rol') in ROLES_NECROPSIAS:
+        return None
+    if request.path.startswith('/api/'):
+        return jsonify({'status': 'error', 'msg': 'Acceso restringido.'}), 403
+    flash('Acceso restringido. Este módulo es de Producción.', 'warning')
+    return redirect(url_for('main.pantalla_principal'))
+
+
+# ---------------------------------------------------------------------------
+# Pantallas
+# ---------------------------------------------------------------------------
+def _agrupar_por_lote(items):
+    grupos = []
+    for it in items:
+        if not grupos or grupos[-1]['lote'] != it['lote']:
+            grupos.append({
+                'lote': it['lote'],
+                'estado': it['estado_lote'],
+                'filas': [],
+                'aves': 0,
+                'hallazgos': 0,
+            })
+        g = grupos[-1]
+        g['filas'].append(it)
+        g['aves'] += it['aves'] or 0
+        g['hallazgos'] += it['hallazgos'] or 0
+    return grupos
+
+
+def _filtros_pantalla():
+    return {
+        'lote': (request.args.get('lote') or '').strip() or None,
+        'desde': (request.args.get('desde') or '').strip() or None,
+        'hasta': (request.args.get('hasta') or '').strip() or None,
+        'responsable': (request.args.get('responsable') or '').strip() or None,
+        'causa': (request.args.get('causa') or '').strip() or None,
+        'q': (request.args.get('q') or '').strip() or None,
+    }
+
+
+@necropsias_bp.route('/proceso-seguimiento-lotes')
+@login_requerido
+def proceso_seguimiento_lotes():
+    """Portada de procedimientos de lotes (necropsias y próximos análisis)."""
+    return render_template('necropsias/proceso_seguimiento_lotes.html')
+
+
+@necropsias_bp.route('/necropsias')
+@necropsias_bp.route('/necropsias/')
+@login_requerido
+def pagina_listado():
+    filtros = _filtros_pantalla()
+    desde = date.fromisoformat(filtros['desde']) if filtros['desde'] else None
+    hasta = date.fromisoformat(filtros['hasta']) if filtros['hasta'] else None
+
+    pagina = max(1, _entero('pagina', 1))
+    por_pagina = 50
+    datos = Necropsias.listar(filtros, pagina=pagina, por_pagina=por_pagina, agrupar=False)
+    paginas = max(1, (datos['total'] + por_pagina - 1) // por_pagina)
+    if pagina > paginas:
+        pagina = paginas
+        datos = Necropsias.listar(filtros, pagina=pagina, por_pagina=por_pagina, agrupar=False)
+
+    query = {k: v for k, v in filtros.items() if v}
+    query_sin_lote = urlencode({k: v for k, v in filtros.items() if v and k != 'lote'})
+    lotes = Necropsias.lotes_sidebar(desde, hasta)
+    return render_template(
+        'necropsias/listado.html',
+        items=datos['items'],
+        total=datos['total'],
+        total_todos=sum(l['necropsias'] for l in lotes),
+        pagina=pagina,
+        paginas=paginas,
+        por_pagina=por_pagina,
+        query_string=urlencode(query),
+        query_sin_lote=query_sin_lote,
+        lotes=lotes,
+        filtros=filtros,
+    )
+
+
+@necropsias_bp.route('/necropsias/<int:id_necropsia>')
+@login_requerido
+def pagina_detalle(id_necropsia):
+    datos = Necropsias.detalle(id_necropsia)
+    if not datos:
+        abort(404)
+
+    sistemas = {}
+    for h in datos['hallazgos']:
+        sistemas.setdefault(h['sistema'], []).append(h)
+
+    imagenes = {}
+    for i in datos['imagenes']:
+        imagenes.setdefault(i['numero_ave'], []).append(i)
+
+    # Fotos agrupadas por sistema para el consolidado.
+    fotos_por_sistema = {}
+    for i in datos['imagenes']:
+        clave = i.get('sistema') or 'Sin sistema'
+        fotos_por_sistema.setdefault(clave, []).append(i)
+
+    causas = {}
+    for a in datos['aves']:
+        if a['causa']:
+            causas[a['causa']] = causas.get(a['causa'], 0) + 1
+    causas = sorted(causas.items(), key=lambda x: (-x[1], x[0]))
+
+    return render_template(
+        'necropsias/detalle.html',
+        d=datos,
+        sistemas=sistemas,
+        imagenes=imagenes,
+        fotos_por_sistema=fotos_por_sistema,
+        causas=causas,
+    )
+
+
+@necropsias_bp.route('/necropsias/nueva')
+@login_requerido
+def pagina_nueva():
+    return render_template(
+        'necropsias/nueva.html',
+        lotes=Necropsias.lotes(),
+        catalogos=Necropsias.catalogos(),
+        hoy=date.today().isoformat(),
+    )
+
+
+@necropsias_bp.route('/necropsias/rescate')
+@login_requerido
+def pagina_rescate():
+    """Ver y recuperar los registros guardados sin conexión en este dispositivo."""
+    return render_template('necropsias/rescate.html')
+
+
+@necropsias_bp.route('/necropsias/captura-guiada')
+@login_requerido
+def pagina_captura_guiada():
+    """Asistente paso a paso: datos, aves una por una y hallazgos."""
+    return render_template(
+        'necropsias/captura_guiada.html',
+        lotes=Necropsias.lotes(),
+        catalogos=Necropsias.catalogos(),
+        hoy=date.today().isoformat(),
+    )
+
+
+@necropsias_bp.route('/necropsias/sw.js')
+def service_worker():
+    """Service worker con alcance limitado al módulo (/necropsias/)."""
+    ruta = os.path.join(current_app.static_folder, 'js', 'necropsias', 'sw.js')
+    respuesta = send_file(ruta, mimetype='application/javascript')
+    respuesta.headers['Service-Worker-Allowed'] = '/necropsias'
+    respuesta.headers['Cache-Control'] = 'no-cache'
+    return respuesta
+
+
+@necropsias_bp.route('/necropsias/resumen')
+@login_requerido
+def pagina_resumen():
+    fecha_txt = (request.args.get('fecha') or '').strip()
+    try:
+        fecha = date.fromisoformat(fecha_txt[:10]) if fecha_txt else date.today()
+    except ValueError:
+        fecha = date.today()
+    return render_template(
+        'necropsias/resumen.html',
+        fecha=fecha,
+        filas=Necropsias.resumen_fecha(fecha),
+    )
+
+
+@necropsias_bp.route('/necropsias/catalogos')
+@login_requerido
+def pagina_catalogos():
+    return render_template(
+        'necropsias/catalogos.html',
+        cuidadores=Necropsias.catalogo_cuidadores(incluir_inactivos=True),
+        responsables=Necropsias.catalogo_responsables(incluir_inactivos=True),
+        causas=Necropsias.catalogo_causas(incluir_inactivas=True),
+    )
+
+
+@necropsias_bp.route('/necropsias/<int:id_necropsia>/captura')
+@login_requerido
+def pagina_captura(id_necropsia):
+    datos = Necropsias.detalle(id_necropsia)
+    if not datos:
+        abort(404)
+    return render_template(
+        'necropsias/captura.html',
+        d=datos,
+        catalogos=Necropsias.catalogos(),
+    )
+
+
+@necropsias_bp.route('/necropsias/aves/<int:id_ave>/editar')
+@login_requerido
+def pagina_editar_ave(id_ave):
+    ave = Necropsias.detalle_ave(id_ave)
+    if not ave:
+        abort(404)
+    return render_template(
+        'necropsias/ave_editar.html',
+        a=ave,
+        catalogos=Necropsias.catalogos(),
+    )
+
+
+@necropsias_bp.route('/necropsias/<int:id_necropsia>/editar')
+@login_requerido
+def pagina_editar(id_necropsia):
+    datos = Necropsias.detalle(id_necropsia)
+    if not datos:
+        abort(404)
+    return render_template(
+        'necropsias/editar.html',
+        d=datos,
+        lotes=Necropsias.lotes(),
+        catalogos=Necropsias.catalogos(),
+    )
+
+
+def ok(data):
+    return jsonify({'status': 'ok', 'data': data})
+
+
+def error(msg, code=400):
+    return jsonify({'status': 'error', 'msg': msg}), code
+
+
+def _fecha_arg(nombre):
+    valor = (request.args.get(nombre) or '').strip()
+    if not valor:
+        return None
+    try:
+        return date.fromisoformat(valor[:10])
+    except ValueError:
+        raise ValueError(f"La fecha '{nombre}' no tiene formato AAAA-MM-DD.")
+
+
+def _entero(nombre, defecto):
+    valor = request.args.get(nombre)
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return defecto
+
+
+# Roles que pueden crear o modificar registros del módulo.
+ROLES_EDICION = ('Superadmin', 'Editor', 'PRODUCCION')
+
+
+def _puede_editar():
+    return session.get('user_rol') in ROLES_EDICION
+
+
+def _texto(valor, obligatorio=True):
+    limpio = (valor or '').strip()
+    if obligatorio and not limpio:
+        raise ValueError('El nombre es obligatorio.')
+    return limpio or None
+
+
+def _galpon(valor):
+    """Galpón: entero opcional."""
+    if valor in (None, ''):
+        return None
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        raise ValueError('El galpón debe ser un número.')
+    if numero < 0:
+        raise ValueError('El galpón no puede ser negativo.')
+    return numero
+
+
+@necropsias_bp.route('/api/necropsias/lotes')
+@login_requerido
+def api_lotes():
+    try:
+        return ok(Necropsias.lotes(_fecha_arg('desde'), _fecha_arg('hasta')))
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudieron cargar los lotes: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias')
+@login_requerido
+def api_listar():
+    try:
+        filtros = {
+            'lote': request.args.get('lote'),
+            'desde': _fecha_arg('desde'),
+            'hasta': _fecha_arg('hasta'),
+            'responsable': request.args.get('responsable'),
+            'causa': request.args.get('causa'),
+            'q': request.args.get('q'),
+        }
+        return ok(Necropsias.listar(filtros, _entero('pagina', 1), _entero('por_pagina', 25)))
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo cargar el listado: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos')
+@login_requerido
+def api_catalogos():
+    try:
+        return ok(Necropsias.catalogos())
+    except Exception as e:
+        return error(f'No se pudieron cargar los catálogos: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>', methods=['POST'])
+@login_requerido
+def api_catalogo_crear(tipo):
+    if not _puede_editar():
+        return error('No tienes permiso para modificar los catálogos.', 403)
+    datos = request.get_json(silent=True) or {}
+    try:
+        nombre = _texto(datos.get('nombre'))
+        if tipo == 'cuidador':
+            creado = Necropsias.crear_cuidador(
+                nombre, _galpon(datos.get('galpon'))
+            )
+        elif tipo == 'responsable':
+            creado = Necropsias.crear_responsable(
+                nombre, _texto(datos.get('cargo'), obligatorio=False)
+            )
+        elif tipo == 'causa':
+            creado = Necropsias.crear_causa(nombre)
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return jsonify({'status': 'ok', 'data': creado}), 201
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo guardar: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>/<int:id_registro>', methods=['POST'])
+@login_requerido
+def api_catalogo_actualizar(tipo, id_registro):
+    if not _puede_editar():
+        return error('No tienes permiso para modificar los catálogos.', 403)
+    datos = request.get_json(silent=True) or {}
+    try:
+        nombre = _texto(datos.get('nombre'))
+        if tipo == 'cuidador':
+            actualizados = Necropsias.actualizar_cuidador(
+                id_registro, nombre, _galpon(datos.get('galpon'))
+            )
+        elif tipo == 'responsable':
+            actualizados = Necropsias.actualizar_responsable(
+                id_registro, nombre, _texto(datos.get('cargo'), obligatorio=False)
+            )
+        elif tipo == 'causa':
+            actualizados = Necropsias.actualizar_causa(id_registro, nombre)
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return ok({'id': id_registro, 'actualizados': actualizados})
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo actualizar: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>/<int:id_registro>/estado', methods=['POST'])
+@login_requerido
+def api_catalogo_estado(tipo, id_registro):
+    if not _puede_editar():
+        return error('No tienes permiso para modificar los catálogos.', 403)
+    datos = request.get_json(silent=True) or {}
+    activo = bool(datos.get('activo'))
+    try:
+        if tipo == 'cuidador':
+            Necropsias.estado_cuidador(id_registro, activo)
+        elif tipo == 'responsable':
+            Necropsias.estado_responsable(id_registro, activo)
+        elif tipo == 'causa':
+            Necropsias.estado_causa(id_registro, activo)
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return ok({'id': id_registro, 'activo': activo})
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo cambiar el estado: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/catalogos/<tipo>/<int:id_registro>/eliminar', methods=['POST'])
+@login_requerido
+def api_catalogo_eliminar(tipo, id_registro):
+    """Elimina un registro de catálogo. Solo Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return error('Solo el Superadmin puede eliminar registros de catálogo.', 403)
+    try:
+        if tipo == 'cuidador':
+            resultado = Necropsias.eliminar_cuidador(id_registro)
+        elif tipo == 'responsable':
+            resultado = Necropsias.eliminar_responsable(id_registro)
+        elif tipo == 'causa':
+            resultado = Necropsias.eliminar_causa(id_registro)
+        else:
+            return error('Tipo de catálogo no válido.', 404)
+        return ok(resultado)
+    except ValueError as e:
+        return error(str(e), 404)
+    except Exception as e:
+        return error(f'No se pudo eliminar: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/<int:id_necropsia>')
+@login_requerido
+def api_detalle(id_necropsia):
+    try:
+        datos = Necropsias.detalle(id_necropsia)
+        if not datos:
+            return error('La necropsia no existe o fue eliminada.', 404)
+        return ok(datos)
+    except Exception as e:
+        return error(f'No se pudo cargar el detalle: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias', methods=['POST'])
+@login_requerido
+def api_crear():
+    datos = request.get_json(silent=True) or {}
+    if not datos.get('lote'):
+        return error('El lote es obligatorio.', 400)
+    if not datos.get('fecha'):
+        return error('La fecha es obligatoria.', 400)
+    try:
+        datos['fecha'] = date.fromisoformat(str(datos['fecha'])[:10])
+        from flask import session
+        nuevo = Necropsias.crear(datos, session.get('user_id'))
+        return jsonify({'status': 'ok', 'data': {'id': nuevo}}), 201
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo crear la necropsia: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/<int:id_necropsia>/eliminar', methods=['POST'])
+@login_requerido
+def api_eliminar(id_necropsia):
+    """Elimina la necropsia y todo lo relacionado. Solo Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return error('Solo el Superadmin puede eliminar necropsias.', 403)
+    try:
+        resultado = Necropsias.eliminar(id_necropsia)
+        return ok(resultado)
+    except ValueError as e:
+        return error(str(e), 404)
+    except Exception as e:
+        return error(f'No se pudo eliminar la necropsia: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/<int:id_necropsia>', methods=['POST'])
+@login_requerido
+def api_actualizar(id_necropsia):
+    datos = request.get_json(silent=True) or {}
+    if not datos.get('lote'):
+        return error('El lote es obligatorio.', 400)
+    if not datos.get('fecha'):
+        return error('La fecha es obligatoria.', 400)
+    try:
+        datos['fecha'] = date.fromisoformat(str(datos['fecha'])[:10])
+        Necropsias.actualizar(id_necropsia, datos)
+        return ok({'id': id_necropsia})
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo actualizar la necropsia: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/<int:id_necropsia>/aves', methods=['POST'])
+@login_requerido
+def api_agregar_ave(id_necropsia):
+    datos = request.get_json(silent=True) or {}
+    try:
+        nuevo = Necropsias.agregar_ave(id_necropsia, datos)
+        return jsonify({'status': 'ok', 'data': {'id': nuevo}}), 201
+    except Exception as e:
+        return error(f'No se pudo agregar el ave: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/aves/<int:id_ave>', methods=['POST'])
+@login_requerido
+def api_actualizar_ave(id_ave):
+    datos = request.get_json(silent=True) or {}
+    if not datos.get('numero_ave'):
+        return error('El número de ave es obligatorio.', 400)
+    try:
+        id_nec = Necropsias.actualizar_ave(id_ave, datos)
+        return ok({'id': id_ave, 'id_necropsia': id_nec})
+    except ValueError as e:
+        return error(str(e), 400)
+    except Exception as e:
+        return error(f'No se pudo actualizar el ave: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/aves/<int:id_ave>/hallazgos', methods=['POST'])
+@login_requerido
+def api_guardar_hallazgos(id_ave):
+    datos = request.get_json(silent=True) or {}
+    hallazgos = datos.get('hallazgos')
+    if not isinstance(hallazgos, list):
+        return error('Debe enviar una lista de hallazgos.', 400)
+    try:
+        total = Necropsias.guardar_hallazgos(id_ave, hallazgos, bool(datos.get('reemplazar')))
+        return ok({'guardados': total})
+    except Exception as e:
+        return error(f'No se pudieron guardar los hallazgos: {e}', 500)
+
+
+@necropsias_bp.route('/api/necropsias/aves/<int:id_ave>/imagenes', methods=['POST'])
+@login_requerido
+def api_subir_imagen(id_ave):
+    """Adjunta una foto a un ave. Campo 'foto', opcional 'id_sistema' y 'orden'."""
+    archivo = request.files.get('foto')
+    if not archivo or not archivo.filename:
+        return error('Selecciona una imagen.', 400)
+
+    mime = (archivo.mimetype or '').lower()
+    if not mime.startswith('image/'):
+        return error('El archivo debe ser una imagen.', 400)
+
+    datos = archivo.read()
+    if not datos:
+        return error('La imagen está vacía.', 400)
+    if len(datos) > 8 * 1024 * 1024:
+        return error('La imagen no puede superar 8 MB.', 400)
+
+    # Verifica que sea una imagen real, no solo la extensión.
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(datos)) as imagen:
+            imagen.verify()
+    except Exception:
+        return error('El archivo no es una imagen válida.', 400)
+
+    try:
+        id_sistema = int(request.form.get('id_sistema')) if request.form.get('id_sistema') else None
+    except (TypeError, ValueError):
+        id_sistema = None
+
+    try:
+        orden = int(request.form.get('orden') or 1)
+    except (TypeError, ValueError):
+        orden = 1
+    if orden < 1 or orden > 3:
+        orden = 1
+
+    try:
+        id_imagen = Necropsias.guardar_imagen(
+            id_ave, datos, mime, id_sistema=id_sistema, orden=orden,
+            nombre=archivo.filename[:160],
+        )
+        return jsonify({'status': 'ok', 'data': {'id': id_imagen}}), 201
+    except Exception as e:
+        return error(f'No se pudo guardar la imagen: {e}', 500)
+
+
+@necropsias_bp.route('/archivos/<uuid_archivo>')
+@login_requerido
+def archivo(uuid_archivo):
+    ruta, mime = Necropsias.ruta_archivo(uuid_archivo)
+    if not ruta:
+        return error('El archivo no existe.', 404)
+    return send_file(ruta, mimetype=mime, conditional=True, max_age=31536000)

@@ -1,9 +1,10 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}Clasificación Producción – Avícola San Martín{% endblock %}
 
 {% block head %}
 {% include 'planta_alimentos/_design_system.html' %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/tabla_seleccion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tabla_seleccion.css', v='20261130') }}">
 {% endblock %}
 
 {% block content %}
@@ -118,7 +119,7 @@
 
   /* Ficha del lote */
   .ps-info-lote {
-    margin-bottom: var(--space-4);
+    margin-bottom: 0.5rem;
     overflow: hidden;
   }
 
@@ -202,27 +203,55 @@
     line-height: 1.15;
   }
 
-  /* Subcabeceras (segunda fila) */
-  .tabla-scroll thead tr:nth-child(2) th.th-sub {
-    background-color: #e9edf1 !important;
-    color: var(--text-secondary) !important;
-    font-size: 0.64rem;
+  /* Subcabeceras (tercer piso de esta tabla; en las demás pantallas son la segunda fila) */
+  .tabla-scroll thead tr:nth-child(3) th.th-sub {
+    background-color: #fbfbcb !important;
+    color: #212529 !important;
+    font-size: 0.68rem !important;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.2px;
+    letter-spacing: 0.15px;
+    padding: 0.22rem 0.25rem;
     border-bottom: 1px solid var(--border) !important;
   }
 
   /* Celdas de referencia (columnas de tabla) */
   .tabla-scroll td.celda-tabla {
-    background-color: #eef0f2;
+    background-color: #dff0df;
   }
 
   .tabla-scroll .celda-tabla input {
-    background-color: #eef0f2;
+    background-color: #dff0df;
     color: var(--text-primary);
     font-weight: 600;
   }
+
+  /* --- Esquema sobrio del cuerpo: franjas, mermas y totales --- */
+  .tabla-scroll tbody td.col-zebra  { background-color: #f4f6f8 !important; }
+  .tabla-scroll tbody td.col-merma  { background-color: #f5eee6 !important; }
+  .tabla-scroll tbody td.col-total  { background-color: #e4e9ef !important; }
+  .tabla-scroll tbody td.col-sv     { background-color: #f1f3f5 !important; }
+  .tabla-scroll tbody td.col-neutra { background-color: #f6f6f4 !important; }
+  .tabla-scroll tbody td.col-sep    { box-shadow: inset 3px 0 0 #cfd6dd !important; }
+
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.col-zebra  { background-color: #1e252d !important; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.col-merma  { background-color: #2b2620 !important; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.col-total  { background-color: #2a333f !important; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.col-sv     { background-color: #20262e !important; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.col-neutra { background-color: #1c2229 !important; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.col-sep    { box-shadow: inset 3px 0 0 #38424d !important; }
+
+  /* Subcabecera en modo noche: oliva apagado en lugar del amarillo claro */
+  html[data-bs-theme="dark"] .tabla-scroll thead tr:nth-child(3) th.th-sub {
+    background-color: #2b2a20 !important;
+    color: #e9e4c9 !important;
+  }
+
+  /* Cumplimiento del peso: verde cuando el promedio alcanza la tabla */
+  .tabla-scroll tbody td.cumple-tabla { background-color: #e3f4e6 !important; }
+  .tabla-scroll tbody td.cumple-tabla input { color: #146c43 !important; font-weight: 700; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.cumple-tabla { background-color: #1e3a2a !important; }
+  html[data-bs-theme="dark"] .tabla-scroll tbody td.cumple-tabla input { color: #8fd6a8 !important; }
 
   /* Separadores de las columnas fijas */
   .th-fija-1 { box-shadow: 1px 0 0 var(--border) !important; }
@@ -256,14 +285,32 @@
     color: var(--border);
     margin-bottom: 0.5rem;
   }
+  /* Panel de selección dentro de la tabla en pantalla completa */
+  .ps-seleccion-fs {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 80;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100%;
+    background: var(--surface, var(--bs-body-bg, #ffffff));
+    border-bottom: 1px solid var(--border, #dee2e6);
+  }
+  .ps-seleccion-fs .ps-seleccion-datos {
+    padding: 6px 10px;
+    overflow-x: auto;
+  }
+  html[data-bs-theme="dark"] .ps-seleccion-fs {
+    background: var(--surface, #161d24);
+    border-bottom-color: var(--border, #2a323b);
+  }
 </style>
 
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
 <div class="page-header">
   <div class="d-flex align-items-center gap-3">
-    <div class="page-icon">
-      <i class="fas fa-egg"></i>
-    </div>
+    {{ page_icon('clasificacion', 'fas fa-egg', 'Clasificación producción') }}
     <div>
       <h2 class="page-title mb-0">Clasificación producción</h2>
       <p class="page-subtitle mb-0">Clasificación y conteo de huevos por categoría</p>
@@ -304,6 +351,13 @@
       title="Comparar este lote con otros">
       <i class="fas fa-columns"></i> <span class="d-none d-sm-inline">Comparar lotes</span>
     </a>
+    {% endif %}
+
+    {% if session.get('user_rol') == 'Superadmin' %}
+    <button type="button" id="btn-recalcular" class="btn btn-outline-secondary btn-sm" onclick="recalcularTabla()"
+      title="Recalcula las columnas calculadas de la tabla">
+      <i class='bx bx-refresh'></i> <span class="d-none d-sm-inline">Recalcular</span>
+    </button>
     {% endif %}
 
     <button class="btn btn-outline-secondary btn-sm collapsed ms-auto" type="button" data-bs-toggle="collapse"
@@ -349,14 +403,6 @@
 {% endif %}
 
 {% if lote_seleccionado %}
-{% if session.get('user_rol') == 'Superadmin' %}
-<div class="d-flex justify-content-end mb-2 pe-1">
-  <button type="button" id="btn-recalcular" class="btn btn-outline-secondary btn-sm" onclick="recalcularTabla()" title="Recalcula las columnas calculadas de la tabla">
-    <i class='bx bx-refresh'></i> Recalcular Tabla
-  </button>
-</div>
-{% endif %}
-
 <div class="tabla-scroll shadow-sm border rounded">
   <table class="table table-sm table-fixed mb-0" style="width: max-content;">
     <colgroup>
@@ -385,7 +431,6 @@
       <col style="width:75px;">
       <col style="width:110px;">
       <col style="width:95px;">
-      <col style="width:70px;">
       {# % SEMANAL (11) #}
       <col style="width:75px;">
       <col style="width:75px;">
@@ -421,7 +466,7 @@
       <!-- PISO 1: Fila flotante (Solo % DE HUEVO ACUMULADO) -->
       <tr style="height: 30px;">
         <th class="sticky-col-1" style="background-color: #ffffff !important; border-top: none !important; border-bottom: none !important; box-shadow: none !important;"></th>
-        <th colspan="37" style="background-color: #ffffff; border-top: none; border-bottom: none;"></th>
+        <th colspan="36" style="background-color: #ffffff; border-top: none; border-bottom: none;"></th>
         <th colspan="11" class="th-orange text-center align-middle" style="height: 30px; border: 1px solid #adb5bd; font-size: 0.95rem;">% DE HUEVO ACUMULADO</th>
         <th colspan="3" style="background-color: #ffffff; border: none;"></th>
       </tr>
@@ -431,7 +476,6 @@
         <th rowspan="2" class="th-black sticky-col-1 text-center align-middle">SV</th>
         <th colspan="12" class="th-orange align-middle text-center">NÚMERO DE HUEVOS CLASIFICADOS</th>
         <th colspan="12" class="th-orange align-middle text-center">NÚMERO DE HUEVOS ACUMULADOS</th>
-        <th rowspan="2" class="th-black align-middle text-center">SV</th>
         <th colspan="11" class="th-orange align-middle text-center">% DE HUEVO SEMANAL</th>
         
         <!-- Etiqueta Peso P -->
@@ -484,74 +528,70 @@
     </thead>
     <tbody>
       {% for f in filas %}
-      <tr data-id="{{ f['id'] }}">
-        <td class="sticky-col-1">
+      <tr data-id="{{ f['id'] }}" data-sv="{{ f['sv'] }}">
+        <td class="sticky-col-1 col-sv">
           <input type="number" data-col="sv" value="{{ f['sv'] }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly>
         </td>
 
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_jum" value="{{ f['clas_jum']|miles(0) if f['clas_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_extra" value="{{ f['clas_extra']|miles(0) if f['clas_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+        <td class="col-zebra"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_extra" value="{{ f['clas_extra']|miles(0) if f['clas_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_aa" value="{{ f['clas_aa']|miles(0) if f['clas_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_a" value="{{ f['clas_a']|miles(0) if f['clas_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+        <td class="col-zebra"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_a" value="{{ f['clas_a']|miles(0) if f['clas_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_b" value="{{ f['clas_b']|miles(0) if f['clas_b'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_c" value="{{ f['clas_c']|miles(0) if f['clas_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_pipo" value="{{ f['clas_pipo']|miles(0) if f['clas_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_sucio" value="{{ f['clas_sucio']|miles(0) if f['clas_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_totiao" value="{{ f['clas_totiao']|miles(0) if f['clas_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_yema" value="{{ f['clas_yema']|miles(0) if f['clas_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_segundas" value="{{ f['clas_segundas']|miles(0) if f['clas_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_ttl" value="{{ f['clas_ttl']|miles(0) if f['clas_ttl'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_c" value="{{ f['clas_c']|miles(0) if f['clas_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+        <td class="col-merma"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_pipo" value="{{ f['clas_pipo']|miles(0) if f['clas_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+        <td class="col-merma"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_sucio" value="{{ f['clas_sucio']|miles(0) if f['clas_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+        <td class="col-merma"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_totiao" value="{{ f['clas_totiao']|miles(0) if f['clas_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+        <td class="col-zebra"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_yema" value="{{ f['clas_yema']|miles(0) if f['clas_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+        <td><input type="text" inputmode="numeric" data-miles="0" data-col="clas_segundas" value="{{ f['clas_segundas']|miles(0) if f['clas_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-total"><input type="text" inputmode="numeric" data-miles="0" data-col="clas_ttl" value="{{ f['clas_ttl']|miles(0) if f['clas_ttl'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
 
-        <td><input type="text" data-col="acum_jum" value="{{ f['acum_jum'] | miles(0) if f['acum_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_extra" value="{{ f['acum_extra'] | miles(0) if f['acum_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_aa" value="{{ f['acum_aa'] | miles(0) if f['acum_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_a" value="{{ f['acum_a'] | miles(0) if f['acum_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_b" value="{{ f['acum_b'] | miles(0) if f['acum_b'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_c" value="{{ f['acum_c'] | miles(0) if f['acum_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_pipo" value="{{ f['acum_pipo'] | miles(0) if f['acum_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_sucio" value="{{ f['acum_sucio'] | miles(0) if f['acum_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_totiao" value="{{ f['acum_totiao'] | miles(0) if f['acum_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_yema" value="{{ f['acum_yema'] | miles(0) if f['acum_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_segundas" value="{{ f['acum_segundas'] | miles(0) if f['acum_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="acum_total" value="{{ f['acum_total'] | miles(0) if f['acum_total'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
+        <td class="col-sep"><input type="text" data-col="acum_jum" value="{{ f['acum_jum'] | miles(0) if f['acum_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="acum_extra" value="{{ f['acum_extra'] | miles(0) if f['acum_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="acum_aa" value="{{ f['acum_aa'] | miles(0) if f['acum_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="acum_a" value="{{ f['acum_a'] | miles(0) if f['acum_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="acum_b" value="{{ f['acum_b'] | miles(0) if f['acum_b'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="acum_c" value="{{ f['acum_c'] | miles(0) if f['acum_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="acum_pipo" value="{{ f['acum_pipo'] | miles(0) if f['acum_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="acum_sucio" value="{{ f['acum_sucio'] | miles(0) if f['acum_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="acum_totiao" value="{{ f['acum_totiao'] | miles(0) if f['acum_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="acum_yema" value="{{ f['acum_yema'] | miles(0) if f['acum_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="acum_segundas" value="{{ f['acum_segundas'] | miles(0) if f['acum_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-total"><input type="text" data-col="acum_total" value="{{ f['acum_total'] | miles(0) if f['acum_total'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
 
-        <td style="background-color: rgba(0,0,0,0.05);">
-          <input type="text" value="{{ f['sv'] }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly>
-        </td>
-
-        <td><input type="text" data-col="porc_sem_jum" value="{{ '%.2f'|format(f['porc_sem_jum']|float) if f['porc_sem_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_extra" value="{{ '%.2f'|format(f['porc_sem_extra']|float) if f['porc_sem_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_aa" value="{{ '%.2f'|format(f['porc_sem_aa']|float) if f['porc_sem_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_a" value="{{ '%.2f'|format(f['porc_sem_a']|float) if f['porc_sem_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_b" value="{{ '%.2f'|format(f['porc_sem_b']|float) if f['porc_sem_b'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_c" value="{{ '%.2f'|format(f['porc_sem_c']|float) if f['porc_sem_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_pipo" value="{{ '%.2f'|format(f['porc_sem_pipo']|float) if f['porc_sem_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_sucio" value="{{ '%.2f'|format(f['porc_sem_sucio']|float) if f['porc_sem_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_totiao" value="{{ '%.2f'|format(f['porc_sem_totiao']|float) if f['porc_sem_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_yema" value="{{ '%.2f'|format(f['porc_sem_yema']|float) if f['porc_sem_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_sem_segundas" value="{{ '%.2f'|format(f['porc_sem_segundas']|float) if f['porc_sem_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
+        <td class="col-sep"><input type="text" data-col="porc_sem_jum" value="{{ '%.2f'|format(f['porc_sem_jum']|float) if f['porc_sem_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_sem_extra" value="{{ '%.2f'|format(f['porc_sem_extra']|float) if f['porc_sem_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="porc_sem_aa" value="{{ '%.2f'|format(f['porc_sem_aa']|float) if f['porc_sem_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_sem_a" value="{{ '%.2f'|format(f['porc_sem_a']|float) if f['porc_sem_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="porc_sem_b" value="{{ '%.2f'|format(f['porc_sem_b']|float) if f['porc_sem_b'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_sem_c" value="{{ '%.2f'|format(f['porc_sem_c']|float) if f['porc_sem_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="porc_sem_pipo" value="{{ '%.2f'|format(f['porc_sem_pipo']|float) if f['porc_sem_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="porc_sem_sucio" value="{{ '%.2f'|format(f['porc_sem_sucio']|float) if f['porc_sem_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="porc_sem_totiao" value="{{ '%.2f'|format(f['porc_sem_totiao']|float) if f['porc_sem_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_sem_yema" value="{{ '%.2f'|format(f['porc_sem_yema']|float) if f['porc_sem_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="porc_sem_segundas" value="{{ '%.2f'|format(f['porc_sem_segundas']|float) if f['porc_sem_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         
-        <td><input type="text" data-col="porc_h_grande" value="{{ '%.2f'|format(f['porc_h_grande']|float) if f['porc_h_grande'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly title="Peso P / % H Grande"></td>
+        <td><input type="text" data-col="porc_h_grande" value="{{ '%.2f'|format(f['porc_h_grande']|float) if f['porc_h_grande'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly title="Peso P / % H Grande"></td>
         
-        <td><input type="text" data-col="porc_acu_jum" value="{{ '%.2f'|format(f['porc_acu_jum']|float) if f['porc_acu_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_extra" value="{{ '%.2f'|format(f['porc_acu_extra']|float) if f['porc_acu_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_aa" value="{{ '%.2f'|format(f['porc_acu_aa']|float) if f['porc_acu_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_a" value="{{ '%.2f'|format(f['porc_acu_a']|float) if f['porc_acu_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_b" value="{{ '%.2f'|format(f['porc_acu_b']|float) if f['porc_acu_b'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_c" value="{{ '%.2f'|format(f['porc_acu_c']|float) if f['porc_acu_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_pipo" value="{{ '%.2f'|format(f['porc_acu_pipo']|float) if f['porc_acu_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_sucio" value="{{ '%.2f'|format(f['porc_acu_sucio']|float) if f['porc_acu_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_totiao" value="{{ '%.2f'|format(f['porc_acu_totiao']|float) if f['porc_acu_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_yema" value="{{ '%.2f'|format(f['porc_acu_yema']|float) if f['porc_acu_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="porc_acu_segundas" value="{{ '%.2f'|format(f['porc_acu_segundas']|float) if f['porc_acu_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
+        <td class="col-sep"><input type="text" data-col="porc_acu_jum" value="{{ '%.2f'|format(f['porc_acu_jum']|float) if f['porc_acu_jum'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_acu_extra" value="{{ '%.2f'|format(f['porc_acu_extra']|float) if f['porc_acu_extra'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="porc_acu_aa" value="{{ '%.2f'|format(f['porc_acu_aa']|float) if f['porc_acu_aa'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_acu_a" value="{{ '%.2f'|format(f['porc_acu_a']|float) if f['porc_acu_a'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="porc_acu_b" value="{{ '%.2f'|format(f['porc_acu_b']|float) if f['porc_acu_b'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_acu_c" value="{{ '%.2f'|format(f['porc_acu_c']|float) if f['porc_acu_c'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="porc_acu_pipo" value="{{ '%.2f'|format(f['porc_acu_pipo']|float) if f['porc_acu_pipo'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="porc_acu_sucio" value="{{ '%.2f'|format(f['porc_acu_sucio']|float) if f['porc_acu_sucio'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-merma"><input type="text" data-col="porc_acu_totiao" value="{{ '%.2f'|format(f['porc_acu_totiao']|float) if f['porc_acu_totiao'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-zebra"><input type="text" data-col="porc_acu_yema" value="{{ '%.2f'|format(f['porc_acu_yema']|float) if f['porc_acu_yema'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td><input type="text" data-col="porc_acu_segundas" value="{{ '%.2f'|format(f['porc_acu_segundas']|float) if f['porc_acu_segundas'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         
-        <td><input type="text" data-col="roto" value="{{ '%.2f'|format(f['roto']|float) if f['roto'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="peso_h_prom" value="{{ '%.2f'|format(f['peso_h_prom']|float) if f['peso_h_prom'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
-        <td><input type="text" data-col="peso_h_tabla" value="{{ '%.2f'|format(f['peso_h_tabla']|float) if f['peso_h_tabla'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly></td>
+        <td class="col-sep col-merma"><input type="text" data-col="roto" value="{{ '%.2f'|format(f['roto']|float) if f['roto'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-neutra"><input type="text" data-col="peso_h_prom" value="{{ '%.2f'|format(f['peso_h_prom']|float) if f['peso_h_prom'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
+        <td class="col-neutra"><input type="text" data-col="peso_h_tabla" value="{{ '%.2f'|format(f['peso_h_tabla']|float) if f['peso_h_tabla'] is not none else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
       </tr>
       {% else %}
       <tr>
-        <td colspan="52" class="ps-vacio">
+        <td colspan="51" class="ps-vacio">
           <i class="fas fa-inbox d-block"></i>
           <p class="mb-1 fw-semibold" style="color: var(--text-secondary);">No hay registros para este lote</p>
           <p class="mb-0" style="font-size: 0.8rem;">La estructura se generará automáticamente en el futuro.</p>
@@ -604,9 +644,30 @@
             }
           }
         });
+
+        marcarCumplimientoPeso();
       })
       .catch(err => console.error("Error en la actualización silenciosa:", err));
   }
+
+  // --- CUMPLIMIENTO: Peso H. Prom vs Peso H. Tabla ---
+  function marcarCumplimientoPeso() {
+    document.querySelectorAll('.table-fixed tbody tr[data-id]').forEach(function (fila) {
+      const prom = fila.querySelector('input[data-col="peso_h_prom"]');
+      const tabla = fila.querySelector('input[data-col="peso_h_tabla"]');
+      if (!prom || !tabla) return;
+
+      const valorProm = parseFloat(String(prom.value || '').replace(/,/g, ''));
+      const valorTabla = parseFloat(String(tabla.value || '').replace(/,/g, ''));
+      const cumple = isFinite(valorProm) && isFinite(valorTabla) &&
+                     valorTabla > 0 && valorProm >= valorTabla;
+
+      const celda = prom.closest('td');
+      if (celda) celda.classList.toggle('cumple-tabla', cumple);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', marcarCumplimientoPeso);
 
   // Filtrado para ignorar los inputs del encabezado
   document.querySelectorAll('.table-fixed tbody input:not([readonly])').forEach(function (input) {
@@ -699,6 +760,27 @@
     }
   });
 
+  // --- SEMANA ACTUAL: resalta la fila en curso del lote consultado ---
+  document.addEventListener("DOMContentLoaded", function () {
+    const svActual = {{ semana_actual if semana_actual is not none else 'null' }};
+    if (svActual === null) return;
+
+    const esOscuro = document.documentElement.getAttribute("data-bs-theme") === "dark";
+    const colorFila = esOscuro ? "#3b4450" : "#cccccc";
+
+    const filas = document.querySelectorAll('tbody tr[data-sv]');
+    for (const fila of filas) {
+      if (Number(fila.dataset.sv) === Number(svActual)) {
+        fila.querySelectorAll('td').forEach(function (td) {
+          td.style.setProperty('background-color', colorFila, 'important');
+        });
+        fila.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        break;
+      }
+    }
+  });
+
 </script>
-<script src="{{ url_for('static', filename='js/tabla_seleccion.js') }}"></script>
+<script src="{{ url_for('static', filename='js/tabla_seleccion.js', v='20261130') }}"></script>
+<script src="{{ url_for('static', filename='js/tabla_relleno.js') }}"></script>
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'generales/_page_icon.html' import page_icon with context %}
 {% block title %}Producción Diaria – Avícola San Martín{% endblock %}
 
 {% block head %}
@@ -69,6 +70,32 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
   }
   .ps-buscar-obs .ps-buscar-campo { flex: 1 1 320px; max-width: 540px; }
+
+  /* En el diario el buscador va arriba a la derecha para no gastar altura */
+  .diario-encabezado { position: relative; }
+  .diario-encabezado > .ps-buscar-obs {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: 0;
+    width: auto;
+    max-width: min(620px, 58vw);
+    flex-wrap: nowrap;
+    z-index: 5;
+  }
+  .diario-encabezado > .ps-buscar-obs .ps-buscar-campo {
+    flex: 1 1 260px;
+    max-width: 340px;
+  }
+  @media (max-width: 900px) {
+    .diario-encabezado > .ps-buscar-obs {
+      position: static;
+      width: 100%;
+      max-width: none;
+      margin-bottom: 0.6rem;
+      flex-wrap: wrap;
+    }
+  }
   .ps-buscar-obs .ps-buscar-campo .input-group-text,
   .ps-buscar-obs .ps-buscar-campo .form-control { font-size: 0.8rem; }
   .ps-buscar-obs-info { font-size: 0.76rem; color: var(--text-muted); }
@@ -171,22 +198,23 @@
 
   /* Subcabeceras (segunda fila) */
   .tabla-scroll thead tr:nth-child(2) th.th-sub {
-    background-color: #e9edf1 !important;
-    color: var(--text-secondary) !important;
-    font-size: 0.64rem;
+    background-color: #fbfbcb !important;
+    color: #212529 !important;
+    font-size: 0.68rem !important;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.2px;
+    letter-spacing: 0.15px;
+    padding: 0.22rem 0.25rem;
     border-bottom: 1px solid var(--border) !important;
   }
 
   /* Celdas de referencia (columnas de tabla) */
   .tabla-scroll td.celda-tabla {
-    background-color: #eef0f2;
+    background-color: #dff0df;
   }
 
   .tabla-scroll .celda-tabla input {
-    background-color: #eef0f2;
+    background-color: #dff0df;
     color: var(--text-primary);
     font-weight: 600;
   }
@@ -320,19 +348,71 @@
     border-color: var(--success) !important;
     color: #ffffff !important;
   }
+
+  /* Panel de selección dentro de la tabla en pantalla completa */
+  .ps-seleccion-fs {
+    position: sticky;
+    top: 0;
+    left: 0;
+    z-index: 80;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100%;
+    background: var(--surface, var(--bs-body-bg, #ffffff));
+    border-bottom: 1px solid var(--border, #dee2e6);
+  }
+
+  .ps-seleccion-fs .ps-seleccion-datos {
+    padding: 6px 10px;
+    overflow-x: auto;
+  }
+
+  html[data-bs-theme="dark"] .ps-seleccion-fs {
+    background: var(--surface, #161d24);
+    border-bottom-color: var(--border, #2a323b);
+  }
 </style>
 
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
-<div class="page-header">
+<div class="page-header diario-encabezado">
   <div class="d-flex align-items-center gap-3">
-    <div class="page-icon">
-      <i class="fas fa-egg"></i>
-    </div>
+    {{ page_icon('diario', 'fas fa-egg', 'Informe diario') }}
     <div>
       <h2 class="page-title mb-0">Informe diario</h2>
       <p class="page-subtitle mb-0">Registro diario de producción, consumo y mortalidad</p>
     </div>
   </div>
+
+  {% if lote_seleccionado %}
+  <!-- Buscador dentro de las observaciones (arriba a la derecha, para no gastar altura) -->
+  <div class="ps-buscar-obs" role="search">
+    <div class="input-group input-group-sm ps-buscar-campo">
+      <span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
+      <input type="search" id="psBuscarObsInput" class="form-control"
+        placeholder="Buscar en Observaciones (una o varias palabras)..." autocomplete="off"
+        aria-label="Buscar en observaciones">
+      <button class="btn btn-primary" type="button" id="psBuscarObsBtn">
+        <i class="fas fa-magnifying-glass me-1"></i>Buscar
+      </button>
+      <button class="btn btn-outline-secondary" type="button" id="psLimpiarObsBtn"
+        title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+        <i class="fas fa-xmark"></i>
+      </button>
+    </div>
+    <span class="ps-buscar-obs-info" id="psBuscarObsInfo" aria-live="polite"></span>
+    <div class="ps-buscar-nav" id="psBuscarObsNav" style="display: none;">
+      <button class="btn btn-outline-secondary" type="button" id="psObsAnterior"
+        title="Coincidencia anterior" aria-label="Coincidencia anterior">
+        <i class="fas fa-chevron-up"></i>
+      </button>
+      <span class="contador" id="psObsContador"></span>
+      <button class="btn btn-outline-secondary" type="button" id="psObsSiguiente"
+        title="Siguiente coincidencia" aria-label="Siguiente coincidencia">
+        <i class="fas fa-chevron-down"></i>
+      </button>
+    </div>
+  </div>
+  {% endif %}
 
   <div class="d-flex flex-wrap align-items-center gap-2">
     {% if lote_seleccionado %}
@@ -435,49 +515,6 @@
 </div>
 {% endif %}
 {% if lote_seleccionado %}
-{% else %}
-<!-- Mensaje de espera inicial -->
-<div class="card card-clean">
-  <div class="card-body text-center py-5">
-    <i class="fas fa-hand-pointer d-block mb-2" style="font-size: 1.7rem; color: var(--border);"></i>
-    <p class="mb-1 fw-semibold" style="color: var(--text-secondary);">Seleccione un lote</p>
-    <p class="mb-0" style="font-size: 0.8rem; color: var(--text-muted);">
-      Elija un lote en la barra superior para ver su información y registros diarios.
-    </p>
-  </div>
-</div>
-{% endif %}
-
-{% if lote_seleccionado %}
-<!-- Buscador dentro de las observaciones -->
-<div class="ps-buscar-obs" role="search">
-  <div class="input-group input-group-sm ps-buscar-campo">
-    <span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
-    <input type="search" id="psBuscarObsInput" class="form-control"
-      placeholder="Buscar en Observaciones (una o varias palabras)..." autocomplete="off"
-      aria-label="Buscar en observaciones">
-    <button class="btn btn-primary" type="button" id="psBuscarObsBtn">
-      <i class="fas fa-magnifying-glass me-1"></i>Buscar
-    </button>
-    <button class="btn btn-outline-secondary" type="button" id="psLimpiarObsBtn"
-      title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
-      <i class="fas fa-xmark"></i>
-    </button>
-  </div>
-  <span class="ps-buscar-obs-info" id="psBuscarObsInfo" aria-live="polite"></span>
-  <div class="ps-buscar-nav" id="psBuscarObsNav" style="display: none;">
-    <button class="btn btn-outline-secondary" type="button" id="psObsAnterior"
-      title="Coincidencia anterior" aria-label="Coincidencia anterior">
-      <i class="fas fa-chevron-up"></i>
-    </button>
-    <span class="contador" id="psObsContador"></span>
-    <button class="btn btn-outline-secondary" type="button" id="psObsSiguiente"
-      title="Siguiente coincidencia" aria-label="Siguiente coincidencia">
-      <i class="fas fa-chevron-down"></i>
-    </button>
-  </div>
-</div>
-
 <!-- Contenedor principal de la tabla con scroll integrado -->
 <div class="tabla-scroll shadow-sm border rounded">
   <table class="table table-sm table-fixed mb-0" style="width: 100% !important; min-width: 1900px;">
@@ -623,6 +660,17 @@
         </button>
       </div>
     </div>
+  </div>
+</div>
+{% else %}
+<!-- Mensaje de espera inicial -->
+<div class="card card-clean">
+  <div class="card-body text-center py-5">
+    <i class="fas fa-hand-pointer d-block mb-2" style="font-size: 1.7rem; color: var(--border);"></i>
+    <p class="mb-1 fw-semibold" style="color: var(--text-secondary);">Seleccione un lote</p>
+    <p class="mb-0" style="font-size: 0.8rem; color: var(--text-muted);">
+      Elija un lote en la barra superior para ver su información y registros diarios.
+    </p>
   </div>
 </div>
 {% endif %}
@@ -814,6 +862,10 @@
     const tabla = document.querySelector('.tabla-scroll');
     
     if (tabla) {
+      // Al cargar se calcula de una vez: el buscador ya no ocupa una fila
+      // y la tabla debe aprovechar esa altura.
+      aplicarAlturaTabla();
+
       // Creamos un observador que vigila cualquier cambio en la pantalla
       const observer = new ResizeObserver(() => {
         aplicarAlturaTabla();
@@ -823,6 +875,8 @@
       observer.observe(document.body);
     }
   });
+
+  window.addEventListener('load', aplicarAlturaTabla);
 
   // ==================== SELECCIÓN DE RANGO CON EL RATÓN (ESTILO EXCEL) ====================
   document.addEventListener("DOMContentLoaded", function () {
@@ -900,6 +954,11 @@
 
     function formatear(numero) {
       return numero.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    // Los promedios se muestran como números enteros.
+    function formatearEntero(numero) {
+      return Math.round(numero).toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
     }
 
     function fechaDeFila(fila) {
@@ -1034,7 +1093,7 @@
 
         gruposHtml += `<span class="ps-seleccion-grupo">
             <span class="ps-seleccion-columna">${etiquetas[columna] || columna}</span>
-            ${datoHtml('Promedio', formatear(resumen.promedio))}
+            ${datoHtml('Promedio', formatearEntero(resumen.promedio))}
             ${datoHtml('Recuento', resumen.cuenta)}
             ${datoHtml('Suma', formatear(resumen.suma))}
           </span>`;
@@ -1218,7 +1277,7 @@
           fechaInicio,
           fechaFin,
           etiquetas[columna] || columna,
-          formatear(resumen.promedio),
+          formatearEntero(resumen.promedio),
           String(resumen.cuenta),
           formatear(resumen.suma)
         ]);
@@ -1360,4 +1419,5 @@
     });
   })();
 </script>
+<script src="{{ url_for('static', filename='js/tabla_relleno.js') }}"></script>
 {% endblock %}

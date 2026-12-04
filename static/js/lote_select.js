@@ -254,6 +254,10 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('resize', function () { if (abierto) posicionar(); });
     window.addEventListener('scroll', function () { if (abierto) posicionar(); }, true);
 
+    // Si el valor cambia por código (borrador restaurado, otro script),
+    // el texto y el punto de variedad se actualizan.
+    select.addEventListener('change', actualizarValor);
+
     actualizarValor();
     contar();
     pintar();
