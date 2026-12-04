@@ -22,8 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
         estado: opt.dataset.estado || 'ACTIVO',
         prefijo: opt.dataset.prefijo || 'Otros',
         fecha: opt.dataset.fecha || '',
-        variedad: opt.dataset.variedad || '',
-        yaEvaluado: opt.dataset.yaEvaluado === '1'
+        variedad: opt.dataset.variedad || ''
       });
     });
     if (!opciones.length) return;
@@ -100,31 +99,16 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
 
-    function refrescar() {
-      actualizarValor();
-      contar();
-      pintar();
-    }
-    select.addEventListener('change', refrescar);
-    select.addEventListener('lp:actualizar', refrescar);
-    window.refrescarLotePicker = function (elemento) {
-      if (elemento) elemento.dispatchEvent(new Event('lp:actualizar'));
-    };
-
     function contar() {
-      const visibles = opciones.filter(function (o) {
-        return !o.yaEvaluado || o.valor === select.value;
-      });
-      const activos = visibles.filter(function (o) { return o.estado === 'ACTIVO'; }).length;
+      const activos = opciones.filter(function (o) { return o.estado === 'ACTIVO'; }).length;
       tabs[0].querySelector('.lp-cuenta').textContent = activos;
-      tabs[1].querySelector('.lp-cuenta').textContent = visibles.length - activos;
+      tabs[1].querySelector('.lp-cuenta').textContent = opciones.length - activos;
     }
 
     function pintar() {
       const termino = busqueda.trim().toUpperCase();
       const items = opciones.filter(function (o) {
         if (o.estado !== estado) return false;
-        if (o.yaEvaluado && o.valor !== select.value) return false;
         return !termino || o.etiqueta.toUpperCase().indexOf(termino) !== -1;
       });
 
