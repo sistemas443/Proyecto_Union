@@ -9,7 +9,7 @@
   .cat-criterio .cat-head .ico {
     width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
     display: inline-flex; align-items: center; justify-content: center;
-    background: #eef4ff; color: #1d4ed8; font-size: 1.15rem;
+    background: #fbeae7; color: #97271C; font-size: 1.15rem;
   }
   .cat-criterio .cat-head .nombre { font-weight: 700; color: #1f2430; font-size: .95rem; }
   .cat-criterio .cat-head .meta { color: #667085; font-size: .78rem; }
@@ -28,11 +28,12 @@
   .q-row:last-child { border-bottom: 0; }
   .q-main { display: flex; align-items: center; gap: .6rem; }
   .q-main .txt { flex: 1; font-size: .82rem; color: #344054; }
-  .q-picto { color: #1d4ed8; font-size: 1rem; }
+  .q-picto { color: #97271C; font-size: 1rem; }
   .q-badge-apoyo { font-size: .62rem; font-weight: 700; color: #12805c; background: #ecfdf3; border: 1px solid #b7e4d4; border-radius: 999px; padding: .08rem .45rem; }
+  .badge-area { background-color: #fbeae7; color: #97271C; border: 1px solid #f3c5bd; }
 
   .apoyos { margin-top: .3rem; }
-  .apoyos > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 600; color: #1d4ed8; }
+  .apoyos > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 600; color: #97271C; }
   .apoyos > summary::-webkit-details-marker { display: none; }
   .apoyos-form { display: flex; gap: .55rem; align-items: flex-end; flex-wrap: wrap; margin-top: .4rem; padding: .55rem .65rem; background: #f8f9fb; border: 1px solid #eef0f3; border-radius: 8px; }
   .apoyos-form .campo { display: flex; flex-direction: column; gap: .2rem; }
@@ -137,7 +138,7 @@
         {% for g in c.grupos %}
         <details class="area-grupo">
             <summary>
-                <span class="badge fw-semibold {{ 'bg-secondary' if g.area is none else 'bg-info text-dark' }}">{{ g.area_label }}</span>
+                <span class="badge fw-semibold {{ 'bg-secondary' if g.area is none else 'badge-area' }}">{{ g.area_label }}</span>
                 <span class="text-muted small">{{ g.indicadores|length }} pregunta{% if g.indicadores|length != 1 %}s{% endif %}</span>
                 <i class='bx bx-chevron-down chev ms-auto'></i>
             </summary>
