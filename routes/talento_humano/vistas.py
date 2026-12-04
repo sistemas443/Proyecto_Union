@@ -1,7 +1,7 @@
 # routes/talento_humano/vistas.py
 """
 Blueprint Talento Humano - Gestión de Colaboradores
-Solo accesible para rol 'Talento humano'
+Accesible para el rol 'Talento humano' y para 'Superadmin'
 """
 import os
 import datetime
@@ -24,12 +24,16 @@ from models.talento_humano.reportes import ReportesTH
 from models.talento_humano.desempeno import Desempeno, MINIMO_APROBACION
 from models.talento_humano.evaluaciones_programadas import EvaluacionesProgramadas
 
+# Roles con acceso completo al módulo de gestión humana
+ROLES_MODULO = ('Talento humano', 'Superadmin')
+
+
 # Decorador específico para Talento Humano
 def talento_humano_requerido(f):
     from functools import wraps
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if session.get('user_rol') != 'Talento humano':
+        if session.get('user_rol') not in ROLES_MODULO:
             if request.path.startswith('/api/'):
                 return jsonify({'status': 'error', 'msg': 'Acceso denegado. Solo Talento Humano.'}), 403
             flash("Acceso denegado. Este módulo es exclusivo para Talento Humano.", "error")
@@ -39,7 +43,7 @@ def talento_humano_requerido(f):
 
 
 # Roles que pueden entrar al módulo de evaluaciones (con alcance propio)
-ROLES_EVALUACION = ('Talento humano', 'Líder de proceso', 'Coordinador administrativo')
+ROLES_EVALUACION = ('Talento humano', 'Superadmin', 'Líder de proceso', 'Coordinador administrativo')
 
 
 def evaluacion_requerido(f):

@@ -80,7 +80,7 @@
                 <p class="page-sub mb-0 mt-1">Formato GTH F 011 · escala Siempre(5) a Nunca(1)</p>
             </div>
         </div>
-        {% if session.get('user_rol') == 'Talento humano' %}
+        {% if session.get('user_rol') in ('Talento humano', 'Superadmin') %}
         <a href="{{ url_for('talento_humano.evaluacion_catalogo') }}" class="btn btn-sm btn-outline-secondary" title="Administrar criterios y preguntas">
             <i class='bx bx-slider-alt'></i> Catálogo de preguntas
         </a>
