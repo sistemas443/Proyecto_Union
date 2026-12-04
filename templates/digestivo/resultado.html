@@ -7,7 +7,7 @@
 
 {% macro numero(valor, decimales=2, color=None) -%}
   {%- if valor is none or valor == '' -%}—{%- else -%}
-    <span class="dg-val {{ 'dg-val-' ~ color if color else 'dg-val-neutral' }}">{{ ('%.' ~ decimales ~ 'f')|format(valor) }}</span>
+    <span class="dg-val {{ 'dg-val-' ~ color if color else 'dg-val-out' }}">{{ ('%.' ~ decimales ~ 'f')|format(valor) }}</span>
   {%- endif -%}
 {%- endmacro %}
 
@@ -16,12 +16,26 @@
 {% set h = datos.historico %}
 <div class="dg-page">
   <div class="dg-breadcrumb">
-    <a href="{{ url_for('consolidados.vista_consolidados') }}">Consolidados</a>
+    <span>Producción</span>
     <span class="mx-1">/</span>
-    <a href="{{ url_for('digestivo.portada') }}">Evaluaciones del ave</a>
+    <a href="{{ url_for('digestivo.portada') }}">Evaluación del ave</a>
+    <span class="mx-1">/</span>
+    <a href="{{ url_for('digestivo.sistema_digestivo') }}">Evaluación del sistema digestivo</a>
     <span class="mx-1">/</span>
     <a href="{{ url_for('digestivo.semana', semana=semana) }}">Semana {{ semana }}</a>
     <span class="mx-1">/</span> Resultado
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 justify-content-end mb-3">
+    <a class="btn btn-sm btn-primary" href="{{ url_for('digestivo.portada') }}">
+      <i class="fas fa-arrow-left me-1"></i> Volver a Evaluación del ave
+    </a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('digestivo.semana', semana=semana) }}">
+      <i class="fas fa-plus me-1"></i> Registrar otra
+    </a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('digestivo.semana', semana=semana) }}?consultar={{ datos.lote|urlencode }}">
+      <i class="fas fa-magnifying-glass me-1"></i> Consultar lote
+    </a>
   </div>
 
   <div class="dg-success">
@@ -36,10 +50,17 @@
     </div>
   </div>
 
-  {% if request.args.get('aviso') == 'pocas_aves' %}
+  {% set aviso = request.args.get('aviso', '') %}
+  {% if 'pocas_aves' in aviso %}
   <div class="alert alert-warning py-2 px-3" style="font-size:.8rem;">
     <i class="fas fa-triangle-exclamation me-1"></i>
     Se registraron menos de 3 aves. La evaluación quedó guardada, pero la muestra es baja para el análisis.
+  </div>
+  {% endif %}
+  {% if 'fuera_rango' in aviso %}
+  <div class="alert alert-warning py-2 px-3" style="font-size:.8rem;">
+    <i class="fas fa-triangle-exclamation me-1"></i>
+    Hay aves con el intestino 4 y 5x fuera del rango 2.00 – 5.50. La evaluación quedó guardada; revisa la longitud del intestino o del ave.
   </div>
   {% endif %}
 
@@ -79,11 +100,11 @@
           <tr>
             <th>Referencia</th>
             <th>Peso ave (g)</th>
-            <th>Índ. bursal</th>
-            <th>Tamaño bolsa</th>
+            <th>Índice bursal</th>
+            <th>Tamaño bolsa (1-8)</th>
             <th>Peso bazo (g)</th>
             <th>% Molleja</th>
-            <th>Intestino 4-5x</th>
+            <th>Intestino 4 y 5x</th>
           </tr>
         </thead>
         <tbody>
@@ -117,10 +138,10 @@
       <table class="table dg-table">
         <thead>
           <tr>
-            <th>Ave</th><th>Peso (g)</th><th>Long. (cm)</th><th>Long. patas</th>
-            <th>P. bolsa</th><th>Índ. bursal</th><th>Tamaño</th><th>P. bazo</th>
-            <th>L. intestino</th><th>P. molleja</th><th>% Molleja</th>
-            <th>Intestino 4-5x</th><th>Observación</th>
+            <th>Ave</th><th>Peso ave (g)</th><th>Longitud ave (cm)</th><th>Longitud de ave con patas (cm)</th>
+            <th>Peso bolsa (g)</th><th>Índice bursal</th><th>Tamaño bolsa (1-8)</th><th>Peso bazo (g)</th>
+            <th>Longitud intestino (cm)</th><th>Peso molleja (g)</th><th>% Molleja</th>
+            <th>Intestino 4 y 5x</th><th>Observación</th>
           </tr>
         </thead>
         <tbody>
@@ -168,16 +189,23 @@
     {% endif %}
   </div>
 
-  <div class="d-flex flex-wrap gap-2 mb-4">
-    <a class="btn btn-sm btn-primary" href="{{ url_for('digestivo.semana', semana=semana) }}?consultar={{ datos.lote|urlencode }}">
-      <i class="fas fa-magnifying-glass me-1"></i> Consultar lote
-    </a>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('consolidados.vista_consolidados') }}">
-      <i class="fas fa-table-cells-large me-1"></i> Consolidados
-    </a>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('digestivo.semana', semana=semana) }}">
-      <i class="fas fa-plus me-1"></i> Registrar otra
-    </a>
+  {% if datos.total_fotos %}
+  <div class="dg-card">
+    <h6>Fotos del registro</h6>
+    <div class="dg-galeria">
+      {% for ave in datos.aves %}
+        {% for foto in ave.fotos %}
+        <figure class="dg-galeria-item">
+          <a href="{{ url_for('digestivo.api_ver_foto', id_foto=foto.id) }}" target="_blank" rel="noopener">
+            <img src="{{ url_for('digestivo.api_ver_foto', id_foto=foto.id) }}"
+                 alt="{{ foto.nombre_original or 'Foto' }}" loading="lazy">
+          </a>
+          <figcaption>Ave {{ ave.numero_ave }} · {{ foto.item|capitalize }}</figcaption>
+        </figure>
+        {% endfor %}
+      {% endfor %}
+    </div>
   </div>
+  {% endif %}
 </div>
 {% endblock %}

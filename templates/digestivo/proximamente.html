@@ -1,5 +1,5 @@
 {% extends 'generales/layout.html' %}
-{% block title %}Semana {{ semana }} · Evaluaciones del ave{% endblock %}
+{% block title %}Semana {{ semana }} · Evaluación del sistema digestivo{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}">
@@ -8,9 +8,11 @@
 {% block content %}
 <div class="dg-page">
   <div class="dg-breadcrumb">
-    <a href="{{ url_for('consolidados.vista_consolidados') }}">Consolidados</a>
+    <span>Producción</span>
     <span class="mx-1">/</span>
-    <a href="{{ url_for('digestivo.portada') }}">Evaluaciones del ave</a>
+    <a href="{{ url_for('digestivo.portada') }}">Evaluación del ave</a>
+    <span class="mx-1">/</span>
+    <a href="{{ url_for('digestivo.sistema_digestivo') }}">Evaluación del sistema digestivo</a>
     <span class="mx-1">/</span> Semana {{ semana }}
   </div>
 
@@ -19,11 +21,11 @@
       <img src="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}" alt="Sistema digestivo">
     </div>
     <div>
-      <h4>Semana {{ semana }} · Sistema digestivo</h4>
+      <h4>Evaluación sistema digestivo Semana {{ semana }}</h4>
       <p>Esta semana todavía no está habilitada. La evaluación de Semana 6 debe quedar aprobada primero.</p>
     </div>
     <div class="dg-page-actions">
-      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('digestivo.portada') }}">
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('digestivo.sistema_digestivo') }}">
         <i class="fas fa-arrow-left me-1"></i> Volver
       </a>
     </div>
@@ -32,7 +34,7 @@
   <div class="dg-card">
     <div class="dg-empty">
       <i class="fas fa-hourglass-half me-2"></i>
-      La evaluación de Semana 12 estará disponible próximamente.
+      La evaluación de Semana {{ semana }} estará disponible próximamente.
     </div>
   </div>
 </div>

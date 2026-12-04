@@ -1,5 +1,7 @@
 # models/digestivo/model.py
 """Consultas SQL de la evaluacion de sistema digestivo."""
+from pathlib import Path
+
 import psycopg2.extras
 
 from models.base import get_db_connection
@@ -405,3 +407,55 @@ def anular_foto(cursor, id_foto, usuario_id):
         WHERE id = %s AND eliminado_en IS NULL
     """, (usuario_id, id_foto))
     return cursor.rowcount > 0
+
+# ---------------------------------------------------------------------------
+# Esquema del modulo
+# ---------------------------------------------------------------------------
+
+_RUTA_MIGRACION = (
+    Path(__file__).resolve().parents[2]
+    / 'migraciones'
+    / '2026_12_01_digestivo_semana6.sql'
+)
+_ESQUEMA_VERIFICADO = False
+
+
+def asegurar_esquema():
+    """Crea las tablas del modulo si faltan (migracion idempotente).
+
+    El despliegue no ejecuta migraciones; esta comprobacion evita que el
+    modulo falle en produccion tras el primer arranque. Usa un lock de
+    asesoria para que varios workers no creen las tablas a la vez.
+    """
+    global _ESQUEMA_VERIFICADO
+    if _ESQUEMA_VERIFICADO:
+        return
+    try:
+        conn = get_db_connection()
+    except Exception as error:
+        print(f'[DIGESTIVO] No se pudo conectar para verificar el esquema: {error}')
+        return
+
+    cur = conn.cursor()
+    try:
+        cur.execute('SELECT pg_advisory_lock(918273646)')
+        cur.execute("SELECT to_regclass('public.digestivo_evaluaciones')")
+        if cur.fetchone()[0] is None:
+            if not _RUTA_MIGRACION.is_file():
+                print('[DIGESTIVO] No se encontro el archivo de migracion.')
+                return
+            cur.execute(_RUTA_MIGRACION.read_text(encoding='utf-8'))
+            conn.commit()
+            print('[DIGESTIVO] Esquema creado desde la migracion.')
+        _ESQUEMA_VERIFICADO = True
+    except Exception as error:
+        conn.rollback()
+        print(f'[DIGESTIVO] No se pudo asegurar el esquema: {error}')
+    finally:
+        try:
+            cur.execute('SELECT pg_advisory_unlock(918273646)')
+            conn.commit()
+        except Exception:
+            pass
+        cur.close()
+        conn.close()

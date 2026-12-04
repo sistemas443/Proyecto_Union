@@ -1,0 +1,78 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Evaluación del sistema digestivo · Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="dg-page">
+  <div class="dg-breadcrumb">
+    <span>Producción</span>
+    <span class="mx-1">/</span>
+    <a href="{{ url_for('digestivo.portada') }}">Evaluación del ave</a>
+    <span class="mx-1">/</span> Evaluación del sistema digestivo
+  </div>
+
+  <div class="dg-page-head">
+    <div class="page-icon dg-chicken-icon">
+      <img src="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}" alt="Sistema digestivo">
+    </div>
+    <div>
+      <h4>Evaluación del sistema digestivo</h4>
+      <p>Selecciona la semana de evaluación.</p>
+    </div>
+    <div class="dg-page-actions">
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('digestivo.portada') }}">
+        <i class="fas fa-arrow-left me-1"></i> Volver a Evaluación del ave
+      </a>
+    </div>
+  </div>
+
+  <div class="dg-eval-grid">
+    <a class="dg-eval-card" href="{{ url_for('digestivo.semana', semana=6) }}">
+      <div class="dg-eval-head">
+        <div class="dg-eval-icon dg-chicken-icon">
+          <img src="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}" alt="Semana 6">
+        </div>
+        <div>
+          <h5 class="dg-eval-title">Evaluación sistema digestivo Semana 6</h5>
+          <p class="dg-eval-sub">Evaluación disponible</p>
+        </div>
+        <span class="dg-eval-badge ms-auto"><i class="fas fa-circle-check"></i> Disponible</span>
+      </div>
+      <p class="dg-eval-desc">
+        Registra las mediciones de las aves, sus fotos y observaciones. Consulta los
+        registros por lote y revisa los promedios del grupo.
+      </p>
+      <div class="dg-eval-meta">
+        <span><i class="fas fa-bird me-1"></i>1 a 8 aves</span>
+        <span><i class="fas fa-camera me-1"></i>Fotos opcionales</span>
+        <span><i class="fas fa-scale-balanced me-1"></i>Peso desde semanal levante</span>
+      </div>
+      <span class="dg-eval-enter">Entrar a Semana 6 <i class="fas fa-arrow-right"></i></span>
+    </a>
+
+    <a class="dg-eval-card dg-eval-proximamente" href="{{ url_for('digestivo.semana', semana=12) }}">
+      <div class="dg-eval-head">
+        <div class="dg-eval-icon dg-chicken-icon">
+          <img src="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}" alt="Semana 12">
+        </div>
+        <div>
+          <h5 class="dg-eval-title">Evaluación sistema digestivo Semana 12</h5>
+          <p class="dg-eval-sub">Próximamente</p>
+        </div>
+        <span class="dg-eval-badge ms-auto">Próximamente</span>
+      </div>
+      <p class="dg-eval-desc">
+        La evaluación de Semana 12 se habilitará cuando la de Semana 6 quede
+        aprobada y en operación.
+      </p>
+      <div class="dg-eval-meta">
+        <span><i class="fas fa-hourglass-half me-1"></i>En preparación</span>
+      </div>
+      <span class="dg-eval-enter">Ver estado <i class="fas fa-arrow-right"></i></span>
+    </a>
+  </div>
+</div>
+{% endblock %}

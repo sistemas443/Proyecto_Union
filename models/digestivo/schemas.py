@@ -17,7 +17,13 @@ REGLAS_COLOR = (
 ITEMS_FOTO = ('bolsa', 'bazo', 'molleja', 'intestino')
 MAX_FOTOS_POR_ITEM = 3
 MAX_FOTO_BYTES = 5 * 1024 * 1024
-MIMES_PERMITIDOS = {'image/jpeg', 'image/png', 'image/webp'}
+MIMES_PERMITIDOS = {'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp'}
+
+# Rangos del parametro Intestino (formato LE-F 22).
+# La longitud es una medida en cm; la relacion 4 y 5x es el parametro que
+# lleva color (2.00-3.45 rojo, 3.50-3.99 amarillo, 4.00-5.50 verde).
+RANGO_INTESTINO_CM = (Decimal('1'), Decimal('500'))
+RANGO_RATIO_INTESTINO = (Decimal('2.00'), Decimal('5.50'))
 
 ROLES_EDICION = {'Superadmin', 'PRODUCCION', 'Director de Planta'}
 ROLES_ELIMINACION = {'Superadmin'}
@@ -114,6 +120,14 @@ def normalizar_aves(aves):
         limpia = {'numero_ave': numero}
         for campo in CAMPOS_AVE:
             limpia[campo] = _numero(ave, campo, etiqueta)
+
+        minimo, maximo = RANGO_INTESTINO_CM
+        if not (minimo <= limpia['longitud_intestino_cm'] <= maximo):
+            raise ErrorValidacion(
+                f'La longitud del intestino debe estar entre {minimo:.0f} y '
+                f'{maximo:.0f} cm en {etiqueta}.',
+                'longitud_intestino_cm',
+            )
 
         try:
             tamano = int(Decimal(str(ave.get('tamano_bolsa'))))

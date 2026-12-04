@@ -251,6 +251,14 @@ def create_app():
     configurar_compresion(app)
     # --------------------------------------------------
 
+    # El despliegue no ejecuta migraciones: asegura las tablas del modulo
+    # digestivo de forma idempotente antes de recibir trafico.
+    try:
+        from models.digestivo.model import asegurar_esquema
+        asegurar_esquema()
+    except Exception as error:
+        print(f'[DIGESTIVO] No se pudo verificar el esquema: {error}')
+
     return app
 
 # Instancia global (usada por run.py y servidores WSGI)

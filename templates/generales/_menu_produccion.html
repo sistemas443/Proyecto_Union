@@ -18,6 +18,12 @@
             </a>
         </li>
         <li>
+            <a class="dropdown-item{{ ' active' if ep.startswith('digestivo.') }}"
+                href="{{ url_for('digestivo.portada') }}">
+                <i class='bx bx-health'></i> Evaluación del ave
+            </a>
+        </li>
+        <li>
             <a class="dropdown-item{{ ' active' if ep.startswith('calificacion_lotes.') }}"
                 href="{{ url_for('calificacion_lotes.vista_calificacion') }}">
                 <i class='bx bx-medal'></i> Calificación de lotes

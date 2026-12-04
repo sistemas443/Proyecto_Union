@@ -31,6 +31,7 @@
     lotesConsulta: [],
     evaluaciones: [],
     aves: [],
+    numAves: 5,
     lote: null,
     peso: null,
     idEvaluacion: null,
@@ -72,6 +73,12 @@
 
   function claseValor(color) {
     return color ? `dg-val dg-val-${color}` : 'dg-val dg-val-neutral';
+  }
+
+  function claseRatio(valor) {
+    if (num(valor) == null) return 'dg-val dg-val-neutral';
+    const color = colorRegla(valor);
+    return color ? `dg-val dg-val-${color}` : 'dg-val dg-val-out';
   }
 
   function dotVariedad(variedad) {
@@ -123,14 +130,17 @@
       estado.lotesRegistro = registro.lotes || [];
       estado.lotesConsulta = consulta.lotes || [];
       estado.evaluaciones = evaluaciones.evaluaciones || [];
-      renderPanelLotes('registro');
-      renderPanelLotes('consulta');
       renderTablaSemana();
       renderResumen();
       if (cfg.consultaInicial) {
         const encontrado = estado.lotesConsulta.find(l => l.lote === cfg.consultaInicial);
         if (encontrado) {
           abrirConsulta();
+          const select = $('#loteConsulta');
+          if (select) {
+            select.value = String(encontrado.id_evaluacion);
+            if (window.refrescarLotePicker) window.refrescarLotePicker(select);
+          }
           seleccionarConsulta(encontrado.id_evaluacion);
         }
       }
@@ -182,69 +192,10 @@
 
   /* ---------------- Selector de lote ---------------- */
 
-  function opcionLote(lote, modo) {
-    const deshabilitado = modo === 'registro' && lote.ya_evaluado;
-    const detalle = deshabilitado ? 'Ya tiene evaluación' : (lote.variedad || 'Sin variedad');
-    return `<button type="button" class="dg-lot-option ${deshabilitado ? 'is-disabled' : ''}"
-      ${deshabilitado ? 'data-disabled="1"' : ''} data-lote-id="${lote.id}">
-      <span class="dg-dot ${dotVariedad(lote.variedad)}"></span>
-      <span class="dg-lot-nombre">${esc(lote.lote)}</span>
-      <small>${esc(detalle)}</small>
-    </button>`;
-  }
-
-  function renderPanelLotes(modo) {
-    const panel = modo === 'registro' ? $('#loteRegistroPanel') : $('#loteConsultaPanel');
-    const lotes = modo === 'registro' ? estado.lotesRegistro : estado.lotesConsulta;
-    if (!lotes.length) {
-      panel.innerHTML = '<div class="dg-empty">No hay lotes disponibles.</div>';
-      return;
-    }
-    if (modo === 'registro') {
-      panel.innerHTML = `<div class="dg-lot-group">
-        <div class="dg-lot-group-title">Lotes activos</div>
-        ${lotes.map(l => opcionLote(l, modo)).join('')}
-      </div>`;
-    } else {
-      const activos = lotes.filter(l => l.estado === 'ACTIVO');
-      const concluidos = lotes.filter(l => l.estado !== 'ACTIVO');
-      panel.innerHTML = `
-        ${activos.length ? `<div class="dg-lot-group"><div class="dg-lot-group-title">Activos</div>
-          ${activos.map(l => opcionLote(l, modo)).join('')}</div>` : ''}
-        ${concluidos.length ? `<div class="dg-lot-group"><div class="dg-lot-group-title">Concluidos</div>
-          ${concluidos.map(l => opcionLote(l, modo)).join('')}</div>` : ''}`;
-    }
-
-    $$('.dg-lot-option', panel).forEach(boton => {
-      boton.addEventListener('click', () => {
-        if (boton.dataset.disabled) return;
-        const id = Number(boton.dataset.loteId);
-        if (modo === 'registro') {
-          seleccionarLoteRegistro(id);
-        } else {
-          const lote = estado.lotesConsulta.find(l => Number(l.id) === id);
-          seleccionarConsulta(lote ? lote.id_evaluacion : null);
-        }
-        panel.hidden = true;
-      });
-    });
-  }
-
-  function alternarPanel(modo) {
-    const panel = modo === 'registro' ? $('#loteRegistroPanel') : $('#loteConsultaPanel');
-    panel.hidden = !panel.hidden;
-    const otro = modo === 'registro' ? $('#loteConsultaPanel') : $('#loteRegistroPanel');
-    if (otro) otro.hidden = true;
-  }
-
   async function seleccionarLoteRegistro(id) {
     const lote = estado.lotesRegistro.find(l => Number(l.id) === Number(id));
     if (!lote) return;
     estado.lote = lote;
-    const trigger = $('#loteRegistroTrigger');
-    trigger.innerHTML = `<span class="dg-dot ${dotVariedad(lote.variedad)}"></span>
-      <span class="dg-lot-text">${esc(lote.lote)} · ${esc(lote.variedad || 'Sin variedad')}</span>
-      <i class="fas fa-chevron-down"></i>`;
     try {
       const datos = await api(`${API}/peso/${lote.id}`);
       estado.peso = datos.peso;
@@ -269,7 +220,8 @@
   }
 
   function celdaNumerica(ave, campo, etiqueta, itemFoto) {
-    const input = `<input class="form-control form-control-sm" inputmode="decimal"
+    const rango = campo === 'longitud_intestino_cm' ? ' min="1" max="500" step="0.1"' : '';
+    const input = `<input class="form-control form-control-sm" inputmode="decimal"${rango}
       data-campo="${campo}" data-numero="${ave.numero_ave}" value="${esc(ave[campo] ?? '')}">`;
     const botonFoto = itemFoto
       ? `<button type="button" class="dg-foto-btn" data-foto="${itemFoto}" title="Fotos de ${etiqueta}">
@@ -281,7 +233,8 @@
 
   function renderAves() {
     const contenedor = $('#avesBody');
-    contenedor.innerHTML = estado.aves.map(ave => {
+    const visibles = estado.aves.slice(0, estado.numAves);
+    contenedor.innerHTML = visibles.map(ave => {
       const bursal = calcularBursal(ave);
       const molleja = calcularMolleja(ave);
       const ratio = calcularRatio(ave);
@@ -289,22 +242,21 @@
       return `<div class="dg-bird-row" data-numero="${ave.numero_ave}">
         <div class="dg-ave">
           <span class="dg-ave-num">${ave.numero_ave}</span>
-          ${estado.aves.length > 1 ? `<button type="button" class="btn-close" style="font-size:8px;" data-quitar="${ave.numero_ave}" title="Quitar ave"></button>` : ''}
         </div>
-        ${celdaNumerica(ave, 'peso_ave_g', 'Peso (g)', null)}
-        ${celdaNumerica(ave, 'longitud_ave_cm', 'Long. (cm)', null)}
-        ${celdaNumerica(ave, 'longitud_patas_cm', 'Long. patas', null)}
-        ${celdaNumerica(ave, 'peso_bolsa_g', 'P. bolsa', 'bolsa')}
-        <label class="dg-cell"><span class="dg-cell-label">Índ. bursal</span>
+        ${celdaNumerica(ave, 'peso_ave_g', 'Peso ave (g)', null)}
+        ${celdaNumerica(ave, 'longitud_ave_cm', 'Longitud ave (cm)', null)}
+        ${celdaNumerica(ave, 'longitud_patas_cm', 'Longitud de ave con patas (cm)', null)}
+        ${celdaNumerica(ave, 'peso_bolsa_g', 'Peso bolsa (g)', 'bolsa')}
+        <label class="dg-cell"><span class="dg-cell-label">Índice bursal</span>
           <input class="form-control form-control-sm" readonly data-derivado="indice_bursal" value="${bursal == null ? '' : bursal.toFixed(2)}"></label>
-        ${celdaNumerica(ave, 'tamano_bolsa', 'Tamaño', null)}
-        ${celdaNumerica(ave, 'peso_bazo_g', 'P. bazo', 'bazo')}
-        ${celdaNumerica(ave, 'longitud_intestino_cm', 'L. intestino', 'intestino')}
-        ${celdaNumerica(ave, 'peso_molleja_g', 'P. molleja', 'molleja')}
+        ${celdaNumerica(ave, 'tamano_bolsa', 'Tamaño bolsa (1-8)', null)}
+        ${celdaNumerica(ave, 'peso_bazo_g', 'Peso bazo (g)', 'bazo')}
+        ${celdaNumerica(ave, 'longitud_intestino_cm', 'Longitud intestino (cm)', 'intestino')}
+        ${celdaNumerica(ave, 'peso_molleja_g', 'Peso molleja (g)', 'molleja')}
         <label class="dg-cell"><span class="dg-cell-label">% Molleja</span>
           <input class="form-control form-control-sm ${claseRegla(molleja)}" readonly data-derivado="porc_molleja" value="${molleja == null ? '' : molleja.toFixed(2)}"></label>
-        <label class="dg-cell"><span class="dg-cell-label">Intestino 4-5x</span>
-          <input class="form-control form-control-sm ${claseRegla(ratio)}" readonly data-derivado="ratio_intestino" value="${ratio == null ? '' : ratio.toFixed(2)}"></label>
+        <label class="dg-cell"><span class="dg-cell-label">Intestino 4 y 5x</span>
+          <input class="form-control form-control-sm ${claseReglaInput(ratio)}" readonly data-derivado="ratio_intestino" value="${ratio == null ? '' : ratio.toFixed(2)}"></label>
         <div class="dg-cell dg-cell-obs">
           <button type="button" class="dg-obs-btn ${obs ? '' : 'sin-texto'}" data-obs="${ave.numero_ave}">
             <i class="fas fa-comment-dots"></i>${obs || 'Sin observación'}
@@ -321,6 +273,11 @@
   function claseRegla(valor) {
     const color = colorRegla(valor);
     return color ? `dg-rule-${color === 'red' ? 'red' : color === 'yellow' ? 'yellow' : 'green'}` : '';
+  }
+
+  function claseReglaInput(valor) {
+    if (num(valor) == null) return '';
+    return claseRegla(valor) || 'dg-rule-out';
   }
 
   function calcularBursal(ave) {
@@ -362,14 +319,10 @@
 
           const inputRatio = $('[data-derivado="ratio_intestino"]', fila);
           inputRatio.value = ratio == null ? '' : ratio.toFixed(2);
-          inputRatio.className = `form-control form-control-sm ${claseRegla(ratio)}`;
+          inputRatio.className = `form-control form-control-sm ${claseReglaInput(ratio)}`;
         });
       });
 
-      const quitar = $('[data-quitar]', fila);
-      if (quitar) {
-        quitar.addEventListener('click', () => quitarAve(numero));
-      }
       const obs = $('[data-obs]', fila);
       if (obs) obs.addEventListener('click', () => abrirObservacion(numero));
       $$('[data-foto]', fila).forEach(boton => {
@@ -396,21 +349,19 @@
 
   function actualizarAlertaPocas() {
     const alerta = $('#alertaPocas');
-    if (alerta) alerta.style.display = estado.aves.length < 3 ? 'block' : 'none';
+    if (alerta) alerta.style.display = estado.numAves < 3 ? 'block' : 'none';
   }
 
-  function agregarAve() {
-    if (estado.aves.length >= 8) {
-      toast('El máximo es de 8 aves por evaluación.', true);
-      return;
+  function asegurarAves(cantidad) {
+    while (estado.aves.length < cantidad) {
+      estado.aves.push(aveVacia(estado.aves.length + 1));
     }
-    estado.aves.push(aveVacia(estado.aves.length + 1));
-    renderAves();
   }
 
-  function quitarAve(numero) {
-    estado.aves = estado.aves.filter(a => a.numero_ave !== numero);
-    estado.aves.forEach((ave, indice) => { ave.numero_ave = indice + 1; });
+  function cambiarCantidadAves(cantidad) {
+    const numero = Math.max(1, Math.min(8, parseInt(cantidad, 10) || 1));
+    estado.numAves = numero;
+    asegurarAves(numero);
     renderAves();
   }
 
@@ -421,14 +372,23 @@
     estado.peso = null;
     estado.idEvaluacion = null;
     estado.editando = false;
-    estado.aves = Array.from({ length: 5 }, (_, i) => aveVacia(i + 1));
+    estado.numAves = 5;
+    estado.aves = [];
+    asegurarAves(5);
 
-    $('#loteRegistroTrigger').innerHTML = '<span class="dg-dot dg-dot-otro"></span><span class="dg-lot-text">Seleccionar lote…</span><i class="fas fa-chevron-down"></i>';
+    const selectorAves = $('#numAves');
+    if (selectorAves) selectorAves.value = '5';
+
+    const selectLote = $('#loteRegistro');
+    if (selectLote) {
+      selectLote.value = '';
+      if (window.refrescarLotePicker) window.refrescarLotePicker(selectLote);
+    }
     $('#fechaRegistro').value = hoy();
     $('#pesoRegistro').value = '';
     $('#pesoOrigen').textContent = 'Fuente: semanal levante.';
     $('#observacionesRegistro').value = '';
-    $('#btnEliminarRegistro').style.display = 'none';
+    $('#filaEliminarRegistro').style.display = 'none';
     $('#modalRegistroLabel').innerHTML = `
       <span class="page-icon dg-chicken-icon" style="width:32px;height:32px;box-shadow:none;">
         <img src="/static/img/digestivo/gallina_digestivo.png" alt="">
@@ -466,10 +426,24 @@
         fotos: ave.fotos || [],
         fotosPendientes: [],
       }));
+      estado.numAves = Math.max(1, Math.min(8, Number(evaluacion.n_aves) || estado.aves.length || 1));
+      asegurarAves(estado.numAves);
+      const selectorAves = $('#numAves');
+      if (selectorAves) selectorAves.value = String(estado.numAves);
 
-      $('#loteRegistroTrigger').innerHTML = `<span class="dg-dot ${dotVariedad(evaluacion.variedad)}"></span>
-        <span class="dg-lot-text">${esc(evaluacion.lote)} · ${esc(evaluacion.variedad || 'Sin variedad')}</span>
-        <i class="fas fa-chevron-down"></i>`;
+      const selectLote = $('#loteRegistro');
+      if (selectLote) {
+        selectLote.value = String(evaluacion.id_lote);
+        if (window.refrescarLotePicker) window.refrescarLotePicker(selectLote);
+      }
+      estado.lote = {
+        id: evaluacion.id_lote, lote: evaluacion.lote,
+        variedad: evaluacion.variedad, ya_evaluado: true,
+      };
+      estado.peso = {
+        peso: evaluacion.peso_prom_g, origen: evaluacion.peso_prom_origen,
+        fecha: evaluacion.peso_prom_fecha,
+      };
       $('#fechaRegistro').value = evaluacion.fecha;
       $('#pesoRegistro').value = `${fmt(evaluacion.peso_prom_g, 0)} g`;
       $('#pesoOrigen').textContent = `Fuente: semanal levante (${evaluacion.peso_prom_origen === 'real' ? 'peso real' : 'peso tabla'}${evaluacion.peso_prom_fecha ? ' · ' + evaluacion.peso_prom_fecha : ''}).`;
@@ -479,7 +453,7 @@
           <img src="/static/img/digestivo/gallina_digestivo.png" alt="">
         </span> Editar evaluación · Semana ${SEMANA}`;
       $('#btnGuardar').innerHTML = '<i class="fas fa-save me-1"></i> Guardar cambios';
-      $('#btnEliminarRegistro').style.display = cfg.puedeEliminar ? 'inline-flex' : 'none';
+      $('#filaEliminarRegistro').style.display = cfg.puedeEliminar ? 'block' : 'none';
 
       renderAves();
       modal('modalRegistro').show();
@@ -489,7 +463,7 @@
   }
 
   function leerAves() {
-    return estado.aves.map(ave => {
+    return estado.aves.slice(0, estado.numAves).map(ave => {
       const fila = { numero_ave: ave.numero_ave, observacion: ave.observacion || '' };
       for (const campo of CAMPOS_NUMERICOS) fila[campo] = ave[campo];
       return fila;
@@ -499,8 +473,8 @@
   function validarFormulario() {
     if (!estado.lote) return 'Selecciona un lote.';
     if (!$('#fechaRegistro').value) return 'Selecciona la fecha de la evaluación.';
-    if (!estado.aves.length) return 'Agrega al menos un ave.';
-    for (const ave of estado.aves) {
+    if (!estado.numAves) return 'Selecciona la cantidad de aves.';
+    for (const ave of estado.aves.slice(0, estado.numAves)) {
       for (const campo of CAMPOS_NUMERICOS) {
         if (ave[campo] === '' || ave[campo] == null) {
           return `Falta ${ETIQUETAS[campo].toLowerCase()} en el ave ${ave.numero_ave}.`;
@@ -512,6 +486,10 @@
       const tamano = num(ave.tamano_bolsa);
       if (!(tamano >= 1 && tamano <= 8)) {
         return `El tamaño de la bolsa debe estar entre 1 y 8 en el ave ${ave.numero_ave}.`;
+      }
+      const largoIntestino = num(ave.longitud_intestino_cm);
+      if (!(largoIntestino >= 1 && largoIntestino <= 500)) {
+        return `La longitud del intestino debe estar entre 1 y 500 cm en el ave ${ave.numero_ave}.`;
       }
     }
     return null;
@@ -561,7 +539,11 @@
         advertencias = datos.advertencias || [];
       }
       modal('modalRegistro').hide();
-      const aviso = advertencias.length ? '?aviso=pocas_aves' : '';
+      const codigos = [];
+      const textoAvisos = (advertencias || []).join(' ').toLowerCase();
+      if (textoAvisos.includes('menos de 3')) codigos.push('pocas_aves');
+      if (textoAvisos.includes('fuera del rango')) codigos.push('fuera_rango');
+      const aviso = codigos.length ? `?aviso=${codigos.join(',')}` : '';
       window.location.href = `${BASE_RESULTADO}/${idFinal}${aviso}`;
     } catch (fallo) {
       toast(fallo.message, true);
@@ -574,7 +556,7 @@
 
   async function subirPendientes(idEvaluacion) {
     const pendientes = [];
-    estado.aves.forEach(ave => {
+    estado.aves.slice(0, estado.numAves).forEach(ave => {
       (ave.fotosPendientes || []).forEach(foto => pendientes.push({ ...foto, numero: ave.numero_ave }));
     });
     if (!pendientes.length) return;
@@ -609,6 +591,12 @@
     $('#consultaContenido').innerHTML = '<div class="dg-empty">Selecciona un lote para ver su evaluación.</div>';
     $('#btnEditarConsulta').disabled = true;
     $('#btnAnularConsulta').style.display = 'none';
+    const selectConsulta = $('#loteConsulta');
+    if (selectConsulta) {
+      selectConsulta.value = '';
+      if (window.refrescarLotePicker) window.refrescarLotePicker(selectConsulta);
+    }
+    estado.consultaActual = null;
     modal('modalConsulta').show();
   }
 
@@ -619,11 +607,10 @@
       const evaluacion = datos.evaluacion;
       estado.consultaActual = evaluacion;
 
-      const lote = estado.lotesConsulta.find(l => Number(l.id_evaluacion) === Number(idEvaluacion));
-      if (lote) {
-        $('#loteConsultaTrigger').innerHTML = `<span class="dg-dot ${dotVariedad(lote.variedad)}"></span>
-          <span class="dg-lot-text">${esc(lote.lote)} · ${esc(lote.variedad || 'Sin variedad')}</span>
-          <i class="fas fa-chevron-down"></i>`;
+      const select = $('#loteConsulta');
+      if (select && String(select.value) !== String(idEvaluacion)) {
+        select.value = String(idEvaluacion);
+        if (window.refrescarLotePicker) window.refrescarLotePicker(select);
       }
 
       $('#consultaContenido').innerHTML = `
@@ -642,7 +629,13 @@
           <span><span class="dg-dot" style="background:#e06666;"></span>2.00 – 3.45</span>
           <span><span class="dg-dot" style="background:#e0c24a;"></span>3.50 – 3.99</span>
           <span><span class="dg-dot" style="background:#6aa84f;"></span>4.00 – 5.50</span>
-        </div>`;
+          <span class="text-muted">Fuera de rango se marca con borde punteado.</span>
+        </div>
+        <div class="dg-consulta-sub mt-3">Fotos del registro</div>
+        ${galeriaHtml(evaluacion)}`;
+      $$('[data-foto-grande]').forEach(elemento => {
+        elemento.addEventListener('click', () => abrirFotoGrande(elemento.dataset.fotoGrande, elemento.dataset.titulo));
+      });
       $('#btnEditarConsulta').disabled = !cfg.puedeEditar;
       $('#btnAnularConsulta').style.display = cfg.puedeEliminar ? 'inline-flex' : 'none';
       estado.eliminarId = evaluacion.id;
@@ -666,7 +659,7 @@
         <td>${fmt(ave.longitud_intestino_cm, 1)}</td>
         <td>${fmt(ave.peso_molleja_g, 2)}</td>
         <td><span class="${claseValor(ave.color_molleja)}">${fmt(ave.porc_molleja, 2)}</span></td>
-        <td><span class="${claseValor(ave.color_intestino)}">${fmt(ave.ratio_intestino, 2)}</span>${fotos}</td>
+        <td><span class="${claseRatio(ave.ratio_intestino)}">${fmt(ave.ratio_intestino, 2)}</span>${fotos}</td>
         <td class="dg-obs-cell">${esc(ave.observacion || '—')}</td>
       </tr>`;
     }).join('');
@@ -674,10 +667,10 @@
     const p = evaluacion.promedios || {};
     return `<table class="table dg-table">
       <thead><tr>
-        <th>Ave</th><th>Peso (g)</th><th>Long. (cm)</th><th>Long. patas</th>
-        <th>P. bolsa</th><th>Índ. bursal</th><th>Tamaño</th><th>P. bazo</th>
-        <th>L. intestino</th><th>P. molleja</th><th>% Molleja</th>
-        <th>Intestino 4-5x</th><th>Observación</th>
+        <th>Ave</th><th>Peso ave (g)</th><th>Longitud ave (cm)</th><th>Longitud de ave con patas (cm)</th>
+        <th>Peso bolsa (g)</th><th>Índice bursal</th><th>Tamaño bolsa (1-8)</th><th>Peso bazo (g)</th>
+        <th>Longitud intestino (cm)</th><th>Peso molleja (g)</th><th>% Molleja</th>
+        <th>Intestino 4 y 5x</th><th>Observación</th>
       </tr></thead>
       <tbody>${filas}
         <tr class="dg-total">
@@ -687,11 +680,41 @@
           <td>${fmt(p.peso_bazo_g, 2)}</td><td>${fmt(p.longitud_intestino_cm, 1)}</td>
           <td>${fmt(p.peso_molleja_g, 2)}</td>
           <td><span class="${claseValor(p.color_molleja)}">${fmt(p.porc_molleja, 2)}</span></td>
-          <td><span class="${claseValor(p.color_intestino)}">${fmt(p.ratio_intestino, 2)}</span></td>
+          <td><span class="${claseRatio(p.ratio_intestino)}">${fmt(p.ratio_intestino, 2)}</span></td>
           <td class="dg-obs-cell">—</td>
         </tr>
       </tbody>
     </table>`;
+  }
+
+  function galeriaHtml(evaluacion) {
+    const items = [];
+    (evaluacion.aves || []).forEach(ave => {
+      (ave.fotos || []).forEach(foto => {
+        items.push({ ...foto, numero: ave.numero_ave });
+      });
+    });
+    if (!items.length) {
+      return '<div class="dg-empty">Sin fotos cargadas en esta evaluación.</div>';
+    }
+    const ordenItem = { bolsa: 1, bazo: 2, molleja: 3, intestino: 4 };
+    items.sort((a, b) => (a.numero - b.numero)
+      || ((ordenItem[a.item] || 9) - (ordenItem[b.item] || 9))
+      || (a.orden - b.orden));
+    return `<div class="dg-galeria">${items.map(foto => `
+      <figure class="dg-galeria-item" data-foto-grande="${foto.id}"
+              data-titulo="Ave ${foto.numero} · ${ITEMS[foto.item] || foto.item}">
+        <img src="/api/digestivo/fotos/${foto.id}" alt="${esc(foto.nombre_original || 'Foto')}" loading="lazy">
+        <figcaption>Ave ${foto.numero} · ${ITEMS[foto.item] || foto.item}</figcaption>
+      </figure>`).join('')}</div>`;
+  }
+
+  function abrirFotoGrande(id, titulo) {
+    const imagen = $('#fotoGrandeImg');
+    if (!imagen) return;
+    $('#modalFotoGrandeLabel').textContent = titulo || 'Foto';
+    imagen.src = `/api/digestivo/fotos/${id}`;
+    modal('modalFotoGrande').show();
   }
 
   /* ---------------- Fotos ---------------- */
@@ -702,7 +725,8 @@
     estado.fotos = { numero, item };
     $('#modalFotosLabel').textContent = `Fotos de ${ITEMS[item]} · Ave ${numero}`;
     renderFotos();
-    $('#archivoFoto').value = '';
+    $('#fotoGaleria').value = '';
+    $('#fotoCamara').value = '';
     modal('modalFotos').show();
   }
 
@@ -842,7 +866,7 @@
       estado.idEvaluacion = null;
       estado.eliminarId = null;
       toast('Evaluación anulada. El lote quedó libre para volver a evaluarlo.');
-      await cargarTodo();
+      setTimeout(() => window.location.reload(), 900);
     } catch (error) {
       toast(error.message, true);
     } finally {
@@ -854,14 +878,24 @@
 
   function iniciar() {
     if (!cfg.puedeEditar) {
-      $('#btnAgregarAve').disabled = true;
+      $('#numAves').disabled = true;
       $('#btnGuardar').disabled = true;
     }
 
     $('#btnNuevoRegistro')?.addEventListener('click', abrirRegistro);
     $('#btnAbrirConsulta')?.addEventListener('click', abrirConsulta);
-    $('#btnAgregarAve')?.addEventListener('click', agregarAve);
-    $('#formRegistro')?.addEventListener('submit', guardar);
+    $('#numAves')?.addEventListener('change', evento => cambiarCantidadAves(evento.target.value));
+    $('#btnGuardar')?.addEventListener('click', guardar);
+    $('#formRegistro')?.addEventListener('submit', evento => {
+      evento.preventDefault();
+      guardar(evento);
+    });
+    $('#formRegistro')?.addEventListener('keydown', evento => {
+      if (evento.key === 'Enter' && evento.target.tagName === 'INPUT') {
+        evento.preventDefault();
+        guardar(evento);
+      }
+    });
     $('#btnEditarConsulta')?.addEventListener('click', () => {
       if (estado.consultaActual) abrirEdicion(estado.consultaActual.id);
     });
@@ -873,18 +907,26 @@
     });
     $('#btnConfirmarEliminar')?.addEventListener('click', confirmarEliminar);
     $('#btnGuardarObservacion')?.addEventListener('click', aplicarObservacion);
-    $('#archivoFoto')?.addEventListener('change', evento => {
+    const manejarFoto = evento => {
       const archivo = evento.target.files && evento.target.files[0];
       agregarFoto(archivo);
       evento.target.value = '';
+    };
+    $('#fotoGaleria')?.addEventListener('change', manejarFoto);
+    $('#fotoCamara')?.addEventListener('change', manejarFoto);
+
+    $('#loteRegistro')?.addEventListener('change', evento => {
+      if (evento.target.value) {
+        seleccionarLoteRegistro(Number(evento.target.value));
+      } else {
+        estado.lote = null;
+        estado.peso = null;
+        $('#pesoRegistro').value = '';
+        $('#pesoOrigen').textContent = 'Fuente: semanal levante.';
+      }
     });
-
-    $('#loteRegistroTrigger')?.addEventListener('click', () => alternarPanel('registro'));
-    $('#loteConsultaTrigger')?.addEventListener('click', () => alternarPanel('consulta'));
-
-    document.addEventListener('click', evento => {
-      if (!evento.target.closest('#loteRegistroSelect')) $('#loteRegistroPanel').hidden = true;
-      if (!evento.target.closest('#loteConsultaSelect')) $('#loteConsultaPanel').hidden = true;
+    $('#loteConsulta')?.addEventListener('change', evento => {
+      if (evento.target.value) seleccionarConsulta(Number(evento.target.value));
     });
 
     cargarTodo();

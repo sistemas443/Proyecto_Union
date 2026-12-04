@@ -11,9 +11,16 @@ from routes.routes import login_requerido
 @digestivo_bp.route('/consolidados/evaluaciones-ave')
 @login_requerido
 def portada():
-    """Portada con los accesos a Semana 6 y Semana 12."""
+    """Hub de Evaluaciones del ave con acceso a la evaluacion digestiva."""
+    return render_template('digestivo/evaluaciones_ave.html')
+
+
+@digestivo_bp.route('/consolidados/evaluaciones-ave/sistema-digestivo')
+@login_requerido
+def sistema_digestivo():
+    """Portada del sistema digestivo con las semanas disponibles."""
     return render_template(
-        'digestivo/evaluaciones_ave.html',
+        'digestivo/sistema_digestivo.html',
         semanas=SEMANA_ETIQUETA,
         habilitadas=SEMANAS_HABILITADAS,
     )
@@ -25,6 +32,8 @@ def semana(semana):
     """Vista de registro y consulta de una semana."""
     if semana not in SEMANAS_HABILITADAS:
         return render_template('digestivo/proximamente.html', semana=semana), 200
+    lotes_registro = services.listar_lotes(semana, solo_activos=True)
+    evaluaciones_consulta = services.listar_evaluaciones(semana)
     return render_template(
         'digestivo/semana.html',
         semana=semana,
@@ -32,6 +41,8 @@ def semana(semana):
         puede_editar=puede_editar(),
         puede_eliminar=puede_eliminar(),
         consulta_inicial=request.args.get('consultar', ''),
+        lotes_registro=lotes_registro,
+        evaluaciones_consulta=evaluaciones_consulta,
     )
 
 

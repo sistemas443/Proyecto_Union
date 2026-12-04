@@ -30,7 +30,7 @@ def guardar_foto(archivo, id_evaluacion):
 
     mime = (archivo.mimetype or '').lower()
     if mime not in MIMES_PERMITIDOS:
-        raise ErrorValidacion('Solo se permiten imágenes JPG, PNG o WebP.')
+        raise ErrorValidacion('Solo se permiten imágenes JPG, PNG, WebP, GIF o BMP.')
 
     contenido = archivo.read()
     if not contenido:

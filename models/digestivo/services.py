@@ -7,7 +7,7 @@ from models.auditoria.services import registrar_cambio
 from models.base import get_db_connection
 from models.digestivo import calculos, fotos, model
 from models.digestivo.schemas import (
-    ITEMS_FOTO, MAX_FOTOS_POR_ITEM, SEMANAS_HABILITADAS,
+    ITEMS_FOTO, MAX_FOTOS_POR_ITEM, RANGO_RATIO_INTESTINO, SEMANAS_HABILITADAS,
     ErrorConflicto, ErrorValidacion, color_regla, normalizar_aves,
 )
 
@@ -26,6 +26,22 @@ def _fecha(valor):
 
 def _texto(valor, limite=4000):
     return (valor or '').strip()[:limite] or None
+
+
+def _advertencias_intestino(aves):
+    """Avisa cuando la relacion intestino/ave queda fuera de 2.00-5.50."""
+    minimo, maximo = RANGO_RATIO_INTESTINO
+    avisos = []
+    for ave in aves:
+        ratio = ave.get('ratio_intestino')
+        if ratio is None:
+            continue
+        if not (minimo <= ratio <= maximo):
+            avisos.append(
+                f'Ave {ave["numero_ave"]}: intestino 4 y 5x = {ratio:.2f}, '
+                f'fuera del rango {minimo:.2f}–{maximo:.2f}.'
+            )
+    return avisos
 
 
 def _auditar(cursor, usuario_id, usuario_nombre, accion, id_registro, campo,
@@ -88,6 +104,7 @@ def _serializar(evaluacion, aves, historico=None):
         'estado_lote': evaluacion.get('estado_lote') or 'ACTIVO',
         'variedad': evaluacion.get('variedad') or '',
         'aves': [_fila_ave(a) for a in aves],
+        'total_fotos': sum(len(a.get('fotos') or []) for a in aves),
         'promedios': promedios,
         'historico': historico or {},
     }
@@ -161,6 +178,7 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id, us
             'Se registraron menos de 3 aves. La evaluación queda guardada, '
             'pero la muestra es baja para el análisis.'
         )
+    advertencias.extend(_advertencias_intestino(aves_normalizadas))
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -242,6 +260,7 @@ def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
             'Se registraron menos de 3 aves. La evaluación queda guardada, '
             'pero la muestra es baja para el análisis.'
         )
+    advertencias.extend(_advertencias_intestino(aves_normalizadas))
 
     conn = get_db_connection()
     cur = conn.cursor()
