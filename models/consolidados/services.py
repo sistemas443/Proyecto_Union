@@ -1019,10 +1019,15 @@ def get_gramos_aves_detalle() -> dict:
     }
 
 
+def _guia_conv_a_kg(valor):
+    """H14/H15 del Excel: gramos por decena; las vistas usan kg por decena."""
+    return valor / 1000.0 if valor is not None else None
+
+
 def get_conv_semanal_detalle() -> dict:
     """Arma la matriz Semana x Lote de conversion semanal.
 
-    Celda = conv_sem_real. TABLA = guia de estirpe (guias.py).
+    Celda = conv_sem_real. TABLA = guia de estirpe (guias.py) pasada a kg.
     PROM = promedio aritmetico de incluidos (calculado por JS).
     """
     filas = model.fetch_conv_semanal()
@@ -1050,7 +1055,7 @@ def get_conv_semanal_detalle() -> dict:
         'lotes': [meta[l] for l in lotes],
         'semanas': semanas,
         'matriz': matriz,
-        'tabla': {s: guias.GUIA_CONV_SEM_TAB.get(s) for s in semanas},
+        'tabla': {s: _guia_conv_a_kg(guias.GUIA_CONV_SEM_TAB.get(s)) for s in semanas},
     }
 
 
@@ -1115,7 +1120,7 @@ def get_conv_acumulada_detalle() -> dict:
         'lotes': [meta[l] for l in lotes],
         'semanas': semanas,
         'matriz': matriz,
-        'tabla': {s: guias.GUIA_CONV_ACUM_TAB.get(s) for s in semanas},
+        'tabla': {s: _guia_conv_a_kg(guias.GUIA_CONV_ACUM_TAB.get(s)) for s in semanas},
     }
 
 
