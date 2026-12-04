@@ -255,6 +255,17 @@
     await transaccion('borradores', 'readwrite', function (store) { store.delete(id); });
   }
 
+  async function listarBorradores() {
+    try {
+      const filas = await transaccion('borradores', 'readonly', function (store) {
+        return pedir(store, 'getAll');
+      });
+      return filas || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
   async function exportar() {
     const lista = await pendientes();
     // Las fotos no se incluyen en el archivo: se quedan en la tablet.
@@ -293,6 +304,7 @@
     guardarBorrador: guardarBorrador,
     leerBorrador: leerBorrador,
     borrarBorrador: borrarBorrador,
+    listarBorradores: listarBorradores,
     exportar: exportar,
     uuid: uuid
   };

@@ -162,6 +162,13 @@ def pagina_nueva():
     )
 
 
+@necropsias_bp.route('/necropsias/rescate')
+@login_requerido
+def pagina_rescate():
+    """Ver y recuperar los registros guardados sin conexión en este dispositivo."""
+    return render_template('necropsias/rescate.html')
+
+
 @necropsias_bp.route('/necropsias/captura-guiada')
 @login_requerido
 def pagina_captura_guiada():
