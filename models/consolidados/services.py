@@ -745,10 +745,10 @@ def get_porc_produccion_detalle() -> dict:
 def get_mort_acumulada_detalle() -> dict:
     """Arma la matriz Semana x Lote de % mortalidad acumulada.
 
-    Celda = fraccion de mortalidad acumulada con la misma base del Consolidado
-    L+P: muertes acumuladas / (aves encasetadas - muertes acumuladas).
-    En `bd_vargas` el porcentaje se guarda sobre las aves encasetadas, por lo
-    que se convierte con p / (1 - p). PROM = promedio aritmetico de incluidos
+    El valor se toma tal cual de `bd_vargas.percent_mort_acum`, que es el
+    registro que se edita y se muestra en el módulo Semanal producción. No se
+    cambia de base ni se aplica p/(1-p): la tabla debe coincidir exactamente
+    con el Semanal por lote y semana. PROM = promedio aritmetico de incluidos
     (calculado por JS). TABLA = guia estatica.
     """
     filas = model.fetch_mort_acumulada()
@@ -774,9 +774,8 @@ def get_mort_acumulada_detalle() -> dict:
         if v is None:
             matriz[f['sem_prod']][f['lote']] = None
         else:
-            fraccion = v / 100.0
-            # Misma base que el Excel: muertes / aves vivas (encasetadas - muertes).
-            matriz[f['sem_prod']][f['lote']] = (fraccion / (1.0 - fraccion)) if fraccion < 1.0 else None
+            # Valor identico al registro del Semanal producción (porcentaje).
+            matriz[f['sem_prod']][f['lote']] = v / 100.0
 
     return {
         'lotes': [meta[l] for l in lotes],
