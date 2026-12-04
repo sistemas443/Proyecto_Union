@@ -12,17 +12,51 @@
 
 {% block head %}
 <style>
-    .stat-card { border: 0; border-radius: 12px; }
-    .stat-card .stat-num { font-size: 1.8rem; font-weight: 700; line-height: 1; }
-    .stat-card .stat-lbl { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; }
+    /* Encabezado corporativo */
+    .page-head-icon {
+        width: 38px; height: 38px; flex: 0 0 38px;
+        display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 10px;
+        background: rgba(151, 39, 28, .10);
+        color: #97271C; font-size: 1.25rem;
+    }
+    .page-title { font-size: 1.4rem; font-weight: 700; color: #1f2024; letter-spacing: -0.01em; line-height: 1.2; }
+    .page-sub { font-size: 0.88rem; color: #7c7570; }
+    .count-chip {
+        display: inline-flex; align-items: center;
+        padding: 0.18rem 0.55rem;
+        border: 1px solid #ece4df; border-radius: 999px;
+        background: #f6f1ee; color: #7b4b43;
+        font-size: 0.76rem; font-weight: 600;
+        white-space: nowrap;
+    }
+    .btn-nuevo {
+        min-height: 38px; padding: 0 1.1rem;
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+        background-color: #97271C; border: 1px solid #97271C; border-radius: 50px;
+        color: #fff; font-size: 0.86rem; font-weight: 600;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-nuevo:hover, .btn-nuevo:focus { background-color: #7d1f16; border-color: #7d1f16; color: #fff; }
+    .btn-nuevo:focus-visible { outline: 2px solid #c9564a; outline-offset: 2px; }
+
+    /* Tarjetas de resumen */
+    .stat-card { border: 1px solid #e7e2dd; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(24,21,25,.04); }
+    .stat-card .stat-num { font-size: 1.6rem; font-weight: 800; line-height: 1; }
+    .stat-card .stat-lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .05em; color: #7c7570; }
+
+    /* Tabla */
     .tabla-docs thead th {
         position: sticky; top: 0; z-index: 5;
-        background-color: #212529; color: #fff;
-        font-size: 0.8rem; text-transform: uppercase; letter-spacing: .03em;
+        background-color: #f8f9fb; color: #667085;
+        border-bottom: 1px solid #eef0f3;
+        font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+        white-space: nowrap;
     }
     .tabla-docs td { font-size: 0.86rem; vertical-align: middle; }
+    .tabla-docs tbody tr:hover td { background-color: #fbf8f6; }
     .badge-tipo { font-size: 0.72rem; font-weight: 600; }
-    .acciones-doc .btn { padding: .2rem .45rem; }
+    .acciones-doc .btn { padding: .2rem .45rem; border-radius: 7px; }
     .filtro-docs { min-width: 150px; }
 </style>
 {% endblock %}
@@ -31,14 +65,19 @@
 <div class="container-fluid mt-3">
 
     <!-- HEADER -->
-    <div class="d-flex justify-content-between align-items-end mb-3 flex-wrap gap-2">
-        <div>
-            <h3 class="fw-bold mb-0 text-dark"><i class='bx bx-folder me-2'></i>Documentos por Colaborador</h3>
-            <small class="text-muted">Subida, descarga y control de vencimientos</small>
+    <div class="d-flex justify-content-between align-items-end mb-3 flex-wrap gap-2 header-docs px-2">
+        <div class="d-flex align-items-start gap-2">
+            <span class="page-head-icon"><i class='bx bx-folder'></i></span>
+            <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h3 class="page-title mb-0">Documentos por Colaborador</h3>
+                    <span class="count-chip">{{ estadisticas.total or 0 }} documento{% if (estadisticas.total or 0) != 1 %}s{% endif %}</span>
+                </div>
+                <p class="page-sub mb-0 mt-1">Subida, descarga y control de vencimientos</p>
+            </div>
         </div>
-        <button class="btn fw-bold px-4 text-white shadow-sm" style="background-color:#97271C;border:none;border-radius:50px;"
-                onclick="abrirModalSubir()">
-            <i class='bx bx-upload me-1'></i> Subir Documento
+        <button class="btn btn-nuevo shadow-sm text-nowrap" onclick="abrirModalSubir()">
+            <i class='bx bx-upload'></i> Subir Documento
         </button>
     </div>
 
@@ -126,7 +165,7 @@
     </form>
 
     <!-- TABLA -->
-    <div class="card border-0 shadow-sm">
+    <div class="card border-0 shadow-sm" style="border-radius:12px; overflow:hidden;">
         <div class="card-body p-0" style="max-height: 62vh; overflow: auto;">
             <table class="table table-hover align-middle mb-0 tabla-docs">
                 <thead>

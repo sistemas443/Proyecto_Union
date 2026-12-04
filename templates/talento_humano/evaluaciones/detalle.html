@@ -111,14 +111,14 @@
 
   Plotly.newPlot('grafico-radar', [{
     type: 'scatterpolar', r: promedios, theta: nombres, fill: 'toself',
-    marker: { color: '#1d4ed8' }, line: { color: '#1d4ed8' }, name: 'Promedio'
+    marker: { color: '#97271C' }, line: { color: '#97271C' }, name: 'Promedio'
   }], {
     polar: { radialaxis: { visible: true, range: [0, 100] } },
     showlegend: false, margin: { t: 30, r: 30, b: 30, l: 30 }
   }, { responsive: true, displayModeBar: false });
 
   Plotly.newPlot('grafico-barras', [
-    { type: 'bar', x: nombres, y: evProm, name: 'Evaluador', marker: { color: '#1d4ed8' } },
+    { type: 'bar', x: nombres, y: evProm, name: 'Evaluador', marker: { color: '#97271C' } },
     { type: 'bar', x: nombres, y: auProm, name: 'Autoevaluación', marker: { color: '#0ea5e9' } }
   ], {
     barmode: 'group', yaxis: { range: [0, 100], title: '%' },
