@@ -35,7 +35,7 @@
         <span class="ga-tema-art" aria-hidden="true"><i class='bx {{ t.icono }}'></i></span>
         <span class="ga-tema-name">{{ t.nombre }}</span>
         <span class="ga-tema-desc">{{ t.detalle }}</span>
-        <span class="ga-tema-meta">Consultar</span>
+        <span class="ga-tema-meta">{{ t.accion or 'Consultar' }}</span>
       </a>
       {% else %}
       <span class="ga-tema-card is-disabled" aria-disabled="true">

@@ -33,3 +33,6 @@ fix-*.png
 /mockups/
 /_*.html
 
+
+# Firmas de captura GA
+static/uploads/ga/firmas/

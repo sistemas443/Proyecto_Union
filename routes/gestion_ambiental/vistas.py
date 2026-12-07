@@ -29,6 +29,7 @@ from flask import (
 )
 
 from models.gestion_ambiental import services
+from models.gestion_ambiental import captura
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
     MODULOS_HUB,
@@ -472,7 +473,12 @@ def linea_capturacion(linea):
     tarjetas = []
     for item in capturas_de(linea_actual):
         tarjeta = dict(item)
-        if item.get('tema'):
+        if item.get('clave') == 'agua-consumo':
+            planta = 'lourdes' if linea_actual == 'levante' else 'vargas'
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.captura_consumo_agua', sede=planta)
+            tarjeta['accion'] = 'Capturar'
+        elif item.get('tema'):
             argumentos = {'linea': linea_actual, 'tema': item['tema']}
             if item.get('resto'):
                 argumentos['resto'] = item['resto']
@@ -496,6 +502,54 @@ def linea_capturacion(linea):
             ('Capturación de datos', None),
         ),
     )
+
+
+@gestion_ambiental_bp.route('/ga/captura/consumo-agua')
+@login_requerido
+@gestion_ambiental_requerido
+def captura_consumo_agua():
+    """Formulario de captura de Consumo de agua (Lourdes o Vargas)."""
+    sede = (request.args.get('sede') or 'lourdes').strip().lower()
+    if sede not in captura.SEDES:
+        sede = 'lourdes'
+    conf = captura.SEDES[sede]
+    linea_slug = 'levante' if sede == 'lourdes' else 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+
+    return render_template(
+        'gestion_ambiental/captura_consumo_agua.html',
+        sede=sede,
+        conf=conf,
+        sedes=captura.SEDES,
+        linea=info,
+        hoy=date.today().isoformat(),
+        ultima=captura.ultima(sede),
+        registros=captura.listar(sede, 6),
+        volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            ('Consumo de agua', None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/api/captura/consumo-agua', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_captura_consumo_agua():
+    """Guarda un registro de consumo de agua."""
+    datos = request.get_json(silent=True) or {}
+    ok, mensaje, extra = captura.guardar(
+        (datos.get('sede') or '').strip().lower(), datos,
+        session.get('user_id'), session.get('user_nombre'))
+    respuesta = {'status': 'ok' if ok else 'error', 'msg': mensaje}
+    respuesta.update(extra)
+    return jsonify(respuesta), (200 if ok else 400)
 
 
 @gestion_ambiental_bp.route('/ga/<linea>/<tema>')
