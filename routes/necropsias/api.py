@@ -186,6 +186,19 @@ def _lotes_por_estado(lotes):
 @necropsias_bp.route('/necropsias/indicadores')
 @login_requerido
 def pagina_indicadores():
+    """Menú de indicadores del módulo de necropsias."""
+    hoy = date.today()
+    resumen = Necropsias.resumen(date(hoy.year, 1, 1), hoy)
+    return render_template(
+        'necropsias/indicadores_hub.html',
+        resumen=resumen,
+        anio=hoy.year,
+    )
+
+
+@necropsias_bp.route('/necropsias/indicadores/condiciones-ave')
+@login_requerido
+def pagina_indicadores_condiciones():
     """Indicadores de condición corporal y calificación de calcio."""
     desde_txt = (request.args.get('desde') or '').strip()
     hasta_txt = (request.args.get('hasta') or '').strip()
@@ -227,6 +240,20 @@ def pagina_indicadores():
         filtros={'desde': desde_txt, 'hasta': hasta_txt, 'lotes': lotes_sel},
         anio=hoy.year,
     )
+
+
+@necropsias_bp.route('/necropsias/indicadores/lesiones')
+@login_requerido
+def pagina_indicadores_lesiones():
+    """Consolidado de lesiones encontradas (en construcción)."""
+    return render_template('necropsias/indicadores_lesiones.html')
+
+
+@necropsias_bp.route('/necropsias/indicadores/causa-muerte')
+@login_requerido
+def pagina_indicadores_causa_muerte():
+    """Indicador de causa de muerte (en construcción)."""
+    return render_template('necropsias/indicadores_causa_muerte.html')
 
 
 @necropsias_bp.route('/necropsias/rescate')

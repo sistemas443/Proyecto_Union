@@ -1,0 +1,67 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Consolidado de lesiones encontradas — Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .nec-miga-ga{display:flex;align-items:center;gap:6px;font-size:.78rem;
+    color:var(--ga-ink-3);margin-bottom:14px}
+  .nec-miga-ga a{color:var(--ga-ink-3);text-decoration:none}
+  .nec-miga-ga a:hover{color:var(--ga-brand);text-decoration:underline}
+  .nec-miga-ga b{color:var(--ga-ink)}
+  .nec-miga-ga i{font-size:1rem;color:var(--ga-line-strong)}
+  .nec-obra{margin-top:26px;border:1px dashed var(--ga-line-strong);border-radius:14px;
+    background:#fff;padding:40px 24px;text-align:center}
+  .nec-obra i{font-size:2.4rem;color:var(--ga-brand)}
+  .nec-obra h2{margin:10px 0 6px;font-size:1.15rem;font-weight:650;color:var(--ga-ink)}
+  .nec-obra p{margin:0 auto;max-width:560px;color:var(--ga-ink-3);font-size:.86rem}
+  .nec-obra .acciones{margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .nec-obra .btn-ga{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;
+    border-radius:9px;border:1px solid var(--ga-brand);background:var(--ga-brand);
+    color:#fff;text-decoration:none;font-size:.8rem;font-weight:600}
+  .nec-obra .btn-ga:hover{background:var(--ga-brand-dark)}
+  .nec-obra .btn-ga.claro{background:#fff;color:var(--ga-brand)}
+  .nec-obra .btn-ga.claro:hover{background:var(--ga-brand-soft)}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <div class="nec-miga-ga">
+    <a href="{{ url_for('necropsias.pagina_indicadores') }}">Indicadores</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Consolidado de lesiones encontradas</b>
+  </div>
+
+  <header class="ga-head">
+    <div>
+      <h1 class="ga-title">Consolidado de lesiones encontradas</h1>
+      <p class="ga-subtitle">Hallazgos por sistema y severidad</p>
+    </div>
+  </header>
+
+  <div class="nec-obra">
+    <i class='bx bx-clipboard'></i>
+    <h2>Módulo en construcción</h2>
+    <p>
+      Esta vista consolidará las lesiones encontradas por sistema, lesión y severidad,
+      con filtros de lote y período. Estamos definiendo contigo las columnas y gráficos.
+    </p>
+    <div class="acciones">
+      <a class="btn-ga" href="{{ url_for('necropsias.pagina_indicadores') }}">
+        <i class='bx bx-arrow-back'></i> Volver a indicadores
+      </a>
+      <a class="btn-ga claro" href="{{ url_for('necropsias.pagina_indicadores_condiciones') }}">
+        <i class='bx bx-pulse'></i> Ver condiciones del ave
+      </a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

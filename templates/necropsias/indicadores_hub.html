@@ -1,0 +1,102 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Indicadores de necropsias — Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .nec-miga-ga{display:flex;align-items:center;gap:6px;font-size:.78rem;
+    color:var(--ga-ink-3);margin-bottom:14px}
+  .nec-miga-ga a{color:var(--ga-ink-3);text-decoration:none}
+  .nec-miga-ga a:hover{color:var(--ga-brand);text-decoration:underline}
+  .nec-miga-ga b{color:var(--ga-ink)}
+  .nec-miga-ga i{font-size:1rem;color:var(--ga-line-strong)}
+  .nec-miga-ga .volver{margin-left:auto;display:inline-flex;align-items:center;gap:5px;
+    padding:6px 11px;border:1px solid var(--ga-line);border-radius:9px;
+    background:#fff;color:var(--ga-ink-2);text-decoration:none;font-weight:600}
+  .nec-miga-ga .volver:hover{border-color:var(--ga-brand);color:var(--ga-brand);
+    background:var(--ga-brand-soft)}
+  .ga-page .ga-sedes{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <div class="nec-miga-ga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Indicadores</b>
+    <a class="volver" href="{{ url_for('necropsias.pagina_listado') }}">
+      <i class='bx bx-arrow-back'></i> Volver al listado
+    </a>
+  </div>
+
+  <header class="ga-head">
+    <div>
+      <h1 class="ga-title">Indicadores de necropsias</h1>
+      <p class="ga-subtitle">Selecciona el indicador que quieres consultar</p>
+    </div>
+  </header>
+
+  <div class="ga-sedes">
+    <a class="ga-sede-card" data-vt
+       href="{{ url_for('necropsias.pagina_indicadores_condiciones') }}">
+      <span class="ga-sede-icon" aria-hidden="true">
+        <i class='bx bx-pulse'></i>
+      </span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Evaluación de condiciones del ave</span>
+        <span class="ga-sede-meta">
+          Condición corporal y calificación de calcio de las aves necropsiadas.
+        </span>
+        <span class="ga-sede-meta">
+          {{ resumen.necropsias }} necropsias · {{ resumen.aves }} aves · año {{ anio }}
+        </span>
+      </span>
+      <span class="ga-sede-go" aria-hidden="true">
+        <i class='bx bx-right-arrow-alt'></i>
+      </span>
+    </a>
+
+    <a class="ga-sede-card" data-vt
+       href="{{ url_for('necropsias.pagina_indicadores_lesiones') }}">
+      <span class="ga-sede-icon" aria-hidden="true">
+        <i class='bx bx-clipboard'></i>
+      </span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Consolidado de lesiones encontradas</span>
+        <span class="ga-sede-meta">
+          Hallazgos por sistema y severidad en el período consultado.
+        </span>
+        <span class="ga-sede-meta">En definición</span>
+      </span>
+      <span class="ga-sede-go" aria-hidden="true">
+        <i class='bx bx-right-arrow-alt'></i>
+      </span>
+    </a>
+
+    <a class="ga-sede-card" data-vt
+       href="{{ url_for('necropsias.pagina_indicadores_causa_muerte') }}">
+      <span class="ga-sede-icon" aria-hidden="true">
+        <i class='bx bx-error-alt'></i>
+      </span>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Indicador de causa de muerte</span>
+        <span class="ga-sede-meta">
+          Distribución de las causas de muerte registradas por ave.
+        </span>
+        <span class="ga-sede-meta">En definición</span>
+      </span>
+      <span class="ga-sede-go" aria-hidden="true">
+        <i class='bx bx-right-arrow-alt'></i>
+      </span>
+    </a>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

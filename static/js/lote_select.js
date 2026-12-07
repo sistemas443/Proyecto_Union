@@ -13,6 +13,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!contenedor) return;
     contenedor.classList.add('lp');
 
+    // Modo múltiple: clic en un lote lo marca/desmarca sin cerrar el panel.
+    const multiple = select.multiple || select.dataset.loteMultiple === '1';
+
     const opciones = [];
     Array.from(select.options).forEach(function (opt) {
       if (!opt.value) return;
@@ -22,7 +25,8 @@ document.addEventListener('DOMContentLoaded', function () {
         estado: opt.dataset.estado || 'ACTIVO',
         prefijo: opt.dataset.prefijo || 'Otros',
         fecha: opt.dataset.fecha || '',
-        variedad: opt.dataset.variedad || ''
+        variedad: opt.dataset.variedad || '',
+        opcion: opt
       });
     });
     if (!opciones.length) return;
@@ -86,7 +90,32 @@ document.addEventListener('DOMContentLoaded', function () {
       return 'lp-dot-otro';
     }
 
+    function opcionesElegidas() {
+      return opciones.filter(function (o) { return o.opcion.selected; });
+    }
+
     function actualizarValor() {
+      if (multiple) {
+        const elegidas = opcionesElegidas();
+        valorEl.classList.toggle('lp-placeholder', !elegidas.length);
+        if (!elegidas.length) {
+          valorEl.textContent = 'Todos los lotes';
+        } else if (elegidas.length === 1) {
+          valorEl.textContent = 'LOTE ' + elegidas[0].etiqueta;
+        } else {
+          valorEl.textContent = elegidas.length + ' lotes seleccionados';
+        }
+        if (dotEl) {
+          dotEl.hidden = elegidas.length !== 1;
+          dotEl.className = 'lp-dot lp-dot-trigger ' +
+            claseVariedad(elegidas.length === 1 ? elegidas[0].variedad : '');
+        }
+        trigger.title = elegidas.length
+          ? elegidas.map(function (o) { return 'LOTE ' + o.valor; }).join(', ')
+          : 'Todos los lotes';
+        return;
+      }
+
       const valor = select.value;
       const opcion = opciones.find(function (o) { return o.valor === valor; });
       valorEl.textContent = valor ? 'LOTE ' + (opcion ? opcion.etiqueta : valor) : '-- Seleccione --';
@@ -125,17 +154,31 @@ document.addEventListener('DOMContentLoaded', function () {
       const expandido = Boolean(termino);
       let html = '';
 
+      // En modo múltiple: opción para limpiar y no filtrar por lote.
+      if (multiple && !termino) {
+        const sinLote = !opciones.some(function (o) { return o.opcion.selected; });
+        html += '<button type="button" class="lp-opcion lp-opcion-todos' +
+          (sinLote ? ' seleccionada' : '') + '" data-todos="1">' +
+          '<span class="lp-opcion-nombre">Todos los lotes</span>' +
+          '<i class="bx bx-check lp-check" aria-hidden="true"></i>' +
+          '</button>';
+      }
+
       grupos.forEach(function (grupo) {
+        // Al abrir, se despliegan los grupos que ya tienen lotes marcados.
+        const abiertoGrupo = expandido || (multiple && grupo.items.some(function (o) {
+          return o.opcion.selected;
+        }));
         html += '<div class="lp-grupo">';
         html += '<button type="button" class="lp-grupo-toggle" aria-expanded="' +
-          (expandido ? 'true' : 'false') + '">' +
+          (abiertoGrupo ? 'true' : 'false') + '">' +
           '<span class="lp-grupo-nombre">' + grupo.prefijo + '</span>' +
           '<span class="lp-grupo-cuenta">' + grupo.items.length + '</span>' +
           '<i class="bx bx-chevron-down lp-grupo-flecha" aria-hidden="true"></i>' +
           '</button>';
-        html += '<div class="lp-grupo-body' + (expandido ? '' : ' oculto') + '">';
+        html += '<div class="lp-grupo-body' + (abiertoGrupo ? '' : ' oculto') + '">';
         grupo.items.forEach(function (o) {
-          const seleccionada = o.valor === select.value;
+          const seleccionada = multiple ? o.opcion.selected : (o.valor === select.value);
           html += '<button type="button" class="lp-opcion' +
             (seleccionada ? ' seleccionada' : '') + '" role="option" aria-selected="' +
             (seleccionada ? 'true' : 'false') + '" data-valor="' + o.valor + '">' +
@@ -161,8 +204,31 @@ document.addEventListener('DOMContentLoaded', function () {
         });
       });
 
+      const todosBtn = lista.querySelector('[data-todos]');
+      if (todosBtn) {
+        todosBtn.addEventListener('click', function (evento) {
+          evento.stopPropagation();
+          opciones.forEach(function (o) { o.opcion.selected = false; });
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          actualizarValor();
+          pintar();
+        });
+      }
+
       lista.querySelectorAll('.lp-opcion').forEach(function (opcion) {
-        opcion.addEventListener('click', function () {
+        opcion.addEventListener('click', function (evento) {
+          evento.stopPropagation();
+          if (multiple) {
+            const dato = opciones.find(function (o) {
+              return o.valor === opcion.dataset.valor;
+            });
+            if (!dato) return;
+            dato.opcion.selected = !dato.opcion.selected;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            actualizarValor();
+            pintar();
+            return;
+          }
           select.value = opcion.dataset.valor;
           select.dispatchEvent(new Event('change', { bubbles: true }));
           actualizarValor();
