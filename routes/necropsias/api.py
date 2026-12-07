@@ -348,8 +348,84 @@ def pagina_indicadores_lesiones():
 @necropsias_bp.route('/necropsias/indicadores/causa-muerte')
 @login_requerido
 def pagina_indicadores_causa_muerte():
-    """Indicador de causa de muerte (en construcción)."""
-    return render_template('necropsias/indicadores_causa_muerte.html')
+    """Indicador de causa de muerte por necropsia."""
+    desde_txt = (request.args.get('desde') or '').strip()
+    hasta_txt = (request.args.get('hasta') or '').strip()
+    periodo = (request.args.get('periodo') or '').strip()
+
+    lotes_sel = []
+    for valor in request.args.getlist('lote'):
+        for parte in str(valor).split(','):
+            parte = parte.strip()
+            if parte and parte not in lotes_sel:
+                lotes_sel.append(parte)
+
+    hoy = date.today()
+    desde = hasta = None
+    if periodo and periodo != 'personalizado':
+        desde, hasta, desde_txt, hasta_txt = _rango_periodo(periodo, hoy)
+    elif desde_txt or hasta_txt:
+        periodo = 'personalizado'
+        if desde_txt:
+            try:
+                desde = date.fromisoformat(desde_txt[:10])
+            except ValueError:
+                desde_txt = ''
+        if hasta_txt:
+            try:
+                hasta = date.fromisoformat(hasta_txt[:10])
+            except ValueError:
+                hasta_txt = ''
+    else:
+        periodo = 'anio'
+        desde, hasta, desde_txt, hasta_txt = _rango_periodo(periodo, hoy)
+
+    datos = Necropsias.indicadores_causas(desde, hasta, lotes_sel or None)
+    necropsias = datos['necropsias']
+    total_cols = len(necropsias)
+
+    por_pagina = 12
+    try:
+        inicio = int(request.args.get('inicio') or 0)
+    except (TypeError, ValueError):
+        inicio = 0
+    inicio = max(0, (inicio // por_pagina) * por_pagina)
+    if total_cols and inicio >= total_cols:
+        inicio = ((total_cols - 1) // por_pagina) * por_pagina
+    columnas = necropsias[inicio:inicio + por_pagina]
+    fin = inicio + len(columnas)
+
+    def _enlace(nuevo_inicio):
+        parametros = {'inicio': nuevo_inicio}
+        if periodo:
+            parametros['periodo'] = periodo
+        if desde_txt:
+            parametros['desde'] = desde_txt
+        if hasta_txt:
+            parametros['hasta'] = hasta_txt
+        if lotes_sel:
+            parametros['lote'] = lotes_sel
+        return url_for('necropsias.pagina_indicadores_causa_muerte', **parametros)
+
+    grupos = _lotes_por_estado(Necropsias.lotes())
+
+    return render_template(
+        'necropsias/indicadores_causa_muerte.html',
+        necropsias=necropsias,
+        causas=datos['causas'],
+        columnas=columnas,
+        inicio=inicio,
+        fin=fin,
+        total_cols=total_cols,
+        por_pagina=por_pagina,
+        url_anterior=_enlace(max(0, inicio - por_pagina)) if inicio > 0 else None,
+        url_siguiente=_enlace(inicio + por_pagina) if fin < total_cols else None,
+        lotes_activos=grupos.get('ACTIVO', []),
+        lotes_concluidos=grupos.get('CONCLUIDO', []),
+        filtros={'desde': desde_txt, 'hasta': hasta_txt,
+                 'lotes': lotes_sel, 'periodo': periodo},
+        anio=hoy.year,
+    )
 
 
 @necropsias_bp.route('/necropsias/rescate')

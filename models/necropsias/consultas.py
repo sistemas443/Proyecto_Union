@@ -1337,6 +1337,95 @@ class Necropsias:
         return {'necropsias': necropsias, 'sistemas': resultado}
 
     @staticmethod
+    def indicadores_causas(desde=None, hasta=None, lotes=None):
+        """Causa de muerte por necropsia: columnas de necropsias y filas de causas."""
+        if isinstance(lotes, str):
+            lotes = [lotes]
+        if lotes:
+            lotes = [str(x).strip() for x in lotes if str(x).strip()] or None
+        else:
+            lotes = None
+
+        params = {'desde': desde, 'hasta': hasta, 'lotes': lotes}
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT n.id, n.fecha, l.lote
+                FROM necropsia n
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                ORDER BY n.fecha DESC, l.lote
+            """, params)
+            necropsias = [{
+                'id': f['id'],
+                'fecha': _fecha(f['fecha']),
+                'lote': f['lote'],
+            } for f in cur.fetchall()]
+
+            cur.execute("SELECT id, nombre FROM necropsia_causa_muerte ORDER BY nombre")
+            causas = {
+                f['id']: {'id': f['id'], 'nombre': f['nombre'],
+                          'valores': {}, 'total': 0}
+                for f in cur.fetchall()
+            }
+
+            cur.execute("""
+                SELECT c.id AS id_causa, n.id AS id_necropsia,
+                       COUNT(a.id) AS aves
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY c.id, n.id
+            """, params)
+            for fila in cur.fetchall():
+                causa = causas.get(fila['id_causa'])
+                if not causa:
+                    continue
+                cantidad = int(_num(fila['aves']) or 0)
+                if not cantidad:
+                    continue
+                causa['valores'][fila['id_necropsia']] = cantidad
+                causa['total'] += cantidad
+
+            # Aves sin causa asignada.
+            cur.execute("""
+                SELECT n.id AS id_necropsia, COUNT(a.id) AS aves
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                WHERE n.eliminado_en IS NULL AND a.id_causa IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY n.id
+            """, params)
+            sin_causa = {'id': 0, 'nombre': 'SIN CAUSA ASIGNADA',
+                         'valores': {}, 'total': 0}
+            for fila in cur.fetchall():
+                cantidad = int(_num(fila['aves']) or 0)
+                if cantidad:
+                    sin_causa['valores'][fila['id_necropsia']] = cantidad
+                    sin_causa['total'] += cantidad
+        finally:
+            cur.close()
+            conn.close()
+
+        lista = list(causas.values())
+        if sin_causa['total']:
+            lista.append(sin_causa)
+
+        return {'necropsias': necropsias, 'causas': lista}
+
+    @staticmethod
     def ruta_archivo(uuid):
         """Devuelve (ruta_absoluta, mime) si el archivo existe dentro de la raíz."""
         conn = get_db_connection()
