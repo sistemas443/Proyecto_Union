@@ -15,7 +15,7 @@
     border-bottom:1px solid #e8ecf1;display:flex;align-items:center;gap:8px}
   .ind-tarjeta h2 .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;
     font-size:.74rem;color:var(--muted)}
-  .ind-lienzo{padding:14px 15px}
+  .ind-lienzo{padding:14px 15px;height:360px}
   .ind-lienzo canvas{max-height:340px}
   .ind-sub{display:flex;align-items:center;gap:7px;padding:10px 15px 8px;
     border-top:1px solid #eef1f5;font-size:.66rem;font-weight:700;
@@ -147,7 +147,7 @@
       <span><i style="background:#f0b429"></i> Alto</span>
       <span><i style="background:#e8710a"></i> Regular</span>
       <span><i style="background:#c62828"></i> Bajo</span>
-      <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra para filtrar la tabla</span>
+      <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra (fecha · lote) para filtrar la tabla</span>
     </div>
     <div class="ind-lienzo">
       {% if filas %}
@@ -176,7 +176,8 @@
         </thead>
         <tbody>
           {% for f in filas %}
-          <tr data-fecha="{{ f.fecha }}">
+          <tr data-fecha="{{ f.fecha }}" data-lote="{{ f.lote }}"
+              data-clave="{{ f.fecha }}|{{ f.lote }}">
             <td>{{ f.fecha|fecha_dmy }}</td>
             <td>{{ f.lote }}</td>
             <td class="num">{{ f.aves }}</td>
@@ -207,7 +208,7 @@
       <span><i style="background:#f0b429"></i> Alto</span>
       <span><i style="background:#e8710a"></i> Regular</span>
       <span><i style="background:#c62828"></i> Bajo</span>
-      <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra para filtrar la tabla</span>
+      <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra (fecha · lote) para filtrar la tabla</span>
     </div>
     <div class="ind-lienzo">
       {% if filas %}
@@ -236,7 +237,8 @@
         </thead>
         <tbody>
           {% for f in filas %}
-          <tr data-fecha="{{ f.fecha }}">
+          <tr data-fecha="{{ f.fecha }}" data-lote="{{ f.lote }}"
+              data-clave="{{ f.fecha }}|{{ f.lote }}">
             <td>{{ f.fecha|fecha_dmy }}</td>
             <td>{{ f.lote }}</td>
             <td class="num">{{ f.aves }}</td>
@@ -279,24 +281,27 @@
     return p.length === 3 ? p[2] + '/' + p[1] : iso;
   }
 
-  // Los gráficos agrupan por fecha (todos los lotes de ese día).
-  var porFecha = {};
+  // Cada barra es una necropsia: fecha + lote (igual que las filas de la tabla).
+  var porClave = {};
   datos.forEach(function (f) {
-    var clave = String(f.fecha).slice(0, 10);
-    if (!porFecha[clave]) {
-      porFecha[clave] = { cond_alto: 0, cond_regular: 0, cond_bajo: 0,
+    var clave = String(f.fecha).slice(0, 10) + '|' + (f.lote || '');
+    if (!porClave[clave]) {
+      porClave[clave] = { cond_alto: 0, cond_regular: 0, cond_bajo: 0,
                           calcio_alto: 0, calcio_regular: 0, calcio_bajo: 0 };
     }
-    porFecha[clave].cond_alto += f.cond_alto || 0;
-    porFecha[clave].cond_regular += f.cond_regular || 0;
-    porFecha[clave].cond_bajo += f.cond_bajo || 0;
-    porFecha[clave].calcio_alto += f.calcio_alto || 0;
-    porFecha[clave].calcio_regular += f.calcio_regular || 0;
-    porFecha[clave].calcio_bajo += f.calcio_bajo || 0;
+    porClave[clave].cond_alto += f.cond_alto || 0;
+    porClave[clave].cond_regular += f.cond_regular || 0;
+    porClave[clave].cond_bajo += f.cond_bajo || 0;
+    porClave[clave].calcio_alto += f.calcio_alto || 0;
+    porClave[clave].calcio_regular += f.calcio_regular || 0;
+    porClave[clave].calcio_bajo += f.calcio_bajo || 0;
   });
 
-  var fechas = Object.keys(porFecha).sort();
-  var etiquetas = fechas.map(fechaCorta);
+  var claves = Object.keys(porClave).sort();
+  var etiquetas = claves.map(function (clave) {
+    var partes = clave.split('|');
+    return fechaCorta(partes[0]) + ' · ' + partes[1];
+  });
 
   var COLORES = { alto: '#f0b429', regular: '#e8710a', bajo: '#c62828' };
 
@@ -310,9 +315,9 @@
     var lienzo = document.getElementById(id);
     if (!lienzo || typeof Chart === 'undefined') return;
     var tarjeta = lienzo.closest('.ind-tarjeta') || document;
-    var fechaActiva = null;
+    var claveActiva = null;
     var serie = function (nivel) {
-      return fechas.map(function (k) { return porFecha[k][prefijo + '_' + nivel]; });
+      return claves.map(function (k) { return porClave[k][prefijo + '_' + nivel]; });
     };
     var grafico = new Chart(lienzo, {
       type: 'bar',
@@ -330,13 +335,14 @@
         onClick: function (evento, elementos) {
           var indice = (elementos && elementos.length) ? elementos[0].index : null;
           if (indice === null) { seleccionar(null); return; }
-          var fecha = fechas[indice];
+          var clave = claves[indice];
           // Segundo clic sobre la misma barra: se limpia el filtro.
-          seleccionar(fechaActiva === fecha ? null : fecha);
+          seleccionar(claveActiva === clave ? null : clave);
         },
         scales: {
-          x: { stacked: true, ticks: { maxRotation: 90, minRotation: 60,
-                                       autoSkip: false, font: { size: 9 } } },
+          x: { stacked: true, ticks: { maxRotation: 90, minRotation: 90,
+                                       autoSkip: true, maxTicksLimit: 40,
+                                       font: { size: 9 } } },
           y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
         },
         plugins: {
@@ -354,49 +360,50 @@
       ds.borderSkipped = false;
     });
 
-    // La tabla de la tarjeta muestra solo el día elegido en el gráfico.
-    function aplicarFiltro(fecha) {
-      var filas = tarjeta.querySelectorAll('tbody tr[data-fecha]');
+    // La tabla de la tarjeta muestra solo la necropsia elegida en el gráfico.
+    function aplicarFiltro(clave) {
+      var filas = tarjeta.querySelectorAll('tbody tr[data-clave]');
       var visibles = 0;
       filas.forEach(function (tr) {
-        var coincide = !fecha || tr.dataset.fecha === fecha;
+        var coincide = !clave || tr.dataset.clave === clave;
         tr.hidden = !coincide;
         if (coincide) visibles += 1;
       });
 
       var chip = tarjeta.querySelector('.ind-tabla-filtro');
       if (!chip) return;
-      if (!fecha) {
+      if (!clave) {
         chip.hidden = true;
         return;
       }
+      var partes = clave.split('|');
       chip.hidden = false;
       chip.querySelector('.txt').innerHTML = 'Mostrando <strong>' +
-        fechaCorta(fecha) + '</strong> · ' + visibles +
+        fechaCorta(partes[0]) + ' · Lote ' + partes[1] + '</strong> · ' + visibles +
         (visibles === 1 ? ' registro' : ' registros');
     }
 
     // Atenúa las demás barras y marca la seleccionada.
-    function pintarResaltado(fecha) {
-      var indice = fecha ? fechas.indexOf(fecha) : -1;
+    function pintarResaltado(clave) {
+      var indice = clave ? claves.indexOf(clave) : -1;
       grafico.data.datasets.forEach(function (ds) {
-        ds.backgroundColor = fechas.map(function (_, i) {
+        ds.backgroundColor = claves.map(function (_, i) {
           return (indice === -1 || i === indice) ? ds._base : desvanecer(ds._base, 0.25);
         });
-        ds.borderColor = fechas.map(function (_, i) {
+        ds.borderColor = claves.map(function (_, i) {
           return i === indice ? '#1f2430' : 'rgba(0,0,0,0)';
         });
-        ds.borderWidth = fechas.map(function (_, i) {
+        ds.borderWidth = claves.map(function (_, i) {
           return i === indice ? 2 : 0;
         });
       });
       grafico.update('none');
     }
 
-    function seleccionar(fecha) {
-      fechaActiva = fecha;
-      aplicarFiltro(fecha);
-      pintarResaltado(fecha);
+    function seleccionar(clave) {
+      claveActiva = clave;
+      aplicarFiltro(clave);
+      pintarResaltado(clave);
     }
 
     var limpiar = tarjeta.querySelector('.ind-tabla-limpiar');
