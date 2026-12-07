@@ -2,21 +2,21 @@
 
 - App: `GestionAmbientalVargas-1001996095`
 - App ID: `625143f1-3c36-483f-8406-075f2cb1209c` · versión `1.000730` · estado `Development`
-- Fuente de datos: Google Sheets (DocId en AppSheet). `master_ga` es la copia de consulta.
-- Generado: 2026-12-07T19:14:18.081Z
+- Fuente: Google Sheets. `master_ga` es la copia de consulta.
+- Generado: 2026-12-07T19:48:33.312Z
 
 ## Mapa de captura
 
-| Opción del menú | Tabla AppSheet | Columnas | Formulario | Campos del formulario |
+| Opción | Tabla | Columnas | Formulario | Campos |
 |---|---|---:|---|---:|
-| Consumo de agua Vargas | `consumo_agua` | 20 | `CONSUMO DE AGUA VARGAS` | 19 |
-| Análisis de laboratorio agua | `analisis_agua_laboratorio` | 167 | `ANÁLISIS DE  LABORATORIO AGUA` | 60 |
-| Mediciones in situ de agua Vargas | `mediciones_in_situ_agua` | 38 | `Medicion In Situ de agua` | 23 |
-| Análisis agua residual | `analisis_agua_residual` | 38 | `analisis_agua_residual` | 26 |
-| Análisis de abono Vargas · laboratorio | `analisis_laboratorio_abono` | 53 | `ANÁLISIS DE  LABORATORIO ABONO` | 43 |
-| Residuos sólidos Vargas | `Residuos_solidos` | 26 | — | 26 |
-| Consumo de combustible | `Consumo_combustible` | 14 | `Consumo combustible` | 13 |
-| Parámetros gallinaza | `Parametros_gallinaza` | 24 | `Parametros_gallinaza` | 19 |
+| Consumo de agua Vargas | `consumo_agua` | 20 | `Consumo_agua_vargas_Form` | 20 |
+| Análisis de laboratorio agua | `analisis_agua_laboratorio` | 167 | `analisis_agua_laboratorio_Form` | 167 |
+| Mediciones in situ de agua Vargas | `mediciones_in_situ_agua` | 38 | `mediciones_in_situ_agua_Form` | 35 |
+| Análisis agua residual | `analisis_agua_residual` | 38 | `analisis_agua_residual_Form` | 25 |
+| Análisis de abono Vargas · laboratorio | `analisis_laboratorio_abono` | 53 | `analisis_laboratorio_abono_Form` | 47 |
+| Residuos sólidos Vargas | `Residuos_solidos` | 26 | `Residuos_solidos_Form` | 26 |
+| Consumo de combustible | `Consumo_combustible` | 14 | `Consumo_combustible_Form` | 14 |
+| Parámetros gallinaza | `Parametros_gallinaza` | 24 | `Parametros_gallinaza_Form` | 24 |
 
 ## Tablas y campos
 
@@ -27,7 +27,7 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Vargas_ID | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
+| Vargas_ID | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
 | Nombre Hoja | Text |  |  |  |  |
 | Nombre_categoria | Text |  |  |  |  |
 | Descripcion | Text |  |  |  |  |
@@ -41,7 +41,7 @@
 |---|---|:---:|---|---|---|
 | _RowNumber | Number | Sí |  |  |  |
 | Vargas_ID | Text | Sí |  |  |  |
-| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Lectura_contador_aves | Decimal |  |  |  |  |
 | Consu_m3_aves | Decimal |  |  |  |  |
 | Consu_litro_aves | Decimal |  |  |  |  |
@@ -67,8 +67,8 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| analisis_abono_lab_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
-| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| analisis_abono_lab_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
+| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Fecha Informe | Date |  |  |  |  |
 | calcio_total | Decimal |  |  |  |  |
 | magnesio_total | Decimal |  |  |  |  |
@@ -127,8 +127,8 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number | Sí |  |  |  |
-| Analisis agua id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
-| Fecha toma | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Analisis agua id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
+| Fecha toma | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Fecha Informe | Date |  |  |  |  |
 | Tipo agua | Enum | Sí |  |  |  |
 | Ph | Decimal |  |  |  |  |
@@ -301,8 +301,8 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Mediciones in situ agua id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
-| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Mediciones in situ agua id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
+| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Ph Ptap Am | Decimal |  |  |  |  |
 | Cloro PTAP Inicial | Decimal | Sí |  |  |  |
 | Hora-Inicial Am | Time |  |  |  |  |
@@ -346,8 +346,8 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Consu_combustible_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
-| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Consu_combustible_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
+| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Consu energia epm kw | Number | Sí |  |  |  |
 | Valor actual del acpm | Decimal |  |  |  |  |
 | valor actual de la gasolina | Decimal |  |  |  |  |
@@ -367,8 +367,8 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Residuos_solidos_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
-| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Residuos_solidos_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
+| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Num_aves_inicial | Number |  |  |  |  |
 | Num_aves_final | Number |  |  |  |  |
 | Num_empleados | Number |  |  |  |  |
@@ -379,8 +379,8 @@
 | Cant_residuos_organicos_clasificadora | Decimal |  |  |  |  |
 | Venta_abono (Kg) | Number | Sí |  |  |  |
 | Aves_muertas | Number |  |  |  |  |
-| Total_residuos_generados | Decimal |  |  |  | =[Cant_residuos_ordinarios]+[Cant_residuos_peligrosos]+[Cant_residuos_reciclables]+[Cant_residuos_organicos_comedor]+[Ca… |
-| Total_residuos_aprovechados | Decimal |  |  |  | =[Cant_residuos_reciclables]+[Cant_residuos_organicos_comedor]+[Cant_residuos_organicos_clasificadora] |
+| Total_residuos_generados | Decimal |  |  |  | =[Cant_residuos_ordinarios]+[Cant_residuos_peligrosos]+[Cant_residuos_reciclables]+[Cant_residuos_or… |
+| Total_residuos_aprovechados | Decimal |  |  |  | =[Cant_residuos_reciclables]+[Cant_residuos_organicos_comedor]+[Cant_residuos_organicos_clasificador… |
 | Porcentaje_aprovechamiento_residuos | Decimal |  |  |  | =([Total_residuos_generados]*100)/[Total_residuos_aprovechados] |
 | Ind_residuos_ordinarios | Decimal |  |  |  | =([Cant_residuos_ordinarios]/[Num_aves_final]) |
 | Ind_residuos_peligrosos | Decimal |  |  |  | =([Cant_residuos_peligrosos]/[Num_aves_final]) |
@@ -400,16 +400,16 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Parametros_gallinaza_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
-| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Parametros_gallinaza_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
+| Fecha registro | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Fecha Informe | Date |  |  |  |  |
 | Temperatura estacion inicial | Decimal |  |  |  |  |
-| Peso inicial estacion inicial | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '3', 'SourceExpr': '3', 'Children': [], 'ColumnsReferenced': [], 'AncColumnsRe… |
+| Peso inicial estacion inicial | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '3', 'SourceExpr': '3', 'Children': [], 'ColumnsReferenced… |
 | Peso final estacion inicial | Decimal |  |  |  |  |
-| Humedad gallinaza estacion inicial | Decimal | Sí |  |  | =([Peso inicial estacion inicial]-[Peso final estacion inicial])/([Peso inicial estacion inicial])*(100) |
+| Humedad gallinaza estacion inicial | Decimal | Sí |  |  | =([Peso inicial estacion inicial]-[Peso final estacion inicial])/([Peso inicial estacion inicial])*(… |
 | Foto-estacion inicial | Image |  |  |  |  |
 | Temperatura estacion final | Decimal |  |  |  |  |
-| Peso inicial estacion final | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '3', 'SourceExpr': '3', 'Children': [], 'ColumnsReferenced': [], 'AncColumnsRe… |
+| Peso inicial estacion final | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '3', 'SourceExpr': '3', 'Children': [], 'ColumnsReferenced… |
 | Peso final estacion final | Decimal |  |  |  |  |
 | Humedad gallinaza estacion final | Decimal | Sí |  |  | =([Peso inicial estacion final]-[Peso final estacion final])/([Peso inicial estacion final])*(100) |
 | Foto-estacion final | Image |  |  |  |  |
@@ -418,7 +418,7 @@
 | Mes | Enum |  |  |  |  |
 | NH3 PPM | Text |  |  |  |  |
 | Temperatura c | Text |  |  |  |  |
-| Humedad% | Percent |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '0', 'SourceExpr': '0', 'Children': [], 'ColumnsReferenced': [], 'AncColumnsRe… |
+| Humedad% | Percent |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '0', 'SourceExpr': '0', 'Children': [], 'ColumnsReferenced… |
 | PPM Permisible | Text |  |  |  |  |
 | Valor cualitativo | Text |  |  |  |  |
 | Promedio exp mensual | Text |  |  |  |  |
@@ -431,7 +431,7 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Id_galpon | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True… |
+| Id_galpon | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'Eage… |
 | Nombre | Text | Sí |  |  |  |
 | Related mediciones_in_situ_aguas | List (virtual) |  |  |  | REF_ROWS("mediciones_in_situ_agua", "Galpon_Inicial") |
 | Related mediciones_in_situ_aguas By Galpon_Intermedio | List (virtual) |  |  |  | REF_ROWS("mediciones_in_situ_agua", "Galpon_Intermedio") |
@@ -444,9 +444,9 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Analisis_agua_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True… |
+| Analisis_agua_id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'Eage… |
 | Fecha_toma | Date |  |  |  |  |
-| Fecha_Informe | Date |  | =CONTEXT("ViewType") <> "Form" |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Fecha_Informe | Date |  | =CONTEXT("ViewType") <> "Form" |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Resultado_fecha_laboratorio | Date |  |  |  |  |
 | Tipo_agua | Text |  |  |  |  |
 | Caudal | Decimal |  |  |  |  |
@@ -484,149 +484,11 @@
 
 ## Formularios
 
-### ANÁLISIS DE  LABORATORIO ABONO
-
-Tabla: `analisis_laboratorio_abono` · autoguardado: no
-
-1. cenizas
-2. Fecha registro
-3. Fecha Informe
-4. calcio_total
-5. magnesio_total
-6. potasio_total
-7. sodio_total
-8. zic_total
-9. cic
-10. cic/co
-11. Carbono orgánico oxidable total
-12. cra
-13. Conductividad electrica
-14. Densidad
-15. Fósforo
-16. Humedad
-17. Nitrogeno orgánico total
-18. pH
-19. Relación C/N
-20. Mésofilos
-21. Termófilos
-22. Mohos
-23. Levaduras
-24. Enterobacterias
-25. Salmonella
-26. Silicio
-27. Boro
-28. Hierro
-29. Cobre
-30. Cromo
-31. Cadmio
-32. Plomo
-33. Niquel
-34. Mercurio
-35. Arsénico
-36. Manganeso
-37. Coliformes valor numerico
-38. Coliformes fecales valor numerico
-39. E.coli valor numerico
-40. Hongo fitopatogeno valor numerico
-41. Nematodos
-42. Firma
-43. Observacion
-
-### ANÁLISIS DE  LABORATORIO AGUA
+### analisis_agua_laboratorio_Form
 
 Tabla: `analisis_agua_laboratorio` · autoguardado: no
 
-1. Fecha toma
-2. INDICADOR_HIERRO_VARGAS Total
-3. Fecha Informe
-4. Tipo agua
-5. Ph
-6. Temperatura
-7. Color
-8. Turbiedad
-9. Cloro residual
-10. Alcalinidad
-11. Dureza
-12. fosfatos
-13. Sulfatos
-14. Cloruros
-15. fosforo reactivo soluble
-16. arsernico
-17. Hierro total
-18. Selenio total
-19. Magnesio total
-20. Nitritos
-21. Nitratos
-22. Conductividad
-23. Heterotrofos
-24. Mesofilos
-25. Coliformes totales
-26. E coli
-27. Pseudomona
-28. Olor y Sabor
-29. Antimonio
-30. Bario
-31. Cadmio
-32. Cianuro libre y disociable
-33. Cobre
-34. Cromo total
-35. Mercurio
-36. Niquel
-37. Plomo
-38. Trihalometanos Totales
-39. Hidrocarburos Aromaticos Polici­clicos
-40. Carbono Organico Total
-41. Fluoruros Total
-42. Calcio Total
-43. Aluminio Total
-44. Manganeso Total
-45. Molibdeno Total
-46. Zinc Total
-47. Escherichia coli Total
-48. Giardia Total
-49. Cryptosporidium Total
-50. Salmonela Total
-51. Sodio_Total
-52. Ortofosfatos_Total
-53. Coliformes_Fecales_Total
-54. DQO (mg02/L)
-55. DBO (mg02/L)
-56. Grasas y aceites (mg/L)
-57. INDICADOR_PH_VARGAS Total
-58. INDICADOR_CLORO_VARGAS Total
-59. Firma
-60. Observacion
-
-### analisis_agua_residual
-
-Tabla: `analisis_agua_residual` · autoguardado: no
-
-1. Fecha_toma
-2. Resultado_fecha_laboratorio
-3. Tipo_agua
-4. Caudal
-5. Ph
-6. Temperatura
-7. Obos_simbolo
-8. Obos_numerico
-9. Oqo_simbolo
-10. Oqo_numerico
-11. Fluoruros_simbolo
-12. Fluoruros_numerico
-13. Grasas_y_aceites_simbolo
-14. Grasas_y_aceites_numerico
-15. Hidrocarburos_simbolo
-16. hidrocarburos_numerico
-17. Hierro_total_simbolo
-18. Hierro_total_numerico
-19. Plomo_total_simbolo
-20. Plomo_total_numerico
-21. Sólidos_suspendidos_simbolo
-22. Sólidos_suspendidos_numerico
-23. sulfuros_simbolo
-24. sulfuros_numerico
-25. Firma
-26. Observacion
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
 ### analisis_agua_residual_Form
 
@@ -657,54 +519,6 @@ Tabla: `analisis_agua_residual` · autoguardado: no
 23. sulfuros_simbolo
 24. Firma
 25. Observacion
-
-### analisis_laboratorio_abono_Detail
-
-Tabla: `analisis_laboratorio_abono` · autoguardado: no
-
-1. cenizas
-2. Fecha registro
-3. Fecha Informe
-4. calcio_total
-5. magnesio_total
-6. potasio_total
-7. sodio_total
-8. zic_total
-9. cic
-10. cic/co
-11. Carbono orgánico oxidable total
-12. cra
-13. Conductividad electrica
-14. Densidad
-15. Fósforo
-16. Humedad
-17. Nitrogeno orgánico total
-18. pH
-19. Relación C/N
-20. Mésofilos
-21. Termófilos
-22. Mohos
-23. Levaduras
-24. Enterobacterias
-25. Salmonella
-26. Silicio
-27. Boro
-28. Hierro
-29. Cobre
-30. Cromo
-31. Cadmio
-32. Plomo
-33. Niquel
-34. Mercurio
-35. Arsénico
-36. Coliformes simbolo
-37. Coliformes fecales valor numerico
-38. Coliformes fecales simbolo
-39. E. Coli simbolo
-40. Nematodos
-41. Firma
-42. Observacion
-43. Manganeso
 
 ### analisis_laboratorio_abono_Form
 
@@ -758,75 +572,29 @@ Tabla: `analisis_laboratorio_abono` · autoguardado: no
 46. Firma
 47. Observacion
 
-### Consumo combustible
-
-Tabla: `Consumo_combustible` · autoguardado: no
-
-1. Consu_combustible_id
-2. Fecha registro
-3. Valor actual del acpm
-4. valor actual de la gasolina
-5. Consumo en $ galon ACPM
-6. Consumo en $ galon gasolina
-7. Galones consumidos en (Gasolina)
-8. Galones consumidos (ACPM)
-9. Consu_acpm_kw
-10. Consu_gasolina_kw
-11. Observacion
-12. Firma
-13. **all other columns**
-
-### CONSUMO DE AGUA VARGAS
+### Consumo_agua_vargas_Form
 
 Tabla: `consumo_agua` · autoguardado: no
 
-1. Fecha registro
-2. Lectura_contador_aves
-3. Consu_m3_aves
-4. Consu_litro_aves
-5. Contador_Mortalidad
-6. Consumo_Mortalidad_m3
-7. Consumo_Mortalidad_litros
-8. Contador_agua_domestico oficinas
-9. Consu_m3_domestico
-10. Consu_litro_domestico
-11. Lectura_contador_lavanderia
-12. Consu_m3_lavanderia
-13. Consu_litro_lavanderia
-14. Num_aves_final
-15. Ind_consu_agua_gremio
-16. Ind_consu_agua
-17. **all other columns**
-18. Firma
-19. Observacion
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
-### Medicion In Situ de agua
+### Consumo_combustible_Form
 
-Tabla: `mediciones_in_situ_agua` · autoguardado: no
+Tabla: `Consumo_combustible` · autoguardado: no
 
-1. Fecha registro
-2. Ph Ptap Am
-3. Cloro PTAP Inicial
-4. Hora-Inicial Am
-5. Toma 1-Ph galpon inicial Am
-6. Promedio Inicial Am
-7. Hora-Final-Am
-8. Toma 1-Ph galpon final Am
-9. Toma 2-Ph galpon final Am
-10. Promedio Final Am
-11. Hora-Inicial Pm
-12. Toma 1-Ph galpon inicial Pm
-13. Toma 2-Ph galpon inicial Pm
-14. Promedio Inicial Pm
-15. Hora-Final-Pm
-16. Toma 1-Ph galpon final Pm
-17. Toma 2-Ph galpon final Pm
-18. Promedio Final Pm
-19. Cloro galpon final
-20. Hierro Ptap
-21. Firma
-22. Observacion
-23. **all other columns**
+Sin orden definido: usa todas las columnas de la tabla en su orden.
+
+### Galpones_Form
+
+Tabla: `Galpones` · autoguardado: no
+
+Sin orden definido: usa todas las columnas de la tabla en su orden.
+
+### Inicio_vargas_Form
+
+Tabla: `Inicio_vargas` · autoguardado: no
+
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
 ### mediciones_in_situ_agua_Form
 
@@ -868,33 +636,21 @@ Tabla: `mediciones_in_situ_agua` · autoguardado: no
 34. Firma
 35. Observacion
 
-### Parametros_gallinaza
+### Parametros_gallinaza_Form
 
 Tabla: `Parametros_gallinaza` · autoguardado: no
 
-1. Fecha registro
-2. Fecha Informe
-3. Humedad gallinaza estacion inicial
-4. Temperatura estacion inicial
-5. Peso inicial estacion inicial
-6. Peso inicial estacion final
-7. Humedad gallinaza estacion final
-8. Temperatura estacion final
-9. Peso final estacion inicial
-10. Foto-estacion inicial
-11. Peso final estacion final
-12. Foto-estacion final
-13. Firma
-14. Observacion
-15. Mes
-16. NH3 PPM
-17. Temperatura c
-18. Humedad%
-19. Valor cualitativo
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
-## Menú de la app
+### Residuos_solidos_Form
 
-| Orden | Nombre | Vista | Icono | Posición |
+Tabla: `Residuos_solidos` · autoguardado: no
+
+Sin orden definido: usa todas las columnas de la tabla en su orden.
+
+## Menú
+
+| # | Nombre | Vista | Icono | Posición |
 |---:|---|---|---|---|
 | 1 | Menu Produccón | `Inicio_vargas` | fas fa-home-lg | right most |
 | 2 | ANÁLISIS ABONO | `ANÁLISIS DE  LABORATORIO ABONO` | far fa-hand-holding-seedling | ref |

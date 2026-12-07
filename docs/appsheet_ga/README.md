@@ -43,14 +43,37 @@ Total: **719 columnas** definidas entre las dos apps (incluye columnas de sistem
 - Las claves son texto con `UNIQUEID()` en varias tablas; en PostgreSQL conviene
   mantener el ID de AppSheet para trazabilidad durante la migración.
 
+## Comparación con master_ga
+
+Con el túnel activo se comparó el esquema real (`docs/appsheet_ga/comparacion.md` y
+`formularios_vs_bd.md`):
+
+- Las **18 tablas de captura** existen en `master_ga` con datos, con correspondencia 1:1:
+  - Lourdes: `lourdes_consumo_agua`, `lourdes_analisis_agua_laboratorio`,
+    `lourdes_mediciones_in_situ_agua`, `lourdes_analisis_agua_residual`,
+    `lourdes_analisis_pollinaza_laboratorio`, `lourdes_residuos_solidos`,
+    `lourdes_consu_combustible`, `lourdes_parametros_pollinaza`.
+  - Vargas: `vargas_consumo_agua`, `vargas_analisis_agua_laboratorio`,
+    `vargas_mediciones_in_situ_agua`, `vargas_analisis_agua_residual`,
+    `vargas_analisis_laboratorio_abono`, `vargas_residuos_solidos`,
+    `vargas_consumo_combustible`, `vargas_parametros_gallinaza`, `vargas_galpones`,
+    `vargas_inicio`.
+- Filas: consumo de agua 2.136 (Lourdes) y 2.190 (Vargas); in situ 3.574; residuos
+  1.795; combustible 3.573; laboratorio de agua 74 (Lourdes) y 113 columnas con datos
+  en Vargas.
+- De **679 columnas reales** de AppSheet, 83 no tienen equivalente exacto (casi todas
+  calculadas o con otro nombre) y hay 20 columnas propias de la base (IDs y derivadas).
+- A nivel de **formulario**, los campos de entrada están mapeados; solo quedan 3
+  nombres/unidades por conciliar: `Cloro (Gr)`, `Peróxido (gr)` y `SALIDA (bultos)`.
+- Las tablas anchas de laboratorio guardan `_simbolo` y `_valor_numerico`; AppSheet
+  usa `Simbolo<>` y `-Valor Numerico`.
+
+Conclusión: **las tablas y los campos ya existen** en `master_ga`; no hay que crearlos.
+
 ## Siguiente paso
 
-1. Confirmar el destino de escritura: `master_ga` (hoy tratada como solo lectura) o un
-   esquema nuevo `ga_captura` en `data_vargas`.
-2. Diseñar las tablas de captura a partir de `lourdes.md` y `vargas.md`, separando
-   columnas reales de virtuales.
-3. Implementar los formularios por fases, empezando por Consumo de agua (el más simple)
+1. Confirmar si la captura escribe directamente en `master_ga` (permisos de escritura)
+   o en un esquema `ga_captura` en `data_vargas`.
+2. Implementar los formularios por fases, empezando por Consumo de agua (el más simple)
    y continuando con mediciones in situ y residuos.
-
-`master_ga` no fue accesible durante la extracción (el túnel `127.0.0.1:5432` estaba
-caído), así que aún no se comparó el esquema real de la base con estas tablas.
+3. Conciliar los 3 nombres/unidades pendientes antes de habilitar esos campos.

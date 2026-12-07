@@ -2,21 +2,21 @@
 
 - App: `GestiónAmbientalLourdes-1001996095`
 - App ID: `e4094b06-8a2b-4974-90ed-3098bd23649d` · versión `1.000869` · estado `Development`
-- Fuente de datos: Google Sheets (DocId en AppSheet). `master_ga` es la copia de consulta.
-- Generado: 2026-12-07T19:12:47.368Z
+- Fuente: Google Sheets. `master_ga` es la copia de consulta.
+- Generado: 2026-12-07T19:48:32.895Z
 
 ## Mapa de captura
 
-| Opción del menú | Tabla AppSheet | Columnas | Formulario | Campos del formulario |
+| Opción | Tabla | Columnas | Formulario | Campos |
 |---|---|---:|---|---:|
-| Consumo de agua Lourdes | `Consumo_agua_lourdes` | 30 | `Consumo agua` | 17 |
-| Análisis de agua Lourdes · laboratorio | `Analisis_agua_laboratorio_lourdes` | 80 | `Análisis de agua en laboratorio` | 23 |
-| Mediciones in situ de agua Lourdes | `mediciones_in_situ_agua` | 24 | `Medicion In Situ de agua` | 22 |
-| Análisis aguas residuales | `analisis_agua_residual_lourdes` | 38 | `analisis_agua_residual_lourdes` | 35 |
-| Análisis de laboratorio en pollinaza | `Analisis_pollinaza_laboratorio` | 52 | `ANÁLISIS DE  LABORATORIO POLLINAZA` | 42 |
-| Residuos sólidos Lourdes | `Residuos_solidos` | 23 | — | 23 |
-| Consumo de combustible | `Consu_combustible` | 21 | `Consumo combustible` | 15 |
-| Trazabilidad de pollinaza | `Parametros_Pollinaza` | 22 | — | 22 |
+| Consumo de agua Lourdes | `Consumo_agua_lourdes` | 30 | `Consumo_agua_lourdes_Form2` | 30 |
+| Análisis de agua Lourdes · laboratorio | `Analisis_agua_laboratorio_lourdes` | 80 | `Analisis_agua_laboratorio_lourdes_Form` | 81 |
+| Mediciones in situ de agua Lourdes | `mediciones_in_situ_agua` | 24 | `mediciones_in_situ_agua_Form` | 24 |
+| Análisis aguas residuales | `analisis_agua_residual_lourdes` | 38 | `analisis_agua_residual_lourdes_Form` | 34 |
+| Análisis de laboratorio en pollinaza | `Analisis_pollinaza_laboratorio` | 52 | `Analisis_pollinaza_laboratorio_Form` | 52 |
+| Residuos sólidos Lourdes | `Residuos_solidos` | 23 | `Residuos_solidos_Form` | 23 |
+| Consumo de combustible | `Consu_combustible` | 21 | `Consu_combustible_Form` | 21 |
+| Trazabilidad de pollinaza | `Parametros_Pollinaza` | 22 | `Parametros_Pollinaza_Form` | 22 |
 
 ## Tablas y campos
 
@@ -27,7 +27,7 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Lourdes ID | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True… |
+| Lourdes ID | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'Eage… |
 | Nombre Hoja | Text |  |  |  |  |
 | Nombre Categoria | Text |  |  |  |  |
 | Descripcion | Text |  |  |  |  |
@@ -78,7 +78,7 @@
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
 | Analisis id agua | Text |  |  |  |  |
-| Fecha toma | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Fecha toma | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Tipo agua | Enum | Sí |  |  |  |
 | Ph | Decimal |  |  |  |  |
 | Temperatura | Decimal |  |  |  |  |
@@ -166,7 +166,7 @@
 |---|---|:---:|---|---|---|
 | _RowNumber | Number | Sí |  |  |  |
 | Analisis pollinaza lab id | Text | Sí |  |  |  |
-| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Fecha Informe | Date |  |  |  |  |
 | Calcio total | Decimal |  |  |  |  |
 | Magnesio total | Decimal |  |  |  |  |
@@ -224,7 +224,7 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Mediciones in situ agua id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True… |
+| Mediciones in situ agua id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'Eage… |
 | Fecha registro | Date | Sí |  |  |  |
 | Ph Ptap Am | Decimal |  |  |  |  |
 | Cloro ptap inicial | Decimal | Sí |  |  |  |
@@ -283,8 +283,8 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| Residuos solidos id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'EagerEvalChildren': Tr… |
-| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Residuos solidos id | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'CONCATENATE', 'IsPure': True, 'MayBeExpensive': False, 'Ea… |
+| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Num aves inicial | Number |  |  |  |  |
 | Num aves final | Number |  |  |  |  |
 | Num empleados | Number |  |  |  |  |
@@ -293,7 +293,7 @@
 | Cant residuos reciclables | Decimal |  |  |  |  |
 | Cant residuos organicos comedor | Decimal |  |  |  |  |
 | Aves muertas | Decimal |  |  |  |  |
-| Total residuos generados | Decimal |  |  |  | =([Cant residuos ordinarios])+([Cant residuos peligrosos])+([Cant residuos reciclables])+([Cant residuos organicos comed… |
+| Total residuos generados | Decimal |  |  |  | =([Cant residuos ordinarios])+([Cant residuos peligrosos])+([Cant residuos reciclables])+([Cant resi… |
 | Porcentaje aprovechamiento residuos | Decimal |  |  |  | =([Total residuos generados]*100)/([Total residuos aprovechados]) |
 | Total residuos aprovechados | Decimal |  |  |  | =[Cant residuos reciclables]+[Cant residuos organicos comedor] |
 | Ind residuos ordinarios | Decimal |  |  |  | =([Cant residuos ordinarios])/([Num aves final]) |
@@ -313,8 +313,8 @@
 | Campo | Tipo | Oblig. | Mostrar si | Válido si / sugeridos | Fórmula |
 |---|---|:---:|---|---|---|
 | _RowNumber | Number |  |  |  |  |
-| id_para_pollinaza | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True… |
-| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| id_para_pollinaza | Text | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'UNIQUEID', 'IsPure': False, 'MayBeExpensive': False, 'Eage… |
+| Fecha | Date | Sí |  |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Hora inicial Am | Time |  |  |  |  |
 | Toma 1 Temperatura C° Am Galpon 1 | Decimal |  |  |  |  |
 | Toma 2 Temperatura C° Am Galpon 1 | Decimal | Sí |  |  |  |
@@ -322,7 +322,7 @@
 | Toma 1 Temperatura C° Am Galpon 2 | Decimal |  |  |  |  |
 | Toma 2 Temperatura C° Am Galpon 2 | Decimal | Sí |  |  |  |
 | Promedio Temperatura C° Am Galpon 2 | Decimal |  |  |  |  |
-| % De Humedad Estacion Inicial | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '0', 'SourceExpr': '0', 'Children': [], 'ColumnsReferenced': [], 'AncColumnsRe… |
+| % De Humedad Estacion Inicial | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '0', 'SourceExpr': '0', 'Children': [], 'ColumnsReferenced… |
 | Hora Final | Time |  |  |  |  |
 | Toma 1 Temperatura C° Pm Galpon 1 | Decimal | Sí |  |  |  |
 | Toma 2 Temperatura C° Pm Galpon 1 | Decimal |  |  |  |  |
@@ -330,7 +330,7 @@
 | Toma 1 Temperatura C° Pm Galpon 2 | Decimal | Sí |  |  |  |
 | Toma 2 Temperatura C° Pm  Galpon 2 | Decimal |  |  |  |  |
 | Promedio Temperatura C° Pm Galpon 2 | Decimal |  |  |  |  |
-| % de Humedad Estacion final | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '0', 'SourceExpr': '0', 'Children': [], 'ColumnsReferenced': [], 'AncColumnsRe… |
+| % de Humedad Estacion final | Decimal |  |  |  | {'EvalType': 'CONSTANT', 'ConstantValue': '0', 'SourceExpr': '0', 'Children': [], 'ColumnsReferenced… |
 | SALIDA (bultos) | Decimal |  |  |  |  |
 | Observacion | Text |  |  |  |  |
 | Firma | Signature | Sí |  |  |  |
@@ -343,7 +343,7 @@
 |---|---|:---:|---|---|---|
 | _RowNumber | Number | Sí |  |  |  |
 | Analisis_agua_id | Text | Sí |  |  |  |
-| Fecha_Informe | Date | Sí | =CONTEXT("ViewType") <> "Form" |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEvalChildren': True, '… |
+| Fecha_Informe | Date | Sí | =CONTEXT("ViewType") <> "Form" |  | {'EvalType': 'FUNCTION', 'FunctionName': 'TODAY', 'IsPure': False, 'MayBeExpensive': False, 'EagerEv… |
 | Fecha_toma | Date |  |  |  |  |
 | Fecha_resultado_lab | Date |  |  |  |  |
 | Tipo_agua | Text |  |  |  |  |
@@ -382,120 +382,11 @@
 
 ## Formularios
 
-### ANÁLISIS DE  LABORATORIO POLLINAZA
-
-Tabla: `Analisis_pollinaza_laboratorio` · autoguardado: no
-
-1. Fecha Informe
-2. Fecha
-3. Calcio total
-4. Magnesio total
-5. Potasio total
-6. Sodio total
-7. Zinc total
-8. Cenizas
-9. Cic
-10. Cic/co
-11. Carbono organico oxidable total
-12. Conductividad
-13. Cra
-14. Densidad
-15. Fosforo total
-16. Humedad
-17. Nitrogeno organico total
-18. Ph
-19. Relacion c/n
-20. Mesofilos
-21. Termofilos
-22. Mohos
-23. Levaduras
-24. Enterobacterias
-25. Salmonella
-26. Silicio
-27. Boro
-28. Hierro
-29. Cobre
-30. Cadmio
-31. Plomo
-32. Niquel
-33. Mercurio
-34. Arsenico
-35. Manganeso
-36. Coliformes totales valor numerico
-37. Coliformes fecales valor numerico
-38. E.coli valor numerico
-39. Nematodos
-40. Hongo fitopatogeno valor numerico
-41. Firma
-42. Observacion
-
-### Análisis de agua en laboratorio
+### Analisis_agua_laboratorio_lourdes_Form
 
 Tabla: `Analisis_agua_laboratorio_lourdes` · autoguardado: no
 
-1. Fecha toma
-2. Tipo agua
-3. Ph
-4. Temperatura
-5. Color
-6. Turbiedad
-7. Cloro residual
-8. Alcalinidad
-9. Dureza
-10. Sulfatos
-11. Cloruros
-12. Hierro total
-13. Arsenico total
-14. Magneso total
-15. Nitritos
-16. Nitratos
-17. Conductividad
-18. Heterotrofos
-19. Mesofilos
-20. Coliformes totales
-21. E coli
-22. Pseudomona
-23. Firma
-
-### analisis_agua_residual_lourdes
-
-Tabla: `analisis_agua_residual_lourdes` · autoguardado: no
-
-1. Fecha_toma
-2. Fecha_resultado_lab
-3. Tipo_agua
-4. Caudal
-5. Ph
-6. Temperatura
-7. Obos_simbolo
-8. Obos_numerico
-9. Obos
-10. Oqo_simbolo
-11. Oqo_numerico
-12. Oqo
-13. Fluoruros_simbolo
-14. Fluoruros_numerico
-15. Fluoruros
-16. Grasas_y_aceites_simbolo
-17. Grasas_y_aceites_numerico
-18. Grasas_y_aceites
-19. Hidrocarburos_simbolo
-20. hidrocarburos_numerico
-21. Hidrocarburos
-22. Hierro_total_simbolo
-23. Hierro_total_numerico
-24. Hierro_total
-25. Plomo_total_simbolo
-26. Plomo_total_numerico
-27. Plomo_total
-28. Sólidos_suspendidos_simbolo
-29. Sólidos_suspendidos_numerico
-30. Sólidos suspendidos totales
-31. sulfuros_simbolo
-32. sulfuros_numerico
-33. Sulfuros
-34. Firma
-35. Observacion
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
 ### analisis_agua_residual_lourdes_Form
 
@@ -536,78 +427,51 @@ Tabla: `analisis_agua_residual_lourdes` · autoguardado: no
 33. Firma
 34. Observacion
 
-### Consumo agua
+### Analisis_pollinaza_laboratorio_Form
 
-Tabla: `Consumo_agua_lourdes` · autoguardado: no
+Tabla: `Analisis_pollinaza_laboratorio` · autoguardado: no
 
-1. Fecha
-2. Lectura contador agua salida ptap
-3. Consumo m3 salida ptap
-4. Consumo litro salida ptap
-5. Lectura galpon 1
-6. Consumo m3 galpon 1
-7. Consumo litro galpon 1
-8. Consumo litro galpon 2
-9. Consumo m3 galpon 2
-10. Lectura lavanderia lourdes
-11. Consumo m3 lavanderia
-12. Consumo litro lavanderia
-13. Numero aves final
-14. Ind consumo agua
-15. Ind consumo agua gremio
-16. Firma
-17. Observacion
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
-### Consumo combustible
+### Consu_combustible_Form
 
 Tabla: `Consu_combustible` · autoguardado: no
 
-1. Fecha
-2. Lectura contador GLP Tanque 1
-3. Lectura contador+Recargo GLP Tanque 1
-4. Consu GLP Tanque 1
-5. Consu energia epm kw
-6. Consumo GLP TOTAL
-7. Lectura contador GLP Tanque 2
-8. Consu GLP Tanque 2
-9. Consu glp kw
-10. CAMBIO DE VALVULAS
-11. PRUEBA QUINQUENAL
-12. RETIRO DE SEDIMENTO
-13. LIMPIEZA
-14. Firma
-15. Observacion
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
-### Medicion In Situ de agua
+### Consumo_agua_lourdes_Form2
+
+Tabla: `Consumo_agua_lourdes` · autoguardado: no
+
+Sin orden definido: usa todas las columnas de la tabla en su orden.
+
+### Inicio_lourdes_Form
+
+Tabla: `Inicio_lourdes` · autoguardado: no
+
+Sin orden definido: usa todas las columnas de la tabla en su orden.
+
+### mediciones_in_situ_agua_Form
 
 Tabla: `mediciones_in_situ_agua` · autoguardado: no
 
-1. Fecha registro
-2. Ph Ptap Am
-3. Cloro ptap inicial
-4. Hora de la Toma
-5. Toma 1- PH galpon inicial
-6. Toma 1- PH galpon final
-7. Toma 1- Cloro galpon inicial
-8. Toma 1- Cloro galpon final
-9. Toma 2-Ph galpon inicial
-10. Toma 2-Cloro galpon inicial
-11. Toma 2-Ph galpon final
-12. Toma 2- Cloro galpon final
-13. Cloro (Gr)
-14. Cal hidratada (gr)
-15. Sulfato de Aluminio (gr)
-16. Peróxido (gr)
-17. Firma
-18. Promedio Toma final PH
-19. Promedio Cloro Inicial
-20. Promedio Cloro Final
-21. Promedio Cloro Total
-22. Observacion
+Sin orden definido: usa todas las columnas de la tabla en su orden.
 
-## Menú de la app
+### Parametros_Pollinaza_Form
 
-| Orden | Nombre | Vista | Icono | Posición |
+Tabla: `Parametros_Pollinaza` · autoguardado: no
+
+Sin orden definido: usa todas las columnas de la tabla en su orden.
+
+### Residuos_solidos_Form
+
+Tabla: `Residuos_solidos` · autoguardado: no
+
+Sin orden definido: usa todas las columnas de la tabla en su orden.
+
+## Menú
+
+| # | Nombre | Vista | Icono | Posición |
 |---:|---|---|---|---|
 | 1 | Menu LEVANTE | `Inicio` | fas fa-home | center |
 | 2 | INTERFAZ DE GRÁFICOS. | `Dashboard` | fas fa-chart-bar | menu |
