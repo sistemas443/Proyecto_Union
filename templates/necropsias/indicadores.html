@@ -305,6 +305,23 @@
 
   var COLORES = { alto: '#f0b429', regular: '#e8710a', bajo: '#c62828' };
 
+  // Un color estable por lote: tiñe las etiquetas del eje X y la banda inferior.
+  var PALETA_LOTES = ['#2563eb', '#0f766e', '#7c3aed', '#be185d', '#4d7c0f',
+    '#b45309', '#0e7490', '#a21caf', '#15803d', '#9a3412', '#4338ca',
+    '#0d9488', '#86198f', '#3f6212', '#c2410c', '#1d4ed8', '#7e22ce',
+    '#047857', '#a16207', '#334155', '#0369a1', '#b91c1c', '#6d28d9',
+    '#065f46'];
+  var lotesUnicos = [];
+  claves.forEach(function (clave) {
+    var lote = clave.split('|')[1];
+    if (lote && lotesUnicos.indexOf(lote) === -1) lotesUnicos.push(lote);
+  });
+  lotesUnicos.sort();
+  function colorDeLote(lote) {
+    var i = lotesUnicos.indexOf(lote);
+    return PALETA_LOTES[(i < 0 ? lotesUnicos.length : i) % PALETA_LOTES.length];
+  }
+
   function desvanecer(hex, alfa) {
     var h = String(hex).replace('#', '');
     return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' +
@@ -319,6 +336,27 @@
     var serie = function (nivel) {
       return claves.map(function (k) { return porClave[k][prefijo + '_' + nivel]; });
     };
+    var coloresLote = claves.map(function (clave) {
+      return colorDeLote(clave.split('|')[1]);
+    });
+
+    // Banda de color bajo cada barra: identifica el lote de un vistazo.
+    var banda = {
+      id: 'bandaLote',
+      afterDatasetsDraw: function (chart) {
+        var area = chart.chartArea;
+        var ctx = chart.ctx;
+        var barras = chart.getDatasetMeta(0).data;
+        ctx.save();
+        barras.forEach(function (barra, i) {
+          if (!barra) return;
+          var ancho = Math.max(2, (barra.width || 4) * 0.9);
+          ctx.fillStyle = coloresLote[i] || '#94a3b8';
+          ctx.fillRect(barra.x - ancho / 2, area.bottom + 1, ancho, 4);
+        });
+        ctx.restore();
+      }
+    };
     var grafico = new Chart(lienzo, {
       type: 'bar',
       data: {
@@ -329,6 +367,7 @@
           { label: 'Bajo', data: serie('bajo'), backgroundColor: COLORES.bajo, stack: 'niveles' }
         ]
       },
+      plugins: [banda],
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -340,9 +379,22 @@
           seleccionar(claveActiva === clave ? null : clave);
         },
         scales: {
-          x: { stacked: true, ticks: { maxRotation: 90, minRotation: 90,
-                                       autoSkip: true, maxTicksLimit: 40,
-                                       font: { size: 9 } } },
+          x: { stacked: true, ticks: {
+            maxRotation: 90, minRotation: 90,
+            autoSkip: true, maxTicksLimit: 40,
+            padding: 7,
+            font: { size: 9, weight: 600 },
+            // Cada etiqueta lleva el color de su lote.
+            color: function (ctx) {
+              // tick.value es el índice real de la barra (aunque haya saltos).
+              var indice = (ctx.tick && ctx.tick.value != null) ? ctx.tick.value : ctx.index;
+              var clave = claves[indice];
+              if (clave) return colorDeLote(clave.split('|')[1]);
+              var etiqueta = (ctx.tick && ctx.tick.label) || '';
+              var corte = etiqueta.lastIndexOf(' · ');
+              return corte >= 0 ? colorDeLote(etiqueta.slice(corte + 3)) : '#495057';
+            }
+          } },
           y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
         },
         plugins: {
