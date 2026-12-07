@@ -1243,7 +1243,9 @@ class Necropsias:
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
             cur.execute("""
-                SELECT n.id, n.fecha, l.lote
+                SELECT n.id, n.fecha, l.lote,
+                       (SELECT count(*) FROM necropsia_ave a
+                         WHERE a.id_necropsia = n.id) AS aves
                 FROM necropsia n
                 JOIN cabecera_lotes l ON l.id = n.id_lote
                 WHERE n.eliminado_en IS NULL
@@ -1256,6 +1258,7 @@ class Necropsias:
                 'id': f['id'],
                 'fecha': _fecha(f['fecha']),
                 'lote': f['lote'],
+                'aves': int(_num(f['aves']) or 0),
             } for f in cur.fetchall()]
 
             cur.execute("""
@@ -1351,7 +1354,9 @@ class Necropsias:
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
             cur.execute("""
-                SELECT n.id, n.fecha, l.lote
+                SELECT n.id, n.fecha, l.lote,
+                       (SELECT count(*) FROM necropsia_ave a
+                         WHERE a.id_necropsia = n.id) AS aves
                 FROM necropsia n
                 JOIN cabecera_lotes l ON l.id = n.id_lote
                 WHERE n.eliminado_en IS NULL
@@ -1364,6 +1369,7 @@ class Necropsias:
                 'id': f['id'],
                 'fecha': _fecha(f['fecha']),
                 'lote': f['lote'],
+                'aves': int(_num(f['aves']) or 0),
             } for f in cur.fetchall()]
 
             cur.execute("SELECT id, nombre FROM necropsia_causa_muerte ORDER BY nombre")

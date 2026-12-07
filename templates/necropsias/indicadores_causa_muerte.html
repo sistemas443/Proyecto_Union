@@ -223,7 +223,7 @@
               <tr>
                 <th class="les-lesion">Fecha</th>
                 {% for c in columnas %}
-                <th title="{{ c.fecha|fecha_dmy }}">{{ c.fecha[8:10] }}/{{ c.fecha[5:7] }}</th>
+                <th title="{{ c.fecha|fecha_dmy }} · Lote {{ c.lote }} · {{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }}">{{ c.fecha[8:10] }}/{{ c.fecha[5:7] }}</th>
                 {% endfor %}
               </tr>
               <tr>
@@ -240,7 +240,8 @@
                 {% for c in columnas %}
                 {% set v = causa.valores.get(c.id, 0) %}
                 {% set nivel = 'nv-0' if not v else ('nv-amarillo' if v <= 3 else ('nv-rojo' if v <= 7 else 'nv-morado')) %}
-                <td class="nv {{ nivel }}">{{ v }}</td>
+                <td class="nv {{ nivel }}"
+                    title="{{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }} · {{ c.fecha|fecha_dmy }} · Lote {{ c.lote }}">{{ v }}</td>
                 {% endfor %}
               </tr>
               {% endfor %}
@@ -294,16 +295,15 @@
   var form = sel.closest('form');
   var fechas = form.querySelectorAll('input[name="desde"], input[name="hasta"]');
 
-  function ajustarFechas() {
-    var libre = sel.value === 'personalizado';
-    fechas.forEach(function (i) { i.disabled = !libre; });
-    return libre;
-  }
-
-  ajustarFechas();
+  // Las fechas siempre se pueden editar: al tocarlas, el periodo pasa a personalizado.
+  fechas.forEach(function (i) {
+    ['change', 'input'].forEach(function (ev) {
+      i.addEventListener(ev, function () { sel.value = 'personalizado'; });
+    });
+  });
 
   sel.addEventListener('change', function () {
-    if (ajustarFechas()) return;
+    if (sel.value === 'personalizado') return;
     form.submit();
   });
 })();
@@ -374,6 +374,11 @@
             },
             label: function (item) {
               return item.dataset.label + ': ' + item.raw;
+            },
+            footer: function (items) {
+              var n = necropsias[items[0].dataIndex];
+              if (!n) return '';
+              return n.aves === 1 ? '1 ave evaluada' : (n.aves || 0) + ' aves evaluadas';
             }
           }
         }

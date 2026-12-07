@@ -340,6 +340,20 @@
     porClave[clave].calcio_bajo += f.calcio_bajo || 0;
   });
 
+  // Aves evaluadas por necropsia: tooltips de la tabla y de las gráficas.
+  var avesPorClave = {};
+  datos.forEach(function (f) {
+    var clave = String(f.fecha).slice(0, 10) + '|' + (f.lote || '');
+    avesPorClave[clave] = (avesPorClave[clave] || 0) + (f.aves || 0);
+  });
+  document.querySelectorAll('tbody tr[data-clave]').forEach(function (tr) {
+    var aves = avesPorClave[tr.dataset.clave];
+    if (aves === undefined) return;
+    tr.querySelectorAll('td').forEach(function (td) {
+      td.title = aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas';
+    });
+  });
+
   var claves = Object.keys(porClave).sort();
   var etiquetas = claves.map(function (clave) {
     var partes = clave.split('|');
@@ -457,7 +471,12 @@
           legend: { display: false },
           tooltip: { callbacks: {
             title: function (items) { return items[0].label; },
-            label: function (item) { return item.dataset.label + ': ' + item.raw; }
+            label: function (item) { return item.dataset.label + ': ' + item.raw; },
+            footer: function (items) {
+              var aves = avesPorClave[claves[items[0].dataIndex]];
+              if (aves === undefined) return '';
+              return aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas';
+            }
           } }
         }
       }
