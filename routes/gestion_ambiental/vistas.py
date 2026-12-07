@@ -215,7 +215,7 @@ def _url_linea_con_resto(linea, resto, agua_completa=False):
             resto='/'.join(destino),
         )
     if not partes:
-        return url_for('gestion_ambiental.linea_temas', linea=linea)
+        return url_for('gestion_ambiental.linea_indicadores', linea=linea)
     if len(partes) == 1:
         return url_for(
             'gestion_ambiental.linea_tablero',
@@ -388,7 +388,35 @@ def legacy_vargas(resto=''):
 @login_requerido
 @gestion_ambiental_requerido
 def linea_temas(linea):
-    """Temas de una linea de Gestion Ambiental."""
+    """Portada de una linea: acceso a sus indicadores."""
+    linea_actual = (linea or '').strip().lower()
+    if linea_actual == 'general':
+        return redirect(
+            url_for('gestion_ambiental.general_consolidados'), code=302)
+    if linea_actual not in LINEAS_GENERAL:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+
+    info = LINEAS_GENERAL[linea_actual]
+    activos = sum(1 for tema in info['temas'].values() if tema['activo'])
+    return render_template(
+        'gestion_ambiental/linea_inicio.html',
+        linea=info,
+        linea_slug=linea_actual,
+        temas_activos=activos,
+        volver_url=url_for('gestion_ambiental.inicio'),
+        volver_texto='Menú principal',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'], None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/<linea>/indicadores')
+@login_requerido
+@gestion_ambiental_requerido
+def linea_indicadores(linea):
+    """Temas e indicadores de una linea de Gestion Ambiental."""
     linea_actual = (linea or '').strip().lower()
     if linea_actual == 'general':
         return redirect(
@@ -415,11 +443,13 @@ def linea_temas(linea):
         linea_slug=linea_actual,
         temas=info['temas'],
         etiquetas=etiquetas,
-        volver_url=url_for('gestion_ambiental.inicio'),
-        volver_texto='Menú principal',
+        volver_url=url_for('gestion_ambiental.linea_temas', linea=linea_actual),
+        volver_texto=info['nombre'],
         migas=_migas(
             ('Módulos', url_for('gestion_ambiental.inicio')),
-            (info['nombre'], None),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Indicadores', None),
         ),
     )
 
@@ -447,11 +477,11 @@ def linea_tablero(linea, tema, resto=''):
     tema_actual = (tema or '').strip().lower()
     if tema_actual not in info_linea['temas']:
         return redirect(url_for(
-            'gestion_ambiental.linea_temas', linea=linea_actual), code=302)
+            'gestion_ambiental.linea_indicadores', linea=linea_actual), code=302)
     if not info_linea['temas'][tema_actual]['activo']:
         flash('Este tema estará disponible próximamente.', 'info')
         return redirect(url_for(
-            'gestion_ambiental.linea_temas', linea=linea_actual), code=302)
+            'gestion_ambiental.linea_indicadores', linea=linea_actual), code=302)
 
     sede_filtro = info_linea['sede']
     partes = [p for p in (resto or '').split('/') if p]
@@ -519,11 +549,14 @@ def linea_tablero(linea, tema, resto=''):
                     (info_linea['nombre'],
                      url_for('gestion_ambiental.linea_temas',
                              linea=linea_actual)),
+                    ('Indicadores',
+                     url_for('gestion_ambiental.linea_indicadores',
+                             linea=linea_actual)),
                     (tema_info['nombre'], None),
                 ),
                 volver_url=url_for(
-                    'gestion_ambiental.linea_temas', linea=linea_actual),
-                volver_texto=info_linea['nombre'],
+                    'gestion_ambiental.linea_indicadores', linea=linea_actual),
+                volver_texto='Indicadores',
                 tarjetas=tarjetas(submodulos),
                 ver_todos_url=(
                     url_pagina(['completo'])
@@ -550,6 +583,9 @@ def linea_tablero(linea, tema, resto=''):
                         ('Módulos', url_for('gestion_ambiental.inicio')),
                         (info_linea['nombre'],
                          url_for('gestion_ambiental.linea_temas',
+                                 linea=linea_actual)),
+                        ('Indicadores',
+                         url_for('gestion_ambiental.linea_indicadores',
                                  linea=linea_actual)),
                         (info_linea['temas'][tema_actual]['nombre'],
                          url_pagina()),
@@ -588,8 +624,8 @@ def linea_tablero(linea, tema, resto=''):
         titulo = info_linea['temas'][tema_actual]['nombre']
         icono = info_linea['temas'][tema_actual]['icono']
         volver_url = url_for(
-            'gestion_ambiental.linea_temas', linea=linea_actual)
-        volver_texto = info_linea['nombre']
+            'gestion_ambiental.linea_indicadores', linea=linea_actual)
+        volver_texto = 'Indicadores'
         indicador = partes[0] if partes else None
 
     disponibles = {i['id'] for i in lista}
@@ -629,6 +665,8 @@ def linea_tablero(linea, tema, resto=''):
         ('Módulos', url_for('gestion_ambiental.inicio')),
         (info_linea['nombre'],
          url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+        ('Indicadores',
+         url_for('gestion_ambiental.linea_indicadores', linea=linea_actual)),
     )
     if es_completo:
         migas.append({
