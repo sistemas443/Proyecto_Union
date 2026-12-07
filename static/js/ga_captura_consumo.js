@@ -128,14 +128,16 @@
     preview.hidden = false;
     previewGrid.innerHTML = filas.map(function (f) {
       return '<div class="cap-preview-item"><span>' + esc(f.etiqueta) +
-        '</span><strong>' + fmt(f.diferencia) + ' m³</strong></div>';
+        '</span><strong>' + fmt(f.diferencia) + ' m³</strong>' +
+        '<em>' + fmt(f.diferencia * 1000) + ' L</em></div>';
     }).join('');
 
     var aves = numero(avesInput ? avesInput.value : null);
     var extra = (aves && aves > 0)
       ? ' · ' + fmt(total * 1000 / aves) + ' L/ave'
       : '';
-    previewTotal.textContent = 'Total: ' + fmt(total) + ' m³' + extra;
+    previewTotal.textContent = 'Total: ' + fmt(total) + ' m³ · ' +
+      fmt(total * 1000) + ' L' + extra;
   }
 
   inputs.forEach(function (inp) { inp.addEventListener('input', actualizarPreview); });

@@ -70,6 +70,10 @@
   [data-bs-theme="dark"] .cap-preview-item { background: rgba(0,0,0,.18); }
   .cap-preview-item span { display: block; font-size: .68rem; color: var(--ga-ink-3); }
   .cap-preview-item strong { font-size: 1rem; }
+  .cap-preview-item em {
+    display: block; margin-top: 1px; font-style: normal;
+    font-size: .76rem; font-weight: 600; color: var(--ga-ink-2);
+  }
   .cap-preview-total { margin-top: 10px; font-size: .82rem; font-weight: 700; color: var(--ga-ink-2); }
 
   .cap-firma { position: relative; }
@@ -145,6 +149,10 @@
       </div>
     </div>
     <div class="ga-filters">
+      <a class="ga-btn ga-btn-sm"
+         href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">
+        <i class='bx bx-table'></i> Histórico
+      </a>
       {% include 'gestion_ambiental/_volver.html' %}
     </div>
   </header>
@@ -234,14 +242,20 @@
     </section>
 
     <aside class="cap-card" aria-label="Últimos registros">
-      <h2 style="margin-top:0;">Últimos registros</h2>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <h2 style="margin-top:0; margin-bottom:0;">Últimos registros</h2>
+        <a class="ga-btn ga-btn-sm"
+           href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">Ver todo</a>
+      </div>
       {% if registros %}
       <div class="cap-lista">
         {% for r in registros %}
         <article class="cap-reg">
           <div class="cap-reg-top">
-            <span class="cap-reg-fecha">{{ r.fecha }}</span>
-            <span class="cap-reg-aves">{{ r.aves or '—' }} aves</span>
+            <span class="cap-reg-fecha">{{ r.fecha.split('-')[2] }}/{{ r.fecha.split('-')[1] }}/{{ r.fecha.split('-')[0] }}</span>
+            <span class="cap-reg-aves">
+              {% if r.aves is not none %}{{ '{:,.0f}'.format(r.aves).replace(',', '.') }} aves{% else %}— aves{% endif %}
+            </span>
           </div>
           <div class="cap-reg-datos">
             {% for clave, columna, etiqueta, obligatorio in conf.contadores %}

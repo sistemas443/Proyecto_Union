@@ -1,0 +1,267 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Histórico · Consumo de agua · {{ conf.nombre }} — Gestión Ambiental{% endblock %}
+
+{% macro pagina_url(n) -%}
+{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede,
+           desde=desde or none, hasta=hasta or none,
+           solo=('1' if solo else '0'), pagina=n) }}
+{%- endmacro %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .hist-page { max-width: 1520px; }
+  .hist-seg {
+    display: flex; width: fit-content; padding: 4px; gap: 4px;
+    background: var(--ga-none-soft); border-radius: 999px; margin-top: 12px;
+  }
+  .hist-seg a {
+    padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: .84rem;
+    color: var(--ga-ink-2); text-decoration: none; min-height: 40px;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .hist-seg a.is-active { background: var(--ga-brand); color: #fff; }
+
+  .hist-filtros {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius); padding: 14px 16px; margin: 18px 0 12px;
+  }
+  [data-bs-theme="dark"] .hist-filtros { background: #1e242b; }
+  .hist-filtros label {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  .hist-filtros input[type="date"], .hist-filtros select {
+    min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
+  }
+  .hist-filtros input[type="date"]:focus, .hist-filtros select:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+  }
+  [data-bs-theme="dark"] .hist-filtros input[type="date"],
+  [data-bs-theme="dark"] .hist-filtros select { background: #232b34; border-color: #3c4650; }
+
+  .hist-resumen {
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+    margin: 0 0 10px; font-size: .82rem; color: var(--ga-ink-3); font-weight: 600;
+  }
+  .hist-resumen strong { color: var(--ga-ink); font-size: .95rem; }
+  .hist-hint { margin: 0 0 8px; font-size: .74rem; color: var(--ga-ink-3); }
+
+  .hist-tabla-wrap {
+    border: 1px solid var(--ga-line); border-radius: var(--ga-radius);
+    overflow: auto; max-height: calc(100vh - 300px);
+    background: var(--ga-surface, #fff);
+  }
+  [data-bs-theme="dark"] .hist-tabla-wrap { background: #1e242b; }
+
+  .hist-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .8rem; }
+  .hist-tabla th {
+    position: sticky; top: 0; z-index: 3;
+    background: #34383d; color: #f4f1ec; text-align: right;
+    font-size: .66rem; text-transform: uppercase; letter-spacing: .05em;
+    font-weight: 600; padding: 10px 10px; white-space: nowrap;
+    border-bottom: 1px solid #2a2d31;
+  }
+  .hist-tabla th.hist-fecha,
+  .hist-tabla th.hist-texto,
+  .hist-tabla th.hist-firma { text-align: left; }
+
+  .hist-tabla td {
+    padding: 8px 10px; border-bottom: 1px solid var(--ga-line);
+    white-space: nowrap; color: var(--ga-ink-2);
+  }
+  .hist-tabla tbody tr:last-child td { border-bottom: 0; }
+  .hist-tabla tbody tr:hover td { background: var(--ga-brand-soft); }
+
+  .hist-tabla td.hist-num,
+  .hist-tabla td.hist-entero {
+    text-align: right; color: var(--ga-ink); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hist-tabla td.hist-fecha { font-weight: 700; color: var(--ga-ink); }
+  .hist-tabla td.hist-texto {
+    white-space: normal; min-width: 170px; max-width: 300px;
+    line-height: 1.45;
+  }
+
+  /* Primera columna fija al desplazar en horizontal. */
+  .hist-tabla th:first-child,
+  .hist-tabla td:first-child { position: sticky; left: 0; z-index: 2; }
+  .hist-tabla th:first-child { z-index: 4; }
+  .hist-tabla td:first-child { background: var(--ga-surface, #fff); }
+  [data-bs-theme="dark"] .hist-tabla td:first-child { background: #1e242b; }
+  .hist-tabla tbody tr:hover td:first-child { background: var(--ga-brand-soft); }
+
+  .hist-firma a {
+    color: var(--ga-brand); font-weight: 700; text-decoration: none;
+    border-bottom: 1px solid currentColor;
+  }
+  .hist-si { color: var(--ga-ok); font-weight: 700; }
+  .hist-vacio { color: var(--ga-none); }
+
+  .hist-vacio-tabla {
+    padding: 40px 18px; text-align: center; color: var(--ga-ink-3); font-size: .88rem;
+  }
+
+  .hist-paginacion {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    justify-content: center; margin-top: 16px;
+  }
+  .hist-paginacion .ga-btn.disabled { opacity: .4; pointer-events: none; }
+  .hist-pagina-info { font-size: .8rem; color: var(--ga-ink-3); font-weight: 700; }
+
+  @media (max-width: 720px) {
+    .hist-page { padding-left: 14px; padding-right: 14px; }
+    .hist-page .ga-head { flex-wrap: wrap; gap: 12px; }
+    .hist-page .ga-filters { width: 100%; }
+    .hist-tabla { font-size: .74rem; }
+    .hist-tabla th, .hist-tabla td { padding: 7px 8px; }
+    .hist-tabla-wrap { max-height: none; }
+    .hist-filtros { padding: 12px; }
+    .hist-filtros label { flex: 1 1 130px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page hist-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-table'></i></span>
+        <span class="ga-title-text">Histórico de consumo de agua</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ conf.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Todos los registros reportados</span>
+      </p>
+
+      <div class="hist-seg" role="group" aria-label="Vista">
+        <a href="{{ url_for('gestion_ambiental.captura_consumo_agua', sede=sede) }}">
+          <i class='bx bx-plus-circle'></i> Capturar
+        </a>
+        <a class="is-active" href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">
+          <i class='bx bx-table'></i> Histórico
+        </a>
+      </div>
+
+      <div class="hist-seg" role="group" aria-label="Sede">
+        {% for clave, c in sedes.items() %}
+        <a href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=clave) }}"
+           class="{{ 'is-active' if clave == sede }}">{{ c.nombre }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="ga-filters">
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <form class="hist-filtros" method="get"
+        action="{{ url_for('gestion_ambiental.historico_consumo_agua') }}">
+    <input type="hidden" name="sede" value="{{ sede }}">
+    <label>
+      Desde
+      <input type="date" name="desde" value="{{ desde }}">
+    </label>
+    <label>
+      Hasta
+      <input type="date" name="hasta" value="{{ hasta }}">
+    </label>
+    <label>
+      Mostrar
+      <select name="solo">
+        <option value="1" {{ 'selected' if solo }}>Solo registros con lecturas</option>
+        <option value="0" {{ 'selected' if not solo }}>Todos los registros</option>
+      </select>
+    </label>
+    <button type="submit" class="ga-btn ga-btn-sm">
+      <i class='bx bx-filter-alt'></i> Filtrar
+    </button>
+    <a class="ga-btn ga-btn-sm"
+       href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">
+      <i class='bx bx-reset'></i> Limpiar
+    </a>
+  </form>
+
+  <div class="hist-resumen">
+    <span><strong>{{ datos.total }}</strong> registros</span>
+    <span>Página {{ datos.pagina }} de {{ datos.paginas }}</span>
+    {% if desde or hasta %}
+    <span>
+      {% if desde %}Desde {{ desde.split('-')[2] }}/{{ desde.split('-')[1] }}/{{ desde.split('-')[0] }}{% endif %}
+      {% if desde and hasta %} · {% endif %}
+      {% if hasta %}Hasta {{ hasta.split('-')[2] }}/{{ hasta.split('-')[1] }}/{{ hasta.split('-')[0] }}{% endif %}
+    </span>
+    {% endif %}
+  </div>
+
+  {% if datos.filas %}
+  <p class="hist-hint">
+    <i class='bx bx-move-horizontal'></i>
+    Desliza la tabla para ver todas las columnas.
+  </p>
+  <div class="hist-tabla-wrap">
+    <table class="hist-tabla" aria-label="Histórico de consumo de agua de {{ conf.nombre }}">
+      <thead>
+        <tr>
+          {% for col in datos.columnas %}
+          <th scope="col" class="hist-{{ col.tipo }}">{{ col.titulo }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in datos.filas %}
+        <tr>
+          {% for col in datos.columnas %}
+            {% if col.tipo == 'firma' %}
+            <td class="hist-firma">
+              {% if fila.firma_url %}
+              <a href="{{ url_for('static', filename=fila.firma_url) }}"
+                 target="_blank" rel="noopener" title="Abrir firma">{{ fila.firma_texto }}</a>
+              {% else %}
+              <span class="{{ 'hist-si' if fila.firma_texto == 'Sí' else 'hist-vacio' }}"
+                    {% if fila.firma_ruta %}title="{{ fila.firma_ruta }}"{% endif %}>{{ fila.firma_texto }}</span>
+              {% endif %}
+            </td>
+            {% else %}
+            <td class="hist-{{ col.tipo }}">{{ fila[col.clave] }}</td>
+            {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if datos.paginas > 1 %}
+  <nav class="hist-paginacion" aria-label="Paginación">
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina <= 1 }}"
+       href="{{ pagina_url(1) }}">Primera</a>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina <= 1 }}"
+       href="{{ pagina_url(datos.pagina - 1) }}">Anterior</a>
+    <span class="hist-pagina-info">{{ datos.pagina }} / {{ datos.paginas }}</span>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina >= datos.paginas }}"
+       href="{{ pagina_url(datos.pagina + 1) }}">Siguiente</a>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina >= datos.paginas }}"
+       href="{{ pagina_url(datos.paginas) }}">Última</a>
+  </nav>
+  {% endif %}
+
+  {% else %}
+  <div class="hist-vacio-tabla">
+    <i class='bx bx-info-circle'></i>
+    No hay registros que coincidan con el filtro.
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

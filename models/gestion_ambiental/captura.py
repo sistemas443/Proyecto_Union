@@ -46,6 +46,41 @@ SEDES = {
 }
 
 
+# Columnas que se muestran en la tabla histórica, en el mismo orden en que
+# AppSheet las presenta. 'tipo' controla el formato y la alineación.
+COLUMNAS_HISTORICO = {
+    'lourdes': [
+        {'clave': 'fecha', 'titulo': 'Fecha', 'tipo': 'fecha'},
+        {'clave': 'mes', 'titulo': 'Mes', 'tipo': 'texto'},
+        {'clave': 'lectura_contador_agua_salida_ptap', 'titulo': 'Salida PTAP', 'tipo': 'num'},
+        {'clave': 'consumo_litro_salida_ptap', 'titulo': 'Litros PTAP', 'tipo': 'num'},
+        {'clave': 'lectura_galpon_1', 'titulo': 'Galpón 1', 'tipo': 'num'},
+        {'clave': 'lectura_galpon_2', 'titulo': 'Galpón 2', 'tipo': 'num'},
+        {'clave': 'lectura_lavanderia_lourdes', 'titulo': 'Lavandería', 'tipo': 'num'},
+        {'clave': 'consumo_real', 'titulo': 'Consumo real', 'tipo': 'num'},
+        {'clave': 'numero_aves_final', 'titulo': 'Aves final', 'tipo': 'entero'},
+        {'clave': 'numero_de_personas', 'titulo': 'Personas', 'tipo': 'entero'},
+        {'clave': 'cantidad_ganado', 'titulo': 'Ganado', 'tipo': 'entero'},
+        {'clave': 'promedio_consu_ave_mes', 'titulo': 'Prom. L/ave mes', 'tipo': 'num'},
+        {'clave': 'consumo_domestico_diario', 'titulo': 'Doméstico diario', 'tipo': 'num'},
+        {'clave': 'firma', 'titulo': 'Firma', 'tipo': 'firma'},
+        {'clave': 'observacion', 'titulo': 'Observación', 'tipo': 'texto'},
+    ],
+    'vargas': [
+        {'clave': 'fecha_registro', 'titulo': 'Fecha', 'tipo': 'fecha'},
+        {'clave': 'lectura_contador_aves', 'titulo': 'Contador aves', 'tipo': 'num'},
+        {'clave': 'contador_agua_domestico_oficinas', 'titulo': 'Doméstico / oficinas', 'tipo': 'num'},
+        {'clave': 'contador_mortalidad', 'titulo': 'Mortalidad', 'tipo': 'num'},
+        {'clave': 'lectura_contador_lavanderia', 'titulo': 'Lavandería', 'tipo': 'num'},
+        {'clave': 'num_aves_final', 'titulo': 'Aves final', 'tipo': 'entero'},
+        {'clave': 'ind_consu_agua', 'titulo': 'Índice consumo', 'tipo': 'num'},
+        {'clave': 'ind_consu_agua_gremio', 'titulo': 'Índice gremio', 'tipo': 'num'},
+        {'clave': 'firma', 'titulo': 'Firma', 'tipo': 'firma'},
+        {'clave': 'observacion', 'titulo': 'Observación', 'tipo': 'texto'},
+    ],
+}
+
+
 def _num(valor):
     """Convierte '1.234,56', '1234.56' o '' en float/None."""
     if valor is None:
@@ -141,6 +176,100 @@ def listar(sede, limite=6):
                 'observacion': fila[-1],
             })
         return salida
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _formato_numero(valor, decimales=2):
+    """Número con separador de miles y decimales al estilo colombiano."""
+    if valor is None:
+        return '\u2014'
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return '\u2014'
+    texto = f'{numero:,.{decimales}f}'
+    return texto.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def _formato_historico(valor, tipo):
+    if tipo == 'fecha':
+        return valor.strftime('%d/%m/%Y') if valor else '\u2014'
+    if tipo == 'texto':
+        texto = '' if valor is None else str(valor).strip()
+        return texto or '\u2014'
+    if tipo == 'entero':
+        return _formato_numero(valor, 0)
+    return _formato_numero(valor, 2)
+
+
+def historico(sede, desde=None, hasta=None, solo_datos=True,
+              pagina=1, por_pagina=50):
+    """Tabla paginada con todo el histórico de una sede.
+
+    Devuelve las columnas, las filas ya formateadas y los datos de paginación.
+    """
+    conf = SEDES.get(sede)
+    if not conf:
+        return None
+    columnas = COLUMNAS_HISTORICO[sede]
+    campos = ', '.join(col['clave'] for col in columnas)
+
+    filtros = [f"{conf['fecha']} IS NOT NULL"]
+    parametros = []
+    if desde:
+        filtros.append(f"{conf['fecha']} >= %s")
+        parametros.append(desde)
+    if hasta:
+        filtros.append(f"{conf['fecha']} <= %s")
+        parametros.append(hasta)
+    if solo_datos:
+        filtros.append(
+            '(' + ' OR '.join(f"{c} IS NOT NULL"
+                              for _, c, _, _ in conf['contadores']) + ')')
+    donde = ' AND '.join(filtros)
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f"SELECT COUNT(*) FROM {conf['tabla']} WHERE {donde}", parametros)
+        total = cur.fetchone()[0]
+        paginas = max(1, (total + por_pagina - 1) // por_pagina)
+        pagina = min(max(1, pagina), paginas)
+        desplazamiento = (pagina - 1) * por_pagina
+
+        cur.execute(
+            f"SELECT {campos} FROM {conf['tabla']} WHERE {donde} "
+            f"ORDER BY {conf['fecha']} DESC, {conf['id']} DESC "
+            f"LIMIT %s OFFSET %s",
+            parametros + [por_pagina, desplazamiento])
+
+        filas = []
+        for registro in cur.fetchall():
+            fila = {}
+            for i, col in enumerate(columnas):
+                valor = registro[i]
+                if col['tipo'] == 'firma':
+                    ruta = str(valor) if valor else ''
+                    fila['firma_url'] = (ruta if ruta.startswith('uploads/')
+                                         else None)
+                    fila['firma_texto'] = ('Ver' if ruta.startswith('uploads/')
+                                           else ('Sí' if ruta else '\u2014'))
+                    fila['firma_ruta'] = ruta or None
+                else:
+                    fila[col['clave']] = _formato_historico(valor, col['tipo'])
+            filas.append(fila)
+
+        return {
+            'columnas': columnas,
+            'filas': filas,
+            'total': total,
+            'pagina': pagina,
+            'paginas': paginas,
+            'por_pagina': por_pagina,
+        }
     finally:
         cur.close()
         conn.close()

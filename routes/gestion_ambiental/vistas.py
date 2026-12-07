@@ -538,6 +538,53 @@ def captura_consumo_agua():
     )
 
 
+@gestion_ambiental_bp.route('/ga/captura/consumo-agua/historico')
+@login_requerido
+@gestion_ambiental_requerido
+def historico_consumo_agua():
+    """Tabla con todo el histórico de consumo de agua de una sede."""
+    sede = (request.args.get('sede') or 'lourdes').strip().lower()
+    if sede not in captura.SEDES:
+        sede = 'lourdes'
+    conf = captura.SEDES[sede]
+    linea_slug = 'levante' if sede == 'lourdes' else 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+
+    desde = _fecha_compacta(request.args.get('desde'))
+    hasta = _fecha_compacta(request.args.get('hasta'))
+    solo = request.args.get('solo', '1') != '0'
+    try:
+        pagina = int(request.args.get('pagina') or 1)
+    except (TypeError, ValueError):
+        pagina = 1
+
+    datos = captura.historico(sede, desde, hasta, solo, pagina)
+
+    return render_template(
+        'gestion_ambiental/captura_consumo_agua_historico.html',
+        sede=sede,
+        conf=conf,
+        sedes=captura.SEDES,
+        linea=info,
+        datos=datos,
+        desde=desde.isoformat() if desde else '',
+        hasta=hasta.isoformat() if hasta else '',
+        solo=solo,
+        volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            ('Consumo de agua',
+             url_for('gestion_ambiental.captura_consumo_agua', sede=sede)),
+            ('Histórico', None),
+        ),
+    )
+
+
 @gestion_ambiental_bp.route('/ga/api/captura/consumo-agua', methods=['POST'])
 @login_requerido
 @gestion_ambiental_requerido
