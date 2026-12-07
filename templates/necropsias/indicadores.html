@@ -15,8 +15,8 @@
     border-bottom:1px solid #e8ecf1;display:flex;align-items:center;gap:8px}
   .ind-tarjeta h2 .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;
     font-size:.74rem;color:var(--muted)}
-  .ind-lienzo{padding:14px 15px;height:360px}
-  .ind-lienzo canvas{max-height:340px}
+  .ind-lienzo{padding:14px 15px;height:380px}
+  .ind-lienzo canvas{max-height:360px}
   .ind-sub{display:flex;align-items:center;gap:7px;padding:10px 15px 8px;
     border-top:1px solid #eef1f5;font-size:.66rem;font-weight:700;
     text-transform:uppercase;letter-spacing:.06em;color:#6b7280}
@@ -44,6 +44,23 @@
   .ind-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
   .ind-pista{margin-left:auto;color:var(--muted);font-size:.68rem;
     display:inline-flex;align-items:center;gap:4px}
+  .ind-filtros .ind-campo-lote{flex:1 1 300px;min-width:240px}
+  .ind-campo-nota{font-weight:500;font-size:.62rem;color:var(--muted);
+    text-transform:none;letter-spacing:0;margin-left:4px}
+  .ind-filtros .ts-wrapper{width:100%}
+  .ind-filtros .ts-control{min-height:38px;border:1px solid var(--border);border-radius:8px;
+    padding:4px 6px;font-size:.8rem;background:#fff;box-shadow:none}
+  .ind-filtros .ts-control:focus-within{border-color:#b9973f;
+    box-shadow:0 0 0 3px rgba(185,151,63,.15)}
+  .ind-filtros .ts-control .item{background:#f4ecd8;border:1px solid #e4d6b2;
+    color:#6b5316;border-radius:6px;font-size:.7rem;font-weight:600;padding:2px 6px}
+  .ind-filtros .ts-control .item .remove{border-left-color:#d9c8a0;color:#6b5316}
+  .ind-filtros .ts-dropdown{font-size:.78rem;border-radius:8px;overflow:hidden}
+  .ind-filtros .ts-dropdown .optgroup-header{font-size:.64rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.06em;color:#8a7a4e;background:#faf6ea;
+    padding:6px 10px}
+  .ind-filtros .ts-dropdown .option{padding:5px 10px}
+  .ind-filtros .ts-dropdown .option.active{background:#f4ecd8;color:#5f4a12}
   .ind-titulo{display:flex;align-items:center;gap:9px;margin:20px 0 10px;
     font-size:1.02rem;font-weight:700;color:#1f2430;letter-spacing:.01em}
   .ind-titulo:before{content:"";width:4px;height:17px;border-radius:2px;background:#c8a24a}
@@ -78,6 +95,8 @@
   .nec-page.ind-pantalla-falsa{position:fixed;inset:0;z-index:9000}
   @media (max-width: 640px){
     .ind-titulo{font-size:.95rem;margin:16px 0 8px}
+    .ind-lienzo{height:360px}
+    .ind-lienzo canvas{max-height:340px}
   }
 </style>
 {% endblock %}
@@ -111,13 +130,23 @@
 
   <form class="nec-card ind-filtros" method="get" data-form-propio
         action="{{ url_for('necropsias.pagina_indicadores') }}">
-    <div class="nec-campo">
-      <label>Lote</label>
-      <select name="lote">
-        <option value="">Todos</option>
-        {% for l in lotes %}
-        <option value="{{ l.lote }}" {{ 'selected' if filtros.lote == l.lote }}>{{ l.lote }}</option>
-        {% endfor %}
+    <div class="nec-campo ind-campo-lote">
+      <label>Lote <span class="ind-campo-nota">puedes elegir varios</span></label>
+      <select name="lote" id="filtroLotes" multiple data-placeholder="Todos los lotes">
+        {% if lotes_activos %}
+        <optgroup label="ACTIVOS ({{ lotes_activos|length }})">
+          {% for l in lotes_activos %}
+          <option value="{{ l.lote }}" {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endif %}
+        {% if lotes_concluidos %}
+        <optgroup label="CONCLUIDOS ({{ lotes_concluidos|length }})">
+          {% for l in lotes_concluidos %}
+          <option value="{{ l.lote }}" {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endif %}
       </select>
     </div>
     <div class="nec-campo">
@@ -135,7 +164,7 @@
   </form>
 
   <h2 class="ind-titulo">Indicadores condiciones del ave
-    <small>{{ filas|length }} necropsias · del {{ filtros.desde|fecha_dmy }} al {{ filtros.hasta|fecha_dmy }}</small>
+    <small>{{ filas|length }} necropsias · del {{ filtros.desde|fecha_dmy }} al {{ filtros.hasta|fecha_dmy }}{% if filtros.lotes %} · {{ filtros.lotes|length }} lote{{ 's' if filtros.lotes|length != 1 }}{% endif %}</small>
   </h2>
 
   <div class="ind-tarjeta">
@@ -270,6 +299,27 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
+// Filtro de lote: varios a la vez, agrupados en ACTIVOS y CONCLUIDOS.
+(function () {
+  var el = document.getElementById('filtroLotes');
+  if (!el || typeof TomSelect === 'undefined') return;
+  new TomSelect(el, {
+    plugins: ['remove_button', 'checkbox_options'],
+    maxItems: null,
+    maxOptions: 500,
+    hideSelected: false,
+    closeAfterSelect: false,
+    dropdownParent: 'body',
+    placeholder: 'Todos los lotes',
+    render: {
+      no_results: function () {
+        return '<div class="no-results" style="padding:8px 10px">Sin lotes que coincidan</div>';
+      }
+    }
+  });
+})();
+</script>
+<script>
 (function () {
   var bruto = document.getElementById('datosIndicadores');
   if (!bruto) return;
@@ -383,7 +433,7 @@
             maxRotation: 90, minRotation: 90,
             autoSkip: true, maxTicksLimit: 40,
             padding: 7,
-            font: { size: 9, weight: 600 },
+            font: { size: 8, weight: 600 },
             // Cada etiqueta lleva el color de su lote.
             color: function (ctx) {
               // tick.value es el índice real de la barra (aunque haya saltos).

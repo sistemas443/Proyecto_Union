@@ -162,13 +162,41 @@ def pagina_nueva():
     )
 
 
+def _lotes_por_estado(lotes):
+    """Separa los lotes con necropsias en ACTIVOS y CONCLUIDOS."""
+    grupos = {'ACTIVO': [], 'CONCLUIDO': []}
+    for l in lotes:
+        estado = (l.get('estado') or 'ACTIVO').upper()
+        grupos.setdefault(estado, []).append(l)
+
+    def orden(lote):
+        # 73-10 antes que 73-7: prefijo y consecutivo numéricos, descendentes.
+        partes = (lote.get('lote') or '').split('-')
+        prefijo = int(partes[0]) if partes[0].isdigit() else 0
+        consec = 0
+        if len(partes) > 1 and partes[1].isdigit():
+            consec = int(partes[1])
+        return (prefijo, consec, lote.get('fecha') or '')
+
+    for lista in grupos.values():
+        lista.sort(key=orden, reverse=True)
+    return grupos
+
+
 @necropsias_bp.route('/necropsias/indicadores')
 @login_requerido
 def pagina_indicadores():
     """Indicadores de condición corporal y calificación de calcio."""
     desde_txt = (request.args.get('desde') or '').strip()
     hasta_txt = (request.args.get('hasta') or '').strip()
-    lote = (request.args.get('lote') or '').strip() or None
+
+    # El filtro de lote admite varios valores (lote=a&lote=b) o separados por coma.
+    lotes_sel = []
+    for valor in request.args.getlist('lote'):
+        for parte in str(valor).split(','):
+            parte = parte.strip()
+            if parte and parte not in lotes_sel:
+                lotes_sel.append(parte)
 
     hoy = date.today()
     # Por defecto: solo el año en curso.
@@ -189,11 +217,14 @@ def pagina_indicadores():
     else:
         hasta_txt = hasta.isoformat()
 
+    grupos = _lotes_por_estado(Necropsias.lotes())
+
     return render_template(
         'necropsias/indicadores.html',
-        filas=Necropsias.indicadores_condiciones(desde, hasta, lote),
-        lotes=Necropsias.lotes(),
-        filtros={'desde': desde_txt, 'hasta': hasta_txt, 'lote': lote or ''},
+        filas=Necropsias.indicadores_condiciones(desde, hasta, lotes_sel or None),
+        lotes_activos=grupos.get('ACTIVO', []),
+        lotes_concluidos=grupos.get('CONCLUIDO', []),
+        filtros={'desde': desde_txt, 'hasta': hasta_txt, 'lotes': lotes_sel},
         anio=hoy.year,
     )
 

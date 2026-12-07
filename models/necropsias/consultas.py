@@ -1165,8 +1165,18 @@ class Necropsias:
     # Indicadores de condiciones del ave
     # ------------------------------------------------------------------
     @staticmethod
-    def indicadores_condiciones(desde=None, hasta=None, lote=None):
-        """Condición corporal y calcio por necropsia, con conteos y pesos."""
+    def indicadores_condiciones(desde=None, hasta=None, lotes=None):
+        """Condición corporal y calcio por necropsia, con conteos y pesos.
+
+        ``lotes`` puede ser None (todos) o una lista de nombres de lote.
+        """
+        if isinstance(lotes, str):
+            lotes = [lotes]
+        if lotes:
+            lotes = [str(x).strip() for x in lotes if str(x).strip()] or None
+        else:
+            lotes = None
+
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
@@ -1191,10 +1201,10 @@ class Necropsias:
                 WHERE n.eliminado_en IS NULL
                   AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
                   AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
-                  AND (%(lote)s IS NULL OR l.lote = %(lote)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
                 GROUP BY n.id, n.fecha, l.lote
                 ORDER BY n.fecha, l.lote
-            """, {'desde': desde, 'hasta': hasta, 'lote': lote})
+            """, {'desde': desde, 'hasta': hasta, 'lotes': lotes})
             filas = [dict(f) for f in cur.fetchall()]
         finally:
             cur.close()
