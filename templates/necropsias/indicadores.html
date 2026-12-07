@@ -29,12 +29,47 @@
     padding:0 15px 12px}
   .ind-leyenda span{display:inline-flex;align-items:center;gap:6px}
   .ind-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .ind-titulo{display:flex;align-items:center;gap:9px;margin:20px 0 10px;
+    font-size:1.02rem;font-weight:700;color:#1f2430;letter-spacing:.01em}
+  .ind-titulo:before{content:"";width:4px;height:17px;border-radius:2px;background:#c8a24a}
+  .ind-titulo small{font-weight:500;font-size:.72rem;color:var(--muted);margin-left:2px}
+  .ind-tarjeta h2 .ind-fs{margin-left:8px;border:0;background:#f1f3f6;color:#495057;
+    width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;
+    justify-content:center;cursor:pointer;flex:0 0 auto;padding:0;font-size:15px;line-height:1}
+  .ind-tarjeta h2 .ind-fs:hover{background:#e4e8ee;color:#1f2430}
+  .ind-lienzo{position:relative}
+  .ind-tarjeta:fullscreen,
+  .ind-tarjeta.ind-fs-abierta{background:#fff;display:flex;flex-direction:column;
+    padding:0;margin:0;border-radius:0;border:0}
+  .ind-tarjeta:fullscreen h2,
+  .ind-tarjeta.ind-fs-abierta h2{padding:14px 18px;font-size:.9rem}
+  .ind-tarjeta:fullscreen .ind-lienzo,
+  .ind-tarjeta.ind-fs-abierta .ind-lienzo{flex:1 1 auto;min-height:0;padding:12px 18px 18px}
+  .ind-tarjeta:fullscreen .ind-lienzo canvas,
+  .ind-tarjeta.ind-fs-abierta .ind-lienzo canvas{max-height:none !important}
+  .ind-tarjeta:fullscreen .ind-tabla-wrap,
+  .ind-tarjeta.ind-fs-abierta .ind-tabla-wrap{flex:1 1 auto;max-height:none}
+  .ind-tarjeta:fullscreen .ind-tabla,
+  .ind-tarjeta.ind-fs-abierta .ind-tabla{font-size:.86rem}
+  .ind-tarjeta:fullscreen .ind-tabla th,
+  .ind-tarjeta.ind-fs-abierta .ind-tabla th{font-size:.7rem;padding:10px 12px}
+  .ind-tarjeta:fullscreen .ind-tabla td,
+  .ind-tarjeta.ind-fs-abierta .ind-tabla td{padding:9px 12px}
+  .nec-page:fullscreen,
+  .nec-page.ind-pantalla-falsa{background:#f4f1ea;overflow:auto;padding:18px 22px}
+  .nec-page:fullscreen .ind-tarjeta,
+  .nec-page.ind-pantalla-falsa .ind-tarjeta{box-shadow:0 1px 3px rgba(16,24,40,.08)}
+  .ind-tarjeta.ind-fs-abierta{position:fixed;inset:0;z-index:9100}
+  .nec-page.ind-pantalla-falsa{position:fixed;inset:0;z-index:9000}
+  @media (max-width: 640px){
+    .ind-titulo{font-size:.95rem;margin:16px 0 8px}
+  }
 </style>
 {% endblock %}
 
 {% block content %}
 {% from 'necropsias/_icono.html' import nec_icono with context %}
-<div class="nec-page">
+<div class="nec-page" id="indicadoresPagina">
 
   <div class="nec-miga">
     <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
@@ -46,9 +81,13 @@
     {{ nec_icono('necropsias_indicadores', 'bx-bar-chart-alt-2', 'Indicadores') }}
     <div>
       <h1>Indicadores de necropsias</h1>
-      <p>Condición corporal y calificación de calcio de las aves evaluadas.</p>
+      <p>Condición corporal y calificación de calcio · por defecto, año {{ anio }}</p>
     </div>
     <div class="nec-acciones">
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnPantalla"
+              title="Ver los indicadores en pantalla completa">
+        <i class='bx bx-expand'></i> Pantalla completa
+      </button>
       <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
         <i class='bx bx-arrow-back'></i> Volver
       </a>
@@ -80,9 +119,14 @@
     <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_indicadores') }}">Limpiar</a>
   </form>
 
+  <h2 class="ind-titulo">Indicadores condiciones del ave
+    <small>{{ filas|length }} necropsias · del {{ filtros.desde|fecha_dmy }} al {{ filtros.hasta|fecha_dmy }}</small>
+  </h2>
+
   <div class="ind-tarjeta">
     <h2><i class='bx bx-line-chart'></i> Calificación de calcio
       <span class="n">{{ filas|length }} necropsias</span>
+      <button class="ind-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
     </h2>
     <div class="ind-leyenda">
       <span><i style="background:#f0b429"></i> Alto</span>
@@ -101,6 +145,7 @@
   <div class="ind-tarjeta">
     <h2><i class='bx bx-bar-chart'></i> Condición corporal
       <span class="n">{{ filas|length }} necropsias</span>
+      <button class="ind-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
     </h2>
     <div class="ind-leyenda">
       <span><i style="background:#f0b429"></i> Alto</span>
@@ -119,6 +164,7 @@
   <div class="ind-tarjeta">
     <h2><i class='bx bx-table'></i> Calificación de calcio · tabla
       <span class="n">{{ filas|length }} registros</span>
+      <button class="ind-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
     </h2>
     <div class="ind-tabla-wrap">
       <table class="ind-tabla">
@@ -157,6 +203,7 @@
   <div class="ind-tarjeta">
     <h2><i class='bx bx-table'></i> Condición corporal · tabla
       <span class="n">{{ filas|length }} registros</span>
+      <button class="ind-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
     </h2>
     <div class="ind-tabla-wrap">
       <table class="ind-tabla">
@@ -213,32 +260,49 @@
     return p.length === 3 ? p[2] + '/' + p[1] : iso;
   }
 
-  var etiquetas = datos.map(function (f) { return fechaCorta(f.fecha) + ' · ' + f.lote; });
+  // Los gráficos agrupan por fecha (todos los lotes de ese día).
+  var porFecha = {};
+  datos.forEach(function (f) {
+    var clave = String(f.fecha).slice(0, 10);
+    if (!porFecha[clave]) {
+      porFecha[clave] = { cond_alto: 0, cond_regular: 0, cond_bajo: 0,
+                          calcio_alto: 0, calcio_regular: 0, calcio_bajo: 0 };
+    }
+    porFecha[clave].cond_alto += f.cond_alto || 0;
+    porFecha[clave].cond_regular += f.cond_regular || 0;
+    porFecha[clave].cond_bajo += f.cond_bajo || 0;
+    porFecha[clave].calcio_alto += f.calcio_alto || 0;
+    porFecha[clave].calcio_regular += f.calcio_regular || 0;
+    porFecha[clave].calcio_bajo += f.calcio_bajo || 0;
+  });
+
+  var fechas = Object.keys(porFecha).sort();
+  var etiquetas = fechas.map(fechaCorta);
 
   var COLORES = { alto: '#f0b429', regular: '#e8710a', bajo: '#c62828' };
 
   function crear(id, prefijo) {
     var lienzo = document.getElementById(id);
     if (!lienzo || typeof Chart === 'undefined') return;
-    new Chart(lienzo, {
+    var serie = function (nivel) {
+      return fechas.map(function (k) { return porFecha[k][prefijo + '_' + nivel]; });
+    };
+    var grafico = new Chart(lienzo, {
       type: 'bar',
       data: {
         labels: etiquetas,
         datasets: [
-          { label: 'Alto', data: datos.map(function (f) { return f[prefijo + '_alto']; }),
-            backgroundColor: COLORES.alto, stack: 'niveles' },
-          { label: 'Regular', data: datos.map(function (f) { return f[prefijo + '_regular']; }),
-            backgroundColor: COLORES.regular, stack: 'niveles' },
-          { label: 'Bajo', data: datos.map(function (f) { return f[prefijo + '_bajo']; }),
-            backgroundColor: COLORES.bajo, stack: 'niveles' }
+          { label: 'Alto', data: serie('alto'), backgroundColor: COLORES.alto, stack: 'niveles' },
+          { label: 'Regular', data: serie('regular'), backgroundColor: COLORES.regular, stack: 'niveles' },
+          { label: 'Bajo', data: serie('bajo'), backgroundColor: COLORES.bajo, stack: 'niveles' }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { stacked: true, ticks: { maxRotation: 60, minRotation: 45, autoSkip: false,
-                                       font: { size: 9 } } },
+          x: { stacked: true, ticks: { maxRotation: 90, minRotation: 60,
+                                       autoSkip: false, font: { size: 9 } } },
           y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
         },
         plugins: {
@@ -250,10 +314,119 @@
         }
       }
     });
+    (window.__indGraficos = window.__indGraficos || []).push(grafico);
   }
 
   crear('graficoCalcio', 'calcio');
   crear('graficoCondicion', 'cond');
+})();
+
+// ------------------------------------------------------------------
+// Pantalla completa: página completa o una tarjeta a la vez.
+// ------------------------------------------------------------------
+(function () {
+  var pagina = document.getElementById('indicadoresPagina');
+  var btnPagina = document.getElementById('btnPantalla');
+  if (!pagina) return;
+
+  var soporta = !!(pagina.requestFullscreen || pagina.webkitRequestFullscreen);
+
+  function elementoCompleto() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function pedir(el) {
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    try {
+      var r = fn.call(el);
+      if (r && typeof r.catch === 'function') r.catch(function () { alternarFalsa(el); });
+    } catch (e) {
+      alternarFalsa(el);
+    }
+  }
+
+  function salir() {
+    var fn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (fn) { try { fn.call(document); } catch (e) {} }
+  }
+
+  // Respaldo para navegadores sin la API (algunos Android antiguos).
+  function alternarFalsa(el) {
+    var clase = el === pagina ? 'ind-pantalla-falsa' : 'ind-fs-abierta';
+    var abrir = !el.classList.contains(clase);
+    pagina.classList.remove('ind-pantalla-falsa');
+    document.querySelectorAll('.ind-fs-abierta').forEach(function (o) {
+      o.classList.remove('ind-fs-abierta');
+    });
+    if (abrir) el.classList.add(clase);
+    ajustar();
+    pintarBotones();
+  }
+
+  function alternar(el) {
+    if (!soporta) { alternarFalsa(el); return; }
+    if (elementoCompleto() === el) { salir(); }
+    else { pedir(el); }
+  }
+
+  function ajustar() {
+    setTimeout(function () {
+      (window.__indGraficos || []).forEach(function (g) {
+        try { g.resize(); } catch (e) {}
+      });
+      var abiertas = document.querySelectorAll('.ind-pantalla-falsa, .ind-fs-abierta').length;
+      var nativo = elementoCompleto();
+      document.body.style.overflow = (abiertas || nativo) ? 'hidden' : '';
+    }, 160);
+  }
+
+  function pintarBotones() {
+    var activo = elementoCompleto();
+    if (btnPagina) {
+      var paginaAbierta = activo === pagina || pagina.classList.contains('ind-pantalla-falsa');
+      btnPagina.innerHTML = paginaAbierta
+        ? "<i class='bx bx-exit-fullscreen'></i> Salir"
+        : "<i class='bx bx-expand'></i> Pantalla completa";
+      btnPagina.title = paginaAbierta ? 'Salir de pantalla completa'
+                                       : 'Ver los indicadores en pantalla completa';
+    }
+    document.querySelectorAll('.ind-fs').forEach(function (b) {
+      var tarjeta = b.closest('.ind-tarjeta');
+      var abierta = activo === tarjeta || (tarjeta && tarjeta.classList.contains('ind-fs-abierta'));
+      b.innerHTML = abierta ? "<i class='bx bx-exit-fullscreen'></i>" : "<i class='bx bx-expand'></i>";
+      b.title = abierta ? 'Salir de pantalla completa' : 'Pantalla completa';
+    });
+  }
+
+  if (btnPagina) btnPagina.addEventListener('click', function () { alternar(pagina); });
+
+  document.querySelectorAll('.ind-fs').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var tarjeta = b.closest('.ind-tarjeta');
+      if (tarjeta) alternar(tarjeta);
+    });
+  });
+
+  // Cerrar con Escape cuando se usa el respaldo.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var abiertas = document.querySelectorAll('.ind-fs-abierta, .ind-pantalla-falsa');
+    if (!abiertas.length) return;
+    abiertas.forEach(function (el) {
+      el.classList.remove('ind-fs-abierta', 'ind-pantalla-falsa');
+    });
+    document.body.style.overflow = '';
+    ajustar();
+    pintarBotones();
+  });
+
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+    document.addEventListener(ev, function () { ajustar(); pintarBotones(); });
+  });
+
+  pintarBotones();
 })();
 </script>
 {% endblock %}

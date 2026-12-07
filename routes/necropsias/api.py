@@ -170,20 +170,31 @@ def pagina_indicadores():
     hasta_txt = (request.args.get('hasta') or '').strip()
     lote = (request.args.get('lote') or '').strip() or None
 
-    desde = hasta = None
-    try:
-        if desde_txt:
+    hoy = date.today()
+    # Por defecto: solo el año en curso.
+    desde = date(hoy.year, 1, 1)
+    hasta = hoy
+    if desde_txt:
+        try:
             desde = date.fromisoformat(desde_txt[:10])
-        if hasta_txt:
+        except ValueError:
+            pass
+    else:
+        desde_txt = desde.isoformat()
+    if hasta_txt:
+        try:
             hasta = date.fromisoformat(hasta_txt[:10])
-    except ValueError:
-        desde = hasta = None
+        except ValueError:
+            pass
+    else:
+        hasta_txt = hasta.isoformat()
 
     return render_template(
         'necropsias/indicadores.html',
         filas=Necropsias.indicadores_condiciones(desde, hasta, lote),
         lotes=Necropsias.lotes(),
         filtros={'desde': desde_txt, 'hasta': hasta_txt, 'lote': lote or ''},
+        anio=hoy.year,
     )
 
 
