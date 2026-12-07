@@ -83,7 +83,10 @@
     display:flex;flex-direction:column;overflow:auto;margin:0}
   .les-bloque:fullscreen .les-grid,
   .les-bloque.les-fs-abierta .les-grid{flex:1 1 auto;min-height:0;align-items:stretch;
-    grid-template-rows:minmax(0,1fr)}
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
+  .les-bloque:fullscreen .les-chart-card,
+  .les-bloque.les-fs-abierta .les-chart-card{order:-1}
   .les-bloque:fullscreen .les-tabla-card,
   .les-bloque.les-fs-abierta .les-tabla-card,
   .les-bloque:fullscreen .les-chart-card,
