@@ -70,6 +70,15 @@
   .cm-lotes td.izq{text-align:left;white-space:normal;min-width:150px}
   .cm-lotes td.primera{font-weight:700;color:#1f2430}
   .cm-lotes td.num{font-variant-numeric:tabular-nums}
+  .cm-lotes th.g1,
+  .cm-lotes td.g1{background:#fdeaea}
+  .cm-lotes th.g2,
+  .cm-lotes td.g2{background:#fdf7d6}
+  .cm-lotes th.g3,
+  .cm-lotes td.g3{background:#fdeedf}
+  .cm-lotes th.g1,
+  .cm-lotes th.g2,
+  .cm-lotes th.g3{color:#5a4a2a}
   .les-pag{display:flex;align-items:center;justify-content:flex-end;gap:10px;
     padding:7px 10px;border-top:1px solid #eef1f5;background:#fcfbf8;
     font-size:.68rem;color:var(--muted);margin-top:auto}
@@ -322,9 +331,9 @@
           <thead>
             <tr>
               <th class="les-lesion">Lote</th>
-              <th class="izq">1.ª causa</th><th>Aves</th><th>% del lote</th>
-              <th class="izq">2.ª causa</th><th>Aves</th>
-              <th class="izq">3.ª causa</th><th>Aves</th>
+              <th class="izq g1">1.ª causa</th><th class="g1">Aves</th><th class="g1">% del lote</th>
+              <th class="izq g2">2.ª causa</th><th class="g2">Aves</th>
+              <th class="izq g3">3.ª causa</th><th class="g3">Aves</th>
               <th>Total aves</th>
             </tr>
           </thead>
@@ -335,10 +344,10 @@
               <th class="les-lesion" scope="row">{{ reg.lote }}</th>
               {% for i in range(3) %}
                 {% set c = causas[i] if causas|length > i else none %}
-                <td class="{{ 'izq primera' if i == 0 else 'izq' }}">{{ c.nombre if c else '—' }}</td>
-                <td class="num">{{ c.aves if c else '—' }}</td>
+                <td class="{{ 'izq primera' if i == 0 else 'izq' }} g{{ i + 1 }}">{{ c.nombre if c else '—' }}</td>
+                <td class="num g{{ i + 1 }}">{{ c.aves if c else '—' }}</td>
                 {% if i == 0 %}
-                <td class="num">{{ c.pct|pct(1) if c else '—' }}</td>
+                <td class="num g1">{{ c.pct|pct(1) if c else '—' }}</td>
                 {% endif %}
               {% endfor %}
               <td class="num">{{ reg.total }}</td>
