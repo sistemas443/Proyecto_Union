@@ -162,6 +162,31 @@ def pagina_nueva():
     )
 
 
+@necropsias_bp.route('/necropsias/indicadores')
+@login_requerido
+def pagina_indicadores():
+    """Indicadores de condición corporal y calificación de calcio."""
+    desde_txt = (request.args.get('desde') or '').strip()
+    hasta_txt = (request.args.get('hasta') or '').strip()
+    lote = (request.args.get('lote') or '').strip() or None
+
+    desde = hasta = None
+    try:
+        if desde_txt:
+            desde = date.fromisoformat(desde_txt[:10])
+        if hasta_txt:
+            hasta = date.fromisoformat(hasta_txt[:10])
+    except ValueError:
+        desde = hasta = None
+
+    return render_template(
+        'necropsias/indicadores.html',
+        filas=Necropsias.indicadores_condiciones(desde, hasta, lote),
+        lotes=Necropsias.lotes(),
+        filtros={'desde': desde_txt, 'hasta': hasta_txt, 'lote': lote or ''},
+    )
+
+
 @necropsias_bp.route('/necropsias/rescate')
 @login_requerido
 def pagina_rescate():

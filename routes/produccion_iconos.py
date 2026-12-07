@@ -29,6 +29,7 @@ CLAVES = {
     'necropsia_nueva',
     'necropsias_catalogos',
     'necropsias_resumen',
+    'necropsias_indicadores',
 }
 
 PERMITIDOS = {

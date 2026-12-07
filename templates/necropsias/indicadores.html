@@ -1,0 +1,259 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Indicadores de necropsias — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+{% include 'necropsias/_pwa_head.html' %}
+<style>
+  .ind-filtros{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;padding:13px 15px}
+  .ind-filtros .nec-campo{flex:0 1 170px}
+  .ind-filtros .nec-btn{height:34px}
+  .ind-tarjeta{background:#fff;border:1px solid var(--border);border-radius:10px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);margin-bottom:14px;overflow:hidden}
+  .ind-tarjeta h2{margin:0;padding:11px 15px;font-size:.82rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.05em;color:#495057;
+    border-bottom:1px solid #e8ecf1;display:flex;align-items:center;gap:8px}
+  .ind-tarjeta h2 .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;
+    font-size:.74rem;color:var(--muted)}
+  .ind-lienzo{padding:14px 15px}
+  .ind-lienzo canvas{max-height:340px}
+  .ind-tabla-wrap{overflow:auto;max-height:420px}
+  .ind-tabla{width:100%;border-collapse:collapse;font-size:.76rem;white-space:nowrap}
+  .ind-tabla th{background:#1f2430;color:#fff;font-size:.62rem;text-transform:uppercase;
+    letter-spacing:.04em;text-align:left;padding:7px 9px;position:sticky;top:0;z-index:1}
+  .ind-tabla td{padding:6px 9px;border-bottom:1px solid #eef1f5}
+  .ind-tabla tbody tr:nth-child(even) td{background:#fbf8f1}
+  .ind-tabla td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .ind-vacio{padding:22px;text-align:center;color:var(--muted);font-size:.84rem}
+  .ind-leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:.72rem;color:#495057;
+    padding:0 15px 12px}
+  .ind-leyenda span{display:inline-flex;align-items:center;gap:6px}
+  .ind-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
+</style>
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+<div class="nec-page">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Indicadores</b>
+  </div>
+
+  <div class="nec-head">
+    {{ nec_icono('necropsias_indicadores', 'bx-bar-chart-alt-2', 'Indicadores') }}
+    <div>
+      <h1>Indicadores de necropsias</h1>
+      <p>Condición corporal y calificación de calcio de las aves evaluadas.</p>
+    </div>
+    <div class="nec-acciones">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
+        <i class='bx bx-arrow-back'></i> Volver
+      </a>
+    </div>
+  </div>
+
+  <form class="nec-card ind-filtros" method="get" data-form-propio
+        action="{{ url_for('necropsias.pagina_indicadores') }}">
+    <div class="nec-campo">
+      <label>Lote</label>
+      <select name="lote">
+        <option value="">Todos</option>
+        {% for l in lotes %}
+        <option value="{{ l.lote }}" {{ 'selected' if filtros.lote == l.lote }}>{{ l.lote }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="nec-campo">
+      <label>Desde</label>
+      <input type="date" name="desde" value="{{ filtros.desde or '' }}">
+    </div>
+    <div class="nec-campo">
+      <label>Hasta</label>
+      <input type="date" name="hasta" value="{{ filtros.hasta or '' }}">
+    </div>
+    <button class="nec-btn nec-btn-primary" type="submit">
+      <i class='bx bx-filter-alt'></i> Filtrar
+    </button>
+    <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_indicadores') }}">Limpiar</a>
+  </form>
+
+  <div class="ind-tarjeta">
+    <h2><i class='bx bx-line-chart'></i> Calificación de calcio
+      <span class="n">{{ filas|length }} necropsias</span>
+    </h2>
+    <div class="ind-leyenda">
+      <span><i style="background:#f0b429"></i> Alto</span>
+      <span><i style="background:#e8710a"></i> Regular</span>
+      <span><i style="background:#c62828"></i> Bajo</span>
+    </div>
+    <div class="ind-lienzo">
+      {% if filas %}
+      <canvas id="graficoCalcio" height="120"></canvas>
+      {% else %}
+      <div class="ind-vacio">No hay necropsias con los filtros seleccionados.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="ind-tarjeta">
+    <h2><i class='bx bx-bar-chart'></i> Condición corporal
+      <span class="n">{{ filas|length }} necropsias</span>
+    </h2>
+    <div class="ind-leyenda">
+      <span><i style="background:#f0b429"></i> Alto</span>
+      <span><i style="background:#e8710a"></i> Regular</span>
+      <span><i style="background:#c62828"></i> Bajo</span>
+    </div>
+    <div class="ind-lienzo">
+      {% if filas %}
+      <canvas id="graficoCondicion" height="120"></canvas>
+      {% else %}
+      <div class="ind-vacio">No hay necropsias con los filtros seleccionados.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="ind-tarjeta">
+    <h2><i class='bx bx-table'></i> Calificación de calcio · tabla
+      <span class="n">{{ filas|length }} registros</span>
+    </h2>
+    <div class="ind-tabla-wrap">
+      <table class="ind-tabla">
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Lote</th><th>N° aves</th>
+            <th>Peso prom.</th><th>Peso máx.</th><th>Peso mín.</th>
+            <th>Alto</th><th>Regular</th><th>Bajo</th>
+            <th>% Alto</th><th>% Regular</th><th>% Bajo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in filas %}
+          <tr>
+            <td>{{ f.fecha|fecha_dmy }}</td>
+            <td>{{ f.lote }}</td>
+            <td class="num">{{ f.aves }}</td>
+            <td class="num">{{ f.peso_prom|miles if f.peso_prom is not none else '—' }}</td>
+            <td class="num">{{ f.peso_max|miles if f.peso_max is not none else '—' }}</td>
+            <td class="num">{{ f.peso_min|miles if f.peso_min is not none else '—' }}</td>
+            <td class="num">{{ f.calcio_alto }}</td>
+            <td class="num">{{ f.calcio_regular }}</td>
+            <td class="num">{{ f.calcio_bajo }}</td>
+            <td class="num">{{ f.calcio_pct_alto|pct(1) }}</td>
+            <td class="num">{{ f.calcio_pct_regular|pct(1) }}</td>
+            <td class="num">{{ f.calcio_pct_bajo|pct(1) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="12" class="ind-vacio">Sin datos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="ind-tarjeta">
+    <h2><i class='bx bx-table'></i> Condición corporal · tabla
+      <span class="n">{{ filas|length }} registros</span>
+    </h2>
+    <div class="ind-tabla-wrap">
+      <table class="ind-tabla">
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Lote</th><th>N° aves</th>
+            <th>Peso prom.</th><th>Peso máx.</th><th>Peso mín.</th>
+            <th>Alto</th><th>Regular</th><th>Bajo</th>
+            <th>% Alto</th><th>% Regular</th><th>% Bajo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in filas %}
+          <tr>
+            <td>{{ f.fecha|fecha_dmy }}</td>
+            <td>{{ f.lote }}</td>
+            <td class="num">{{ f.aves }}</td>
+            <td class="num">{{ f.peso_prom|miles if f.peso_prom is not none else '—' }}</td>
+            <td class="num">{{ f.peso_max|miles if f.peso_max is not none else '—' }}</td>
+            <td class="num">{{ f.peso_min|miles if f.peso_min is not none else '—' }}</td>
+            <td class="num">{{ f.cond_alto }}</td>
+            <td class="num">{{ f.cond_regular }}</td>
+            <td class="num">{{ f.cond_bajo }}</td>
+            <td class="num">{{ f.cond_pct_alto|pct(1) }}</td>
+            <td class="num">{{ f.cond_pct_regular|pct(1) }}</td>
+            <td class="num">{{ f.cond_pct_bajo|pct(1) }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="12" class="ind-vacio">Sin datos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script type="application/json" id="datosIndicadores">{{ {
+  'filas': filas
+}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var bruto = document.getElementById('datosIndicadores');
+  if (!bruto) return;
+  var datos = JSON.parse(bruto.textContent).filas || [];
+  if (!datos.length) return;
+
+  function fechaCorta(iso) {
+    var p = String(iso).slice(0, 10).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] : iso;
+  }
+
+  var etiquetas = datos.map(function (f) { return fechaCorta(f.fecha) + ' · ' + f.lote; });
+
+  var COLORES = { alto: '#f0b429', regular: '#e8710a', bajo: '#c62828' };
+
+  function crear(id, prefijo) {
+    var lienzo = document.getElementById(id);
+    if (!lienzo || typeof Chart === 'undefined') return;
+    new Chart(lienzo, {
+      type: 'bar',
+      data: {
+        labels: etiquetas,
+        datasets: [
+          { label: 'Alto', data: datos.map(function (f) { return f[prefijo + '_alto']; }),
+            backgroundColor: COLORES.alto, stack: 'niveles' },
+          { label: 'Regular', data: datos.map(function (f) { return f[prefijo + '_regular']; }),
+            backgroundColor: COLORES.regular, stack: 'niveles' },
+          { label: 'Bajo', data: datos.map(function (f) { return f[prefijo + '_bajo']; }),
+            backgroundColor: COLORES.bajo, stack: 'niveles' }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, ticks: { maxRotation: 60, minRotation: 45, autoSkip: false,
+                                       font: { size: 9 } } },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            title: function (items) { return items[0].label; },
+            label: function (item) { return item.dataset.label + ': ' + item.raw; }
+          } }
+        }
+      }
+    });
+  }
+
+  crear('graficoCalcio', 'calcio');
+  crear('graficoCondicion', 'cond');
+})();
+</script>
+{% endblock %}

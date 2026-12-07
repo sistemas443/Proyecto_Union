@@ -1161,6 +1161,59 @@ class Necropsias:
             'archivos': borrados,
         }
 
+    # ------------------------------------------------------------------
+    # Indicadores de condiciones del ave
+    # ------------------------------------------------------------------
+    @staticmethod
+    def indicadores_condiciones(desde=None, hasta=None, lote=None):
+        """Condición corporal y calcio por necropsia, con conteos y pesos."""
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT
+                    n.id,
+                    n.fecha,
+                    l.lote,
+                    COUNT(a.id) AS aves,
+                    ROUND(AVG(a.peso), 1) AS peso_prom,
+                    MAX(a.peso) AS peso_max,
+                    MIN(a.peso) AS peso_min,
+                    COUNT(*) FILTER (WHERE a.condicion_nivel = 3) AS cond_alto,
+                    COUNT(*) FILTER (WHERE a.condicion_nivel = 2) AS cond_regular,
+                    COUNT(*) FILTER (WHERE a.condicion_nivel = 1) AS cond_bajo,
+                    COUNT(*) FILTER (WHERE a.calcio_nivel = 3) AS calcio_alto,
+                    COUNT(*) FILTER (WHERE a.calcio_nivel = 2) AS calcio_regular,
+                    COUNT(*) FILTER (WHERE a.calcio_nivel = 1) AS calcio_bajo
+                FROM necropsia n
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                LEFT JOIN necropsia_ave a ON a.id_necropsia = n.id
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lote)s IS NULL OR l.lote = %(lote)s)
+                GROUP BY n.id, n.fecha, l.lote
+                ORDER BY n.fecha, l.lote
+            """, {'desde': desde, 'hasta': hasta, 'lote': lote})
+            filas = [dict(f) for f in cur.fetchall()]
+        finally:
+            cur.close()
+            conn.close()
+
+        for f in filas:
+            f['fecha'] = _fecha(f['fecha'])
+            aves = f.get('aves') or 0
+            for campo in ('peso_prom', 'peso_max', 'peso_min'):
+                f[campo] = _num(f.get(campo))
+            for grupo in ('cond', 'calcio'):
+                alto = f.get(grupo + '_alto') or 0
+                regular = f.get(grupo + '_regular') or 0
+                bajo = f.get(grupo + '_bajo') or 0
+                f[grupo + '_pct_alto'] = round(alto * 100 / aves, 1) if aves else 0
+                f[grupo + '_pct_regular'] = round(regular * 100 / aves, 1) if aves else 0
+                f[grupo + '_pct_bajo'] = round(bajo * 100 / aves, 1) if aves else 0
+        return filas
+
     @staticmethod
     def ruta_archivo(uuid):
         """Devuelve (ruta_absoluta, mime) si el archivo existe dentro de la raíz."""
