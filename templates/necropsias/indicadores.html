@@ -44,7 +44,16 @@
   .ind-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
   .ind-pista{margin-left:auto;color:var(--muted);font-size:.68rem;
     display:inline-flex;align-items:center;gap:4px}
-  .ind-filtros .ind-campo-lote{flex:1 1 300px;min-width:240px}
+  .ind-lotes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+    padding:0 15px 12px;font-size:.68rem;color:#495057}
+  .ind-lotes:empty{display:none}
+  .ind-lotes-titulo{font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+    font-size:.6rem;color:#6b7280}
+  .ind-lote-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #e5e7eb;
+    border-radius:999px;padding:2px 8px;background:#fbfbfb;font-weight:600;
+    white-space:nowrap}
+  .ind-lote-chip i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  .ind-filtros .ind-campo-lote{flex:1 1 280px;min-width:240px;max-width:380px}
   .ind-campo-nota{font-weight:500;font-size:.62rem;color:var(--muted);
     text-transform:none;letter-spacing:0;margin-left:4px}
   .ind-filtros .lote-picker,
@@ -181,6 +190,7 @@
       <span><i style="background:#c62828"></i> Bajo</span>
       <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra (fecha · lote) para filtrar la tabla</span>
     </div>
+    <div class="ind-lotes" aria-label="Lotes incluidos en el gráfico"></div>
     <div class="ind-lienzo">
       {% if filas %}
       <canvas id="graficoCalcio" height="120"></canvas>
@@ -242,6 +252,7 @@
       <span><i style="background:#c62828"></i> Bajo</span>
       <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra (fecha · lote) para filtrar la tabla</span>
     </div>
+    <div class="ind-lotes" aria-label="Lotes incluidos en el gráfico"></div>
     <div class="ind-lienzo">
       {% if filas %}
       <canvas id="graficoCondicion" height="120"></canvas>
@@ -352,6 +363,19 @@
   function colorDeLote(lote) {
     var i = lotesUnicos.indexOf(lote);
     return PALETA_LOTES[(i < 0 ? lotesUnicos.length : i) % PALETA_LOTES.length];
+  }
+
+  // Chips con los lotes que entran en la proyección de los gráficos.
+  function pintarLotes() {
+    var html = '<span class="ind-lotes-titulo">Lotes en el gráfico (' +
+      lotesUnicos.length + ')</span>';
+    lotesUnicos.forEach(function (lote) {
+      html += '<span class="ind-lote-chip"><i style="background:' +
+        colorDeLote(lote) + '"></i>' + lote + '</span>';
+    });
+    document.querySelectorAll('.ind-lotes').forEach(function (cont) {
+      cont.innerHTML = html;
+    });
   }
 
   function desvanecer(hex, alfa) {
@@ -498,6 +522,7 @@
     (window.__indGraficos = window.__indGraficos || []).push(grafico);
   }
 
+  pintarLotes();
   crear('graficoCalcio', 'calcio');
   crear('graficoCondicion', 'cond');
 })();
