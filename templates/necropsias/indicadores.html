@@ -17,7 +17,12 @@
     font-size:.74rem;color:var(--muted)}
   .ind-lienzo{padding:14px 15px}
   .ind-lienzo canvas{max-height:340px}
-  .ind-tabla-wrap{overflow:auto;max-height:420px}
+  .ind-sub{display:flex;align-items:center;gap:7px;padding:10px 15px 8px;
+    border-top:1px solid #eef1f5;font-size:.66rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.06em;color:#6b7280}
+  .ind-sub .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;
+    font-size:.7rem;color:var(--muted)}
+  .ind-tabla-wrap{overflow:auto;max-height:300px}
   .ind-tabla{width:100%;border-collapse:collapse;font-size:.76rem;white-space:nowrap}
   .ind-tabla th{background:#1f2430;color:#fff;font-size:.62rem;text-transform:uppercase;
     letter-spacing:.04em;text-align:left;padding:7px 9px;position:sticky;top:0;z-index:1}
@@ -48,7 +53,7 @@
   .ind-tarjeta:fullscreen .ind-lienzo canvas,
   .ind-tarjeta.ind-fs-abierta .ind-lienzo canvas{max-height:none !important}
   .ind-tarjeta:fullscreen .ind-tabla-wrap,
-  .ind-tarjeta.ind-fs-abierta .ind-tabla-wrap{flex:1 1 auto;max-height:none}
+  .ind-tarjeta.ind-fs-abierta .ind-tabla-wrap{flex:0 1 auto;max-height:38%;overflow:auto}
   .ind-tarjeta:fullscreen .ind-tabla,
   .ind-tarjeta.ind-fs-abierta .ind-tabla{font-size:.86rem}
   .ind-tarjeta:fullscreen .ind-tabla th,
@@ -140,32 +145,10 @@
       <div class="ind-vacio">No hay necropsias con los filtros seleccionados.</div>
       {% endif %}
     </div>
-  </div>
 
-  <div class="ind-tarjeta">
-    <h2><i class='bx bx-bar-chart'></i> Condición corporal
-      <span class="n">{{ filas|length }} necropsias</span>
-      <button class="ind-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
-    </h2>
-    <div class="ind-leyenda">
-      <span><i style="background:#f0b429"></i> Alto</span>
-      <span><i style="background:#e8710a"></i> Regular</span>
-      <span><i style="background:#c62828"></i> Bajo</span>
-    </div>
-    <div class="ind-lienzo">
-      {% if filas %}
-      <canvas id="graficoCondicion" height="120"></canvas>
-      {% else %}
-      <div class="ind-vacio">No hay necropsias con los filtros seleccionados.</div>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="ind-tarjeta">
-    <h2><i class='bx bx-table'></i> Calificación de calcio · tabla
+    <div class="ind-sub"><i class='bx bx-table'></i> Detalle por necropsia
       <span class="n">{{ filas|length }} registros</span>
-      <button class="ind-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
-    </h2>
+    </div>
     <div class="ind-tabla-wrap">
       <table class="ind-tabla">
         <thead>
@@ -201,10 +184,26 @@
   </div>
 
   <div class="ind-tarjeta">
-    <h2><i class='bx bx-table'></i> Condición corporal · tabla
-      <span class="n">{{ filas|length }} registros</span>
+    <h2><i class='bx bx-bar-chart'></i> Condición corporal
+      <span class="n">{{ filas|length }} necropsias</span>
       <button class="ind-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
     </h2>
+    <div class="ind-leyenda">
+      <span><i style="background:#f0b429"></i> Alto</span>
+      <span><i style="background:#e8710a"></i> Regular</span>
+      <span><i style="background:#c62828"></i> Bajo</span>
+    </div>
+    <div class="ind-lienzo">
+      {% if filas %}
+      <canvas id="graficoCondicion" height="120"></canvas>
+      {% else %}
+      <div class="ind-vacio">No hay necropsias con los filtros seleccionados.</div>
+      {% endif %}
+    </div>
+
+    <div class="ind-sub"><i class='bx bx-table'></i> Detalle por necropsia
+      <span class="n">{{ filas|length }} registros</span>
+    </div>
     <div class="ind-tabla-wrap">
       <table class="ind-tabla">
         <thead>
