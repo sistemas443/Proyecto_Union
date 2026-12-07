@@ -23,6 +23,14 @@
   .ind-sub .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;
     font-size:.7rem;color:var(--muted)}
   .ind-tabla-wrap{overflow:auto;max-height:300px}
+  .ind-tabla-filtro{display:flex;align-items:center;gap:10px;padding:7px 15px;
+    background:#fdf7e6;border-top:1px solid #f0e4bf;font-size:.72rem;color:#7a5d12}
+  .ind-tabla-filtro strong{font-weight:700}
+  .ind-tabla-filtro button{margin-left:auto;border:1px solid #e3ce92;background:#fff;
+    color:#7a5d12;border-radius:6px;padding:3px 8px;font-size:.68rem;font-weight:600;
+    cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+  .ind-tabla-filtro button:hover{background:#f6eccd}
+  .ind-lienzo canvas{cursor:pointer}
   .ind-tabla{width:100%;border-collapse:collapse;font-size:.76rem;white-space:nowrap}
   .ind-tabla th{background:#1f2430;color:#fff;font-size:.62rem;text-transform:uppercase;
     letter-spacing:.04em;text-align:left;padding:7px 9px;position:sticky;top:0;z-index:1}
@@ -34,6 +42,8 @@
     padding:0 15px 12px}
   .ind-leyenda span{display:inline-flex;align-items:center;gap:6px}
   .ind-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .ind-pista{margin-left:auto;color:var(--muted);font-size:.68rem;
+    display:inline-flex;align-items:center;gap:4px}
   .ind-titulo{display:flex;align-items:center;gap:9px;margin:20px 0 10px;
     font-size:1.02rem;font-weight:700;color:#1f2430;letter-spacing:.01em}
   .ind-titulo:before{content:"";width:4px;height:17px;border-radius:2px;background:#c8a24a}
@@ -137,6 +147,7 @@
       <span><i style="background:#f0b429"></i> Alto</span>
       <span><i style="background:#e8710a"></i> Regular</span>
       <span><i style="background:#c62828"></i> Bajo</span>
+      <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra para filtrar la tabla</span>
     </div>
     <div class="ind-lienzo">
       {% if filas %}
@@ -148,6 +159,10 @@
 
     <div class="ind-sub"><i class='bx bx-table'></i> Detalle por necropsia
       <span class="n">{{ filas|length }} registros</span>
+    </div>
+    <div class="ind-tabla-filtro" hidden>
+      <span class="txt"></span>
+      <button type="button" class="ind-tabla-limpiar">Quitar filtro <i class='bx bx-x'></i></button>
     </div>
     <div class="ind-tabla-wrap">
       <table class="ind-tabla">
@@ -161,7 +176,7 @@
         </thead>
         <tbody>
           {% for f in filas %}
-          <tr>
+          <tr data-fecha="{{ f.fecha }}">
             <td>{{ f.fecha|fecha_dmy }}</td>
             <td>{{ f.lote }}</td>
             <td class="num">{{ f.aves }}</td>
@@ -192,6 +207,7 @@
       <span><i style="background:#f0b429"></i> Alto</span>
       <span><i style="background:#e8710a"></i> Regular</span>
       <span><i style="background:#c62828"></i> Bajo</span>
+      <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra para filtrar la tabla</span>
     </div>
     <div class="ind-lienzo">
       {% if filas %}
@@ -203,6 +219,10 @@
 
     <div class="ind-sub"><i class='bx bx-table'></i> Detalle por necropsia
       <span class="n">{{ filas|length }} registros</span>
+    </div>
+    <div class="ind-tabla-filtro" hidden>
+      <span class="txt"></span>
+      <button type="button" class="ind-tabla-limpiar">Quitar filtro <i class='bx bx-x'></i></button>
     </div>
     <div class="ind-tabla-wrap">
       <table class="ind-tabla">
@@ -216,7 +236,7 @@
         </thead>
         <tbody>
           {% for f in filas %}
-          <tr>
+          <tr data-fecha="{{ f.fecha }}">
             <td>{{ f.fecha|fecha_dmy }}</td>
             <td>{{ f.lote }}</td>
             <td class="num">{{ f.aves }}</td>
@@ -280,9 +300,17 @@
 
   var COLORES = { alto: '#f0b429', regular: '#e8710a', bajo: '#c62828' };
 
+  function desvanecer(hex, alfa) {
+    var h = String(hex).replace('#', '');
+    return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' +
+      parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + alfa + ')';
+  }
+
   function crear(id, prefijo) {
     var lienzo = document.getElementById(id);
     if (!lienzo || typeof Chart === 'undefined') return;
+    var tarjeta = lienzo.closest('.ind-tarjeta') || document;
+    var fechaActiva = null;
     var serie = function (nivel) {
       return fechas.map(function (k) { return porFecha[k][prefijo + '_' + nivel]; });
     };
@@ -299,6 +327,13 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        onClick: function (evento, elementos) {
+          var indice = (elementos && elementos.length) ? elementos[0].index : null;
+          if (indice === null) { seleccionar(null); return; }
+          var fecha = fechas[indice];
+          // Segundo clic sobre la misma barra: se limpia el filtro.
+          seleccionar(fechaActiva === fecha ? null : fecha);
+        },
         scales: {
           x: { stacked: true, ticks: { maxRotation: 90, minRotation: 60,
                                        autoSkip: false, font: { size: 9 } } },
@@ -313,6 +348,62 @@
         }
       }
     });
+
+    grafico.data.datasets.forEach(function (ds) {
+      ds._base = ds.backgroundColor;
+      ds.borderSkipped = false;
+    });
+
+    // La tabla de la tarjeta muestra solo el día elegido en el gráfico.
+    function aplicarFiltro(fecha) {
+      var filas = tarjeta.querySelectorAll('tbody tr[data-fecha]');
+      var visibles = 0;
+      filas.forEach(function (tr) {
+        var coincide = !fecha || tr.dataset.fecha === fecha;
+        tr.hidden = !coincide;
+        if (coincide) visibles += 1;
+      });
+
+      var chip = tarjeta.querySelector('.ind-tabla-filtro');
+      if (!chip) return;
+      if (!fecha) {
+        chip.hidden = true;
+        return;
+      }
+      chip.hidden = false;
+      chip.querySelector('.txt').innerHTML = 'Mostrando <strong>' +
+        fechaCorta(fecha) + '</strong> · ' + visibles +
+        (visibles === 1 ? ' registro' : ' registros');
+    }
+
+    // Atenúa las demás barras y marca la seleccionada.
+    function pintarResaltado(fecha) {
+      var indice = fecha ? fechas.indexOf(fecha) : -1;
+      grafico.data.datasets.forEach(function (ds) {
+        ds.backgroundColor = fechas.map(function (_, i) {
+          return (indice === -1 || i === indice) ? ds._base : desvanecer(ds._base, 0.25);
+        });
+        ds.borderColor = fechas.map(function (_, i) {
+          return i === indice ? '#1f2430' : 'rgba(0,0,0,0)';
+        });
+        ds.borderWidth = fechas.map(function (_, i) {
+          return i === indice ? 2 : 0;
+        });
+      });
+      grafico.update('none');
+    }
+
+    function seleccionar(fecha) {
+      fechaActiva = fecha;
+      aplicarFiltro(fecha);
+      pintarResaltado(fecha);
+    }
+
+    var limpiar = tarjeta.querySelector('.ind-tabla-limpiar');
+    if (limpiar) {
+      limpiar.addEventListener('click', function () { seleccionar(null); });
+    }
+
     (window.__indGraficos = window.__indGraficos || []).push(grafico);
   }
 
