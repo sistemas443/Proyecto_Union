@@ -1432,6 +1432,85 @@ class Necropsias:
         return {'necropsias': necropsias, 'causas': lista}
 
     @staticmethod
+    def indicadores_causas_por_lote(desde=None, hasta=None, lotes=None):
+        """Causas más frecuentes de muerte en cada lote para el período."""
+        if isinstance(lotes, str):
+            lotes = [lotes]
+        if lotes:
+            lotes = [str(x).strip() for x in lotes if str(x).strip()] or None
+        else:
+            lotes = None
+
+        params = {'desde': desde, 'hasta': hasta, 'lotes': lotes}
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT l.lote, c.nombre AS causa, COUNT(a.id) AS aves
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY l.lote, c.nombre
+                ORDER BY l.lote, count(a.id) DESC, c.nombre
+            """, params)
+            filas = cur.fetchall()
+
+            cur.execute("""
+                SELECT l.lote, COUNT(a.id) AS total
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY l.lote
+            """, params)
+            totales = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
+
+        por_lote = {}
+        for fila in filas:
+            reg = por_lote.setdefault(fila['lote'], {
+                'lote': fila['lote'], 'total': 0, 'causas': [],
+            })
+            aves = int(_num(fila['aves']) or 0)
+            if aves:
+                reg['causas'].append({'nombre': fila['causa'], 'aves': aves})
+
+        for fila in totales:
+            reg = por_lote.setdefault(fila['lote'], {
+                'lote': fila['lote'], 'total': 0, 'causas': [],
+            })
+            reg['total'] = int(_num(fila['total']) or 0)
+
+        def clave_lote(nombre):
+            partes = str(nombre).split('-')
+            pref = int(partes[0]) if partes[0].isdigit() else 0
+            cons = 0
+            if len(partes) > 1 and partes[1].isdigit():
+                cons = int(partes[1])
+            return (-pref, -cons, str(nombre))
+
+        resultado = []
+        for nombre in sorted(por_lote, key=clave_lote):
+            reg = por_lote[nombre]
+            reg['causas'].sort(key=lambda c: (-c['aves'], c['nombre']))
+            reg['causas'] = reg['causas'][:3]
+            for causa in reg['causas']:
+                causa['pct'] = (round(causa['aves'] * 100 / reg['total'], 1)
+                                if reg['total'] else 0)
+            resultado.append(reg)
+        return resultado
+
+    @staticmethod
     def ruta_archivo(uuid):
         """Devuelve (ruta_absoluta, mime) si el archivo existe dentro de la raíz."""
         conn = get_db_connection()

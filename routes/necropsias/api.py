@@ -381,6 +381,7 @@ def pagina_indicadores_causa_muerte():
         desde, hasta, desde_txt, hasta_txt = _rango_periodo(periodo, hoy)
 
     datos = Necropsias.indicadores_causas(desde, hasta, lotes_sel or None)
+    por_lote = Necropsias.indicadores_causas_por_lote(desde, hasta, lotes_sel or None)
     necropsias = datos['necropsias']
     total_cols = len(necropsias)
 
@@ -413,6 +414,7 @@ def pagina_indicadores_causa_muerte():
         'necropsias/indicadores_causa_muerte.html',
         necropsias=necropsias,
         causas=datos['causas'],
+        por_lote=por_lote,
         columnas=columnas,
         inicio=inicio,
         fin=fin,
