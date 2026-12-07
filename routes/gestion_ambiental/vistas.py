@@ -37,6 +37,7 @@ from models.gestion_ambiental.estructura import (
 from models.gestion_ambiental.general import (
     LINEAS_GENERAL,
     SEDES_GENERAL,
+    capturas_de,
     conteo_general,
     indicadores_de_submodulo,
     indicadores_general,
@@ -403,6 +404,7 @@ def linea_temas(linea):
         linea=info,
         linea_slug=linea_actual,
         temas_activos=activos,
+        capturas_total=len(capturas_de(linea_actual)),
         volver_url=url_for('gestion_ambiental.inicio'),
         volver_texto='Menú principal',
         migas=_migas(
@@ -450,6 +452,48 @@ def linea_indicadores(linea):
             (info['nombre'],
              url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
             ('Indicadores', None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/<linea>/capturacion')
+@login_requerido
+@gestion_ambiental_requerido
+def linea_capturacion(linea):
+    """Formatos de captura de datos de una linea."""
+    linea_actual = (linea or '').strip().lower()
+    if linea_actual == 'general':
+        return redirect(
+            url_for('gestion_ambiental.general_consolidados'), code=302)
+    if linea_actual not in LINEAS_GENERAL:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+
+    info = LINEAS_GENERAL[linea_actual]
+    tarjetas = []
+    for item in capturas_de(linea_actual):
+        tarjeta = dict(item)
+        if item.get('tema'):
+            argumentos = {'linea': linea_actual, 'tema': item['tema']}
+            if item.get('resto'):
+                argumentos['resto'] = item['resto']
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.linea_tablero', **argumentos)
+        else:
+            tarjeta['url'] = None
+        tarjetas.append(tarjeta)
+
+    return render_template(
+        'gestion_ambiental/capturacion.html',
+        linea=info,
+        linea_slug=linea_actual,
+        tarjetas=tarjetas,
+        volver_url=url_for('gestion_ambiental.linea_temas', linea=linea_actual),
+        volver_texto=info['nombre'],
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Capturación de datos', None),
         ),
     )
 

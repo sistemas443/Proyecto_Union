@@ -36,6 +36,16 @@
         {{ temas_activos }} tema{% if temas_activos != 1 %}s{% endif %} disponible{% if temas_activos != 1 %}s{% endif %}
       </span>
     </a>
+
+    <a class="ga-tema-card" data-vt
+       href="{{ url_for('gestion_ambiental.linea_capturacion', linea=linea_slug) }}">
+      <span class="ga-tema-art" aria-hidden="true"><i class='bx bx-edit-alt'></i></span>
+      <span class="ga-tema-name">Capturación de datos</span>
+      <span class="ga-tema-desc">Formatos de registro y consulta de los datos ambientales.</span>
+      <span class="ga-tema-meta">
+        {{ capturas_total }} formato{% if capturas_total != 1 %}s{% endif %}
+      </span>
+    </a>
   </div>
 
 </div>
