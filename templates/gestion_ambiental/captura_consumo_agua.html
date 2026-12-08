@@ -5,52 +5,55 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
 <style>
-  .cap-page { max-width: 1180px; }
-  .cap-head { margin-bottom: 18px; }
+  .cap-page { max-width: 1120px; }
+  .cap-head { margin-bottom: 12px; }
   .cap-sede {
-    display: inline-flex; padding: 4px; gap: 4px;
-    background: var(--ga-none-soft); border-radius: 999px; margin-top: 12px;
+    display: inline-flex; padding: 3px; gap: 3px;
+    background: var(--ga-none-soft); border-radius: 999px; margin-top: 8px;
   }
   .cap-sede a {
-    padding: 8px 18px; border-radius: 999px; font-weight: 700; font-size: .85rem;
-    color: var(--ga-ink-2); text-decoration: none; min-height: 40px;
+    padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .82rem;
+    color: var(--ga-ink-2); text-decoration: none; min-height: 36px;
     display: inline-flex; align-items: center;
   }
   .cap-sede a.is-active { background: var(--ga-brand); color: #fff; }
 
-  .cap-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+  .cap-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
   @media (max-width: 980px) { .cap-layout { grid-template-columns: 1fr; } }
 
   .cap-card {
     background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
-    border-radius: var(--ga-radius); padding: 20px;
+    border-radius: var(--ga-radius); padding: 16px;
   }
   [data-bs-theme="dark"] .cap-card { background: var(--ga-surface, #1e242b); }
 
   .cap-card h2 {
-    font-size: .74rem; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--ga-ink-3); margin: 22px 0 10px;
+    font-size: .72rem; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ga-ink-3); margin: 14px 0 8px;
   }
   .cap-card h2:first-of-type { margin-top: 0; }
 
-  .cap-help { font-size: .8rem; color: var(--ga-ink-3); margin: 0 0 12px; }
+  .cap-help { font-size: .76rem; color: var(--ga-ink-3); margin: 0 0 8px; }
 
-  .cap-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  @media (max-width: 620px) { .cap-campos { grid-template-columns: 1fr; } }
+  .cap-campos {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 10px 12px;
+  }
+  .cap-campos-datos { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 
-  .cap-campo { display: flex; flex-direction: column; gap: 6px; }
-  .cap-campo > span { font-size: .8rem; font-weight: 700; color: var(--ga-ink-2); }
+  .cap-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .cap-campo > span { font-size: .76rem; font-weight: 700; color: var(--ga-ink-2); }
   .cap-campo > span b { color: var(--ga-brand); }
-  .cap-campo small { font-size: .72rem; color: var(--ga-ink-3); }
+  .cap-campo small { font-size: .68rem; color: var(--ga-ink-3); }
 
   .cap-input, .cap-select, .cap-textarea {
-    width: 100%; min-height: 50px; padding: 10px 14px;
-    font-size: 1.05rem; font-weight: 600; color: var(--ga-ink);
+    width: 100%; min-height: 44px; padding: 7px 12px;
+    font-size: 1rem; font-weight: 600; color: var(--ga-ink);
     background: var(--ga-surface, #fff);
-    border: 1.5px solid var(--ga-line-strong); border-radius: 12px;
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px;
     outline: none; transition: border-color .15s, box-shadow .15s;
   }
-  .cap-textarea { min-height: 90px; font-weight: 400; font-size: .95rem; resize: vertical; }
+  .cap-textarea { min-height: 64px; font-weight: 400; font-size: .92rem; resize: vertical; }
   .cap-input:focus, .cap-select:focus, .cap-textarea:focus {
     border-color: var(--ga-brand);
     box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
@@ -61,35 +64,41 @@
   [data-bs-theme="dark"] .cap-textarea { background: #232b34; border-color: #3c4650; color: #e8edf3; }
 
   .cap-preview {
-    margin-top: 18px; padding: 14px 16px; border-radius: 12px;
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
     background: var(--ga-brand-soft); border: 1px solid var(--ga-line);
   }
-  .cap-preview h3 { margin: 0 0 10px; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ga-brand); }
-  .cap-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-  .cap-preview-item { background: rgba(255,255,255,.7); border-radius: 10px; padding: 8px 10px; }
+  .cap-preview h3 { margin: 0 0 7px; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ga-brand); }
+  .cap-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .cap-preview-item { background: rgba(255,255,255,.7); border-radius: 8px; padding: 6px 8px; }
   [data-bs-theme="dark"] .cap-preview-item { background: rgba(0,0,0,.18); }
-  .cap-preview-item span { display: block; font-size: .68rem; color: var(--ga-ink-3); }
-  .cap-preview-item strong { font-size: 1rem; }
+  .cap-preview-item span { display: block; font-size: .64rem; color: var(--ga-ink-3); }
+  .cap-preview-item strong { font-size: .94rem; }
   .cap-preview-item em {
     display: block; margin-top: 1px; font-style: normal;
-    font-size: .76rem; font-weight: 600; color: var(--ga-ink-2);
+    font-size: .72rem; font-weight: 600; color: var(--ga-ink-2);
   }
-  .cap-preview-total { margin-top: 10px; font-size: .82rem; font-weight: 700; color: var(--ga-ink-2); }
+  .cap-preview-total { margin-top: 7px; font-size: .78rem; font-weight: 700; color: var(--ga-ink-2); }
+
+  .cap-cierre {
+    display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 14px; align-items: start;
+  }
+  @media (max-width: 720px) { .cap-cierre { grid-template-columns: 1fr; gap: 0; } }
 
   .cap-firma { position: relative; }
   .cap-firma canvas {
-    width: 100%; height: 160px; display: block;
-    border: 1.5px dashed var(--ga-line-strong); border-radius: 12px;
+    width: 100%; height: 130px; display: block;
+    border: 1.5px dashed var(--ga-line-strong); border-radius: 10px;
     background: #fff; touch-action: none; cursor: crosshair;
   }
   [data-bs-theme="dark"] .cap-firma canvas { background: #1b2229; border-color: #3c4650; }
   .cap-firma-pie { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
   .cap-firma-pie small { font-size: .72rem; color: var(--ga-ink-3); }
 
-  .cap-acciones { margin-top: 22px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .cap-acciones { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .cap-btn-guardar {
-    min-height: 52px; padding: 0 26px; border: 0; border-radius: 12px;
-    background: var(--ga-brand); color: #fff; font-weight: 800; font-size: 1rem;
+    min-height: 46px; padding: 0 22px; border: 0; border-radius: 10px;
+    background: var(--ga-brand); color: #fff; font-weight: 800; font-size: .95rem;
     display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
   }
   .cap-btn-guardar:disabled { opacity: .6; cursor: not-allowed; }
@@ -113,14 +122,15 @@
   .cap-vacio { font-size: .82rem; color: var(--ga-ink-3); }
 
   @media (max-width: 640px) {
-    .cap-page { padding-left: 14px; padding-right: 14px; }
-    .cap-page .ga-head { flex-wrap: wrap; gap: 12px; }
+    .cap-page { padding-left: 12px; padding-right: 12px; }
+    .cap-page .ga-head { flex-wrap: wrap; gap: 10px; }
     .cap-page .ga-crumbs { flex-wrap: wrap; row-gap: 2px; }
     .cap-page .ga-filters { width: 100%; }
-    .cap-page .ga-title-text { font-size: 1.45rem; }
+    .cap-page .ga-title-text { font-size: 1.35rem; }
     .cap-layout, .cap-card, .cap-campos > * { min-width: 0; }
-    .cap-card { width: 100%; padding: 16px; padding-bottom: 90px; border-radius: 12px; }
-    .cap-acciones { position: sticky; bottom: 0; background: var(--ga-surface, #fff); padding: 12px 0; margin: 18px -16px -16px; padding-left: 16px; padding-right: 16px; border-top: 1px solid var(--ga-line); }
+    .cap-card { width: 100%; padding: 14px; padding-bottom: 80px; border-radius: 12px; }
+    .cap-firma canvas { height: 110px; }
+    .cap-acciones { position: sticky; bottom: 0; background: var(--ga-surface, #fff); padding: 10px 0; margin: 14px -14px -14px; padding-left: 14px; padding-right: 14px; border-top: 1px solid var(--ga-line); }
     .cap-btn-guardar { width: 100%; justify-content: center; }
   }
 </style>
@@ -163,39 +173,12 @@
       <form id="formConsumo" novalidate>
         <input type="hidden" id="sede" value="{{ sede }}">
 
-        <h2>Fecha</h2>
-        <div class="cap-campos">
+        <h2>Datos generales</h2>
+        <div class="cap-campos cap-campos-datos">
           <label class="cap-campo">
             <span>Fecha del registro <b>*</b></span>
             <input type="date" id="fecha" class="cap-input" value="{{ hoy }}" required>
           </label>
-        </div>
-
-        <h2>Lecturas de contadores</h2>
-        <p class="cap-help">Escribe la lectura tal como aparece en el contador. La diferencia contra la última lectura se calcula sola.</p>
-        <div class="cap-campos">
-          {% for clave, columna, etiqueta, obligatorio in conf.contadores %}
-          <label class="cap-campo">
-            <span>{{ etiqueta }}{% if obligatorio %} <b>*</b>{% endif %}</span>
-            <input type="number" step="0.01" inputmode="decimal" min="0"
-                   class="cap-input" data-clave="{{ clave }}"
-                   data-etiqueta="{{ etiqueta }}"
-                   data-ultima="{{ (ultima.valores.get(clave) if ultima and ultima.valores else '') }}"
-                   placeholder="0,00" {% if obligatorio %}required{% endif %}>
-            <small>
-              {% if ultima and ultima.valores.get(clave) is not none %}
-                Última lectura: {{ '{:,.2f}'.format(ultima.valores.get(clave)).replace(',', 'X').replace('.', ',').replace('X', '.') }}
-                ({{ ultima.fecha }})
-              {% else %}
-                Sin lectura anterior
-              {% endif %}
-            </small>
-          </label>
-          {% endfor %}
-        </div>
-
-        <h2>Población</h2>
-        <div class="cap-campos">
           <label class="cap-campo">
             <span>Número de aves final <b>*</b></span>
             <input type="number" step="1" inputmode="numeric" min="0" id="aves" class="cap-input" required>
@@ -212,24 +195,52 @@
           {% endif %}
         </div>
 
+        <h2>Lecturas de contadores</h2>
+        <p class="cap-help">Escribe la lectura tal como aparece en el contador; la diferencia se calcula sola.</p>
+        <div class="cap-campos">
+          {% for clave, columna, etiqueta, obligatorio in conf.contadores %}
+          <label class="cap-campo">
+            <span>{{ etiqueta }}{% if obligatorio %} <b>*</b>{% endif %}</span>
+            <input type="number" step="0.01" inputmode="decimal" min="0"
+                   class="cap-input" data-clave="{{ clave }}"
+                   data-etiqueta="{{ etiqueta }}"
+                   data-ultima="{{ (ultima.valores.get(clave) if ultima and ultima.valores else '') }}"
+                   placeholder="0,00" {% if obligatorio %}required{% endif %}>
+            <small>
+              {% if ultima and ultima.valores.get(clave) is not none %}
+                Última: {{ '{:,.2f}'.format(ultima.valores.get(clave)).replace(',', 'X').replace('.', ',').replace('X', '.') }}
+                · {{ ultima.fecha.split('-')[2] }}/{{ ultima.fecha.split('-')[1] }}/{{ ultima.fecha.split('-')[0] }}
+              {% else %}
+                Sin lectura anterior
+              {% endif %}
+            </small>
+          </label>
+          {% endfor %}
+        </div>
+
         <div class="cap-preview" id="preview" hidden>
           <h3>Consumo desde la última lectura</h3>
           <div class="cap-preview-grid" id="previewGrid"></div>
           <p class="cap-preview-total" id="previewTotal"></p>
         </div>
 
-        <h2>Firma</h2>
-        <div class="cap-firma">
-          <canvas id="firma" aria-label="Firma del responsable"></canvas>
-          <div class="cap-firma-pie">
-            <small>Firma con el dedo o el mouse.</small>
-            <button type="button" class="ga-btn ga-btn-sm" id="limpiarFirma">Limpiar</button>
+        <div class="cap-cierre">
+          <div>
+            <h2>Firma</h2>
+            <div class="cap-firma">
+              <canvas id="firma" aria-label="Firma del responsable"></canvas>
+              <div class="cap-firma-pie">
+                <small>Firma con el dedo o el mouse.</small>
+                <button type="button" class="ga-btn ga-btn-sm" id="limpiarFirma">Limpiar</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h2>Observación</h2>
+            <textarea id="observacion" class="cap-textarea" rows="2"
+                      placeholder="Novedades, ajustes o notas (opcional)"></textarea>
           </div>
         </div>
-
-        <h2>Observación</h2>
-        <textarea id="observacion" class="cap-textarea" rows="3"
-                  placeholder="Novedades, ajustes o notas del registro (opcional)"></textarea>
 
         <div class="cap-alerta" id="alerta" role="alert"></div>
 
