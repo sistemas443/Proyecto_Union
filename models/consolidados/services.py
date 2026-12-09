@@ -382,16 +382,16 @@ def get_matriz_primer_huevo() -> dict:
     variedades = model.fetch_variedades_por_lote(lotes)
     clases = {l: _clase_variedad(variedades.get(l)) for l in lotes}
 
-    # Reglas de color por porcentaje objetivo (fracción). Cada meta se pinta en
-    # la PRIMERA celda en que el lote alcanza o supera el objetivo, no en la
-    # celda más cercana (que podía aparecer semanas después al fluctuar).
-    REGLAS_COLOR = [
-        (0.01, 'celda-cerca-1pct'),   # 1% amarillo
-        (0.05, 'celda-cerca-5pct'),   # 5% rosa
-        (0.20, 'celda-cerca-20pct'),  # 20% azul claro
-        (0.50, 'celda-cerca-50pct'),  # 50% azul oscuro
-        (0.90, 'celda-cerca-90pct'),  # 90% verde claro
-    ]
+    # Reglas de color por porcentaje objetivo (fracción).
+    CLASE_1 = 'celda-cerca-1pct'    # amarillo
+    CLASE_5 = 'celda-cerca-5pct'    # rosa
+    CLASE_20 = 'celda-cerca-20pct'  # azul claro
+    CLASE_50 = 'celda-cerca-50pct'  # azul oscuro
+    CLASE_90 = 'celda-cerca-90pct'  # verde claro
+    METAS_MENORES = [(0.20, CLASE_20), (0.05, CLASE_5), (0.01, CLASE_1)]
+    # Un 90% real no debería saltar muy por encima de 100%. Los picos de
+    # 120%-180% son acumulaciones de 2 días y no se pintan como 90%.
+    META_90_MAX = 1.10
 
     # Inicializar clase de color vacía en cada celda
     for f in filas_raw:
@@ -400,17 +400,53 @@ def get_matriz_primer_huevo() -> dict:
             if celda:
                 celda['color_clase'] = ''
 
-    # De mayor a menor: el 90% tiene prioridad y queda en el primer día que
-    # llegó a esa meta, aunque una meta menor también se cumpla ese mismo día.
-    for target, clase in reversed(REGLAS_COLOR):
-        for lote in lotes:
+    # El 90% solo se pinta si el lote ya había alcanzado el 50% en un día
+    # anterior. Así una acumulación de 2 días que dispara el porcentaje no
+    # produce un verde falso antes del azul del 50%.
+    for lote in lotes:
+        celda_50 = None
+        for f in filas_raw:
+            celda = f['celdas'].get(lote)
+            if (celda and celda.get('valor') is not None and
+                    0.50 <= celda['valor'] < 0.90):
+                celda_50 = f
+                break
+
+        if celda_50 is not None:
+            celda_50['celdas'][lote]['color_clase'] = CLASE_50
+            dia_50 = celda_50['dia']
+
+            # El 90% debe ser posterior al 50%.
             for f in filas_raw:
                 celda = f['celdas'].get(lote)
                 if (celda and celda.get('valor') is not None and
-                        celda.get('color_clase') == '' and
-                        celda['valor'] >= target):
-                    celda['color_clase'] = clase
+                        f['dia'] > dia_50 and
+                        0.90 <= celda['valor'] <= META_90_MAX and
+                        celda.get('color_clase') == ''):
+                    celda['color_clase'] = CLASE_90
                     break
+
+            # Las metas menores se pintan antes del 50%.
+            for target, clase in METAS_MENORES:
+                for f in filas_raw:
+                    celda = f['celdas'].get(lote)
+                    if (celda and celda.get('valor') is not None and
+                            f['dia'] < dia_50 and
+                            celda.get('color_clase') == '' and
+                            celda['valor'] >= target):
+                        celda['color_clase'] = clase
+                        break
+        else:
+            # Sin un 50% sostenido no se pinta el 90%; las metas menores
+            # mantienen su primer día alcanzado.
+            for target, clase in METAS_MENORES:
+                for f in filas_raw:
+                    celda = f['celdas'].get(lote)
+                    if (celda and celda.get('valor') is not None and
+                            celda.get('color_clase') == '' and
+                            celda['valor'] >= target):
+                        celda['color_clase'] = clase
+                        break
 
     return {
         'lotes': lotes,

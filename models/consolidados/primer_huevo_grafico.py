@@ -39,27 +39,69 @@ def get_series_primer_huevo(matriz, objetivos=(0.01, 0.05, 0.20, 0.50, 0.90)):
             base = valores[max(0, i - 1): i + 1]
             media.append(round(sum(base) / len(base), 2))
 
-        # Un hito por objetivo: el primer dia que alcanza la meta. Se procesa
-        # de mayor a menor para asegurar que el 90% quede en su primer dia.
+        # El 50% se toma en la primera lectura sostenida (50%-90%); el 90%
+        # solo se marca si aparece en un dia posterior al 50%.
         usados = set()
         hitos = []
-        for objetivo in sorted(objetivos, reverse=True):
-            meta = objetivo * 100
-            indice = None
-            for i, v in enumerate(valores):
-                if i in usados:
-                    continue
-                if v >= meta:
-                    indice = i
+
+        idx_50 = None
+        for i, valor in enumerate(valores):
+            if 50 <= valor < 90:
+                idx_50 = i
+                break
+
+        if idx_50 is not None:
+            usados.add(idx_50)
+            hitos.append({
+                'dia': dias[idx_50],
+                'valor': valores[idx_50],
+                'objetivo': 50,
+            })
+
+            # 90% real: posterior al 50% y sin picos de acumulación (>110%).
+            idx_90 = None
+            for i, valor in enumerate(valores):
+                if i > idx_50 and i not in usados and 90 <= valor <= 110:
+                    idx_90 = i
                     break
-            if indice is not None:
-                usados.add(indice)
+            if idx_90 is not None:
+                usados.add(idx_90)
                 hitos.append({
-                    'dia': dias[indice],
-                    'valor': valores[indice],
-                    'objetivo': round(meta),
+                    'dia': dias[idx_90],
+                    'valor': valores[idx_90],
+                    'objetivo': 90,
                 })
-        hitos.sort(key=lambda h: h['objetivo'])
+
+            for objetivo in (20, 5, 1):
+                idx = None
+                for i, valor in enumerate(valores):
+                    if i < idx_50 and i not in usados and valor >= objetivo:
+                        idx = i
+                        break
+                if idx is not None:
+                    usados.add(idx)
+                    hitos.append({
+                        'dia': dias[idx],
+                        'valor': valores[idx],
+                        'objetivo': objetivo,
+                    })
+        else:
+            # Sin un 50% sostenido no se marca el 90%.
+            for objetivo in (20, 5, 1):
+                idx = None
+                for i, valor in enumerate(valores):
+                    if i not in usados and valor >= objetivo:
+                        idx = i
+                        break
+                if idx is not None:
+                    usados.add(idx)
+                    hitos.append({
+                        'dia': dias[idx],
+                        'valor': valores[idx],
+                        'objetivo': objetivo,
+                    })
+
+        hitos.sort(key=lambda h: (h['dia'], h['objetivo']))
 
         series.append({
             'lote': lote,
