@@ -245,7 +245,11 @@ def _url_firma(sede, ruta):
         return None
     ruta = str(ruta)
     if ruta.startswith('uploads/'):
-        return ruta
+        # Algunas firmas capturadas desde la web pueden faltar en disco.
+        if os.path.exists(os.path.join(RUTA_ESTATICA,
+                                       ruta.replace('/', os.sep))):
+            return ruta
+        return None
     nombre = os.path.basename(ruta)
     candidato = f'uploads/ga/firmas/appsheet/{sede}/{nombre}'
     if os.path.exists(os.path.join(RUTA_ESTATICA,
@@ -350,10 +354,16 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
                 if col['tipo'] == 'firma':
                     ruta = str(valor) if valor else ''
                     firma_url = _url_firma(sede, ruta)
+                    if firma_url:
+                        firma_texto = 'Ver'
+                    elif ruta.startswith('uploads/'):
+                        firma_texto = 'No disponible'
+                    elif ruta:
+                        firma_texto = 'AppSheet'
+                    else:
+                        firma_texto = '\u2014'
                     fila['firma_url'] = firma_url
-                    fila['firma_texto'] = ('Ver' if firma_url
-                                           else ('AppSheet' if ruta
-                                                 else '\u2014'))
+                    fila['firma_texto'] = firma_texto
                     fila['firma_ruta'] = ruta or None
                 else:
                     fila[col['clave']] = _formato_historico(valor, col['tipo'])

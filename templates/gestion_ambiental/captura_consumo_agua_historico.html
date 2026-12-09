@@ -121,6 +121,12 @@
   }
   .hist-si { color: var(--ga-ok); font-weight: 700; }
   .hist-vacio { color: var(--ga-none); }
+  .hist-firma-nodisponible {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border: 1px solid #e6c27a; border-radius: 999px;
+    background: var(--ga-warn-soft); color: var(--ga-warn);
+    font-size: .7rem; font-weight: 700; white-space: nowrap;
+  }
 
   .hist-vacio-tabla {
     padding: 40px 18px; text-align: center; color: var(--ga-ink-3); font-size: .88rem;
@@ -152,6 +158,8 @@
     --ga-line: #e2e5e3;
     --ga-line-strong: #cdd3cf;
     --ga-ok: #1c7a4d;
+    --ga-warn: #a3600a;
+    --ga-warn-soft: #fdf1e0;
     --ga-bad: #b3261e;
     --ga-bad-soft: #fbeae9;
     --ga-none: #7c868f;
@@ -168,6 +176,8 @@
     --ga-line: #313a44;
     --ga-line-strong: #414c57;
     --ga-ok: #52b98a;
+    --ga-warn: #e0a24a;
+    --ga-warn-soft: #322512;
     --ga-bad: #e07a70;
     --ga-bad-soft: #35191a;
     --ga-none: #8d979f;
@@ -233,6 +243,12 @@
     display: block; max-height: 96px; max-width: 260px; object-fit: contain;
     border: 1px solid var(--ga-line); border-radius: 10px;
     background: #fff; padding: 6px; box-shadow: 0 2px 8px rgba(16, 24, 40, .06);
+  }
+  .reg-firma-nodisponible {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 8px;
+    background: var(--ga-warn-soft); color: var(--ga-warn);
+    border: 1px solid #e6c27a; font-size: .78rem; font-weight: 700;
   }
   .reg-observacion {
     display: block; white-space: pre-wrap; font-weight: 500;
@@ -429,6 +445,11 @@
                      src="{{ url_for('static', filename=fila.firma_url) }}"
                      alt="Firma" loading="lazy">
               </a>
+              {% elif fila.firma_texto == 'No disponible' %}
+              <span class="hist-firma-nodisponible"
+                    title="El archivo de la firma no está en el servidor">
+                <i class='bx bx-error-circle'></i> No disponible
+              </span>
               {% elif fila.firma_texto == 'AppSheet' %}
               <span class="hist-firma-appsheet"
                     title="Firma en AppSheet: {{ fila.firma_ruta }}">
@@ -572,6 +593,9 @@
       if (fila.firma_url) {
         htmlFirma = '<img class="reg-firma" src="' + esc(staticUrl + fila.firma_url) +
           '" alt="Firma del registro">';
+      } else if (fila.firma_texto === 'No disponible') {
+        htmlFirma = '<span class="reg-firma-nodisponible">' +
+          '<i class="bx bx-error-circle"></i> Firma no disponible</span>';
       } else {
         htmlFirma = fila.firma_texto && fila.firma_texto !== '\u2014'
           ? esc(fila.firma_texto) : '<span class="hist-vacio">&mdash;</span>';
