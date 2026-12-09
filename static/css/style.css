@@ -610,6 +610,18 @@ body.tabla-fs-abierta { overflow: hidden; }
 .lp-opcion.seleccionada { background: #fbeae8; }
 .lp-opcion.seleccionada .lp-opcion-nombre { color: #97271c; }
 .lp-opcion.seleccionada .lp-check { opacity: 1; }
+.lp-opcion-evaluada { opacity: .62; cursor: not-allowed; }
+.lp-opcion-evaluada:hover { background: transparent; }
+.lp-opcion-estado {
+  font-size: .58rem;
+  font-weight: 700;
+  color: #9a3412;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 999px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
 .lp-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
 .lp-dot-trigger { width: 8px; height: 8px; }
 .lp-dot-hyline { background: #4472c4; }

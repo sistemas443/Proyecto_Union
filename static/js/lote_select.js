@@ -13,18 +13,25 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!contenedor) return;
     contenedor.classList.add('lp');
 
-    const opciones = [];
-    Array.from(select.options).forEach(function (opt) {
-      if (!opt.value) return;
-      opciones.push({
-        valor: opt.value,
-        etiqueta: opt.dataset.etiqueta || opt.value,
-        estado: opt.dataset.estado || 'ACTIVO',
-        prefijo: opt.dataset.prefijo || 'Otros',
-        fecha: opt.dataset.fecha || '',
-        variedad: opt.dataset.variedad || ''
+    function leerOpciones() {
+      const lista = [];
+      Array.from(select.options).forEach(function (opt) {
+        if (!opt.value) return;
+        lista.push({
+          valor: opt.value,
+          etiqueta: opt.dataset.etiqueta || opt.value,
+          estado: opt.dataset.estado || 'ACTIVO',
+          prefijo: opt.dataset.prefijo || 'Otros',
+          fecha: opt.dataset.fecha || '',
+          variedad: opt.dataset.variedad || '',
+          evaluado: opt.dataset.yaEvaluado === '1',
+          pendienteOffline: opt.dataset.pendienteOffline === '1'
+        });
       });
-    });
+      return lista;
+    }
+
+    let opciones = leerOpciones();
     if (!opciones.length) return;
 
     let estado = opciones.some(function (o) { return o.estado === 'ACTIVO'; })
@@ -139,6 +146,12 @@ document.addEventListener('DOMContentLoaded', function () {
     window.refrescarLotePicker = function (elemento) {
       if (elemento) elemento.dispatchEvent(new Event('lp:actualizar'));
     };
+    select.lpRefrescar = function () {
+      opciones = leerOpciones();
+      contar();
+      pintar();
+      actualizarValor();
+    };
 
     function contar() {
       const activos = opciones.filter(function (o) { return o.estado === 'ACTIVO'; }).length;
@@ -177,10 +190,18 @@ document.addEventListener('DOMContentLoaded', function () {
         html += '<div class="lp-grupo-body' + (expandido ? '' : ' oculto') + '">';
         grupo.items.forEach(function (o) {
           const seleccionada = o.valor === select.value;
+          const bloqueada = o.evaluado || o.pendienteOffline;
+          const etiquetaEstado = o.pendienteOffline
+            ? 'Pendiente offline'
+            : (o.evaluado ? 'Ya evaluado' : '');
           html += '<button type="button" class="lp-opcion' +
-            (seleccionada ? ' seleccionada' : '') + '" role="option" aria-selected="' +
-            (seleccionada ? 'true' : 'false') + '" data-valor="' + o.valor + '">' +
+            (seleccionada ? ' seleccionada' : '') +
+            (bloqueada ? ' lp-opcion-evaluada' : '') +
+            '" role="option" aria-selected="' +
+            (seleccionada ? 'true' : 'false') + '" data-valor="' + o.valor + '"' +
+            (bloqueada ? ' disabled aria-disabled="true"' : '') + '>' +
             '<span class="lp-opcion-nombre">' + o.etiqueta + '</span>' +
+            (etiquetaEstado ? '<span class="lp-opcion-estado">' + etiquetaEstado + '</span>' : '') +
             '<span class="lp-opcion-fecha">' + formatearFecha(o.fecha) + '</span>' +
             '<span class="lp-dot ' + claseVariedad(o.variedad) + '" title="' +
             (o.variedad || 'Sin variedad') + '"></span>' +

@@ -1484,6 +1484,53 @@
     });
   }
 
+  async function guardarCatalogoFormulario(lista) {
+    if (!window.DigestivoOffline || !lista || !lista.length) return;
+    try {
+      const previo = await window.DigestivoOffline.leerCatalogos(SEMANA);
+      const datosPrevios = (previo && previo.datos) || {};
+      await window.DigestivoOffline.guardarCatalogos(SEMANA, {
+        lotesRegistro: lista,
+        lotesConsulta: datosPrevios.lotesConsulta || [],
+        evaluaciones: datosPrevios.evaluaciones || []
+      });
+    } catch (e) {}
+  }
+
+  async function marcarPendientesOffline() {
+    if (!window.DigestivoOffline || !window.DigestivoOffline.pendientes) return;
+    let pendientes = [];
+    try {
+      pendientes = await window.DigestivoOffline.pendientes();
+    } catch (e) {
+      return;
+    }
+    const ids = new Set(
+      pendientes
+        .filter(function (p) { return Number(p.semana) === Number(SEMANA); })
+        .map(function (p) { return Number(p.datos && p.datos.id_lote); })
+        .filter(function (n) { return !Number.isNaN(n); })
+    );
+    if (!ids.size) return;
+    estado.lotesRegistro.forEach(function (lote) {
+      if (ids.has(Number(lote.id))) {
+        lote.ya_evaluado = true;
+        lote.pendiente_offline = true;
+      }
+    });
+    const select = $('#loteRegistro');
+    if (!select) return;
+    Array.from(select.options).forEach(function (opt) {
+      if (!ids.has(Number(opt.value))) return;
+      opt.dataset.yaEvaluado = '1';
+      opt.dataset.pendienteOffline = '1';
+      if (!/Pendiente offline/i.test(opt.textContent)) {
+        opt.textContent = opt.textContent.trim() + ' · Pendiente offline';
+      }
+    });
+    if (select.lpRefrescar) select.lpRefrescar();
+  }
+
   async function iniciarFormulario() {
     if (!cfg.puedeEditar) {
       $$('#formRegistro input, #formRegistro select, #formRegistro textarea').forEach(campo => {
@@ -1530,6 +1577,8 @@
         }
       }
       estado.lotesRegistro = lista.length ? lista : lotesDelSelect();
+      await guardarCatalogoFormulario(estado.lotesRegistro);
+      await marcarPendientesOffline();
       if (datos && datos.evaluacion) {
         cargarFormulario(datos.evaluacion);
       } else if (cfg.loteInicial) {
@@ -1551,6 +1600,7 @@
       }
       estado.lotesRegistro = (cache && cache.datos && cache.datos.lotesRegistro) ||
         lotesDelSelect();
+      await marcarPendientesOffline();
       if (cfg.loteInicial) {
         const select = $('#loteRegistro');
         if (select) {

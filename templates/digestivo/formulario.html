@@ -69,16 +69,17 @@
                       data-peso="{{ lote.peso if lote.peso is not none else '' }}"
                       data-peso-origen="{{ lote.peso_origen or '' }}"
                       data-peso-fecha="{{ lote.peso_fecha or '' }}"
-                      data-ya-evaluado="{{ '1' if lote.ya_evaluado else '0' }}">
+                      data-ya-evaluado="{{ '1' if lote.ya_evaluado else '0' }}"
+                      data-pendiente-offline="0">
                 {{ lote.lote }}{% if lote.variedad %} · {{ lote.variedad }}{% endif %}
               </option>
               {% endfor %}
             </select>
           </div>
           {% if not lotes_registro %}
-          <div class="dg-note">No hay lotes de levante activos pendientes de evaluación.</div>
+          <div class="dg-note">No hay lotes registrados para esta semana.</div>
           {% else %}
-          <div class="dg-note">Solo se muestran lotes de levante activos que aún no tienen esta evaluación.</div>
+          <div class="dg-note">Se muestran lotes activos y concluidos. Los que ya tienen evaluación aparecen marcados y no se pueden seleccionar para evitar duplicados.</div>
           {% endif %}
         </div>
         <div class="dg-form-field">

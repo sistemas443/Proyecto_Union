@@ -34,7 +34,6 @@ def listar_lotes(semana):
                    ) AS id_evaluacion
             FROM cabecera_lotes c
             WHERE c.lote IS NOT NULL AND TRIM(c.lote) <> ''
-              AND c.lote ~ '^[0-9]+(-[0-9]+)?$'
             ORDER BY c.lote
         """, (semana,))
         filas = [dict(f) for f in cur.fetchall()]

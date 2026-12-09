@@ -63,7 +63,7 @@ def api_lotes(semana):
             semana, solo_evaluados=True, incluir_peso=incluir_peso)
     else:
         lotes = services.listar_lotes(
-            semana, solo_activos=True, incluir_peso=incluir_peso)
+            semana, incluir_peso=incluir_peso)
     return jsonify({'status': 'ok', 'lotes': lotes})
 
 

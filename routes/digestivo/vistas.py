@@ -32,7 +32,7 @@ def semana(semana):
     """Vista de registro y consulta de una semana."""
     if semana not in SEMANAS_HABILITADAS:
         abort(404)
-    lotes_registro = services.listar_lotes(semana, solo_activos=True)
+    lotes_registro = services.listar_lotes(semana)
     evaluaciones_consulta = services.listar_evaluaciones(semana)
     historico_semana = services.historico_semana(semana)
     return render_template(
@@ -70,7 +70,7 @@ def formulario(semana):
             abort(404)
 
     lotes_registro = services.listar_lotes(
-        semana, solo_activos=True, incluir_peso=True)
+        semana, incluir_peso=True)
     if evaluacion:
         # El lote de una evaluacion historica/concluida puede no estar en la
         # lista de lotes activos; se agrega para que el selector lo muestre.
