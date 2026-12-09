@@ -1,6 +1,6 @@
 /* Service worker del modulo de evaluacion de sistema digestivo.
    Alcance limitado a /proceso-seguimiento-lotes/evaluacion-sistema-digestivo. */
-const VERSION = 'digestivo-v11';
+const VERSION = 'digestivo-v12';
 const CACHE = VERSION;
 const BASE = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo';
 
@@ -11,7 +11,7 @@ const PRECACHE = [
   BASE + '/semana-12/formulario',
   '/static/js/digestivo.js',
   '/static/js/digestivo/offline.js',
-  '/static/js/digestivo/pwa.js?v=11',
+  '/static/js/digestivo/pwa.js?v=12',
   '/static/js/digestivo/pendientes.js',
   '/static/js/lote_select.js',
   '/static/js/main.js',
@@ -27,7 +27,7 @@ const PRECACHE = [
   '/static/img/LOGO_AVICOLA_SAN_MARTIN_SAS.png',
   '/static/img/pwa/icon-192.png',
   '/static/img/pwa/icon-512.png',
-  '/static/manifest_digestivo.webmanifest?v=11',
+  '/static/manifest_digestivo.webmanifest?v=12',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
   'https://cdn.jsdelivr.net/npm/sweetalert2@11',
@@ -50,29 +50,6 @@ self.addEventListener('install', (evento) => {
     const cache = await caches.open(CACHE);
     for (const ruta of PRECACHE) {
       try { await cache.add(new Request(ruta, { cache: 'reload' })); } catch (e) { /* opcional */ }
-    }
-  })());
-});
-
-async function precachear(urls) {
-  const cache = await caches.open(CACHE);
-  let guardados = 0;
-  await Promise.all((urls || []).map(async (ruta) => {
-    try {
-      await cache.add(new Request(ruta, { cache: 'reload' }));
-      guardados += 1;
-    } catch (e) { /* opcional */ }
-  }));
-  return guardados;
-}
-
-self.addEventListener('message', (evento) => {
-  if (!evento.data || evento.data.type !== 'DIGESTIVO_PRECACHE') return;
-  const urls = evento.data.urls || [];
-  evento.waitUntil((async () => {
-    const guardados = await precachear(urls);
-    if (evento.ports && evento.ports[0]) {
-      evento.ports[0].postMessage({ ok: guardados > 0, guardados: guardados, total: urls.length });
     }
   })());
 });
@@ -105,18 +82,18 @@ self.addEventListener('fetch', (evento) => {
         return new Response(
           '<!doctype html><meta charset="utf-8">' +
           '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-          '<title>Pantalla no disponible sin conexiÃ³n</title>' +
+          '<title>Pantalla no disponible sin conexiÃƒÂ³n</title>' +
           '<body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;' +
           'background:#f2f4f7;color:#1f2430;margin:0;padding:28px">' +
           '<div style="max-width:460px;margin:40px auto;background:#fff;border:1px solid #e6e2d8;' +
           'border-radius:14px;padding:22px">' +
-          '<h1 style="font-size:1.1rem;margin:0 0 8px">Esta pantalla aÃºn no estÃ¡ guardada</h1>' +
+          '<h1 style="font-size:1.1rem;margin:0 0 8px">Esta pantalla aÃƒÂºn no estÃƒÂ¡ guardada</h1>' +
           '<p style="font-size:.9rem;color:#5c646d;margin:0 0 16px">' +
-          'Para usarla sin conexiÃ³n hay que abrirla una vez con internet. ' +
-          'ConÃ©ctate, entra al formulario y desde ahÃ­ quedarÃ¡ disponible sin red.</p>' +
+          'Para usarla sin conexiÃƒÂ³n hay que abrirla una vez con internet. ' +
+          'ConÃƒÂ©ctate, entra al formulario y desde ahÃƒÂ­ quedarÃƒÂ¡ disponible sin red.</p>' +
           '<a href="' + BASE + '/semana-6" style="display:inline-block;background:#2c3e50;' +
           'color:#fff;text-decoration:none;font-weight:700;padding:11px 16px;border-radius:9px">' +
-          'Volver al mÃ³dulo</a></div></body>',
+          'Volver al mÃƒÂ³dulo</a></div></body>',
           { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
       }
