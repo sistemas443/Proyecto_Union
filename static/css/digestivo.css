@@ -750,7 +750,7 @@ html[data-bs-theme="dark"] .dg-readonly {
 /* Tabla general compacta (Semana 6 y Semana 12) */
 #vistaGeneral .dg-scroll { width: fit-content; max-width: 100%; }
 #tablaSemana {
-  width: auto;
+  width: max-content;
   max-width: 100%;
   min-width: 0;
   font-size: .72rem;
