@@ -130,6 +130,14 @@
   <div class="dg-card">
     <h6>Promedios geométricos · Semana {{ semana }}</h6>
     {% if h.evaluacion_actual_excluida %}
+    {% if datos.desfasada %}
+    <div class="alert alert-warning py-2 px-3" style="font-size:.8rem;">
+      <i class="fas fa-triangle-exclamation me-1"></i>
+      <strong>Fecha desfasada.</strong> El registro quedó guardado, pero no se incluye
+      en los promedios geométricos porque su fecha ({{ datos.fecha }}) no coincide con
+      la semana del lote{% if datos.fecha_referencia %} ({{ datos.fecha_referencia }}){% endif %}.
+    </div>
+    {% endif %}
     {% if datos.incompleta %}
     <div class="alert alert-danger py-2 px-3" style="font-size:.8rem;">
       <div>
@@ -145,7 +153,7 @@
       </ul>
       {% endif %}
     </div>
-    {% else %}
+    {% elif not datos.desfasada %}
     <div class="alert alert-warning py-2 px-3" style="font-size:.8rem;">
       <i class="fas fa-triangle-exclamation me-1"></i>
       Este registro no se incluye en los promedios geométricos porque no tiene promedios válidos de % molleja o intestino 4 y 5x.

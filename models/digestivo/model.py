@@ -1,5 +1,6 @@
 # models/digestivo/model.py
 """Consultas SQL de la evaluacion de sistema digestivo."""
+from datetime import date
 from pathlib import Path
 
 import psycopg2.extras
@@ -307,7 +308,7 @@ def obtener_evaluacion(id_evaluacion):
     try:
         cur.execute("""
             SELECT e.*, c.variedad, c.estado_manual, c.levante_externo,
-                   ent.nombre AS empresa,
+                   c.fecha_recepcion, ent.nombre AS empresa,
                    (
                        SELECT b.fecha_fin_sem
                          FROM bd_vargas b
@@ -394,7 +395,7 @@ def listar_evaluaciones(semana):
             SELECT e.id, e.id_lote, e.lote, e.semana, e.fecha, e.n_aves,
                    e.peso_prom_g, e.peso_prom_origen, e.observaciones,
                    e.es_historico, e.creado_en, c.variedad, c.estado_manual,
-                   c.levante_externo, ent.nombre AS empresa,
+                   c.levante_externo, c.fecha_recepcion, ent.nombre AS empresa,
                    (
                        SELECT b.fecha_fin_sem
                          FROM bd_vargas b
@@ -412,6 +413,35 @@ def listar_evaluaciones(semana):
         for fila in filas:
             fila['estado_lote'] = _estado(fila)
         return filas
+    finally:
+        cur.close()
+        conn.close()
+
+
+def fechas_semanales(semana):
+    """Fecha de fin de semana del lote segun semanal_levante.
+
+    Devuelve {(id_lote, semana): date} usando el ultimo registro de cada par.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT id_lote, fecha_fin_sem
+            FROM semanal_levante
+            WHERE sem = %s AND id_lote IS NOT NULL AND fecha_fin_sem IS NOT NULL
+            ORDER BY id DESC
+        """, (semana,))
+        salida = {}
+        for id_lote, texto in cur.fetchall():
+            clave = (int(id_lote), int(semana))
+            if clave in salida:
+                continue
+            try:
+                salida[clave] = date.fromisoformat(str(texto)[:10])
+            except (TypeError, ValueError):
+                continue
+        return salida
     finally:
         cur.close()
         conn.close()

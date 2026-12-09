@@ -1,7 +1,7 @@
 # models/digestivo/services.py
 """Logica de negocio de la evaluacion de sistema digestivo."""
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import psycopg2
@@ -113,10 +113,11 @@ def _promedios(aves):
     return salida
 
 
-def _serializar(evaluacion, aves, historico=None):
+def _serializar(evaluacion, aves, historico=None, referencias=None):
     """Estructura unica para API y plantillas."""
     promedios = _promedios(aves)
     incompleta, faltantes = calculos.evaluacion_incompleta(aves)
+    desfasada, referencia = _fecha_desfasada(evaluacion, referencias or {})
     return {
         'id': evaluacion['id'],
         'id_lote': evaluacion['id_lote'],
@@ -135,6 +136,8 @@ def _serializar(evaluacion, aves, historico=None):
         'promedios': promedios,
         'incompleta': incompleta,
         'faltantes': faltantes,
+        'desfasada': desfasada,
+        'fecha_referencia': referencia.strftime('%Y-%m-%d') if referencia else None,
         'historico': historico or {},
         'es_historico': bool(evaluacion.get('es_historico')),
     }
@@ -469,8 +472,36 @@ def _faltantes_molleja_intestino(promedios):
     return faltantes
 
 
+def _fecha_desfasada(evaluacion, referencias):
+    """True si la fecha difiere mas de 21 dias de la semana del lote."""
+    fecha = evaluacion.get('fecha')
+    if isinstance(fecha, datetime):
+        fecha = fecha.date()
+    if not isinstance(fecha, date):
+        try:
+            fecha = date.fromisoformat(str(fecha)[:10])
+        except (TypeError, ValueError):
+            return False, None
+    referencia = referencias.get(
+        (int(evaluacion.get('id_lote')), int(evaluacion.get('semana')))
+    )
+    if not referencia:
+        recepcion = evaluacion.get('fecha_recepcion')
+        if isinstance(recepcion, datetime):
+            recepcion = recepcion.date()
+        if isinstance(recepcion, date):
+            dias = 42 if int(evaluacion.get('semana')) == 6 else 84
+            referencia = recepcion + timedelta(days=dias)
+    if not referencia:
+        return False, None
+    return abs((referencia - fecha).days) > 21, referencia
+
+
 def _geomean(evaluaciones, aves_por_evaluacion):
     """Calcula los promedios geometricos con evaluaciones completas."""
+    referencias = (
+        model.fechas_semanales(evaluaciones[0]['semana']) if evaluaciones else {}
+    )
     promedios = []
     ids_incluidos = set()
     excluidas = []
@@ -479,10 +510,15 @@ def _geomean(evaluaciones, aves_por_evaluacion):
         promedios_evaluacion = calculos.promedios_aves(aves) if aves else {}
         faltantes = _faltantes_molleja_intestino(promedios_evaluacion)
         incompleta, _ = calculos.evaluacion_incompleta(aves)
+        desfasada, referencia = _fecha_desfasada(evaluacion, referencias)
         motivos = list(faltantes)
         if incompleta:
             motivos.append('datos incompletos en uno o más registros de ave')
-        if aves and not incompleta and not faltantes:
+        if desfasada:
+            motivos.append(
+                f'fecha desfasada ({evaluacion.get("fecha")} vs {referencia})'
+            )
+        if aves and not incompleta and not faltantes and not desfasada:
             promedios.append(promedios_evaluacion)
             ids_incluidos.add(evaluacion['id'])
         else:
@@ -531,7 +567,8 @@ def detalle_evaluacion(id_evaluacion):
         evaluacion['semana'], id_evaluacion, evaluaciones, aves_por_evaluacion
     )
 
-    datos = _serializar(evaluacion, aves, historico)
+    referencias = model.fechas_semanales(evaluacion['semana'])
+    datos = _serializar(evaluacion, aves, historico, referencias)
     datos['eliminado_en'] = bool(evaluacion.get('eliminado_en'))
     return datos
 
@@ -542,10 +579,12 @@ def listar_evaluaciones(semana):
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
     evaluaciones = model.listar_evaluaciones(semana)
     aves_por_evaluacion = model.aves_de_evaluaciones([e['id'] for e in evaluaciones])
+    referencias = model.fechas_semanales(semana)
     salida = []
     for evaluacion in evaluaciones:
         aves = aves_por_evaluacion.get(evaluacion['id'], [])
         incompleta, faltantes = calculos.evaluacion_incompleta(aves)
+        desfasada, referencia = _fecha_desfasada(evaluacion, referencias)
         fila = {
             'id': evaluacion['id'],
             'lote': evaluacion['lote'],
@@ -560,6 +599,8 @@ def listar_evaluaciones(semana):
             'promedios': _promedios(aves),
             'incompleta': incompleta,
             'faltantes': faltantes,
+            'desfasada': desfasada,
+            'fecha_referencia': referencia.strftime('%Y-%m-%d') if referencia else None,
         }
         salida.append(fila)
     return salida

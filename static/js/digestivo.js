@@ -248,10 +248,13 @@
       const intestinoCelda = e.incompleta
         ? celdaIncompleta()
         : valorTabla(p.ratio_intestino, 2, '', p.color_intestino);
-      return `<tr>
+      const fechaCelda = e.desfasada
+        ? `<span class="dg-fecha-desfasada" title="Fecha desfasada; no entra en los promedios geométricos${e.fecha_referencia ? ' (semana del lote: ' + esc(e.fecha_referencia) + ')' : ''}">${esc(e.fecha)} <i class="fas fa-triangle-exclamation" aria-hidden="true"></i></span>`
+        : esc(e.fecha);
+      return `<tr class="${e.desfasada ? 'dg-fila-desfasada' : ''}">
         <td><strong>${esc(e.lote)}</strong></td>
-        <td><span class="dg-dot ${dotVariedad(e.variedad)}" style="display:inline-block;margin-right:5px;"></span>${esc(e.variedad || '—')}</td>
-        <td>${esc(e.fecha)}</td>
+        <td><span class="dg-dot ${dotVariedad(e.variedad)}" style="display:inline-block;margin-right:5px;"></span>${esc(e.variedad || '-')}</td>
+        <td>${fechaCelda}</td>
         <td>${e.n_aves}</td>
         <td>${valorTabla(e.peso_prom_g, 0, ' g')}</td>
         <td>${valorTabla(p.indice_bursal, 2)}</td>
