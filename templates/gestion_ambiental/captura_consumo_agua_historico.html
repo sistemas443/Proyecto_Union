@@ -14,8 +14,9 @@
   .hist-page { max-width: 1520px; }
   .hist-seg {
     display: flex; width: fit-content; padding: 4px; gap: 4px;
-    background: var(--ga-none-soft); border-radius: 999px; margin-top: 12px;
+    background: var(--ga-none-soft); border-radius: 999px; margin-top: 0;
   }
+  .hist-acciones { justify-content: flex-end; }
   .hist-seg a {
     padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: .84rem;
     color: var(--ga-ink-2); text-decoration: none; min-height: 40px;
@@ -312,6 +313,7 @@
     .hist-page { padding-left: 14px; padding-right: 14px; }
     .hist-page .ga-head { flex-wrap: wrap; gap: 12px; }
     .hist-page .ga-filters { width: 100%; }
+    .hist-acciones { justify-content: flex-start; }
     .hist-tabla { font-size: .74rem; }
     .hist-tabla th, .hist-tabla td { padding: 7px 8px; }
     .hist-tabla-wrap { max-height: none; }
@@ -337,6 +339,8 @@
         <span>Todos los registros reportados</span>
       </p>
 
+    </div>
+    <div class="ga-filters hist-acciones">
       <div class="hist-seg" role="group" aria-label="Vista">
         <a href="{{ url_for('gestion_ambiental.captura_consumo_agua', sede=sede) }}">
           <i class='bx bx-plus-circle'></i> Capturar
@@ -352,8 +356,7 @@
            class="{{ 'is-active' if clave == sede }}">{{ c.nombre }}</a>
         {% endfor %}
       </div>
-    </div>
-    <div class="ga-filters">
+
       {% include 'gestion_ambiental/_volver.html' %}
     </div>
   </header>
