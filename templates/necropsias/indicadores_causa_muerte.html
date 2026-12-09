@@ -101,7 +101,7 @@
     border-radius:4px;padding:2px 6px;background:#fbfbfb;white-space:nowrap}
   .les-chip i{width:9px;height:9px;border-radius:2px;display:inline-block;flex:0 0 auto}
   .les-chart{position:relative;flex:1 1 auto;min-height:320px}
-  .les-chart canvas{max-height:380px}
+  .les-chart canvas{max-height:400px}
   .les-vacio{padding:26px 16px;text-align:center;color:var(--muted);font-size:.8rem;
     display:flex;align-items:center;justify-content:center;flex:1}
 
@@ -136,7 +136,7 @@
 
   @media (max-width: 1200px){
     .les-grid{grid-template-columns:minmax(0,1fr)}
-    .les-chart{min-height:260px}
+    .les-chart{min-height:330px}
   }
   @media (max-width: 640px){
     .les-filtros .nec-campo{flex:1 1 140px}
@@ -451,8 +451,9 @@
       scales: {
         x: {
           stacked: true,
-          ticks: { autoSkip: true, maxTicksLimit: 28, maxRotation: 90,
-                   minRotation: 90, font: { size: 8 } }
+          ticks: { autoSkip: true, maxTicksLimit: 30, maxRotation: 90,
+                   minRotation: 90, padding: 6,
+                   font: { size: 11, weight: 500 } }
         },
         y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
       },

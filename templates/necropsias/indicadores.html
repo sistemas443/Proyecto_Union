@@ -15,8 +15,8 @@
     border-bottom:1px solid #e8ecf1;display:flex;align-items:center;gap:8px}
   .ind-tarjeta h2 .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;
     font-size:.74rem;color:var(--muted)}
-  .ind-lienzo{padding:14px 15px;height:380px}
-  .ind-lienzo canvas{max-height:360px}
+  .ind-lienzo{padding:14px 15px;height:430px}
+  .ind-lienzo canvas{max-height:410px}
   .ind-sub{display:flex;align-items:center;gap:7px;padding:10px 15px 8px;
     border-top:1px solid #eef1f5;font-size:.66rem;font-weight:700;
     text-transform:uppercase;letter-spacing:.06em;color:#6b7280}
@@ -451,9 +451,9 @@
         scales: {
           x: { stacked: true, ticks: {
             maxRotation: 90, minRotation: 90,
-            autoSkip: true, maxTicksLimit: 40,
+            autoSkip: true, maxTicksLimit: 30,
             padding: 7,
-            font: { size: 8, weight: 600 },
+            font: { size: 11, weight: 500 },
             // Cada etiqueta lleva el color de su lote.
             color: function (ctx) {
               // tick.value es el índice real de la barra (aunque haya saltos).
