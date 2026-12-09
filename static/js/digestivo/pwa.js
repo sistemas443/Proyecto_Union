@@ -14,9 +14,69 @@
 
   let promptInstalacion = null;
   const botonInstalar = document.getElementById('btnInstalarDigestivo');
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
 
   function mostrarBotonInstalar() {
-    if (botonInstalar) botonInstalar.style.display = '';
+    if (botonInstalar && !standalone) botonInstalar.style.display = '';
+  }
+
+  function ocultarBotonInstalar() {
+    if (botonInstalar) botonInstalar.style.display = 'none';
+  }
+
+  function guiaInstalacion() {
+    const bloque = function (titulo, pasos) {
+      return '<div style="text-align:left;margin-top:12px">' +
+        '<strong style="color:#2c3e50">' + titulo + '</strong>' +
+        '<ol style="margin:6px 0 0 18px;padding:0;font-size:.9rem;line-height:1.5">' +
+        pasos.map(function (p) { return '<li>' + p + '</li>'; }).join('') +
+        '</ol></div>';
+    };
+    let html = '<p style="margin:0 0 4px;font-size:.92rem;color:#475569">' +
+      'El acceso directo abre la evaluación del sistema digestivo y, después de la primera carga, funciona sin conexión. ' +
+      'Usa la sección que corresponda a tu dispositivo.</p>';
+    html += bloque('Windows / macOS (Chrome o Edge)', [
+      'Usa el icono de <strong>instalar</strong> de la barra de direcciones o el menú del navegador.',
+      'Elige <strong>Instalar</strong>.',
+      'La app se abrirá como ventana independiente.'
+    ]);
+    html += bloque('Android (Chrome)', [
+      'Abre el menú <strong>⋮</strong>.',
+      'Elige <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.',
+      'Confirma la instalación.'
+    ]);
+    html += bloque('iPad / iPhone (Safari)', [
+      'Toca el botón <strong>Compartir</strong>.',
+      'Elige <strong>Añadir a pantalla de inicio</strong>.',
+      'Confirma con <strong>Añadir</strong>.'
+    ]);
+    html += '<div style="text-align:left;margin-top:12px;padding:9px 11px;border-radius:9px;' +
+      'background:#f1f5f9;color:#475569;font-size:.82rem">' +
+      'Si tu navegador no muestra la opción de instalar, abre el módulo en Chrome o Edge y repite el proceso.</div>';
+    html += '<div style="text-align:left;margin-top:8px;padding:9px 11px;border-radius:9px;' +
+      'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:.82rem">' +
+      '<strong>Modo offline:</strong> el navegador exige <strong>HTTPS o localhost</strong> para instalar la PWA. ' +
+      'En <code>http://192.168.1.135:5000</code> la guía está disponible, pero la instalación y el modo offline ' +
+      'requieren servir el módulo por HTTPS.</div>';
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        title: 'Instalar acceso directo',
+        html: html,
+        icon: 'info',
+        confirmButtonText: 'Entendido',
+        confirmButtonColor: '#2c3e50',
+        width: 580
+      });
+    } else {
+      alert('Para instalar: usa el menú del navegador y elige "Instalar aplicación" o "Añadir a pantalla de inicio".');
+    }
+  }
+
+  if (standalone) {
+    ocultarBotonInstalar();
+  } else {
+    mostrarBotonInstalar();
   }
 
   window.addEventListener('beforeinstallprompt', function (evento) {
@@ -28,19 +88,26 @@
   if (botonInstalar) {
     botonInstalar.addEventListener('click', async function () {
       if (!promptInstalacion) {
-        alert('Para instalar: abre el menú de Chrome y elige ' +
-              '"Agregar a pantalla de inicio" o "Instalar aplicación".');
+        guiaInstalacion();
         return;
       }
       promptInstalacion.prompt();
       try { await promptInstalacion.userChoice; } catch (e) {}
       promptInstalacion = null;
-      botonInstalar.style.display = 'none';
+      ocultarBotonInstalar();
     });
   }
 
   window.addEventListener('appinstalled', function () {
-    if (botonInstalar) botonInstalar.style.display = 'none';
+    ocultarBotonInstalar();
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        icon: 'success',
+        title: 'Acceso directo instalado',
+        text: 'La evaluación del sistema digestivo ya está disponible como app.',
+        confirmButtonColor: '#2c3e50'
+      });
+    }
   });
 
   let forzadoOffline = false;

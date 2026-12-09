@@ -1,4 +1,6 @@
 {
+  "id": "/proceso-seguimiento-lotes/evaluacion-sistema-digestivo/",
+  "lang": "es",
   "name": "Evaluación del Sistema Digestivo",
   "short_name": "Digestivo",
   "description": "Registro de evaluaciones de sistema digestivo del ave, Semana 6 y 12.",

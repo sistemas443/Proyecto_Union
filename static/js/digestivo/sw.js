@@ -1,6 +1,6 @@
 /* Service worker del modulo de evaluacion de sistema digestivo.
    Alcance limitado a /proceso-seguimiento-lotes/evaluacion-sistema-digestivo. */
-const VERSION = 'digestivo-v7';
+const VERSION = 'digestivo-v8';
 const CACHE = VERSION;
 const BASE = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo';
 
@@ -16,6 +16,8 @@ const PRECACHE = [
   '/static/js/lote_select.js',
   '/static/css/digestivo.css',
   '/static/img/digestivo/gallina_digestivo.png',
+  '/static/img/pwa/icon-192.png',
+  '/static/img/pwa/icon-512.png',
   '/static/manifest_digestivo.webmanifest',
 ];
 
