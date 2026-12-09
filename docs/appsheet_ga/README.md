@@ -70,6 +70,26 @@ Con el túnel activo se comparó el esquema real (`docs/appsheet_ga/comparacion.
 
 Conclusión: **las tablas y los campos ya existen** en `master_ga`; no hay que crearlos.
 
+## Fórmulas de consumo del histórico
+
+Al comparar la tabla histórica con AppSheet se encontró que **no todas las columnas
+de consumo usan la misma diferencia**:
+
+| Contador | Fórmula observada | Comprobación (Vargas, 3/11/2026) |
+|---|---|---|
+| Aves | lectura del día siguiente − lectura actual (`LEAD`) | 103.093,9372 − 103.021,5688 = **72,3684** ✓ |
+| Mortalidad | lectura actual − lectura anterior (`LAG`) | 43.696,5470 − 43.691,7730 = **4,7740** ✓ |
+| Doméstico / oficinas | lectura actual − lectura anterior (`LAG`) | 6.745,9692 − 6.738,2599 = **7,7093** ✓ |
+| Lavandería | lectura actual − lectura anterior (`LAG`) | 5.095,4806 − 5.092,5679 = **2,9127** (4/11) ✓ |
+| Lourdes (PTAP, galpones, lavandería) | lectura actual − lectura anterior (`LAG`) | el `consumo_litro_salida_ptap` guardado coincide con `(lectura − anterior) × 1000` ✓ |
+
+En `models/gestion_ambiental/captura.py` esto se representa con `'dir': 'siguiente'`
+solo en las columnas de aves; el resto usa la lectura anterior por defecto.
+
+Consecuencia: el consumo de aves del último día capturado queda vacío hasta que
+exista la lectura del día siguiente. En `master_ga` las lecturas de Vargas llegan
+hasta el 9/11/2026, por eso ese día aún no muestra consumo de aves.
+
 ## Siguiente paso
 
 1. Confirmar si la captura escribe directamente en `master_ga` (permisos de escritura)

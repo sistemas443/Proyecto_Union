@@ -48,8 +48,14 @@ SEDES = {
 
 # Columnas que se muestran en la tabla histórica, en el orden en que AppSheet
 # las presenta: cada contador va seguido de su consumo en m3 y en litros.
-# 'calc' indica que la columna se calcula con la diferencia contra la lectura
-# anterior: (columna base, factor). 'num4' muestra cuatro decimales.
+# 'calc' indica que la columna se calcula por diferencia de lecturas:
+# (columna base, factor). 'num4' muestra cuatro decimales.
+#
+# Ojo con la dirección de la diferencia: en la hoja original el consumo de
+# aves se calcula contra la lectura del día SIGUIENTE (fila D: D+1 - D),
+# mientras que mortalidad, doméstico, lavandería y todos los contadores de
+# Lourdes se calculan contra la lectura ANTERIOR (D - D-1). Se replica tal
+# cual con 'dir': 'siguiente'; sin esa clave se usa la lectura anterior.
 COLUMNAS_HISTORICO = {
     'lourdes': [
         {'clave': 'fecha', 'titulo': 'Fecha', 'tipo': 'fecha'},
@@ -88,9 +94,9 @@ COLUMNAS_HISTORICO = {
         {'clave': 'fecha_registro', 'titulo': 'Fecha registro', 'tipo': 'fecha'},
         {'clave': 'lectura_contador_aves', 'titulo': 'Lectura contador aves', 'tipo': 'num4'},
         {'clave': 'consumo_m3_aves', 'titulo': 'Consumo m³ aves', 'tipo': 'num4',
-         'calc': ('lectura_contador_aves', 1)},
+         'calc': ('lectura_contador_aves', 1), 'dir': 'siguiente'},
         {'clave': 'consumo_l_aves', 'titulo': 'Consumo litros aves', 'tipo': 'num',
-         'calc': ('lectura_contador_aves', 1000)},
+         'calc': ('lectura_contador_aves', 1000), 'dir': 'siguiente'},
         {'clave': 'contador_mortalidad', 'titulo': 'Contador mortalidad', 'tipo': 'num4'},
         {'clave': 'consumo_m3_mortalidad', 'titulo': 'Consumo m³ mortalidad', 'tipo': 'num4',
          'calc': ('contador_mortalidad', 1)},
@@ -265,8 +271,13 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
         calc = col.get('calc')
         if calc:
             base, factor = calc
-            expr = (f'({base} - LAG({base}) OVER '
-                    f'(ORDER BY {fecha}, {conf["id"]}))')
+            ventana = f'OVER (ORDER BY {fecha}, {conf["id"]})'
+            if col.get('dir') == 'siguiente':
+                # Consumo de aves en la hoja original: lectura siguiente - actual.
+                expr = f'(LEAD({base}) {ventana} - {base})'
+            else:
+                # Resto de contadores: lectura actual - lectura anterior.
+                expr = f'({base} - LAG({base}) {ventana})'
             if factor != 1:
                 expr = f'(({expr}) * {factor})'
             campos_base.append(f'{expr} AS {col["clave"]}')
