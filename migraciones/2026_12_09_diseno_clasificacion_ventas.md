@@ -40,16 +40,25 @@ producción.
    inventario ni se venden; solo se reportan por lote.
 4. Las cantidades de venta son **huevos por tipo** (C, B, A, AA, EXTRA, JUMBO).
 5. **Sin precios** por ahora; se evaluará en una fase posterior.
-6. El **vendedor** crea sus pedidos con su propio usuario (rol Vendedor, por
-   crear). El **Líder Clasificación** los confirma y anula.
+6. El **vendedor** crea y edita sus pedidos con su propio usuario (rol Vendedor,
+   por crear), y puede **consultar el stock** antes de pedir. El **Líder
+   Clasificación** los confirma y anula.
 7. La clasificación diaria requiere **aprobación del Líder Clasificación**
-   antes de generar la entrada al inventario.
+   antes de generar la entrada al inventario. El Líder **solo aprueba o
+   rechaza**; no crea ni edita clasificaciones.
 8. Los **ajustes de inventario** son exclusivos de **Superadmin**.
-9. Los pedidos se pueden **editar**; solo **Superadmin** puede eliminarlos.
+9. Los pedidos se pueden **editar**; solo **Superadmin** puede eliminarlos,
+   incluso en borrador, para evitar descuadres de inventario.
 10. Los reportes por lote incluyen solo **clasificación y merma** por ahora.
 11. **Módulo semanal: opción C** (convivencia). Se mantiene la captura actual y
     la integración con los módulos existentes se parametriza después.
     Ver sección 1.2.
+12. Toda anulación (clasificación o pedido) y todo ajuste de inventario debe
+    llevar **motivo obligatorio** y quedar en auditoría.
+13. La **semana de producción** se muestra en el registro diario y en los
+    listados, además de la fecha.
+14. La anulación de una clasificación con stock insuficiente se **bloquea**; el
+    Superadmin ajusta y luego anula (opción A + D de la sección 1.3).
 
 **Categorías de inventario (vendibles):** C, B, A, AA, EXTRA, JUMBO.
 
@@ -91,6 +100,39 @@ se define desde ahora el **contrato de datos** para la futura integración:
 dos veces con valores distintos. La conciliación y el parámetro de fuente son
 obligatorios antes de activar la integración automática.
 
+#### ¿Qué es la conciliación?
+
+Es una pantalla de control que compara, para un mismo **lote y semana de
+producción**, lo que dice el módulo semanal contra la suma de los registros
+diarios aprobados. No modifica datos: solo muestra diferencias para detectar
+errores mientras los dos módulos conviven.
+
+Ejemplo, lote 72-11, semana 45:
+
+| Categoría | Semanal (manual) | Diario (suma aprobada) | Diferencia |
+|---|---|---|---|
+| Jumbo | 5.000 | 4.800 | −200 |
+| Extra | 8.000 | 8.000 | 0 |
+| AA | 12.000 | 12.000 | 0 |
+| A | 20.000 | 20.000 | 0 |
+| B | 15.000 | 14.900 | −100 |
+| C | 10.000 | 10.000 | 0 |
+| Merma | 1.200 | 1.200 | 0 |
+
+Con eso se ve de inmediato que faltan 200 jumbo y 100 B en el diario (o que el
+semanal está inflado).
+
+La pantalla tendría:
+
+- Filtros por lote, semana, rango de fechas y estado.
+- Columnas: semanal, diario, diferencia y % de diferencia por categoría.
+- Estado: **Cuadra** (diferencia 0) o **Revisar**.
+- Detalle expandible con los registros diarios de esa semana.
+- Botón para marcar “revisado” con observación (queda auditado).
+
+Se usa desde el inicio de la convivencia y es la herramienta para decidir cuándo
+cambiar la fuente semanal de `manual` a `diaria`.
+
 ### 1.3 Anulación de una clasificación ya aprobada
 
 Si una clasificación aprobada ya generó una entrada de inventario y luego se
@@ -108,9 +150,9 @@ Opciones:
 | **C. Reversión parcial** | Se revierte lo disponible y queda un pendiente por ajustar. |
 | **D. Superadmin** | Se bloquea al Líder; Superadmin ajusta primero y luego anula. |
 
-**Recomendación:** A + D. El Líder solo puede anular si hay stock suficiente;
-si no, Superadmin hace el ajuste y después la anulación. Siempre con movimiento
-de reversión y auditoría.
+**Decidido:** A + D. El Líder solo puede anular si hay stock suficiente; si no,
+Superadmin hace el ajuste y después la anulación. Siempre con movimiento de
+reversión, motivo obligatorio y auditoría.
 
 ## 2. Cómo funciona hoy ventas en AppSheet
 
@@ -225,8 +267,8 @@ por categoría.
 2. **Bandeja de aprobación**: el Líder Clasificación revisa, aprueba o rechaza.
 3. **Inventario**: stock global por categoría, kardex y ajustes (Superadmin).
 4. **Catálogos**: vendedores, clientes y vehículos.
-5. **Pedidos**: el vendedor crea/edita; el Líder confirma/anula; Superadmin
-   elimina.
+5. **Pedidos**: el vendedor crea/edita y consulta el stock; el Líder
+   confirma/anula; Superadmin elimina.
 6. **Reportes**: clasificación y merma por lote, ventas por vendedor/cliente y
    conciliación diario vs semanal.
 7. **Conciliación semanal** (opción C): compara el diario con
@@ -258,15 +300,15 @@ Entradas de inventario ──► Stock global por categoría
 
 ## 7. Decisiones pendientes
 
-1. **Anulación con stock insuficiente:** ¿se aplica A + D (bloquear al Líder y
-   permitir ajuste/anulación a Superadmin)? Ver sección 1.3.
-2. ¿El **Líder Clasificación** solo aprueba clasificaciones, o también las
-   crea/edita?
-3. ¿El **vendedor** puede consultar el stock global antes de crear el pedido?
-4. ¿El motivo será obligatorio en ajustes y anulaciones?
-5. ¿La **conciliación diario vs semanal** se muestra desde el inicio o solo
-   cuando se active la integración?
-6. ¿Se muestra la **semana de producción** en el registro diario y en los
-   listados, además de la fecha?
-7. ¿Los pedidos en borrador se pueden eliminar por el vendedor o solo por
-   Superadmin (como los confirmados)?
+1. **Tolerancia de la conciliación:** ¿debe cuadrar exacto (diferencia 0) o se
+   acepta un margen (por ejemplo, menos del 1 %)?
+2. ¿Quién puede ver y marcar como “revisada” la conciliación: Líder, Superadmin
+   o ambos?
+3. ¿En qué momento se cambia `fuente_semanal` de `manual` a `diaria`/`híbrida`?
+4. ¿El vendedor ve **cantidades exactas** de stock o solo si hay disponibilidad
+   por categoría?
+5. Si Superadmin **elimina** un pedido confirmado, ¿se revierte el inventario
+   automáticamente o se exige anular primero?
+6. ¿La **semana de producción** se calcula automáticamente desde la fecha y
+   `bd_vargas`, o se selecciona a mano?
+7. ¿El rechazo del Líder exige observación obligatoria?
