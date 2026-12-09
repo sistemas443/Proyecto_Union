@@ -34,42 +34,37 @@
         '</ol></div>';
     };
     let html = '<p style="margin:0 0 4px;font-size:.92rem;color:#475569">' +
-      'El acceso directo abre la evaluación del sistema digestivo y, después de la primera carga, funciona sin conexión. ' +
-      'Usa la sección que corresponda a tu dispositivo.</p>';
-    html += bloque('Windows / macOS (Chrome o Edge)', [
-      'Usa el icono de <strong>instalar</strong> de la barra de direcciones o el menú del navegador.',
-      'Elige <strong>Instalar</strong>.',
-      'La app se abrirá como ventana independiente.'
-    ]);
-    html += bloque('Android (Chrome)', [
+      'La app en la tablet abre directamente la evaluación del sistema digestivo y, ' +
+      'después de la primera carga, funciona sin conexión.</p>';
+    html += bloque('Android (Chrome en tablet)', [
       'Abre el menú <strong>⋮</strong>.',
       'Elige <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.',
       'Confirma la instalación.'
     ]);
-    html += bloque('iPad / iPhone (Safari)', [
+    html += bloque('iPad (Safari)', [
       'Toca el botón <strong>Compartir</strong>.',
       'Elige <strong>Añadir a pantalla de inicio</strong>.',
       'Confirma con <strong>Añadir</strong>.'
     ]);
     html += '<div style="text-align:left;margin-top:12px;padding:9px 11px;border-radius:9px;' +
       'background:#f1f5f9;color:#475569;font-size:.82rem">' +
-      'Si tu navegador no muestra la opción de instalar, abre el módulo en Chrome o Edge y repite el proceso.</div>';
+      'Si no aparece la opción, actualiza Chrome o Safari en la tablet y vuelve a intentarlo.</div>';
     html += '<div style="text-align:left;margin-top:8px;padding:9px 11px;border-radius:9px;' +
       'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:.82rem">' +
-      '<strong>Modo offline:</strong> el navegador exige <strong>HTTPS o localhost</strong> para instalar la PWA. ' +
+      '<strong>Modo offline:</strong> el navegador de la tablet exige <strong>HTTPS o localhost</strong> para instalar la PWA. ' +
       'En <code>http://192.168.1.135:5000</code> la guía está disponible, pero la instalación y el modo offline ' +
       'requieren servir el módulo por HTTPS.</div>';
     if (typeof Swal !== 'undefined') {
       Swal.fire({
-        title: 'Instalar acceso directo',
+        title: 'Descargar en tablet',
         html: html,
         icon: 'info',
         confirmButtonText: 'Entendido',
         confirmButtonColor: '#2c3e50',
-        width: 580
+        width: 540
       });
     } else {
-      alert('Para instalar: usa el menú del navegador y elige "Instalar aplicación" o "Añadir a pantalla de inicio".');
+      alert('Para instalar en la tablet: usa el menú del navegador y elige "Instalar aplicación" o "Añadir a pantalla de inicio".');
     }
   }
 
@@ -103,7 +98,7 @@
     if (typeof Swal !== 'undefined') {
       Swal.fire({
         icon: 'success',
-        title: 'Acceso directo instalado',
+        title: 'Instalada en la tablet',
         text: 'La evaluación del sistema digestivo ya está disponible como app.',
         confirmButtonColor: '#2c3e50'
       });

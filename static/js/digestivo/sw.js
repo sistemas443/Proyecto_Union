@@ -1,6 +1,6 @@
 /* Service worker del modulo de evaluacion de sistema digestivo.
    Alcance limitado a /proceso-seguimiento-lotes/evaluacion-sistema-digestivo. */
-const VERSION = 'digestivo-v8';
+const VERSION = 'digestivo-v9';
 const CACHE = VERSION;
 const BASE = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo';
 
