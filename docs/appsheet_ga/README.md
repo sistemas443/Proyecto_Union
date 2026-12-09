@@ -90,6 +90,24 @@ Consecuencia: el consumo de aves del último día capturado queda vacío hasta q
 exista la lectura del día siguiente. En `master_ga` las lecturas de Vargas llegan
 hasta el 9/11/2026, por eso ese día aún no muestra consumo de aves.
 
+## Firmas históricas
+
+`master_ga` guarda en `firma` solo la ruta del archivo (por ejemplo
+`consumo_agua_Images/Consumo_agua_vargas-872.Firma.175647.png`), no la imagen.
+Para mostrarlas en el histórico se extrajeron las URLs firmadas desde la caché
+local de cada app de AppSheet y se descargaron las imágenes a:
+
+```
+static/uploads/ga/firmas/appsheet/lourdes/<archivo>.png
+static/uploads/ga/firmas/appsheet/vargas/<archivo>.png
+```
+
+Son 1.011 firmas distintas de Lourdes y 644 de Vargas (1.704 archivos, ~7 MB).
+El histórico resuelve cada ruta contra esa carpeta y muestra la miniatura; si
+alguna firma no está descargada, deja la etiqueta "AppSheet". Las firmas nuevas
+capturadas desde la web siguen guardándose en `static/uploads/ga/firmas/*.png`
+y no se versionan (ver `.gitignore`).
+
 ## Siguiente paso
 
 1. Confirmar si la captura escribe directamente en `master_ga` (permisos de escritura)

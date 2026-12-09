@@ -34,5 +34,5 @@ fix-*.png
 /_*.html
 
 
-# Firmas de captura GA
-static/uploads/ga/firmas/
+# Firmas nuevas capturadas desde la web (las históricas de AppSheet sí se versionan)
+static/uploads/ga/firmas/*.png

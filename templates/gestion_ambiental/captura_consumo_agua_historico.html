@@ -98,8 +98,25 @@
   .hist-tabla tbody tr:hover td:first-child { background: var(--ga-brand-soft); }
 
   .hist-firma a {
-    color: var(--ga-brand); font-weight: 700; text-decoration: none;
-    border-bottom: 1px solid currentColor;
+    display: inline-block; line-height: 0; text-decoration: none;
+    border-bottom: 0;
+  }
+  .hist-firma-img {
+    height: 30px; width: auto; max-width: 110px; object-fit: contain;
+    border: 1px solid var(--ga-line); border-radius: 5px;
+    background: #fff; padding: 1px 3px; vertical-align: middle;
+    transition: box-shadow .15s, border-color .15s;
+  }
+  .hist-firma a:hover .hist-firma-img {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 2px rgba(151, 39, 28, .18);
+  }
+  [data-bs-theme="dark"] .hist-firma-img { background: #f4f1ec; }
+  .hist-firma-appsheet {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border: 1px dashed var(--ga-line-strong);
+    border-radius: 999px; font-size: .72rem; font-weight: 700;
+    color: var(--ga-ink-3); white-space: nowrap;
   }
   .hist-si { color: var(--ga-ok); font-weight: 700; }
   .hist-vacio { color: var(--ga-none); }
@@ -227,10 +244,18 @@
             <td class="hist-firma">
               {% if fila.firma_url %}
               <a href="{{ url_for('static', filename=fila.firma_url) }}"
-                 target="_blank" rel="noopener" title="Abrir firma">{{ fila.firma_texto }}</a>
+                 target="_blank" rel="noopener" title="Abrir firma">
+                <img class="hist-firma-img"
+                     src="{{ url_for('static', filename=fila.firma_url) }}"
+                     alt="Firma" loading="lazy">
+              </a>
+              {% elif fila.firma_texto == 'AppSheet' %}
+              <span class="hist-firma-appsheet"
+                    title="Firma en AppSheet: {{ fila.firma_ruta }}">
+                <i class='bx bx-cloud'></i> AppSheet
+              </span>
               {% else %}
-              <span class="{{ 'hist-si' if fila.firma_texto == 'Sí' else 'hist-vacio' }}"
-                    {% if fila.firma_ruta %}title="{{ fila.firma_ruta }}"{% endif %}>{{ fila.firma_texto }}</span>
+              <span class="hist-vacio">—</span>
               {% endif %}
             </td>
             {% else %}

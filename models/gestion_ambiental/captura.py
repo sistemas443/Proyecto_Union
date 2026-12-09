@@ -13,6 +13,10 @@ from decimal import Decimal
 
 from models.base import get_ga_connection
 
+BASE_PROYECTO = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+RUTA_ESTATICA = os.path.join(BASE_PROYECTO, 'static')
+
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
          'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
@@ -324,10 +328,21 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
                 valor = registro[i]
                 if col['tipo'] == 'firma':
                     ruta = str(valor) if valor else ''
-                    fila['firma_url'] = (ruta if ruta.startswith('uploads/')
-                                         else None)
-                    fila['firma_texto'] = ('Ver' if ruta.startswith('uploads/')
-                                           else ('Sí' if ruta else '\u2014'))
+                    firma_url = None
+                    if ruta.startswith('uploads/'):
+                        firma_url = ruta
+                    elif ruta:
+                        # Las firmas históricas de AppSheet se migraron a
+                        # static/uploads/ga/firmas/appsheet/<sede>/<archivo>.
+                        nombre = os.path.basename(ruta)
+                        candidato = f'uploads/ga/firmas/appsheet/{sede}/{nombre}'
+                        if os.path.exists(os.path.join(
+                                RUTA_ESTATICA, candidato.replace('/', os.sep))):
+                            firma_url = candidato
+                    fila['firma_url'] = firma_url
+                    fila['firma_texto'] = ('Ver' if firma_url
+                                           else ('AppSheet' if ruta
+                                                 else '\u2014'))
                     fila['firma_ruta'] = ruta or None
                 else:
                     fila[col['clave']] = _formato_historico(valor, col['tipo'])
@@ -356,8 +371,7 @@ def _guardar_firma(data_url, uid):
         crudo = base64.b64decode(m.group(2))
     except Exception:
         return None
-    base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    ruta_abs = os.path.join(base, 'static', 'uploads', 'ga', 'firmas')
+    ruta_abs = os.path.join(RUTA_ESTATICA, 'uploads', 'ga', 'firmas')
     os.makedirs(ruta_abs, exist_ok=True)
     nombre = f'{uid}.png'
     with open(os.path.join(ruta_abs, nombre), 'wb') as fh:
