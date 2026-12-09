@@ -54,11 +54,20 @@ producción.
     la integración con los módulos existentes se parametriza después.
     Ver sección 1.2.
 12. Toda anulación (clasificación o pedido) y todo ajuste de inventario debe
-    llevar **motivo obligatorio** y quedar en auditoría.
-13. La **semana de producción** se muestra en el registro diario y en los
-    listados, además de la fecha.
+    llevar **motivo obligatorio** y quedar en auditoría. El rechazo del Líder
+    también exige observación.
+13. La **semana de producción** se calcula automáticamente por lote desde
+    gestión de lotes (`bd_vargas`); no se digita.
 14. La anulación de una clasificación con stock insuficiente se **bloquea**; el
     Superadmin ajusta y luego anula (opción A + D de la sección 1.3).
+15. La conciliación acepta un **margen** de diferencia, pero deja **notificación**
+    y estado “Revisar” mientras exista.
+16. La conciliación la ven y marcan **Líder Clasificación y Superadmin**.
+17. El vendedor ve **cantidades exactas** de stock por categoría.
+18. Un pedido **confirmado no se elimina**: primero se anula (revirtiendo el
+    inventario) y solo después Superadmin puede eliminarlo.
+19. La clasificación puede ser **individual** o **mixta entre lotes hermanos**;
+    ver sección 1.4.
 
 **Categorías de inventario (vendibles):** C, B, A, AA, EXTRA, JUMBO.
 
@@ -132,6 +141,71 @@ La pantalla tendría:
 
 Se usa desde el inicio de la convivencia y es la herramienta para decidir cuándo
 cambiar la fuente semanal de `manual` a `diaria`.
+
+#### ¿Cuándo se cambia la fuente? (punto 3)
+
+No se cambia por registro: se define una **fecha de corte** en la configuración,
+aprobada por Líder/Superadmin y auditada. Antes del corte se lee el semanal
+manual; después, el diario.
+
+Secuencia propuesta:
+
+1. **Arranque en `manual`.** Se captura el diario y el semanal como hoy. La
+   conciliación corre en paralelo.
+2. **Paso a `hibrida`.** Cuando el diario lleve varias semanas funcionando y la
+   conciliación esté dentro del margen:
+   - semanas anteriores al corte → tabla semanal histórica;
+   - semanas posteriores → agregación del diario.
+3. **Paso a `diaria`.** Cuando el equipo deje de capturar el semanal y todas las
+   semanas nuevas se generen del diario. La pantalla semanal queda de solo
+   lectura.
+
+Condiciones mínimas para avanzar de fase:
+
+- clasificaciones diarias aprobadas y entrando al inventario sin errores;
+- conciliación sin diferencias fuera del margen (o con revisión cerrada);
+- todos los lotes activos con su semana calculada correctamente;
+- visto bueno del Líder y de Superadmin.
+
+La fecha de corte, el margen y el modo quedan en una tabla de configuración y
+todo cambio se registra en auditoría.
+
+### 1.4 Clasificación individual o mixta de lotes hermanos
+
+Hoy hay lotes que comparten prefijo (por ejemplo `70-12` y `70-14`, o `72-11` y
+`72-13`) y se pueden clasificar **mezclados**. También debe poderse clasificar
+**individual** si se revierte la decisión de mezclar.
+
+#### Reglas propuestas
+
+- El registro diario tiene `tipo_clasificacion`: `individual` o `mixta`.
+- **Individual:** un solo lote; los totales y la merma se atribuyen a ese lote.
+- **Mixta:** varios lotes **hermanos** (mismo prefijo) y de la **misma semana de
+  producción**. El conteo físico es del grupo.
+- Se valida que no existan registros que se solapen: no puede haber una mixta y
+  una individual para los mismos lotes y fecha.
+- Si se revierte la mezcla, los días siguientes se capturan individuales; los
+  días ya registrados como mixtos no se reinterpretan automáticamente.
+
+#### Modelo
+
+- `clasificacion_registro` agrega `tipo_clasificacion` (`individual`/`mixta`).
+- `clasificacion_registro_lote`: una fila por lote incluido en el registro
+  (1 fila si es individual, N si es mixta).
+- Las entradas de inventario siguen siendo globales por categoría; guardan el
+  registro de origen. Para consultas por lote, la relación permite saber qué
+  lotes participaron.
+- La merma se reporta a nivel de registro y de grupo; si es mixta, se muestra
+  como **compartida** entre los lotes, salvo que se defina una distribución.
+
+#### Pendiente de definir
+
+- ¿Los lotes hermanos se definen por **prefijo** (`70`, `72`) o por otra regla
+  (misma fecha de recepción, misma granja)?
+- En una clasificación mixta, ¿los reportes por lote deben **repartir** el total
+  entre los lotes (por porcentaje o por porción definida) o mostrarlo como
+  **grupo** (`70 · mixto`)?
+- ¿Se permite mezclar más de dos lotes?
 
 ### 1.3 Anulación de una clasificación ya aprobada
 
@@ -263,7 +337,8 @@ por categoría.
 ## 4. Pantallas funcionales (fase 1)
 
 1. **Registro de clasificación**: cabecera + pestañas pre/post/total/físico,
-   guardado en borrador y envío a aprobación.
+   guardado en borrador y envío a aprobación. Permite **individual** o **mixta
+   de lotes hermanos**.
 2. **Bandeja de aprobación**: el Líder Clasificación revisa, aprueba o rechaza.
 3. **Inventario**: stock global por categoría, kardex y ajustes (Superadmin).
 4. **Catálogos**: vendedores, clientes y vehículos.
@@ -300,15 +375,16 @@ Entradas de inventario ──► Stock global por categoría
 
 ## 7. Decisiones pendientes
 
-1. **Tolerancia de la conciliación:** ¿debe cuadrar exacto (diferencia 0) o se
-   acepta un margen (por ejemplo, menos del 1 %)?
-2. ¿Quién puede ver y marcar como “revisada” la conciliación: Líder, Superadmin
-   o ambos?
-3. ¿En qué momento se cambia `fuente_semanal` de `manual` a `diaria`/`híbrida`?
-4. ¿El vendedor ve **cantidades exactas** de stock o solo si hay disponibilidad
-   por categoría?
-5. Si Superadmin **elimina** un pedido confirmado, ¿se revierte el inventario
-   automáticamente o se exige anular primero?
-6. ¿La **semana de producción** se calcula automáticamente desde la fecha y
-   `bd_vargas`, o se selecciona a mano?
-7. ¿El rechazo del Líder exige observación obligatoria?
+1. ¿Los **lotes hermanos** se definen por prefijo (`70`, `72`) o por otra regla
+   (fecha de recepción, granja, etc.)?
+2. En una clasificación **mixta**, ¿los reportes por lote deben repartir el total
+   entre los lotes o mostrarlo como grupo (`70 · mixto`)?
+3. ¿Se permite mezclar **más de dos lotes** en un mismo registro?
+4. ¿Qué **margen** se acepta en la conciliación (1 %, 0,5 % u otro) y desde qué
+   diferencia se notifica?
+5. ¿La clasificación **mixta** aplica solo a lotes activos o también a
+   concluidos?
+6. ¿Se puede clasificar individualmente un lote que ya está incluido en una
+   mixta del mismo día? (se propone bloquear el solapamiento).
+7. ¿Quién aprueba la **fecha de corte** y el cambio de modo: Líder, Superadmin o
+   ambos?
