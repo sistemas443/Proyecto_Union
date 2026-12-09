@@ -174,17 +174,9 @@ def listar_lotes(semana, solo_evaluados=False, solo_activos=False,
     if solo_evaluados:
         lotes = [l for l in lotes if l.get('ya_evaluado')]
     if solo_activos:
-        # Registro nuevo: solo levante activo, sin paso a produccion (sem82)
-        # y sin una evaluacion activa de esa semana.
-        lotes = [
-            l for l in lotes
-            if l.get('estado') == 'ACTIVO' and not l.get('tiene_sem82')
-        ]
-        # En el registro solo se ofrecen lotes que siguen en levante y que
-        # todavia no tienen una evaluacion activa de esa semana.
-        if not solo_evaluados:
-            lotes = [l for l in lotes if _en_levante(l)]
-            lotes = [l for l in lotes if not l.get('ya_evaluado')]
+        # Misma regla que /lotes: ACTIVO segun la clasificacion real del lote.
+        # Los lotes ya evaluados siguen visibles; solo se marcan como tales.
+        lotes = [l for l in lotes if l.get('estado') == 'ACTIVO']
     return lotes
 
 

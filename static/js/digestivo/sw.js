@@ -1,6 +1,6 @@
 /* Service worker del modulo de evaluacion de sistema digestivo.
    Alcance limitado a /proceso-seguimiento-lotes/evaluacion-sistema-digestivo. */
-const VERSION = 'digestivo-v13';
+const VERSION = 'digestivo-v14';
 const CACHE = VERSION;
 const BASE = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo';
 
@@ -9,11 +9,11 @@ const PRECACHE = [
   BASE + '/semana-6/formulario',
   BASE + '/semana-12',
   BASE + '/semana-12/formulario',
-  '/static/js/digestivo.js',
-  '/static/js/digestivo/offline.js',
-  '/static/js/digestivo/pwa.js?v=13',
-  '/static/js/digestivo/pendientes.js',
-  '/static/js/lote_select.js',
+  '/static/js/digestivo.js?v=14',
+  '/static/js/digestivo/offline.js?v=14',
+  '/static/js/digestivo/pwa.js?v=14',
+  '/static/js/digestivo/pendientes.js?v=14',
+  '/static/js/lote_select.js?v=14',
   '/static/js/main.js',
   '/static/js/theme.js',
   '/static/js/tabla_fs.js?v=20261130',
@@ -27,7 +27,7 @@ const PRECACHE = [
   '/static/img/LOGO_AVICOLA_SAN_MARTIN_SAS.png',
   '/static/img/pwa/icon-192.png',
   '/static/img/pwa/icon-512.png',
-  '/static/manifest_digestivo.webmanifest?v=13',
+  '/static/manifest_digestivo.webmanifest?v=14',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
   'https://cdn.jsdelivr.net/npm/sweetalert2@11',

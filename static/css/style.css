@@ -622,6 +622,11 @@ body.tabla-fs-abierta { overflow: hidden; }
   padding: 1px 5px;
   white-space: nowrap;
 }
+.lp-opcion-estado.lp-estado-sin {
+  color: #157347;
+  background: #e8f5ee;
+  border-color: #bfe3cf;
+}
 .lp-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
 .lp-dot-trigger { width: 8px; height: 8px; }
 .lp-dot-hyline { background: #4472c4; }

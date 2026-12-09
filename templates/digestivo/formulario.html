@@ -57,7 +57,7 @@
         <div class="dg-form-field">
           <label class="form-label-design" for="loteRegistro">Lote</label>
           <div class="lote-picker">
-            <select id="loteRegistro" class="form-select form-select-sm" data-lote-picker>
+            <select id="loteRegistro" class="form-select form-select-sm" data-lote-picker data-lote-indicador="1">
               <option value="">-- Seleccione un lote --</option>
               {% for lote in lotes_registro %}
               <option value="{{ lote.id }}"
@@ -233,5 +233,5 @@
     loteInicial: {% if lote_inicial %}{{ lote_inicial.id }}{% else %}null{% endif %}
   };
 </script>
-<script src="{{ url_for('static', filename='js/digestivo.js') }}"></script>
+<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=14"></script>
 {% endblock %}

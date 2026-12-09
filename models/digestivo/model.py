@@ -8,11 +8,15 @@ from models.base import get_db_connection
 
 
 def _estado(fila):
-    """Normaliza el estado del lote (activo/concluido)."""
-    manual = (fila.get('estado_manual') or '').strip().upper()
-    if manual in ('ACTIVO', 'CONCLUIDO'):
-        return manual
-    return 'CONCLUIDO' if fila.get('tiene_sem82') else 'ACTIVO'
+    """Estado del lote con la misma regla que la vista /lotes."""
+    from models.lotes.clasificacion import clasificar_lote
+
+    return clasificar_lote(
+        fila.get('empresa'),
+        fila.get('levante_externo'),
+        fila.get('fecha_sem82'),
+        fila.get('estado_manual'),
+    )
 
 
 def listar_lotes(semana):
@@ -66,12 +70,17 @@ def obtener_lote(id_lote):
     try:
         cur.execute("""
             SELECT c.id, c.lote, c.variedad, c.estado_manual,
-                   c.fecha_recepcion, c.fecha_encasetamiento,
-                   EXISTS (
-                       SELECT 1 FROM bd_vargas b
-                       WHERE b.id_lote = c.id AND b.sem_prod = 82
-                   ) AS tiene_sem82
+                   c.fecha_recepcion, c.fecha_encasetamiento, c.levante_externo,
+                   ent.nombre AS empresa,
+                   (
+                       SELECT b.fecha_fin_sem
+                         FROM bd_vargas b
+                        WHERE b.id_lote = c.id AND b.sem_prod = 82
+                        ORDER BY b.id_sem_prod DESC
+                        LIMIT 1
+                   ) AS fecha_sem82
             FROM cabecera_lotes c
+            LEFT JOIN empresas ent ON ent.id = c.empresa_id
             WHERE c.id = %s
         """, (id_lote,))
         fila = cur.fetchone()
@@ -297,13 +306,18 @@ def obtener_evaluacion(id_evaluacion):
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         cur.execute("""
-            SELECT e.*, c.variedad, c.estado_manual,
-                   EXISTS (
-                       SELECT 1 FROM bd_vargas b
-                       WHERE b.id_lote = c.id AND b.sem_prod = 82
-                   ) AS tiene_sem82
+            SELECT e.*, c.variedad, c.estado_manual, c.levante_externo,
+                   ent.nombre AS empresa,
+                   (
+                       SELECT b.fecha_fin_sem
+                         FROM bd_vargas b
+                        WHERE b.id_lote = c.id AND b.sem_prod = 82
+                        ORDER BY b.id_sem_prod DESC
+                        LIMIT 1
+                   ) AS fecha_sem82
             FROM digestivo_evaluaciones e
             JOIN cabecera_lotes c ON c.id = e.id_lote
+            LEFT JOIN empresas ent ON ent.id = c.empresa_id
             WHERE e.id = %s
         """, (id_evaluacion,))
         fila = cur.fetchone()
@@ -380,14 +394,18 @@ def listar_evaluaciones(semana):
             SELECT e.id, e.id_lote, e.lote, e.semana, e.fecha, e.n_aves,
                    e.peso_prom_g, e.peso_prom_origen, e.observaciones,
                    e.es_historico, e.creado_en, c.variedad, c.estado_manual,
-                   EXISTS (
-                       SELECT 1 FROM bd_vargas b
-                       WHERE b.id_lote = c.id AND b.sem_prod = 82
-                   ) AS tiene_sem82
+                   c.levante_externo, ent.nombre AS empresa,
+                   (
+                       SELECT b.fecha_fin_sem
+                         FROM bd_vargas b
+                        WHERE b.id_lote = c.id AND b.sem_prod = 82
+                        ORDER BY b.id_sem_prod DESC
+                        LIMIT 1
+                   ) AS fecha_sem82
             FROM digestivo_evaluaciones e
             JOIN cabecera_lotes c ON c.id = e.id_lote
+            LEFT JOIN empresas ent ON ent.id = c.empresa_id
             WHERE e.semana = %s AND e.eliminado_en IS NULL
-              AND c.lote ~ '^[0-9]+(-[0-9]+)?$'
             ORDER BY e.fecha DESC, e.lote
         """, (semana,))
         filas = [dict(f) for f in cur.fetchall()]

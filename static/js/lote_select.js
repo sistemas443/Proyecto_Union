@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const contenedor = select.closest('.lote-picker') || select.parentElement;
     if (!contenedor) return;
     contenedor.classList.add('lp');
+    const mostrarIndicador = select.dataset.loteIndicador === '1';
 
     function leerOpciones() {
       const lista = [];
@@ -193,7 +194,10 @@ document.addEventListener('DOMContentLoaded', function () {
           const bloqueada = o.evaluado || o.pendienteOffline;
           const etiquetaEstado = o.pendienteOffline
             ? 'Pendiente offline'
-            : (o.evaluado ? 'Ya evaluado' : '');
+            : (!mostrarIndicador ? '' : (o.evaluado ? 'Con evaluación' : 'Sin evaluación'));
+          const claseEstado = (o.evaluado || o.pendienteOffline)
+            ? ' lp-estado-con'
+            : ' lp-estado-sin';
           html += '<button type="button" class="lp-opcion' +
             (seleccionada ? ' seleccionada' : '') +
             (bloqueada ? ' lp-opcion-evaluada' : '') +
@@ -201,7 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
             (seleccionada ? 'true' : 'false') + '" data-valor="' + o.valor + '"' +
             (bloqueada ? ' disabled aria-disabled="true"' : '') + '>' +
             '<span class="lp-opcion-nombre">' + o.etiqueta + '</span>' +
-            (etiquetaEstado ? '<span class="lp-opcion-estado">' + etiquetaEstado + '</span>' : '') +
+            (etiquetaEstado ? '<span class="lp-opcion-estado' + claseEstado + '">' + etiquetaEstado + '</span>' : '') +
             '<span class="lp-opcion-fecha">' + formatearFecha(o.fecha) + '</span>' +
             '<span class="lp-dot ' + claseVariedad(o.variedad) + '" title="' +
             (o.variedad || 'Sin variedad') + '"></span>' +
