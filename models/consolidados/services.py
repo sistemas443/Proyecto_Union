@@ -382,11 +382,9 @@ def get_matriz_primer_huevo() -> dict:
     variedades = model.fetch_variedades_por_lote(lotes)
     clases = {l: _clase_variedad(variedades.get(l)) for l in lotes}
 
-    # Reglas de color por porcentaje objetivo (fracción), en orden de prioridad.
-    # Se conserva la lógica original: para cada umbral se marca la celda más
-    # cercana. La diferencia es que ahora solo se aplica si el lote realmente
-    # alcanzó ese umbral; así un lote que arranca no recibe colores de metas
-    # que todavía no cumplió.
+    # Reglas de color por porcentaje objetivo (fracción). Cada meta se pinta en
+    # la PRIMERA celda en que el lote alcanza o supera el objetivo, no en la
+    # celda más cercana (que podía aparecer semanas después al fluctuar).
     REGLAS_COLOR = [
         (0.01, 'celda-cerca-1pct'),   # 1% amarillo
         (0.05, 'celda-cerca-5pct'),   # 5% rosa
@@ -402,34 +400,17 @@ def get_matriz_primer_huevo() -> dict:
             if celda:
                 celda['color_clase'] = ''
 
-    # Máximo alcanzado por cada lote (para no pintar metas no cumplidas)
-    maximo_lote = {}
-    for lote in lotes:
-        valores = [
-            f['celdas'][lote]['valor']
-            for f in filas_raw
-            if f['celdas'].get(lote) and f['celdas'][lote].get('valor') is not None
-        ]
-        maximo_lote[lote] = max(valores) if valores else None
-
-    # Asignar color a cada lote según cada regla alcanzada
-    for target, clase in REGLAS_COLOR:
+    # De mayor a menor: el 90% tiene prioridad y queda en el primer día que
+    # llegó a esa meta, aunque una meta menor también se cumpla ese mismo día.
+    for target, clase in reversed(REGLAS_COLOR):
         for lote in lotes:
-            maximo = maximo_lote.get(lote)
-            if maximo is None or maximo < target:
-                continue
-
-            mejor_idx = None
-            mejor_diff = None
-            for idx, f in enumerate(filas_raw):
+            for f in filas_raw:
                 celda = f['celdas'].get(lote)
-                if celda and celda.get('valor') is not None and celda.get('color_clase') == '':
-                    diff = abs(celda['valor'] - target)
-                    if mejor_diff is None or diff < mejor_diff:
-                        mejor_diff = diff
-                        mejor_idx = idx
-            if mejor_idx is not None:
-                filas_raw[mejor_idx]['celdas'][lote]['color_clase'] = clase
+                if (celda and celda.get('valor') is not None and
+                        celda.get('color_clase') == '' and
+                        celda['valor'] >= target):
+                    celda['color_clase'] = clase
+                    break
 
     return {
         'lotes': lotes,
