@@ -516,6 +516,9 @@ def captura_consumo_agua():
     linea_slug = 'levante' if sede == 'lourdes' else 'produccion'
     info = LINEAS_GENERAL[linea_slug]
     hoy = date.today()
+    # Permite abrir el formulario en una fecha concreta desde el histórico.
+    fecha_sel = _fecha_compacta(request.args.get('fecha'))
+    fecha_inicial = (fecha_sel or hoy)
 
     return render_template(
         'gestion_ambiental/captura_consumo_agua.html',
@@ -524,7 +527,8 @@ def captura_consumo_agua():
         sedes=captura.SEDES,
         linea=info,
         hoy=hoy.isoformat(),
-        ultima=captura.ultima(sede, antes_de=hoy),
+        fecha_inicial=fecha_inicial.isoformat(),
+        ultima=captura.ultima(sede, antes_de=fecha_inicial),
         registros=captura.listar(sede, 6),
         volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
         volver_texto='Capturación de datos',

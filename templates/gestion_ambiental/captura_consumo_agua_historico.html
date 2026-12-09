@@ -132,6 +132,37 @@
   .hist-paginacion .ga-btn.disabled { opacity: .4; pointer-events: none; }
   .hist-pagina-info { font-size: .8rem; color: var(--ga-ink-3); font-weight: 700; }
 
+  /* Fila clicable: abre el registro completo */
+  .hist-tabla tbody tr.hist-fila { cursor: pointer; }
+  .hist-tabla tbody tr.hist-fila:focus-visible {
+    outline: 2px solid var(--ga-brand);
+    outline-offset: -2px;
+  }
+
+  /* Modal de detalle del registro */
+  .reg-cabecera {
+    display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+    font-size: .82rem; color: var(--ga-ink-3); font-weight: 600;
+    padding: 10px 14px; border-bottom: 1px solid var(--ga-line);
+  }
+  .reg-cabecera strong { color: var(--ga-ink); font-size: .92rem; }
+  .reg-tabla { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  .reg-tabla th, .reg-tabla td {
+    padding: 8px 14px; border-bottom: 1px solid var(--ga-line); vertical-align: top;
+  }
+  .reg-tabla tr:last-child th, .reg-tabla tr:last-child td { border-bottom: 0; }
+  .reg-tabla th {
+    width: 46%; text-align: left; color: var(--ga-ink-3); font-weight: 600;
+  }
+  .reg-tabla td { color: var(--ga-ink); font-weight: 700; }
+  .reg-tabla td.reg-num { text-align: right; font-variant-numeric: tabular-nums; }
+  .reg-firma {
+    max-height: 90px; max-width: 240px; object-fit: contain;
+    border: 1px solid var(--ga-line); border-radius: 6px;
+    background: #fff; padding: 2px 4px;
+  }
+  .reg-observacion { white-space: pre-wrap; font-weight: 500; }
+
   @media (max-width: 720px) {
     .hist-page { padding-left: 14px; padding-right: 14px; }
     .hist-page .ga-head { flex-wrap: wrap; gap: 12px; }
@@ -224,7 +255,7 @@
   {% if datos.filas %}
   <p class="hist-hint">
     <i class='bx bx-move-horizontal'></i>
-    Desliza la tabla para ver todas las columnas.
+    Desliza la tabla para ver todas las columnas. Haz clic en un registro para verlo completo.
   </p>
   <div class="hist-tabla-wrap">
     <table class="hist-tabla" aria-label="Histórico de consumo de agua de {{ conf.nombre }}">
@@ -238,7 +269,8 @@
       </thead>
       <tbody>
         {% for fila in datos.filas %}
-        <tr>
+        <tr class="hist-fila" tabindex="0" role="button" data-idx="{{ loop.index0 }}"
+            aria-label="Ver el registro completo del {{ fila[datos.columnas[0].clave] }}">
           {% for col in datos.columnas %}
             {% if col.tipo == 'firma' %}
             <td class="hist-firma">
@@ -291,4 +323,129 @@
   {% endif %}
 
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if datos.filas %}
+<script type="application/json" id="histRegistrosJson">{{ {'columnas': datos.columnas, 'filas': datos.filas} | tojson }}</script>
+
+<div class="modal fade" id="modalRegistroAgua" tabindex="-1" aria-hidden="true"
+     data-sede="{{ sede }}" data-sede-nombre="{{ conf.nombre }}"
+     data-captura-url="{{ url_for('gestion_ambiental.captura_consumo_agua') }}"
+     data-static-url="{{ url_for('static', filename='') }}">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title mb-0">
+            <i class='bx bx-droplet'></i> Registro de consumo de agua
+          </h5>
+          <small class="text-muted" id="modalRegSubtitulo"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="reg-cabecera" id="modalRegCabecera"></div>
+      <div class="modal-body p-0" id="modalRegCuerpo"></div>
+      <div class="modal-footer">
+        <a class="ga-btn ga-btn-sm" id="modalRegEditar" href="#">
+          <i class='bx bx-edit'></i> Editar registro
+        </a>
+        <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">
+          <i class='bx bx-x'></i> Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+<script>
+(function () {
+  'use strict';
+  var modalEl = document.getElementById('modalRegistroAgua');
+  var datosEl = document.getElementById('histRegistrosJson');
+  if (!modalEl || !datosEl || !window.bootstrap) return;
+
+  var datos = JSON.parse(datosEl.textContent);
+  var sede = modalEl.dataset.sede || '';
+  var sedeNombre = modalEl.dataset.sedeNombre || '';
+  var capturaUrl = modalEl.dataset.capturaUrl || '';
+  var staticUrl = modalEl.dataset.staticUrl || '/static/';
+
+  var cuerpo = document.getElementById('modalRegCuerpo');
+  var cabecera = document.getElementById('modalRegCabecera');
+  var subtitulo = document.getElementById('modalRegSubtitulo');
+  var btnEditar = document.getElementById('modalRegEditar');
+  var modal = new bootstrap.Modal(modalEl);
+
+  function esc(texto) {
+    var div = document.createElement('div');
+    div.textContent = texto == null ? '' : String(texto);
+    return div.innerHTML;
+  }
+
+  function fechaLarga(iso) {
+    if (!iso) return '';
+    var p = String(iso).slice(0, 10).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+  }
+
+  function valorCelda(col, fila) {
+    if (col.tipo === 'firma') {
+      if (fila.firma_url) {
+        return '<img class="reg-firma" src="' + esc(staticUrl + fila.firma_url) +
+          '" alt="Firma del registro">';
+      }
+      return fila.firma_texto && fila.firma_texto !== '\u2014'
+        ? esc(fila.firma_texto) : '<span class="hist-vacio">&mdash;</span>';
+    }
+
+    var valor = fila[col.clave];
+    var vacio = valor === undefined || valor === null || valor === '' || valor === '\u2014';
+
+    if (col.tipo === 'texto') {
+      return vacio ? '<span class="hist-vacio">&mdash;</span>'
+        : '<span class="reg-observacion">' + esc(valor) + '</span>';
+    }
+    if (vacio) return '<span class="hist-vacio">&mdash;</span>';
+
+    var clase = (col.tipo === 'num' || col.tipo === 'num4' || col.tipo === 'entero')
+      ? ' class="reg-num"' : '';
+    return '<span' + clase + '>' + esc(valor) + '</span>';
+  }
+
+  function pintar(fila) {
+    var filasHtml = datos.columnas.map(function (col) {
+      return '<tr><th scope="row">' + esc(col.titulo) + '</th><td>' +
+        valorCelda(col, fila) + '</td></tr>';
+    }).join('');
+
+    cuerpo.innerHTML = '<table class="reg-tabla"><tbody>' + filasHtml + '</tbody></table>';
+    cabecera.innerHTML = '<span>Sede <strong>' + esc(sedeNombre) + '</strong></span>' +
+      '<span>Registro del <strong>' + esc(fechaLarga(fila.fecha_iso)) + '</strong></span>';
+    subtitulo.textContent = 'Consulta todos los datos guardados de la fecha';
+    btnEditar.href = capturaUrl + '?sede=' + encodeURIComponent(sede) +
+      '&fecha=' + encodeURIComponent(fila.fecha_iso || '');
+  }
+
+  function abrir(idx) {
+    var fila = datos.filas[idx];
+    if (!fila) return;
+    pintar(fila);
+    modal.show();
+  }
+
+  document.querySelectorAll('tr.hist-fila').forEach(function (tr) {
+    tr.addEventListener('click', function (ev) {
+      if (ev.target.closest('a')) return; // la firma abre en otra pestaña
+      abrir(parseInt(tr.dataset.idx, 10));
+    });
+    tr.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        abrir(parseInt(tr.dataset.idx, 10));
+      }
+    });
+  });
+})();
+</script>
 {% endblock %}

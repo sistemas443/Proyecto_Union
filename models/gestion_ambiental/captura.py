@@ -337,8 +337,14 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
             parametros + [por_pagina, desplazamiento])
 
         filas = []
+        idx_fecha = next(
+            (i for i, col in enumerate(columnas) if col['clave'] == fecha), 0)
         for registro in cur.fetchall():
             fila = {}
+            fecha_raw = registro[idx_fecha]
+            fila['fecha_iso'] = (fecha_raw.isoformat()
+                                 if hasattr(fecha_raw, 'isoformat')
+                                 else (str(fecha_raw) if fecha_raw else ''))
             for i, col in enumerate(columnas):
                 valor = registro[i]
                 if col['tipo'] == 'firma':
