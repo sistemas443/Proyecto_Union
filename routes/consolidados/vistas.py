@@ -47,8 +47,6 @@ BOTONES = [
     {'titulo': '% MORTALIDAD GENERAL', 'icono': '📊', 'hoja': 'PORCENTAJE MORTALIDAD GENERAL', 'endpoint': 'consolidados.mort_general'},
     {'titulo': '% SEMANAL ROTURA DE HUEVO', 'icono': '🥚', 'hoja': '% SEMANAL ROTURA DE HUEVO', 'endpoint': 'consolidados.rotura_huevo'},
     {'titulo': '% ACUMULADOS CLASIFICACIÓN', 'icono': '🍳', 'hoja': '% ACOMULADOS CLASIFICACIÓN', 'endpoint': 'consolidados.acumulados_clasificadora'},
-    # Sanidad
-    {'titulo': 'EVALUACIÓN SISTEMA DIGESTIVO', 'icono': '🐔', 'hoja': 'LE-F 22', 'endpoint': 'digestivo.portada'},
 ]
 
 

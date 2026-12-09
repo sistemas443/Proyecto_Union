@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS digestivo_evaluaciones (
     semana             smallint NOT NULL CHECK (semana IN (6, 12)),
     fecha              date NOT NULL,
     peso_prom_g        numeric(8, 2) NOT NULL CHECK (peso_prom_g > 0),
-    peso_prom_origen   varchar(6) NOT NULL CHECK (peso_prom_origen IN ('real', 'tabla')),
+    peso_prom_origen   varchar(10) NOT NULL CHECK (peso_prom_origen IN ('real', 'tabla', 'importado')),
     peso_prom_fecha    date,
     n_aves             smallint NOT NULL CHECK (n_aves BETWEEN 1 AND 8),
     observaciones      text,

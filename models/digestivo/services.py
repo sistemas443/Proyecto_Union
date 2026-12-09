@@ -1,7 +1,10 @@
 # models/digestivo/services.py
 """Logica de negocio de la evaluacion de sistema digestivo."""
+import re
 from datetime import date, datetime
 from decimal import Decimal
+
+import psycopg2
 
 from models.auditoria.services import registrar_cambio
 from models.base import get_db_connection
@@ -10,6 +13,29 @@ from models.digestivo.schemas import (
     ITEMS_FOTO, MAX_FOTOS_POR_ITEM, RANGO_RATIO_INTESTINO, SEMANAS_HABILITADAS,
     ErrorConflicto, ErrorValidacion, color_regla, normalizar_aves,
 )
+
+
+PATRON_LOTE_LEVANTE = re.compile(r'^\d+(-\d+)?$')
+
+
+def _es_lote_levante(nombre):
+    """Un lote de levante se identifica como 72, 72-11, 69-10, etc."""
+    return bool(PATRON_LOTE_LEVANTE.match((nombre or '').strip()))
+
+
+def _en_levante(lote):
+    """True si el lote aun no ha pasado a produccion."""
+    fecha = lote.get('fecha_encasetamiento')
+    if not fecha:
+        return True
+    if isinstance(fecha, datetime):
+        fecha = fecha.date()
+    if isinstance(fecha, str):
+        try:
+            fecha = date.fromisoformat(fecha[:10])
+        except ValueError:
+            return True
+    return fecha >= date.today()
 
 
 def _fecha(valor):
@@ -90,6 +116,7 @@ def _promedios(aves):
 def _serializar(evaluacion, aves, historico=None):
     """Estructura unica para API y plantillas."""
     promedios = _promedios(aves)
+    incompleta, faltantes = calculos.evaluacion_incompleta(aves)
     return {
         'id': evaluacion['id'],
         'id_lote': evaluacion['id_lote'],
@@ -106,7 +133,10 @@ def _serializar(evaluacion, aves, historico=None):
         'aves': [_fila_ave(a) for a in aves],
         'total_fotos': sum(len(a.get('fotos') or []) for a in aves),
         'promedios': promedios,
+        'incompleta': incompleta,
+        'faltantes': faltantes,
         'historico': historico or {},
+        'es_historico': bool(evaluacion.get('es_historico')),
     }
 
 
@@ -122,15 +152,32 @@ def _peso_del_lote(id_lote, semana):
     return peso
 
 
-def listar_lotes(semana, solo_evaluados=False, solo_activos=False):
+def listar_lotes(semana, solo_evaluados=False, solo_activos=False,
+                 incluir_peso=False):
     """Lotes disponibles para registrar o consultar, con su estado."""
     lotes = model.listar_lotes(semana)
-    if solo_evaluados:
-        lotes = [l for l in lotes if l.get('id_evaluacion')]
-    if solo_activos:
-        lotes = [l for l in lotes if l.get('estado') == 'ACTIVO']
+    pesos = model.pesos_por_lote(semana) if incluir_peso else {}
     for lote in lotes:
         lote['ya_evaluado'] = bool(lote.get('id_evaluacion'))
+        if incluir_peso:
+            peso = pesos.get(lote['id'])
+            lote['peso'] = _float(peso['peso']) if peso else None
+            lote['peso_origen'] = peso.get('origen') if peso else None
+            lote['peso_fecha'] = peso.get('fecha') if peso else None
+    if solo_evaluados:
+        lotes = [l for l in lotes if l.get('ya_evaluado')]
+    if solo_activos:
+        # Registro nuevo: solo levante activo, sin paso a produccion (sem82)
+        # y sin una evaluacion activa de esa semana.
+        lotes = [
+            l for l in lotes
+            if l.get('estado') == 'ACTIVO' and not l.get('tiene_sem82')
+        ]
+        # En el registro solo se ofrecen lotes que siguen en levante y que
+        # todavia no tienen una evaluacion activa de esa semana.
+        if not solo_evaluados:
+            lotes = [l for l in lotes if _en_levante(l)]
+            lotes = [l for l in lotes if not l.get('ya_evaluado')]
     return lotes
 
 
@@ -151,20 +198,46 @@ def peso_lote(id_lote, semana):
     }
 
 
-def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id, usuario_nombre):
-    """Registra una evaluacion nueva."""
+def _resultado_existente(id_evaluacion, semana):
+    """Respuesta idempotente para una evaluación ya sincronizada."""
+    aves = model.aves_de_evaluacion(id_evaluacion)
+    return {
+        'id': id_evaluacion,
+        'advertencias': [],
+        'existente': True,
+        'aves': [
+            {'id': ave['id'], 'numero_ave': ave['numero_ave']}
+            for ave in aves
+        ],
+    }
+
+
+def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
+                     usuario_nombre, id_cliente=None, origen='online'):
+    """Registra una evaluacion nueva (online u offline, idempotente)."""
     if semana not in SEMANAS_HABILITADAS:
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
+
+    if id_cliente:
+        existente = model.obtener_evaluacion_por_cliente(id_cliente)
+        if existente:
+            return _resultado_existente(existente, semana)
 
     lote = model.obtener_lote(id_lote)
     if not lote:
         raise ErrorValidacion('El lote seleccionado no existe.')
     if lote.get('estado') != 'ACTIVO':
         raise ErrorValidacion('Solo se pueden evaluar lotes activos.')
+    if not _es_lote_levante(lote.get('lote')):
+        raise ErrorValidacion('El lote seleccionado no corresponde a un lote de levante.')
+    if not _en_levante(lote):
+        raise ErrorValidacion('El lote ya no está en etapa de levante.')
 
-    if model.buscar_evaluacion_activa(id_lote, semana):
+    existente = model.buscar_evaluacion_activa(id_lote, semana)
+    if existente:
         raise ErrorConflicto(
-            f'El lote {lote["lote"]} ya tiene una evaluación de Semana {semana}.'
+            f'El lote {lote["lote"]} ya tiene una evaluación de Semana {semana}.',
+            existente,
         )
 
     peso = _peso_del_lote(id_lote, semana)
@@ -194,15 +267,35 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id, us
             'n_aves': len(aves_normalizadas),
             'observaciones': observaciones,
             'usuario_id': usuario_id,
+            'id_cliente': id_cliente,
+            'origen': origen if origen in ('online', 'offline') else 'online',
         })
+        aves_creadas = []
         for ave in aves_normalizadas:
-            model.insertar_ave(cur, id_evaluacion, ave)
+            id_ave = model.insertar_ave(cur, id_evaluacion, ave)
+            aves_creadas.append({
+                'id': id_ave,
+                'numero_ave': ave['numero_ave'],
+            })
         _auditar(
             cur, usuario_id, usuario_nombre, 'INSERT', id_evaluacion,
             'registro', None,
             f'Lote {lote["lote"]} · Semana {semana} · {len(aves_normalizadas)} aves',
         )
         conn.commit()
+    except psycopg2.errors.UniqueViolation:
+        conn.rollback()
+        if id_cliente:
+            existente = model.obtener_evaluacion_por_cliente(id_cliente)
+            if existente:
+                return _resultado_existente(existente, semana)
+        existente = model.buscar_evaluacion_activa(id_lote, semana)
+        if existente:
+            raise ErrorConflicto(
+                f'El lote {lote["lote"]} ya tiene una evaluación de Semana {semana}.',
+                existente,
+            )
+        raise
     except Exception:
         conn.rollback()
         raise
@@ -210,7 +303,12 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id, us
         cur.close()
         conn.close()
 
-    return {'id': id_evaluacion, 'advertencias': advertencias}
+    return {
+        'id': id_evaluacion,
+        'advertencias': advertencias,
+        'existente': False,
+        'aves': aves_creadas,
+    }
 
 
 def _aves_actuales(id_evaluacion):
@@ -230,6 +328,8 @@ def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
     lote = model.obtener_lote(id_lote)
     if not lote:
         raise ErrorValidacion('El lote seleccionado no existe.')
+    if not _es_lote_levante(lote.get('lote')):
+        raise ErrorValidacion('El lote seleccionado no corresponde a un lote de levante.')
 
     duplicado = model.buscar_evaluacion_activa(id_lote, semana, excluir_id=id_evaluacion)
     if duplicado:
@@ -360,18 +460,62 @@ def anular_evaluacion(id_evaluacion, usuario_id, usuario_nombre, motivo):
     return {'id': id_evaluacion}
 
 
-def _historico(semana, evaluacion_actual_id, evaluaciones, aves_por_evaluacion):
-    """Geomean por variable incluyendo la evaluacion actual."""
+def _faltantes_molleja_intestino(promedios):
+    """Devuelve los promedios clave que faltan para calcular el geomean."""
+    faltantes = []
+    if not promedios or promedios.get('porc_molleja') is None:
+        faltantes.append('sin promedio de % molleja')
+    if not promedios or promedios.get('ratio_intestino') is None:
+        faltantes.append('sin promedio de intestino 4 y 5x')
+    return faltantes
+
+
+def _geomean(evaluaciones, aves_por_evaluacion):
+    """Calcula los promedios geometricos con evaluaciones completas."""
     promedios = []
+    ids_incluidos = set()
+    excluidas = []
     for evaluacion in evaluaciones:
         aves = aves_por_evaluacion.get(evaluacion['id'], [])
-        if aves:
-            promedios.append(calculos.promedios_aves(aves))
+        promedios_evaluacion = calculos.promedios_aves(aves) if aves else {}
+        faltantes = _faltantes_molleja_intestino(promedios_evaluacion)
+        incompleta, _ = calculos.evaluacion_incompleta(aves)
+        motivos = list(faltantes)
+        if incompleta:
+            motivos.append('datos incompletos en uno o más registros de ave')
+        if aves and not incompleta and not faltantes:
+            promedios.append(promedios_evaluacion)
+            ids_incluidos.add(evaluacion['id'])
+        else:
+            excluidas.append({
+                'id': evaluacion['id'],
+                'lote': evaluacion.get('lote'),
+                'motivos': motivos or ['sin aves'],
+            })
+
     historico = calculos.historico_geometrico(promedios)
     salida = {clave: _float(valor) for clave, valor in historico.items()}
-    salida['incluye_actual'] = any(e['id'] == evaluacion_actual_id for e in evaluaciones)
     salida['color_molleja'] = color_regla(historico.get('porc_molleja'))
     salida['color_intestino'] = color_regla(historico.get('ratio_intestino'))
+    salida['evaluaciones_incluidas'] = len(promedios)
+    salida['evaluaciones_excluidas'] = len(excluidas)
+    salida['detalle_excluidas'] = excluidas
+    return salida, ids_incluidos
+
+
+def _historico(semana, evaluacion_actual_id, evaluaciones, aves_por_evaluacion):
+    """Geomean por variable omitiendo datos faltantes o en cero."""
+    salida, ids_incluidos = _geomean(evaluaciones, aves_por_evaluacion)
+    salida['incluye_actual'] = evaluacion_actual_id in ids_incluidos
+    salida['evaluacion_actual_excluida'] = evaluacion_actual_id not in ids_incluidos
+    return salida
+
+
+def historico_semana(semana):
+    """Promedios geometricos de la semana para la vista general."""
+    evaluaciones = model.listar_evaluaciones(semana)
+    aves_por_evaluacion = model.aves_de_evaluaciones([e['id'] for e in evaluaciones])
+    salida, _ = _geomean(evaluaciones, aves_por_evaluacion)
     return salida
 
 
@@ -402,6 +546,7 @@ def listar_evaluaciones(semana):
     salida = []
     for evaluacion in evaluaciones:
         aves = aves_por_evaluacion.get(evaluacion['id'], [])
+        incompleta, faltantes = calculos.evaluacion_incompleta(aves)
         fila = {
             'id': evaluacion['id'],
             'lote': evaluacion['lote'],
@@ -409,16 +554,25 @@ def listar_evaluaciones(semana):
             'fecha': evaluacion['fecha'].strftime('%Y-%m-%d'),
             'n_aves': evaluacion['n_aves'],
             'peso_prom_g': _float(evaluacion['peso_prom_g']),
+            'peso_prom_origen': evaluacion.get('peso_prom_origen'),
             'estado_lote': evaluacion.get('estado_lote') or 'ACTIVO',
             'variedad': evaluacion.get('variedad') or '',
+            'es_historico': bool(evaluacion.get('es_historico')),
             'promedios': _promedios(aves),
+            'incompleta': incompleta,
+            'faltantes': faltantes,
         }
         salida.append(fila)
     return salida
 
 
-def agregar_foto(id_ave, item, archivo, usuario_id, usuario_nombre, id_evaluacion=None):
-    """Agrega una foto validando el maximo de 3 por item."""
+def agregar_foto(id_ave, item, archivo, usuario_id, usuario_nombre,
+                 id_evaluacion=None, orden=None):
+    """Agrega una foto validando el maximo de 3 por item.
+
+    `orden` permite reintentos idempotentes desde la cola offline: si esa
+    posicion ya existe, se devuelve la foto existente en lugar de duplicarla.
+    """
     if item not in ITEMS_FOTO:
         raise ErrorValidacion('El ítem de la foto no es válido.')
 
@@ -430,10 +584,28 @@ def agregar_foto(id_ave, item, archivo, usuario_id, usuario_nombre, id_evaluacio
     if ave.get('eval_eliminada'):
         raise ErrorValidacion('No se pueden agregar fotos a una evaluación anulada.')
 
+    if orden is not None:
+        try:
+            orden = int(orden)
+        except (TypeError, ValueError):
+            orden = None
+        if orden is not None and 1 <= orden <= MAX_FOTOS_POR_ITEM:
+            existente = model.foto_por_orden(id_ave, item, orden)
+            if existente:
+                return {
+                    'id': existente['id'],
+                    'id_ave': id_ave,
+                    'item': item,
+                    'orden': orden,
+                    'nombre_original': existente.get('nombre_original'),
+                    'existente': True,
+                }
+
     if model.contar_fotos(id_ave, item) >= MAX_FOTOS_POR_ITEM:
         raise ErrorValidacion(f'Ya hay {MAX_FOTOS_POR_ITEM} fotos de {item} para esta ave.')
 
-    orden = model.siguiente_orden_foto(id_ave, item)
+    if orden is None or not (1 <= orden <= MAX_FOTOS_POR_ITEM):
+        orden = model.siguiente_orden_foto(id_ave, item)
     if orden is None:
         raise ErrorValidacion(f'Ya hay {MAX_FOTOS_POR_ITEM} fotos de {item} para esta ave.')
 

@@ -2,16 +2,17 @@
 """Constantes y validacion de la evaluacion de sistema digestivo."""
 from decimal import Decimal, InvalidOperation
 
-# Semanas habilitadas. La 12 se activa cuando se apruebe su formulario.
-SEMANAS_HABILITADAS = {6}
+# Semanas habilitadas para registro y consulta.
+SEMANAS_HABILITADAS = {6, 12}
 SEMANA_ETIQUETA = {6: 'Semana 6', 12: 'Semana 12'}
 
-# Reglas de color del Excel (intervalos "entre"; los huecos quedan sin color).
+# Reglas de color continuas (sin huecos decimales):
+# rojo [2.00, 3.50), amarillo [3.50, 4.00), verde [4.00, 5.50].
 # Las claves coinciden con las clases CSS dg-val-red / dg-val-yellow / dg-val-green.
 REGLAS_COLOR = (
-    (Decimal('2.00'), Decimal('3.45'), 'red'),
-    (Decimal('3.50'), Decimal('3.99'), 'yellow'),
-    (Decimal('4.00'), Decimal('5.50'), 'green'),
+    (Decimal('2.00'), Decimal('3.50'), 'red', False),
+    (Decimal('3.50'), Decimal('4.00'), 'yellow', False),
+    (Decimal('4.00'), Decimal('5.50'), 'green', True),
 )
 
 ITEMS_FOTO = ('bolsa', 'bazo', 'molleja', 'intestino')
@@ -21,9 +22,12 @@ MIMES_PERMITIDOS = {'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image
 
 # Rangos del parametro Intestino (formato LE-F 22).
 # La longitud es una medida en cm; la relacion 4 y 5x es el parametro que
-# lleva color (2.00-3.45 rojo, 3.50-3.99 amarillo, 4.00-5.50 verde).
+# lleva color (2.00-3.49 rojo, 3.50-3.99 amarillo, 4.00-5.50 verde).
 RANGO_INTESTINO_CM = (Decimal('1'), Decimal('500'))
 RANGO_RATIO_INTESTINO = (Decimal('2.00'), Decimal('5.50'))
+
+# Porcentaje de molleja: misma regla de color del formato (2.00-5.50).
+RANGO_PORC_MOLLEJA = (Decimal('2.00'), Decimal('5.50'))
 
 ROLES_EDICION = {'Superadmin', 'PRODUCCION', 'Director de Planta'}
 ROLES_ELIMINACION = {'Superadmin'}
@@ -64,17 +68,23 @@ class ErrorValidacion(ValueError):
 class ErrorConflicto(ValueError):
     """Conflicto de unicidad (lote y semana ya evaluados)."""
 
+    def __init__(self, mensaje, id_existente=None):
+        super().__init__(mensaje)
+        self.id_existente = id_existente
+
 
 def color_regla(valor):
-    """Devuelve rojo/amarillo/verde segun el valor, replicando el Excel."""
+    """Devuelve rojo/amarillo/verde aplicando rangos continuos."""
     if valor is None or valor == '':
         return None
     try:
         numero = Decimal(str(valor))
     except (InvalidOperation, ValueError):
         return None
-    for minimo, maximo, color in REGLAS_COLOR:
-        if minimo <= numero <= maximo:
+    for minimo, maximo, color, incluye_maximo in REGLAS_COLOR:
+        if numero < minimo:
+            continue
+        if numero < maximo or (incluye_maximo and numero == maximo):
             return color
     return None
 
@@ -86,8 +96,8 @@ def _numero(datos, campo, etiqueta_ave):
         valor = Decimal(str(datos[campo]).replace(',', '.'))
     except (InvalidOperation, ValueError):
         raise ErrorValidacion(f'{ETIQUETAS_CAMPO[campo].capitalize()} no es un número válido en {etiqueta_ave}.', campo)
-    if valor <= 0:
-        raise ErrorValidacion(f'{ETIQUETAS_CAMPO[campo].capitalize()} debe ser mayor que cero en {etiqueta_ave}.', campo)
+    if valor < 0:
+        raise ErrorValidacion(f'{ETIQUETAS_CAMPO[campo].capitalize()} no puede ser negativo en {etiqueta_ave}.', campo)
     limite = CAMPOS_AVE[campo]
     if valor > limite:
         raise ErrorValidacion(f'{ETIQUETAS_CAMPO[campo].capitalize()} excede el máximo permitido en {etiqueta_ave}.', campo)
@@ -122,23 +132,62 @@ def normalizar_aves(aves):
             limpia[campo] = _numero(ave, campo, etiqueta)
 
         minimo, maximo = RANGO_INTESTINO_CM
-        if not (minimo <= limpia['longitud_intestino_cm'] <= maximo):
+        if limpia['longitud_intestino_cm'] != 0 and not (minimo <= limpia['longitud_intestino_cm'] <= maximo):
             raise ErrorValidacion(
                 f'La longitud del intestino debe estar entre {minimo:.0f} y '
                 f'{maximo:.0f} cm en {etiqueta}.',
                 'longitud_intestino_cm',
             )
 
+        # Los ceros representan datos omitidos; no se validan contra el rango
+        # de negocio ni se envían a la base de datos.
+        similar_min, similar_max = RANGO_RATIO_INTESTINO
+        if limpia['longitud_intestino_cm'] and limpia['longitud_ave_cm']:
+            ratio = limpia['longitud_intestino_cm'] / limpia['longitud_ave_cm']
+            if not (similar_min <= ratio <= similar_max):
+                raise ErrorValidacion(
+                    f'La relación intestino 4 y 5x del ave {numero} es '
+                    f'{ratio:.2f} y debe estar entre {similar_min:.2f} y '
+                    f'{similar_max:.2f}. Revisa la longitud del intestino o del ave.',
+                    'longitud_intestino_cm',
+                )
+
+        molleja_min, molleja_max = RANGO_PORC_MOLLEJA
+        if limpia['peso_molleja_g'] and limpia['peso_ave_g']:
+            porc = limpia['peso_molleja_g'] / limpia['peso_ave_g'] * Decimal('100')
+            if not (molleja_min <= porc <= molleja_max):
+                raise ErrorValidacion(
+                    f'El % de molleja del ave {numero} es {porc:.2f} y debe estar '
+                    f'entre {molleja_min:.2f} y {molleja_max:.2f}. Revisa el peso '
+                    'de la molleja o del ave.',
+                    'peso_molleja_g',
+                )
+
         try:
-            tamano = int(Decimal(str(ave.get('tamano_bolsa'))))
+            tamano_decimal = Decimal(str(ave.get('tamano_bolsa')))
         except (InvalidOperation, TypeError, ValueError):
             raise ErrorValidacion(f'Falta tamaño de la bolsa en {etiqueta}.', 'tamano_bolsa')
-        if tamano < 1 or tamano > 8:
-            raise ErrorValidacion(f'El tamaño de la bolsa debe estar entre 1 y 8 en {etiqueta}.', 'tamano_bolsa')
-        limpia['tamano_bolsa'] = tamano
+        if tamano_decimal != tamano_decimal.to_integral_value():
+            raise ErrorValidacion(
+                f'El tamaño de la bolsa debe ser un número entero entre 1 y 8 en {etiqueta} '
+                'o ser 0 para omitirlo.',
+                'tamano_bolsa',
+            )
+        tamano = int(tamano_decimal)
+        if tamano != 0 and (tamano < 1 or tamano > 8):
+            raise ErrorValidacion(f'El tamaño de la bolsa debe estar entre 1 y 8 en {etiqueta} o ser 0 para omitirlo.', 'tamano_bolsa')
+
+        # Normalizar los ceros a NULL: son datos omitidos y no deben entrar
+        # en los promedios ni en las restricciones de la base.
+        for campo in CAMPOS_AVE:
+            if limpia[campo] == 0:
+                limpia[campo] = None
+        limpia['tamano_bolsa'] = None if tamano == 0 else tamano
 
         observacion = (ave.get('observacion') or '').strip()
         limpia['observacion'] = observacion[:2000] or None
+        if ave.get('id_cliente'):
+            limpia['id_cliente'] = ave['id_cliente']
         normalizadas.append(limpia)
 
     normalizadas.sort(key=lambda a: a['numero_ave'])

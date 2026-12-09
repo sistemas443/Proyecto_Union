@@ -23,7 +23,11 @@ def manejar_errores(funcion):
         except ErrorValidacion as error:
             return jsonify({'status': 'error', 'msg': error.mensaje, 'campo': error.campo}), 400
         except ErrorConflicto as error:
-            return jsonify({'status': 'error', 'msg': str(error)}), 409
+            return jsonify({
+                'status': 'error',
+                'msg': str(error),
+                'id_existente': getattr(error, 'id_existente', None),
+            }), 409
         except Exception as error:
             print(f'[DIGESTIVO API] {format_exc()}')
             return jsonify({
@@ -53,10 +57,13 @@ def api_lotes(semana):
     """Lotes activos para registrar o lotes evaluados para consultar."""
     _semana_habilitada(semana)
     modo = (request.args.get('modo') or 'registro').lower()
+    incluir_peso = (request.args.get('incluir_peso') or '') in ('1', 'true', 'si')
     if modo == 'consulta':
-        lotes = services.listar_lotes(semana, solo_evaluados=True)
+        lotes = services.listar_lotes(
+            semana, solo_evaluados=True, incluir_peso=incluir_peso)
     else:
-        lotes = services.listar_lotes(semana, solo_activos=True)
+        lotes = services.listar_lotes(
+            semana, solo_activos=True, incluir_peso=incluir_peso)
     return jsonify({'status': 'ok', 'lotes': lotes})
 
 
@@ -73,7 +80,7 @@ def api_peso(semana, id_lote):
 @login_requerido
 @manejar_errores
 def api_evaluaciones(semana):
-    """Listado de evaluaciones activas de la semana."""
+    """Listado general de evaluaciones activas de la semana."""
     _semana_habilitada(semana)
     return jsonify({
         'status': 'ok',
@@ -110,6 +117,8 @@ def api_crear(semana):
         observaciones=datos.get('observaciones'),
         usuario_id=usuario_id,
         usuario_nombre=usuario_nombre,
+        id_cliente=datos.get('id_cliente'),
+        origen=datos.get('origen') or 'online',
     )
     return jsonify({'status': 'ok', **resultado}), 201
 
@@ -166,6 +175,7 @@ def api_subir_foto(id_evaluacion):
     resultado = services.agregar_foto(
         int(id_ave), item, archivo, usuario_id, usuario_nombre,
         id_evaluacion=id_evaluacion,
+        orden=request.form.get('orden'),
     )
     return jsonify({'status': 'ok', 'foto': resultado}), 201
 

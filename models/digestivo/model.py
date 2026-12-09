@@ -22,6 +22,7 @@ def listar_lotes(semana):
     try:
         cur.execute("""
             SELECT c.id, c.lote, c.variedad, c.estado_manual,
+                   c.fecha_recepcion, c.fecha_encasetamiento,
                    EXISTS (
                        SELECT 1 FROM bd_vargas b
                        WHERE b.id_lote = c.id AND b.sem_prod = 82
@@ -33,6 +34,7 @@ def listar_lotes(semana):
                    ) AS id_evaluacion
             FROM cabecera_lotes c
             WHERE c.lote IS NOT NULL AND TRIM(c.lote) <> ''
+              AND c.lote ~ '^[0-9]+(-[0-9]+)?$'
             ORDER BY c.lote
         """, (semana,))
         filas = [dict(f) for f in cur.fetchall()]
@@ -51,6 +53,7 @@ def obtener_lote(id_lote):
     try:
         cur.execute("""
             SELECT c.id, c.lote, c.variedad, c.estado_manual,
+                   c.fecha_recepcion, c.fecha_encasetamiento,
                    EXISTS (
                        SELECT 1 FROM bd_vargas b
                        WHERE b.id_lote = c.id AND b.sem_prod = 82
@@ -112,18 +115,87 @@ def buscar_evaluacion_activa(id_lote, semana, excluir_id=None):
         conn.close()
 
 
+def obtener_evaluacion_por_cliente(id_cliente):
+    """Id de una evaluacion creada desde la misma tablet (idempotencia)."""
+    if not id_cliente:
+        return None
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT id FROM digestivo_evaluaciones WHERE id_cliente = %s",
+            (id_cliente,),
+        )
+        fila = cur.fetchone()
+        return fila[0] if fila else None
+    finally:
+        cur.close()
+        conn.close()
+
+
+def pesos_por_lote(semana):
+    """Peso de referencia por lote para cachear el formulario offline."""
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        cur.execute("""
+            SELECT DISTINCT ON (id_lote)
+                   id_lote,
+                   COALESCE(NULLIF(peso_real, 0), peso_tab) AS peso,
+                   CASE WHEN NULLIF(peso_real, 0) IS NOT NULL
+                        THEN 'real' ELSE 'tabla' END AS origen,
+                   fecha_fin_sem
+            FROM semanal_levante
+            WHERE sem = %s
+            ORDER BY id_lote, id DESC
+        """, (semana,))
+        return {
+            fila['id_lote']: {
+                'peso': fila['peso'],
+                'origen': fila['origen'],
+                'fecha': str(fila['fecha_fin_sem'] or ''),
+            }
+            for fila in cur.fetchall()
+        }
+    finally:
+        cur.close()
+        conn.close()
+
+
+def foto_por_orden(id_ave, item, orden):
+    """Foto activa de un ave/ítem/orden (idempotencia de sincronización)."""
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        cur.execute("""
+            SELECT id, id_ave, item, orden, nombre_original
+            FROM digestivo_fotos
+            WHERE id_ave = %s AND item = %s AND orden = %s
+              AND eliminado_en IS NULL
+        """, (id_ave, item, orden))
+        fila = cur.fetchone()
+        return dict(fila) if fila else None
+    finally:
+        cur.close()
+        conn.close()
+
+
 def insertar_evaluacion(cursor, datos):
     """Inserta la cabecera y devuelve el id generado."""
     cursor.execute("""
         INSERT INTO digestivo_evaluaciones (
             id_lote, lote, semana, fecha, peso_prom_g, peso_prom_origen,
-            peso_prom_fecha, n_aves, observaciones, creado_por
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            peso_prom_fecha, n_aves, observaciones, creado_por, es_historico,
+            id_cliente, origen
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id
     """, (
         datos['id_lote'], datos['lote'], datos['semana'], datos['fecha'],
         datos['peso_prom_g'], datos['peso_prom_origen'], datos['peso_prom_fecha'],
         datos['n_aves'], datos['observaciones'], datos['usuario_id'],
+        bool(datos.get('es_historico', False)),
+        datos.get('id_cliente'),
+        datos.get('origen') or 'online',
     ))
     return cursor.fetchone()[0]
 
@@ -135,15 +207,15 @@ def insertar_ave(cursor, id_evaluacion, ave):
             id_evaluacion, numero_ave, peso_ave_g, longitud_ave_cm,
             longitud_patas_cm, peso_bolsa_g, tamano_bolsa, peso_bazo_g,
             longitud_intestino_cm, peso_molleja_g, indice_bursal,
-            porc_molleja, ratio_intestino, observacion
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            porc_molleja, ratio_intestino, observacion, id_cliente
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id
     """, (
         id_evaluacion, ave['numero_ave'], ave['peso_ave_g'], ave['longitud_ave_cm'],
         ave['longitud_patas_cm'], ave['peso_bolsa_g'], ave['tamano_bolsa'],
         ave['peso_bazo_g'], ave['longitud_intestino_cm'], ave['peso_molleja_g'],
         ave['indice_bursal'], ave['porc_molleja'], ave['ratio_intestino'],
-        ave['observacion'],
+        ave['observacion'], ave.get('id_cliente'),
     ))
     return cursor.fetchone()[0]
 
@@ -294,7 +366,7 @@ def listar_evaluaciones(semana):
         cur.execute("""
             SELECT e.id, e.id_lote, e.lote, e.semana, e.fecha, e.n_aves,
                    e.peso_prom_g, e.peso_prom_origen, e.observaciones,
-                   e.creado_en, c.variedad, c.estado_manual,
+                   e.es_historico, e.creado_en, c.variedad, c.estado_manual,
                    EXISTS (
                        SELECT 1 FROM bd_vargas b
                        WHERE b.id_lote = c.id AND b.sem_prod = 82
@@ -302,6 +374,7 @@ def listar_evaluaciones(semana):
             FROM digestivo_evaluaciones e
             JOIN cabecera_lotes c ON c.id = e.id_lote
             WHERE e.semana = %s AND e.eliminado_en IS NULL
+              AND c.lote ~ '^[0-9]+(-[0-9]+)?$'
             ORDER BY e.fecha DESC, e.lote
         """, (semana,))
         filas = [dict(f) for f in cur.fetchall()]
@@ -417,11 +490,27 @@ _RUTA_MIGRACION = (
     / 'migraciones'
     / '2026_12_01_digestivo_semana6.sql'
 )
+_RUTA_MIGRACION_HISTORICOS = (
+    Path(__file__).resolve().parents[2]
+    / 'migraciones'
+    / '2026_12_04_digestivo_historicos.sql'
+)
 _ESQUEMA_VERIFICADO = False
 
 
+def _ejecutar_migracion(cursor, conexion, ruta, etiqueta):
+    """Ejecuta un archivo de migracion y confirma la transaccion."""
+    if not ruta.is_file():
+        print(f'[DIGESTIVO] No se encontro la migracion {ruta.name}.')
+        return False
+    cursor.execute(ruta.read_text(encoding='utf-8'))
+    conexion.commit()
+    print(f'[DIGESTIVO] {etiqueta}')
+    return True
+
+
 def asegurar_esquema():
-    """Crea las tablas del modulo si faltan (migracion idempotente).
+    """Crea o actualiza las tablas del modulo (migraciones idempotentes).
 
     El despliegue no ejecuta migraciones; esta comprobacion evita que el
     modulo falle en produccion tras el primer arranque. Usa un lock de
@@ -441,12 +530,21 @@ def asegurar_esquema():
         cur.execute('SELECT pg_advisory_lock(918273646)')
         cur.execute("SELECT to_regclass('public.digestivo_evaluaciones')")
         if cur.fetchone()[0] is None:
-            if not _RUTA_MIGRACION.is_file():
-                print('[DIGESTIVO] No se encontro el archivo de migracion.')
+            if not _ejecutar_migracion(
+                cur, conn, _RUTA_MIGRACION, 'Esquema creado desde la migracion.'
+            ):
                 return
-            cur.execute(_RUTA_MIGRACION.read_text(encoding='utf-8'))
-            conn.commit()
-            print('[DIGESTIVO] Esquema creado desde la migracion.')
+        cur.execute("""
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'digestivo_evaluaciones'
+              AND column_name = 'es_historico'
+        """)
+        if cur.fetchone() is None:
+            if not _ejecutar_migracion(
+                cur, conn, _RUTA_MIGRACION_HISTORICOS,
+                'Esquema actualizado para registros historicos.',
+            ):
+                return
         _ESQUEMA_VERIFICADO = True
     except Exception as error:
         conn.rollback()
