@@ -1,6 +1,6 @@
 /* Service worker del modulo de evaluacion de sistema digestivo.
    Alcance limitado a /proceso-seguimiento-lotes/evaluacion-sistema-digestivo. */
-const VERSION = 'digestivo-v12';
+const VERSION = 'digestivo-v13';
 const CACHE = VERSION;
 const BASE = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo';
 
@@ -11,7 +11,7 @@ const PRECACHE = [
   BASE + '/semana-12/formulario',
   '/static/js/digestivo.js',
   '/static/js/digestivo/offline.js',
-  '/static/js/digestivo/pwa.js?v=12',
+  '/static/js/digestivo/pwa.js?v=13',
   '/static/js/digestivo/pendientes.js',
   '/static/js/lote_select.js',
   '/static/js/main.js',
@@ -27,7 +27,7 @@ const PRECACHE = [
   '/static/img/LOGO_AVICOLA_SAN_MARTIN_SAS.png',
   '/static/img/pwa/icon-192.png',
   '/static/img/pwa/icon-512.png',
-  '/static/manifest_digestivo.webmanifest?v=12',
+  '/static/manifest_digestivo.webmanifest?v=13',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
   'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
   'https://cdn.jsdelivr.net/npm/sweetalert2@11',

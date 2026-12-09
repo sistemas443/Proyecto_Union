@@ -25,13 +25,21 @@
 
   let promptInstalacion = null;
   const botonInstalar = document.getElementById('btnInstalarDigestivo');
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
 
   function mostrarBotonInstalar() {
-    if (botonInstalar) botonInstalar.style.display = '';
+    if (botonInstalar && !standalone) botonInstalar.style.display = '';
   }
 
   function ocultarBotonInstalar() {
     if (botonInstalar) botonInstalar.style.display = 'none';
+  }
+
+  if (standalone) {
+    ocultarBotonInstalar();
+  } else {
+    mostrarBotonInstalar();
   }
 
   window.addEventListener('beforeinstallprompt', function (evento) {
