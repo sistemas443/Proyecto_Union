@@ -748,20 +748,25 @@ html[data-bs-theme="dark"] .dg-readonly {
 .dg-fila-desfasada{background:#fff7f7}
 
 /* Tabla general compacta (Semana 6 y Semana 12) */
-#vistaGeneral .dg-scroll { width: fit-content; max-width: 100%; }
+#vistaGeneral .dg-scroll {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
 #tablaSemana {
-  width: max-content;
-  max-width: 100%;
+  width: 100%;
+  max-width: 1120px;
   min-width: 0;
   font-size: .72rem;
+  margin: 0 auto;
 }
 #tablaSemana thead th {
-  padding: 6px 8px;
+  padding: 9px 18px;
   letter-spacing: .02em;
   white-space: nowrap;
 }
 #tablaSemana tbody td {
-  padding: 6px 8px;
+  padding: 9px 18px;
   font-size: .72rem;
   white-space: nowrap;
 }
@@ -770,18 +775,16 @@ html[data-bs-theme="dark"] .dg-readonly {
   font-size: .8rem;
   white-space: nowrap;
 }
-#tablaSemana thead th:nth-child(-n+4),
-#tablaSemana thead th:last-child { width: 1%; }
-#tablaSemana tbody td.dg-obs-cell { padding: 6px 8px; }
+#tablaSemana tbody td.dg-obs-cell { padding: 9px 18px; }
 #tablaSemana .dg-val {
   min-width: 38px;
   padding: 1px 4px;
   font-size: .7rem;
 }
-#tablaSemana .dg-acciones { text-align: center; }
+#tablaSemana .dg-acciones { text-align: center; white-space: nowrap; }
 #tablaSemana .dg-acciones .btn {
   width: 24px; min-width: 24px; height: 24px;
-  padding: 0; margin: 0 1px;
+  padding: 0; margin: 0;
   border: none;
   background: transparent;
   box-shadow: none;
@@ -789,6 +792,7 @@ html[data-bs-theme="dark"] .dg-readonly {
   font-size: .72rem;
   border-radius: 5px;
 }
+#tablaSemana .dg-acciones .btn + .btn { margin-left: 10px; }
 #tablaSemana .dg-acciones .btn i { font-size: .72rem; }
 #tablaSemana .dg-acciones .btn:hover,
 #tablaSemana .dg-acciones .btn:focus-visible {
