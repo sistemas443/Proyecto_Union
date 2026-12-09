@@ -18,6 +18,7 @@ from routes.calificacion_lotes.vistas import calificacion_bp
 from routes.eventualidades.vistas import eventualidades_bp
 from routes.catalogos.api import catalogos_bp
 from routes.consolidados.vistas import consolidados_bp
+from routes.digestivo.vistas import digestivo_bp
 from routes.produccion_iconos import produccion_iconos_bp
 from routes.carga_datos.vistas import carga_datos_bp
 from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Humano
@@ -289,6 +290,7 @@ def create_app():
     app.register_blueprint(eventualidades_bp)      # Eventualidades por lote (notas en gráficos)
     app.register_blueprint(catalogos_bp)           # Blueprint de catálogos con foto (Superadmin)
     app.register_blueprint(consolidados_bp)         # Blueprint de consolidados L+P
+    app.register_blueprint(digestivo_bp)            # Evaluacion de sistema digestivo del ave
     app.register_blueprint(produccion_iconos_bp)   # Iconos personalizados de los encabezados de Produccion
     app.register_blueprint(carga_datos_bp)         # Blueprint modular de carga masiva de datos
     app.register_blueprint(talento_humano_bp)      # NUEVO: Talento Humano
@@ -342,6 +344,14 @@ def create_app():
     # los enlaces y redirecciones se generen con https.
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    # El despliegue no ejecuta migraciones: asegura las tablas del modulo
+    # digestivo de forma idempotente antes de recibir trafico.
+    try:
+        from models.digestivo.model import asegurar_esquema
+        asegurar_esquema()
+    except Exception as error:
+        print(f'[DIGESTIVO] No se pudo verificar el esquema: {error}')
 
     return app
 

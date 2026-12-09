@@ -1,0 +1,46 @@
+{
+  "name": "Evaluación del Sistema Digestivo",
+  "short_name": "Digestivo",
+  "description": "Registro de evaluaciones de sistema digestivo del ave, Semana 6 y 12.",
+  "start_url": "/proceso-seguimiento-lotes/evaluacion-sistema-digestivo/semana-6",
+  "scope": "/proceso-seguimiento-lotes/evaluacion-sistema-digestivo",
+  "display": "standalone",
+  "background_color": "#f2f4f7",
+  "theme_color": "#2c3e50",
+  "icons": [
+    {
+      "src": "/static/img/pwa/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/pwa/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Semana 6",
+      "short_name": "Semana 6",
+      "url": "/proceso-seguimiento-lotes/evaluacion-sistema-digestivo/semana-6",
+      "icons": [
+        {
+          "src": "/static/img/pwa/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Semana 12",
+      "short_name": "Semana 12",
+      "url": "/proceso-seguimiento-lotes/evaluacion-sistema-digestivo/semana-12",
+      "icons": [
+        {
+          "src": "/static/img/pwa/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

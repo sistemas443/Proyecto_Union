@@ -27,7 +27,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     if (!opciones.length) return;
 
-    let estado = 'ACTIVO';
+    let estado = opciones.some(function (o) { return o.estado === 'ACTIVO'; })
+      ? 'ACTIVO'
+      : (opciones[0] ? opciones[0].estado : 'ACTIVO');
     let busqueda = '';
     let abierto = false;
 
@@ -46,7 +48,18 @@ document.addEventListener('DOMContentLoaded', function () {
     const pop = document.createElement('div');
     pop.className = 'lp-popover';
     pop.hidden = true;
+    const textoVacio = (select.options[0] && select.options[0].value === '')
+      ? select.options[0].textContent.trim()
+      : '';
+    const mostrarTodos = select.dataset.loteTodos === '1' && textoVacio;
     pop.innerHTML = [
+      mostrarTodos
+        ? '<button type="button" class="lp-todos">' +
+          '<i class="bx bx-list-ul" aria-hidden="true"></i>' +
+          '<span>' + textoVacio + '</span>' +
+          '<i class="bx bx-check lp-check" aria-hidden="true"></i>' +
+          '</button>'
+        : '',
       '<div class="lp-tabs" role="tablist">',
       '<button type="button" class="lp-tab activo" role="tab" aria-selected="true" data-estado="ACTIVO">ACTIVOS <span class="lp-cuenta"></span></button>',
       '<button type="button" class="lp-tab" role="tab" aria-selected="false" data-estado="CONCLUIDO">CONCLUIDOS <span class="lp-cuenta"></span></button>',
@@ -64,10 +77,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const valorEl = trigger.querySelector('.lp-valor');
     const dotEl = trigger.querySelector('.lp-dot-trigger');
+    const btnTodos = pop.querySelector('.lp-todos');
     const input = pop.querySelector('.lp-buscar input');
     const lista = pop.querySelector('.lp-lista');
     const vacio = pop.querySelector('.lp-vacio');
     const tabs = Array.prototype.slice.call(pop.querySelectorAll('.lp-tab'));
+    tabs.forEach(function (tab) {
+      const activo = tab.dataset.estado === estado;
+      tab.classList.toggle('activo', activo);
+      tab.setAttribute('aria-selected', activo ? 'true' : 'false');
+    });
 
     function formatearFecha(iso) {
       if (!iso) return '';
@@ -89,8 +108,11 @@ document.addEventListener('DOMContentLoaded', function () {
     function actualizarValor() {
       const valor = select.value;
       const opcion = opciones.find(function (o) { return o.valor === valor; });
-      valorEl.textContent = valor ? 'LOTE ' + (opcion ? opcion.etiqueta : valor) : '-- Seleccione --';
+      valorEl.textContent = valor
+        ? 'LOTE ' + (opcion ? opcion.etiqueta : valor)
+        : (textoVacio || '-- Seleccione --');
       valorEl.classList.toggle('lp-placeholder', !valor);
+      if (btnTodos) btnTodos.classList.toggle('seleccionada', !valor);
 
       if (dotEl) {
         dotEl.hidden = !opcion;
@@ -98,6 +120,25 @@ document.addEventListener('DOMContentLoaded', function () {
           claseVariedad(opcion ? opcion.variedad : '');
       }
     }
+
+    function refrescar() {
+      actualizarValor();
+      contar();
+      pintar();
+    }
+    select.addEventListener('change', refrescar);
+    select.addEventListener('lp:actualizar', refrescar);
+    if (btnTodos) {
+      btnTodos.addEventListener('click', function () {
+        select.value = '';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        actualizarValor();
+        cerrar(true);
+      });
+    }
+    window.refrescarLotePicker = function (elemento) {
+      if (elemento) elemento.dispatchEvent(new Event('lp:actualizar'));
+    };
 
     function contar() {
       const activos = opciones.filter(function (o) { return o.estado === 'ACTIVO'; }).length;
