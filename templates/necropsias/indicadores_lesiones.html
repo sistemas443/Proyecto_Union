@@ -254,7 +254,7 @@
                 <tr>
                   <th class="les-lesion">Fecha</th>
                   {% for c in columnas %}
-                  <th title="{{ c.fecha|fecha_dmy }} · Lote {{ c.lote }} · {{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }}">{{ c.fecha[8:10] }}/{{ c.fecha[5:7] }}</th>
+                  <th title="{{ c.fecha|fecha_dmy }} · Lote {{ c.lote }}{% if c.variedad %} · {{ c.variedad }}{% endif %}{% if c.marca_galpon %} · Galpón {{ c.marca_galpon }}{% endif %} · {{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }}">{{ c.fecha[8:10] }}/{{ c.fecha[5:7] }}</th>
                   {% endfor %}
                 </tr>
                 <tr>
@@ -272,7 +272,7 @@
                   {% set v = l.valores.get(c.id, 0) %}
                   {% set nivel = 'nv-0' if not v else ('nv-amarillo' if v <= 3 else ('nv-rojo' if v <= 7 else 'nv-morado')) %}
                   <td class="nv {{ nivel }}"
-                      title="{{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }} · {{ c.fecha|fecha_dmy }} · Lote {{ c.lote }}">{{ v }}</td>
+                      title="{{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }} · {{ c.fecha|fecha_dmy }} · Lote {{ c.lote }}{% if c.variedad %} · {{ c.variedad }}{% endif %}{% if c.marca_galpon %} · Galpón {{ c.marca_galpon }}{% endif %}">{{ v }}</td>
                   {% endfor %}
                 </tr>
                 {% endfor %}
@@ -409,7 +409,11 @@
             callbacks: {
               title: function (items) {
                 var n = necropsias[items[0].dataIndex];
-                return n ? larga(n.fecha) + ' · Lote ' + n.lote : '';
+                if (!n) return '';
+                var lineas = [larga(n.fecha) + ' · Lote ' + n.lote];
+                if (n.variedad) lineas.push('Variedad: ' + n.variedad);
+                if (n.marca_galpon) lineas.push('Marca galpón: ' + n.marca_galpon);
+                return lineas;
               },
               label: function (item) {
                 return item.dataset.label + ': ' + item.raw;

@@ -340,17 +340,26 @@
     porClave[clave].calcio_bajo += f.calcio_bajo || 0;
   });
 
-  // Aves evaluadas por necropsia: tooltips de la tabla y de las gráficas.
+  // Aves evaluadas y datos del lote por necropsia (tooltips).
   var avesPorClave = {};
+  var infoPorClave = {};
   datos.forEach(function (f) {
     var clave = String(f.fecha).slice(0, 10) + '|' + (f.lote || '');
     avesPorClave[clave] = (avesPorClave[clave] || 0) + (f.aves || 0);
+    if (!infoPorClave[clave]) {
+      infoPorClave[clave] = { variedad: f.variedad || '', marca: f.marca_galpon || '' };
+    }
   });
   document.querySelectorAll('tbody tr[data-clave]').forEach(function (tr) {
-    var aves = avesPorClave[tr.dataset.clave];
+    var clave = tr.dataset.clave;
+    var aves = avesPorClave[clave];
     if (aves === undefined) return;
+    var info = infoPorClave[clave] || {};
+    var detalle = (aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas');
+    if (info.variedad) detalle += ' · ' + info.variedad;
+    if (info.marca) detalle += ' · Galpón ' + info.marca;
     tr.querySelectorAll('td').forEach(function (td) {
-      td.title = aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas';
+      td.title = detalle;
     });
   });
 
@@ -380,11 +389,21 @@
   }
 
   // Chips con los lotes que entran en la proyección de los gráficos.
+  var infoPorLote = {};
+  datos.forEach(function (f) {
+    if (!infoPorLote[f.lote]) {
+      infoPorLote[f.lote] = { variedad: f.variedad || '', marca: f.marca_galpon || '' };
+    }
+  });
+
   function pintarLotes() {
     var html = '<span class="ind-lotes-titulo">Lotes en el gráfico (' +
       lotesUnicos.length + ')</span>';
     lotesUnicos.forEach(function (lote) {
-      html += '<span class="ind-lote-chip"><i style="background:' +
+      var info = infoPorLote[lote] || {};
+      var titulo = (info.variedad || 'Sin variedad') +
+        (info.marca ? ' · Marca galpón: ' + info.marca : '');
+      html += '<span class="ind-lote-chip" title="' + titulo + '"><i style="background:' +
         colorDeLote(lote) + '"></i>' + lote + '</span>';
     });
     document.querySelectorAll('.ind-lotes').forEach(function (cont) {
@@ -473,9 +492,16 @@
             title: function (items) { return items[0].label; },
             label: function (item) { return item.dataset.label + ': ' + item.raw; },
             footer: function (items) {
-              var aves = avesPorClave[claves[items[0].dataIndex]];
-              if (aves === undefined) return '';
-              return aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas';
+              var clave = claves[items[0].dataIndex];
+              var aves = avesPorClave[clave];
+              var info = infoPorClave[clave] || {};
+              var lineas = [];
+              if (info.variedad) lineas.push('Variedad: ' + info.variedad);
+              if (info.marca) lineas.push('Marca galpón: ' + info.marca);
+              if (aves !== undefined) {
+                lineas.push(aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas');
+              }
+              return lineas;
             }
           } }
         }

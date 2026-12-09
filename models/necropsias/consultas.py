@@ -1185,6 +1185,8 @@ class Necropsias:
                     n.id,
                     n.fecha,
                     l.lote,
+                    l.variedad,
+                    l.marca_galpon,
                     COUNT(a.id) AS aves,
                     ROUND(AVG(a.peso), 1) AS peso_prom,
                     MAX(a.peso) AS peso_max,
@@ -1202,7 +1204,7 @@ class Necropsias:
                   AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
                   AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
                   AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
-                GROUP BY n.id, n.fecha, l.lote
+                GROUP BY n.id, n.fecha, l.lote, l.variedad, l.marca_galpon
                 ORDER BY n.fecha, l.lote
             """, {'desde': desde, 'hasta': hasta, 'lotes': lotes})
             filas = [dict(f) for f in cur.fetchall()]
@@ -1212,6 +1214,8 @@ class Necropsias:
 
         for f in filas:
             f['fecha'] = _fecha(f['fecha'])
+            f['variedad'] = (f.get('variedad') or '').strip()
+            f['marca_galpon'] = (f.get('marca_galpon') or '').strip()
             aves = f.get('aves') or 0
             for campo in ('peso_prom', 'peso_max', 'peso_min'):
                 f[campo] = _num(f.get(campo))
@@ -1243,7 +1247,7 @@ class Necropsias:
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
             cur.execute("""
-                SELECT n.id, n.fecha, l.lote,
+                SELECT n.id, n.fecha, l.lote, l.variedad, l.marca_galpon,
                        (SELECT count(*) FROM necropsia_ave a
                          WHERE a.id_necropsia = n.id) AS aves
                 FROM necropsia n
@@ -1259,6 +1263,8 @@ class Necropsias:
                 'fecha': _fecha(f['fecha']),
                 'lote': f['lote'],
                 'aves': int(_num(f['aves']) or 0),
+                'variedad': (f['variedad'] or '').strip(),
+                'marca_galpon': (f['marca_galpon'] or '').strip(),
             } for f in cur.fetchall()]
 
             cur.execute("""
@@ -1354,7 +1360,7 @@ class Necropsias:
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
             cur.execute("""
-                SELECT n.id, n.fecha, l.lote,
+                SELECT n.id, n.fecha, l.lote, l.variedad, l.marca_galpon,
                        (SELECT count(*) FROM necropsia_ave a
                          WHERE a.id_necropsia = n.id) AS aves
                 FROM necropsia n
@@ -1370,6 +1376,8 @@ class Necropsias:
                 'fecha': _fecha(f['fecha']),
                 'lote': f['lote'],
                 'aves': int(_num(f['aves']) or 0),
+                'variedad': (f['variedad'] or '').strip(),
+                'marca_galpon': (f['marca_galpon'] or '').strip(),
             } for f in cur.fetchall()]
 
             cur.execute("SELECT id, nombre FROM necropsia_causa_muerte ORDER BY nombre")
@@ -1461,7 +1469,9 @@ class Necropsias:
             filas = cur.fetchall()
 
             cur.execute("""
-                SELECT l.lote, COUNT(a.id) AS total
+                SELECT l.lote, MAX(l.variedad) AS variedad,
+                       MAX(l.marca_galpon) AS marca_galpon,
+                       COUNT(a.id) AS total
                 FROM necropsia_ave a
                 JOIN necropsia n ON n.id = a.id_necropsia
                 JOIN cabecera_lotes l ON l.id = n.id_lote
@@ -1480,6 +1490,7 @@ class Necropsias:
         for fila in filas:
             reg = por_lote.setdefault(fila['lote'], {
                 'lote': fila['lote'], 'total': 0, 'causas': [],
+                'variedad': '', 'marca_galpon': '',
             })
             aves = int(_num(fila['aves']) or 0)
             if aves:
@@ -1488,8 +1499,11 @@ class Necropsias:
         for fila in totales:
             reg = por_lote.setdefault(fila['lote'], {
                 'lote': fila['lote'], 'total': 0, 'causas': [],
+                'variedad': '', 'marca_galpon': '',
             })
             reg['total'] = int(_num(fila['total']) or 0)
+            reg['variedad'] = (fila['variedad'] or '').strip()
+            reg['marca_galpon'] = (fila['marca_galpon'] or '').strip()
 
         def clave_lote(nombre):
             partes = str(nombre).split('-')
