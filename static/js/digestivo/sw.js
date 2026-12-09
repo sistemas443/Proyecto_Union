@@ -1,6 +1,6 @@
 /* Service worker del modulo de evaluacion de sistema digestivo.
    Alcance limitado a /proceso-seguimiento-lotes/evaluacion-sistema-digestivo. */
-const VERSION = 'digestivo-v9';
+const VERSION = 'digestivo-v10';
 const CACHE = VERSION;
 const BASE = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo';
 
@@ -11,14 +11,30 @@ const PRECACHE = [
   BASE + '/semana-12/formulario',
   '/static/js/digestivo.js',
   '/static/js/digestivo/offline.js',
-  '/static/js/digestivo/pwa.js',
+  '/static/js/digestivo/pwa.js?v=10',
   '/static/js/digestivo/pendientes.js',
   '/static/js/lote_select.js',
+  '/static/js/main.js',
+  '/static/js/theme.js',
+  '/static/js/tabla_fs.js?v=20261130',
+  '/static/js/tabla_navegacion.js',
+  '/static/js/consolidados_live.js',
   '/static/css/digestivo.css',
+  '/static/css/style.css',
+  '/static/css/theme.css',
+  '/static/css/responsive.css',
   '/static/img/digestivo/gallina_digestivo.png',
+  '/static/img/LOGO_AVICOLA_SAN_MARTIN_SAS.png',
   '/static/img/pwa/icon-192.png',
   '/static/img/pwa/icon-512.png',
-  '/static/manifest_digestivo.webmanifest',
+  '/static/manifest_digestivo.webmanifest?v=10',
+  'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css',
+  'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
+  'https://cdn.jsdelivr.net/npm/sweetalert2@11',
+  'https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css',
+  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
+  'https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css',
+  'https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js'
 ];
 
 function excluido(url) {
@@ -34,6 +50,29 @@ self.addEventListener('install', (evento) => {
     const cache = await caches.open(CACHE);
     for (const ruta of PRECACHE) {
       try { await cache.add(new Request(ruta, { cache: 'reload' })); } catch (e) { /* opcional */ }
+    }
+  })());
+});
+
+async function precachear(urls) {
+  const cache = await caches.open(CACHE);
+  let guardados = 0;
+  await Promise.all((urls || []).map(async (ruta) => {
+    try {
+      await cache.add(new Request(ruta, { cache: 'reload' }));
+      guardados += 1;
+    } catch (e) { /* opcional */ }
+  }));
+  return guardados;
+}
+
+self.addEventListener('message', (evento) => {
+  if (!evento.data || evento.data.type !== 'DIGESTIVO_PRECACHE') return;
+  const urls = evento.data.urls || [];
+  evento.waitUntil((async () => {
+    const guardados = await precachear(urls);
+    if (evento.ports && evento.ports[0]) {
+      evento.ports[0].postMessage({ ok: guardados > 0, guardados: guardados, total: urls.length });
     }
   })());
 });
