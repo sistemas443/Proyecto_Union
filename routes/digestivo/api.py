@@ -60,10 +60,11 @@ def api_lotes(semana):
     incluir_peso = (request.args.get('incluir_peso') or '') in ('1', 'true', 'si')
     if modo == 'consulta':
         lotes = services.listar_lotes(
-            semana, solo_evaluados=True, incluir_peso=incluir_peso)
+            semana, solo_evaluados=True, incluir_peso=incluir_peso,
+            rol=session.get('user_rol'))
     else:
         lotes = services.listar_lotes(
-            semana, incluir_peso=incluir_peso)
+            semana, incluir_peso=incluir_peso, rol=session.get('user_rol'))
     return jsonify({'status': 'ok', 'lotes': lotes})
 
 

@@ -2,7 +2,7 @@
 """Paginas del modulo de evaluacion de sistema digestivo."""
 import os
 
-from flask import abort, current_app, render_template, request, send_file
+from flask import abort, current_app, render_template, request, send_file, session
 
 from models.digestivo import services
 from models.digestivo.schemas import SEMANAS_HABILITADAS, SEMANA_ETIQUETA
@@ -32,7 +32,7 @@ def semana(semana):
     """Vista de registro y consulta de una semana."""
     if semana not in SEMANAS_HABILITADAS:
         abort(404)
-    lotes_registro = services.listar_lotes(semana)
+    lotes_registro = services.listar_lotes(semana, rol=session.get('user_rol'))
     evaluaciones_consulta = services.listar_evaluaciones(semana)
     historico_semana = services.historico_semana(semana)
     return render_template(
@@ -70,7 +70,7 @@ def formulario(semana):
             abort(404)
 
     lotes_registro = services.listar_lotes(
-        semana, incluir_peso=True)
+        semana, incluir_peso=True, rol=session.get('user_rol'))
     if evaluacion:
         # El lote de una evaluacion historica/concluida puede no estar en la
         # lista de lotes activos; se agrega para que el selector lo muestre.

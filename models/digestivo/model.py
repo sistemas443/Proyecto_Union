@@ -16,33 +16,47 @@ def _estado(fila):
 
 
 def listar_lotes(semana):
-    """Todos los lotes con su estado y si ya tienen evaluacion en la semana."""
+    """Todos los lotes con el mismo origen/estado que la vista /lotes."""
+    from models.lotes.services import get_todos_los_lotes
+    from models.lotes.clasificacion import fetch_clasificacion_lotes
+
+    lotes = get_todos_los_lotes()
+    info = fetch_clasificacion_lotes([l['lote'] for l in lotes])
+
     conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur = conn.cursor()
     try:
         cur.execute("""
-            SELECT c.id, c.lote, c.variedad, c.estado_manual,
-                   c.fecha_recepcion, c.fecha_encasetamiento,
-                   EXISTS (
-                       SELECT 1 FROM bd_vargas b
-                       WHERE b.id_lote = c.id AND b.sem_prod = 82
-                   ) AS tiene_sem82,
-                   (
-                       SELECT e.id FROM digestivo_evaluaciones e
-                       WHERE e.id_lote = c.id AND e.semana = %s AND e.eliminado_en IS NULL
-                       LIMIT 1
-                   ) AS id_evaluacion
-            FROM cabecera_lotes c
-            WHERE c.lote IS NOT NULL AND TRIM(c.lote) <> ''
-            ORDER BY c.lote
+            SELECT id_lote, id FROM digestivo_evaluaciones
+            WHERE semana = %s AND eliminado_en IS NULL
         """, (semana,))
-        filas = [dict(f) for f in cur.fetchall()]
-        for fila in filas:
-            fila['estado'] = _estado(fila)
-        return filas
+        evaluaciones = {int(id_lote): id_eval for id_lote, id_eval in cur.fetchall()}
     finally:
         cur.close()
         conn.close()
+
+    salida = []
+    for lote in lotes:
+        datos = info.get(lote['lote'], {})
+        fila = {
+            'id': lote.get('id'),
+            'lote': lote.get('lote'),
+            'variedad': lote.get('variedad'),
+            'estado_manual': lote.get('estado_manual'),
+            'fecha_recepcion': lote.get('fecha_recepcion'),
+            'fecha_encasetamiento': lote.get('fecha_encasetamiento'),
+            'empresa_id': lote.get('empresa_id'),
+            'levante_externo': lote.get('levante_externo'),
+            'marca_galpon': lote.get('marca_galpon'),
+            'no_aves_encasetadas': lote.get('no_aves_encasetadas'),
+            'no_pollitas_recibidas': lote.get('no_pollitas_recibidas'),
+            'estado': datos.get('estado') or 'ACTIVO',
+            'tiene_sem82': bool(datos.get('fecha_sem82')),
+            'empresa_nombre': datos.get('empresa'),
+            'id_evaluacion': evaluaciones.get(int(lote['id'])),
+        }
+        salida.append(fila)
+    return salida
 
 
 def obtener_lote(id_lote):

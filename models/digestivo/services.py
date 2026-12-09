@@ -153,9 +153,16 @@ def _peso_del_lote(id_lote, semana):
 
 
 def listar_lotes(semana, solo_evaluados=False, solo_activos=False,
-                 incluir_peso=False):
+                 incluir_peso=False, rol=None):
     """Lotes disponibles para registrar o consultar, con su estado."""
     lotes = model.listar_lotes(semana)
+    if (rol or '').strip().upper() == 'PRODUCCION':
+        nombre = 'SAN MARTIN'
+        lotes = [
+            l for l in lotes
+            if (l.get('empresa_nombre') or '').strip().upper() == nombre
+            or bool(l.get('levante_externo'))
+        ]
     pesos = model.pesos_por_lote(semana) if incluir_peso else {}
     for lote in lotes:
         lote['ya_evaluado'] = bool(lote.get('id_evaluacion'))
