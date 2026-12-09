@@ -14,6 +14,16 @@
   var previewTotal = document.getElementById('previewTotal');
   var inputs = Array.prototype.slice.call(document.querySelectorAll('[data-clave]'));
 
+  var fechaInput = document.getElementById('fecha');
+  var avisoExistente = document.getElementById('avisoExistente');
+  var firmaExistente = document.getElementById('firmaExistente');
+  var firmaExistenteImg = document.getElementById('firmaExistenteImg');
+  var firmaExistenteTexto = document.getElementById('firmaExistenteTexto');
+  var firmaPie = document.getElementById('firmaPie');
+  var revisionActiva = false;
+  var textoGuardar = btn.innerHTML;
+  var solicitudFecha = 0;
+
   function esc(texto) {
     var div = document.createElement('div');
     div.textContent = texto == null ? '' : texto;
@@ -44,6 +54,15 @@
   var ctx = canvas ? canvas.getContext('2d') : null;
   var dibujando = false;
   var tieneFirma = false;
+
+  function limpiarCanvas() {
+    if (!canvas || !ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    tieneFirma = false;
+  }
 
   function ajustarCanvas() {
     if (!canvas || !ctx) return;
@@ -94,19 +113,160 @@
 
     var limpiar = document.getElementById('limpiarFirma');
     if (limpiar) {
-      limpiar.addEventListener('click', function () {
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.restore();
-        tieneFirma = false;
-      });
+      limpiar.addEventListener('click', limpiarCanvas);
     }
+  }
+
+  /* ---------------- Fecha ya registrada ---------------- */
+  function fechaCorta(iso) {
+    if (!iso) return '';
+    var p = String(iso).slice(0, 10).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+  }
+
+  function actualizarUltima(anterior) {
+    var valores = anterior && anterior.valores ? anterior.valores : {};
+    inputs.forEach(function (inp) {
+      var previo = valores[inp.dataset.clave];
+      var hay = previo !== null && previo !== undefined;
+      inp.dataset.ultima = hay ? previo : '';
+      var small = inp.parentElement.querySelector('small');
+      if (small) {
+        small.textContent = hay
+          ? 'Última: ' + fmt(previo) +
+            (anterior.fecha ? ' · ' + fechaCorta(anterior.fecha) : '')
+          : 'Sin lectura anterior';
+      }
+    });
+  }
+
+  function limpiarFormulario() {
+    inputs.forEach(function (inp) {
+      inp.value = '';
+      inp.classList.remove('invalido');
+    });
+    if (avesInput) avesInput.value = '';
+    ['personas', 'ganado'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    var observacion = document.getElementById('observacion');
+    if (observacion) observacion.value = '';
+    limpiarCanvas();
+    ocultarAlerta();
+  }
+
+  function activarRevision(registro) {
+    revisionActiva = true;
+    form.classList.add('cap-revision');
+
+    inputs.forEach(function (inp) {
+      var valor = registro.valores ? registro.valores[inp.dataset.clave] : null;
+      inp.value = (valor === null || valor === undefined) ? '' : valor;
+      inp.readOnly = true;
+      inp.classList.remove('invalido');
+    });
+
+    if (avesInput) {
+      avesInput.value = (registro.aves === null || registro.aves === undefined)
+        ? '' : registro.aves;
+      avesInput.readOnly = true;
+    }
+
+    ['personas', 'ganado'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var valor = registro[id];
+      el.value = (valor === null || valor === undefined) ? '' : valor;
+      el.readOnly = true;
+    });
+
+    var observacion = document.getElementById('observacion');
+    if (observacion) {
+      observacion.value = registro.observacion || '';
+      observacion.readOnly = true;
+    }
+
+    if (firmaExistente) {
+      firmaExistente.hidden = false;
+      if (registro.firma_url) {
+        firmaExistenteImg.src = registro.firma_url;
+        firmaExistenteImg.hidden = false;
+        firmaExistenteTexto.hidden = true;
+      } else {
+        firmaExistenteImg.hidden = true;
+        firmaExistenteImg.removeAttribute('src');
+        firmaExistenteTexto.hidden = false;
+      }
+    }
+    if (canvas) canvas.hidden = true;
+    if (firmaPie) firmaPie.hidden = true;
+    if (preview) preview.hidden = true;
+
+    avisoExistente.hidden = false;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bx bx-lock-alt"></i> Registro ya existe';
+  }
+
+  function desactivarRevision(limpiar) {
+    if (!revisionActiva) return;
+    revisionActiva = false;
+    form.classList.remove('cap-revision');
+
+    inputs.forEach(function (inp) { inp.readOnly = false; });
+    if (avesInput) avesInput.readOnly = false;
+    ['personas', 'ganado'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.readOnly = false;
+    });
+    var observacion = document.getElementById('observacion');
+    if (observacion) observacion.readOnly = false;
+
+    if (firmaExistente) firmaExistente.hidden = true;
+    if (canvas) {
+      canvas.hidden = false;
+      ajustarCanvas();
+    }
+    if (firmaPie) firmaPie.hidden = false;
+    avisoExistente.hidden = true;
+    btn.disabled = false;
+    btn.innerHTML = textoGuardar;
+
+    if (limpiar) limpiarFormulario();
+    actualizarPreview();
+  }
+
+  function verificarFecha() {
+    if (!fechaInput || !CAP.existenteUrl) return;
+    var fecha = fechaInput.value;
+    if (!fecha) return;
+
+    var solicitud = ++solicitudFecha;
+    var url = CAP.existenteUrl + '?sede=' + encodeURIComponent(CAP.sede) +
+      '&fecha=' + encodeURIComponent(fecha);
+
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (solicitud !== solicitudFecha || data.status !== 'ok') return;
+        actualizarUltima(data.anterior);
+        if (data.existe) {
+          activarRevision(data);
+        } else {
+          desactivarRevision(revisionActiva);
+          actualizarPreview();
+        }
+      })
+      .catch(function () {
+        // Si falla la consulta se deja el formulario editable; el backend
+        // también rechaza fechas duplicadas al guardar.
+      });
   }
 
   /* ---------------- Vista previa ---------------- */
   function actualizarPreview() {
     if (!preview) return;
+    if (revisionActiva) { preview.hidden = true; return; }
     var filas = [];
     var total = 0;
 
@@ -145,6 +305,9 @@
 
   /* ---------------- Guardar ---------------- */
   function recolectar() {
+    if (revisionActiva) {
+      return { error: 'Ya existe un registro para esta fecha. El guardado está bloqueado.' };
+    }
     var datos = {
       sede: CAP.sede,
       fecha: document.getElementById('fecha').value,
@@ -179,6 +342,11 @@
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     ocultarAlerta();
+
+    if (revisionActiva) {
+      alerta('Ya existe un registro para esta fecha. Cambia la fecha para capturar otro día.');
+      return;
+    }
 
     var r = recolectar();
     if (r.error) { alerta(r.error); return; }
@@ -218,6 +386,11 @@
         btn.innerHTML = textoOriginal;
       });
   });
+
+  if (fechaInput) {
+    fechaInput.addEventListener('change', verificarFecha);
+  }
+  verificarFecha();
 
   if (!navigator.onLine) {
     alerta('Sin conexión a internet. Puedes llenar el formulario, pero el guardado offline llega en la próxima fase.');

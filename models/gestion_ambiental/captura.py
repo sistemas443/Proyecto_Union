@@ -239,6 +239,21 @@ def _formato_numero(valor, decimales=2):
     return texto.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
+def _url_firma(sede, ruta):
+    """Devuelve la URL relativa de una firma, local o histórica de AppSheet."""
+    if not ruta:
+        return None
+    ruta = str(ruta)
+    if ruta.startswith('uploads/'):
+        return ruta
+    nombre = os.path.basename(ruta)
+    candidato = f'uploads/ga/firmas/appsheet/{sede}/{nombre}'
+    if os.path.exists(os.path.join(RUTA_ESTATICA,
+                                   candidato.replace('/', os.sep))):
+        return candidato
+    return None
+
+
 def _formato_historico(valor, tipo):
     if tipo == 'fecha':
         return valor.strftime('%d/%m/%Y') if valor else '\u2014'
@@ -328,17 +343,7 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
                 valor = registro[i]
                 if col['tipo'] == 'firma':
                     ruta = str(valor) if valor else ''
-                    firma_url = None
-                    if ruta.startswith('uploads/'):
-                        firma_url = ruta
-                    elif ruta:
-                        # Las firmas históricas de AppSheet se migraron a
-                        # static/uploads/ga/firmas/appsheet/<sede>/<archivo>.
-                        nombre = os.path.basename(ruta)
-                        candidato = f'uploads/ga/firmas/appsheet/{sede}/{nombre}'
-                        if os.path.exists(os.path.join(
-                                RUTA_ESTATICA, candidato.replace('/', os.sep))):
-                            firma_url = candidato
+                    firma_url = _url_firma(sede, ruta)
                     fila['firma_url'] = firma_url
                     fila['firma_texto'] = ('Ver' if firma_url
                                            else ('AppSheet' if ruta
@@ -356,6 +361,62 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
             'paginas': paginas,
             'por_pagina': por_pagina,
         }
+    finally:
+        cur.close()
+        conn.close()
+
+
+def obtener(sede, fecha):
+    """Datos del registro existente para una fecha y la lectura anterior.
+
+    Se usa en el formulario para revisar un día ya capturado antes de que el
+    usuario intente guardarlo otra vez.
+    """
+    conf = SEDES.get(sede)
+    if not conf or not fecha:
+        return {'existe': False}
+
+    extras = []
+    if sede == 'lourdes':
+        extras = [('personas', 'numero_de_personas'),
+                  ('ganado', 'cantidad_ganado')]
+
+    columnas = [conf['id'], conf['fecha']]
+    columnas += [col for _, col, _, _ in conf['contadores']]
+    columnas.append(conf['aves_col'])
+    columnas += [col for _, col in extras]
+    columnas += ['firma', 'observacion']
+
+    anterior = ultima(sede, antes_de=fecha)
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f"SELECT {', '.join(columnas)} FROM {conf['tabla']} "
+            f"WHERE {conf['fecha']} = %s LIMIT 1", (fecha,))
+        fila = cur.fetchone()
+        if not fila:
+            return {'existe': False, 'anterior': anterior}
+
+        nombres = [d[0] for d in cur.description]
+        reg = dict(zip(nombres, fila))
+        datos = {
+            'existe': True,
+            'id': reg[conf['id']],
+            'fecha': fecha.isoformat(),
+            'valores': {
+                clave: (float(reg[col]) if reg[col] is not None else None)
+                for clave, col, _, _ in conf['contadores']
+            },
+            'aves': reg[conf['aves_col']],
+            'firma': _url_firma(sede, reg['firma']),
+            'firma_ruta': reg['firma'],
+            'anterior': anterior,
+            'observacion': reg['observacion'],
+        }
+        for clave, col in extras:
+            datos[clave] = reg[col]
+        return datos
     finally:
         cur.close()
         conn.close()

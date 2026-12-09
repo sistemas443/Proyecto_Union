@@ -94,6 +94,15 @@
   [data-bs-theme="dark"] .cap-firma canvas { background: #1b2229; border-color: #3c4650; }
   .cap-firma-pie { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
   .cap-firma-pie small { font-size: .72rem; color: var(--ga-ink-3); }
+  .cap-firma-pie[hidden] { display: none; }
+  .cap-firma-existente {
+    height: 130px; display: flex; align-items: center; justify-content: center;
+    padding: 6px; border: 1.5px solid var(--ga-line-strong); border-radius: 10px;
+    background: #fff;
+  }
+  .cap-firma-existente[hidden] { display: none; }
+  .cap-firma-existente img { max-height: 118px; max-width: 100%; object-fit: contain; }
+  .cap-firma-existente span { font-size: .78rem; color: var(--ga-ink-3); }
 
   .cap-acciones { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .cap-btn-guardar {
@@ -109,6 +118,34 @@
     background: var(--ga-bad-soft); color: var(--ga-bad); font-size: .82rem; font-weight: 600;
   }
   .cap-alerta.visible { display: block; }
+
+  .cap-aviso-existente {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 12px; margin-bottom: 12px;
+    border: 1px solid #e6c27a; border-radius: 10px;
+    background: var(--ga-warn-soft); color: var(--ga-warn);
+    font-size: .8rem; line-height: 1.45;
+  }
+  .cap-aviso-existente[hidden] { display: none; }
+  .cap-aviso-existente i { font-size: 1.2rem; line-height: 1; }
+  .cap-aviso-existente strong { display: block; font-size: .84rem; }
+  .cap-aviso-existente span { color: var(--ga-ink-2); }
+
+  .cap-revision [data-clave],
+  .cap-revision #aves,
+  .cap-revision #personas,
+  .cap-revision #ganado,
+  .cap-revision #observacion {
+    background: var(--ga-none-soft); color: var(--ga-ink-2);
+    border-color: var(--ga-line);
+  }
+  [data-bs-theme="dark"] .cap-revision [data-clave],
+  [data-bs-theme="dark"] .cap-revision #aves,
+  [data-bs-theme="dark"] .cap-revision #personas,
+  [data-bs-theme="dark"] .cap-revision #ganado,
+  [data-bs-theme="dark"] .cap-revision #observacion {
+    background: #232a31; border-color: #3c4650;
+  }
 
   .cap-lista { display: flex; flex-direction: column; gap: 10px; }
   .cap-reg {
@@ -170,8 +207,16 @@
   <div class="cap-layout">
 
     <section class="cap-card" aria-label="Formulario de consumo de agua">
-      <form id="formConsumo" novalidate>
+      <form id="formConsumo" data-form-propio novalidate>
         <input type="hidden" id="sede" value="{{ sede }}">
+
+        <div class="cap-aviso-existente" id="avisoExistente" hidden role="status">
+          <i class='bx bx-info-circle'></i>
+          <div>
+            <strong>Ya existe un registro para esta fecha.</strong>
+            <span>Se muestran los datos guardados y el guardado está bloqueado para no reemplazarlos. Cambia la fecha para capturar otro día.</span>
+          </div>
+        </div>
 
         <h2>Datos generales</h2>
         <div class="cap-campos cap-campos-datos">
@@ -228,8 +273,12 @@
           <div>
             <h2>Firma</h2>
             <div class="cap-firma">
+              <div class="cap-firma-existente" id="firmaExistente" hidden>
+                <img id="firmaExistenteImg" alt="Firma del registro" hidden>
+                <span id="firmaExistenteTexto">Sin firma registrada</span>
+              </div>
               <canvas id="firma" aria-label="Firma del responsable"></canvas>
-              <div class="cap-firma-pie">
+              <div class="cap-firma-pie" id="firmaPie">
                 <small>Firma con el dedo o el mouse.</small>
                 <button type="button" class="ga-btn ga-btn-sm" id="limpiarFirma">Limpiar</button>
               </div>
@@ -294,6 +343,7 @@
     sede: {{ sede|tojson }},
     hoy: {{ hoy|tojson }},
     ultima: {{ (ultima or {})|tojson }},
+    existenteUrl: {{ url_for('gestion_ambiental.api_consumo_agua_existente')|tojson }},
     contadores: [
       {% for clave, columna, etiqueta, obligatorio in conf.contadores %}
       { clave: {{ clave|tojson }}, etiqueta: {{ etiqueta|tojson }},

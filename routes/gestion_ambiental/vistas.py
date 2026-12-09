@@ -515,6 +515,7 @@ def captura_consumo_agua():
     conf = captura.SEDES[sede]
     linea_slug = 'levante' if sede == 'lourdes' else 'produccion'
     info = LINEAS_GENERAL[linea_slug]
+    hoy = date.today()
 
     return render_template(
         'gestion_ambiental/captura_consumo_agua.html',
@@ -522,8 +523,8 @@ def captura_consumo_agua():
         conf=conf,
         sedes=captura.SEDES,
         linea=info,
-        hoy=date.today().isoformat(),
-        ultima=captura.ultima(sede),
+        hoy=hoy.isoformat(),
+        ultima=captura.ultima(sede, antes_de=hoy),
         registros=captura.listar(sede, 6),
         volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
         volver_texto='Capturación de datos',
@@ -583,6 +584,23 @@ def historico_consumo_agua():
             ('Histórico', None),
         ),
     )
+
+
+@gestion_ambiental_bp.route('/ga/api/captura/consumo-agua/existente')
+@login_requerido
+@gestion_ambiental_requerido
+def api_consumo_agua_existente():
+    """Datos de un registro ya guardado para una fecha concreta."""
+    sede = (request.args.get('sede') or '').strip().lower()
+    fecha = _fecha_compacta(request.args.get('fecha'))
+    if sede not in captura.SEDES or not fecha:
+        return jsonify({'status': 'error', 'msg': 'Datos no válidos.'}), 400
+
+    datos = captura.obtener(sede, fecha)
+    datos['firma_url'] = (url_for('static', filename=datos['firma'])
+                          if datos.get('firma') else None)
+    datos['status'] = 'ok'
+    return jsonify(datos)
 
 
 @gestion_ambiental_bp.route('/ga/api/captura/consumo-agua', methods=['POST'])
