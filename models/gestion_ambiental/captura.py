@@ -46,35 +46,71 @@ SEDES = {
 }
 
 
-# Columnas que se muestran en la tabla histórica, en el mismo orden en que
-# AppSheet las presenta. 'tipo' controla el formato y la alineación.
+# Columnas que se muestran en la tabla histórica, en el orden en que AppSheet
+# las presenta: cada contador va seguido de su consumo en m3 y en litros.
+# 'calc' indica que la columna se calcula con la diferencia contra la lectura
+# anterior: (columna base, factor). 'num4' muestra cuatro decimales.
 COLUMNAS_HISTORICO = {
     'lourdes': [
         {'clave': 'fecha', 'titulo': 'Fecha', 'tipo': 'fecha'},
         {'clave': 'mes', 'titulo': 'Mes', 'tipo': 'texto'},
-        {'clave': 'lectura_contador_agua_salida_ptap', 'titulo': 'Salida PTAP', 'tipo': 'num'},
-        {'clave': 'consumo_litro_salida_ptap', 'titulo': 'Litros PTAP', 'tipo': 'num'},
-        {'clave': 'lectura_galpon_1', 'titulo': 'Galpón 1', 'tipo': 'num'},
-        {'clave': 'lectura_galpon_2', 'titulo': 'Galpón 2', 'tipo': 'num'},
-        {'clave': 'lectura_lavanderia_lourdes', 'titulo': 'Lavandería', 'tipo': 'num'},
-        {'clave': 'consumo_real', 'titulo': 'Consumo real', 'tipo': 'num'},
-        {'clave': 'numero_aves_final', 'titulo': 'Aves final', 'tipo': 'entero'},
-        {'clave': 'numero_de_personas', 'titulo': 'Personas', 'tipo': 'entero'},
-        {'clave': 'cantidad_ganado', 'titulo': 'Ganado', 'tipo': 'entero'},
+        {'clave': 'lectura_contador_agua_salida_ptap',
+         'titulo': 'Lectura contador salida PTAP', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_ptap', 'titulo': 'Consumo m³ PTAP', 'tipo': 'num4',
+         'calc': ('lectura_contador_agua_salida_ptap', 1)},
+        {'clave': 'consumo_l_ptap', 'titulo': 'Consumo litros PTAP', 'tipo': 'num',
+         'calc': ('lectura_contador_agua_salida_ptap', 1000)},
+        {'clave': 'lectura_galpon_1', 'titulo': 'Lectura galpón 1', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_galpon_1', 'titulo': 'Consumo m³ galpón 1', 'tipo': 'num4',
+         'calc': ('lectura_galpon_1', 1)},
+        {'clave': 'consumo_l_galpon_1', 'titulo': 'Consumo litros galpón 1', 'tipo': 'num',
+         'calc': ('lectura_galpon_1', 1000)},
+        {'clave': 'lectura_galpon_2', 'titulo': 'Lectura galpón 2', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_galpon_2', 'titulo': 'Consumo m³ galpón 2', 'tipo': 'num4',
+         'calc': ('lectura_galpon_2', 1)},
+        {'clave': 'consumo_l_galpon_2', 'titulo': 'Consumo litros galpón 2', 'tipo': 'num',
+         'calc': ('lectura_galpon_2', 1000)},
+        {'clave': 'lectura_lavanderia_lourdes', 'titulo': 'Lectura lavandería', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_lavanderia', 'titulo': 'Consumo m³ lavandería', 'tipo': 'num4',
+         'calc': ('lectura_lavanderia_lourdes', 1)},
+        {'clave': 'consumo_l_lavanderia', 'titulo': 'Consumo litros lavandería', 'tipo': 'num',
+         'calc': ('lectura_lavanderia_lourdes', 1000)},
+        {'clave': 'cantidad_ganado', 'titulo': 'Cantidad ganado', 'tipo': 'entero'},
+        {'clave': 'numero_aves_final', 'titulo': 'Número de aves final', 'tipo': 'entero'},
+        {'clave': 'numero_de_personas', 'titulo': 'Número de personas', 'tipo': 'entero'},
+        {'clave': 'consumo_real', 'titulo': 'Consumo real', 'tipo': 'num4'},
         {'clave': 'promedio_consu_ave_mes', 'titulo': 'Prom. L/ave mes', 'tipo': 'num'},
         {'clave': 'consumo_domestico_diario', 'titulo': 'Doméstico diario', 'tipo': 'num'},
         {'clave': 'firma', 'titulo': 'Firma', 'tipo': 'firma'},
         {'clave': 'observacion', 'titulo': 'Observación', 'tipo': 'texto'},
     ],
     'vargas': [
-        {'clave': 'fecha_registro', 'titulo': 'Fecha', 'tipo': 'fecha'},
-        {'clave': 'lectura_contador_aves', 'titulo': 'Contador aves', 'tipo': 'num'},
-        {'clave': 'contador_agua_domestico_oficinas', 'titulo': 'Doméstico / oficinas', 'tipo': 'num'},
-        {'clave': 'contador_mortalidad', 'titulo': 'Mortalidad', 'tipo': 'num'},
-        {'clave': 'lectura_contador_lavanderia', 'titulo': 'Lavandería', 'tipo': 'num'},
-        {'clave': 'num_aves_final', 'titulo': 'Aves final', 'tipo': 'entero'},
-        {'clave': 'ind_consu_agua', 'titulo': 'Índice consumo', 'tipo': 'num'},
-        {'clave': 'ind_consu_agua_gremio', 'titulo': 'Índice gremio', 'tipo': 'num'},
+        {'clave': 'fecha_registro', 'titulo': 'Fecha registro', 'tipo': 'fecha'},
+        {'clave': 'lectura_contador_aves', 'titulo': 'Lectura contador aves', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_aves', 'titulo': 'Consumo m³ aves', 'tipo': 'num4',
+         'calc': ('lectura_contador_aves', 1)},
+        {'clave': 'consumo_l_aves', 'titulo': 'Consumo litros aves', 'tipo': 'num',
+         'calc': ('lectura_contador_aves', 1000)},
+        {'clave': 'contador_mortalidad', 'titulo': 'Contador mortalidad', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_mortalidad', 'titulo': 'Consumo m³ mortalidad', 'tipo': 'num4',
+         'calc': ('contador_mortalidad', 1)},
+        {'clave': 'consumo_l_mortalidad', 'titulo': 'Consumo litros mortalidad', 'tipo': 'num',
+         'calc': ('contador_mortalidad', 1000)},
+        {'clave': 'contador_agua_domestico_oficinas',
+         'titulo': 'Contador agua doméstico', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_domestico', 'titulo': 'Consumo m³ doméstico', 'tipo': 'num4',
+         'calc': ('contador_agua_domestico_oficinas', 1)},
+        {'clave': 'consumo_l_domestico', 'titulo': 'Consumo litros doméstico', 'tipo': 'num',
+         'calc': ('contador_agua_domestico_oficinas', 1000)},
+        {'clave': 'lectura_contador_lavanderia',
+         'titulo': 'Lectura contador lavandería', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_lavanderia', 'titulo': 'Consumo m³ lavandería', 'tipo': 'num4',
+         'calc': ('lectura_contador_lavanderia', 1)},
+        {'clave': 'consumo_l_lavanderia', 'titulo': 'Consumo litros lavandería', 'tipo': 'num',
+         'calc': ('lectura_contador_lavanderia', 1000)},
+        {'clave': 'num_aves_final', 'titulo': 'Número de aves final', 'tipo': 'entero'},
+        {'clave': 'ind_consu_agua_gremio', 'titulo': 'Ind. consumo agua gremio', 'tipo': 'num4'},
+        {'clave': 'ind_consu_agua', 'titulo': 'Ind. consumo agua', 'tipo': 'num4'},
         {'clave': 'firma', 'titulo': 'Firma', 'tipo': 'firma'},
         {'clave': 'observacion', 'titulo': 'Observación', 'tipo': 'texto'},
     ],
@@ -201,6 +237,8 @@ def _formato_historico(valor, tipo):
         return texto or '\u2014'
     if tipo == 'entero':
         return _formato_numero(valor, 0)
+    if tipo == 'num4':
+        return _formato_numero(valor, 4)
     return _formato_numero(valor, 2)
 
 
@@ -208,42 +246,64 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
               pagina=1, por_pagina=50):
     """Tabla paginada con todo el histórico de una sede.
 
-    Devuelve las columnas, las filas ya formateadas y los datos de paginación.
+    Las columnas de consumo se calculan con la diferencia contra la lectura
+    anterior, igual que las fórmulas de la hoja original. Devuelve las
+    columnas, las filas ya formateadas y los datos de paginación.
     """
     conf = SEDES.get(sede)
     if not conf:
         return None
     columnas = COLUMNAS_HISTORICO[sede]
+    fecha = conf['fecha']
+
+    # La ventana LAG necesita ver todas las filas, así que se calcula en un
+    # CTE antes de aplicar los filtros de fecha y de paginación.
+    campos_base = [fecha, conf['id']]
+    for col in columnas:
+        if col['clave'] in (fecha, conf['id']):
+            continue
+        calc = col.get('calc')
+        if calc:
+            base, factor = calc
+            expr = (f'({base} - LAG({base}) OVER '
+                    f'(ORDER BY {fecha}, {conf["id"]}))')
+            if factor != 1:
+                expr = f'(({expr}) * {factor})'
+            campos_base.append(f'{expr} AS {col["clave"]}')
+        else:
+            campos_base.append(col['clave'])
+    cte = (f'WITH base AS (SELECT {", ".join(campos_base)} '
+           f'FROM {conf["tabla"]} WHERE {fecha} IS NOT NULL)')
     campos = ', '.join(col['clave'] for col in columnas)
 
-    filtros = [f"{conf['fecha']} IS NOT NULL"]
+    filtros = []
     parametros = []
     if desde:
-        filtros.append(f"{conf['fecha']} >= %s")
+        filtros.append(f'{fecha} >= %s')
         parametros.append(desde)
     if hasta:
-        filtros.append(f"{conf['fecha']} <= %s")
+        filtros.append(f'{fecha} <= %s')
         parametros.append(hasta)
     if solo_datos:
         filtros.append(
-            '(' + ' OR '.join(f"{c} IS NOT NULL"
+            '(' + ' OR '.join(f'{c} IS NOT NULL'
                               for _, c, _, _ in conf['contadores']) + ')')
-    donde = ' AND '.join(filtros)
+    donde = ' AND '.join(filtros) if filtros else 'TRUE'
 
     conn = get_ga_connection()
     cur = conn.cursor()
     try:
         cur.execute(
-            f"SELECT COUNT(*) FROM {conf['tabla']} WHERE {donde}", parametros)
+            f'{cte} SELECT COUNT(*) FROM base WHERE {donde}', parametros)
         total = cur.fetchone()[0]
         paginas = max(1, (total + por_pagina - 1) // por_pagina)
         pagina = min(max(1, pagina), paginas)
         desplazamiento = (pagina - 1) * por_pagina
 
         cur.execute(
-            f"SELECT {campos} FROM {conf['tabla']} WHERE {donde} "
-            f"ORDER BY {conf['fecha']} DESC, {conf['id']} DESC "
-            f"LIMIT %s OFFSET %s",
+            f'{cte} SELECT {campos} FROM base WHERE {donde} '
+            f'ORDER BY {fecha} DESC, {conf["id"]} DESC '
+            f'LIMIT %s OFFSET %s',
             parametros + [por_pagina, desplazamiento])
 
         filas = []

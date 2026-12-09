@@ -214,7 +214,8 @@
       <thead>
         <tr>
           {% for col in datos.columnas %}
-          <th scope="col" class="hist-{{ col.tipo }}">{{ col.titulo }}</th>
+          {% set clase = 'num' if col.tipo in ('num', 'num4') else col.tipo %}
+          <th scope="col" class="hist-{{ clase }}">{{ col.titulo }}</th>
           {% endfor %}
         </tr>
       </thead>
@@ -233,7 +234,8 @@
               {% endif %}
             </td>
             {% else %}
-            <td class="hist-{{ col.tipo }}">{{ fila[col.clave] }}</td>
+            {% set clase = 'num' if col.tipo in ('num', 'num4') else col.tipo %}
+            <td class="hist-{{ clase }}">{{ fila[col.clave] }}</td>
             {% endif %}
           {% endfor %}
         </tr>
