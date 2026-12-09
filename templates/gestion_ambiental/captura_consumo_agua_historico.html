@@ -151,6 +151,8 @@
     --ga-line: #e2e5e3;
     --ga-line-strong: #cdd3cf;
     --ga-ok: #1c7a4d;
+    --ga-bad: #b3261e;
+    --ga-bad-soft: #fbeae9;
     --ga-none: #7c868f;
     --ga-none-soft: #eef0f1;
     --ga-surface: #fff;
@@ -165,6 +167,8 @@
     --ga-line: #313a44;
     --ga-line-strong: #414c57;
     --ga-ok: #52b98a;
+    --ga-bad: #e07a70;
+    --ga-bad-soft: #35191a;
     --ga-none: #8d979f;
     --ga-none-soft: #232a31;
     --ga-surface: #1e242b;
@@ -225,7 +229,7 @@
     border-bottom: 1px solid var(--ga-line);
   }
   .reg-firma {
-    max-height: 96px; max-width: 260px; object-fit: contain;
+    display: block; max-height: 96px; max-width: 260px; object-fit: contain;
     border: 1px solid var(--ga-line); border-radius: 10px;
     background: #fff; padding: 6px; box-shadow: 0 2px 8px rgba(16, 24, 40, .06);
   }
@@ -233,6 +237,40 @@
     display: block; white-space: pre-wrap; font-weight: 500;
     color: var(--ga-ink-2); background: var(--ga-none-soft);
     border-radius: 8px; padding: 8px 10px; line-height: 1.45;
+  }
+  .reg-input {
+    width: 100%; min-height: 38px; padding: 6px 10px;
+    font-size: .86rem; font-weight: 700; color: var(--ga-ink);
+    background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 8px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .reg-input:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(151, 39, 28, .13);
+  }
+  .reg-input.reg-input-error {
+    border-color: var(--ga-bad);
+    box-shadow: 0 0 0 3px rgba(179, 38, 30, .12);
+  }
+  .reg-textarea { min-height: 64px; font-weight: 500; resize: vertical; }
+  .reg-requerido { color: var(--ga-brand); }
+  .reg-link-firma {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 6px; font-size: .74rem; font-weight: 700;
+    color: var(--ga-brand); text-decoration: none;
+  }
+  .reg-link-firma:hover { text-decoration: underline; }
+  .reg-cargando {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 36px 20px; color: var(--ga-ink-3);
+    font-size: .86rem; font-weight: 600;
+  }
+  [data-bs-theme="dark"] #modalRegistroAgua .reg-input {
+    background: #232a31; border-color: #3c4650; color: var(--ga-ink);
+  }
+  [data-bs-theme="dark"] #modalRegistroAgua .reg-input:focus {
+    border-color: var(--ga-brand);
   }
   #modalRegistroAgua .modal-footer {
     padding: 12px 20px; border-top: 1px solid var(--ga-line);
@@ -362,7 +400,7 @@
   {% if datos.filas %}
   <p class="hist-hint">
     <i class='bx bx-move-horizontal'></i>
-    Desliza la tabla para ver todas las columnas. Haz clic en un registro para verlo completo.
+    Desliza la tabla para ver todas las columnas. Haz clic en un registro para verlo o editarlo.
   </p>
   <div class="hist-tabla-wrap">
     <table class="hist-tabla" aria-label="Histórico de consumo de agua de {{ conf.nombre }}">
@@ -439,7 +477,9 @@
 <div class="modal fade" id="modalRegistroAgua" tabindex="-1" aria-hidden="true"
      data-sede="{{ sede }}" data-sede-nombre="{{ conf.nombre }}"
      data-captura-url="{{ url_for('gestion_ambiental.captura_consumo_agua') }}"
-     data-static-url="{{ url_for('static', filename='') }}">
+     data-static-url="{{ url_for('static', filename='') }}"
+     data-existente-url="{{ url_for('gestion_ambiental.api_consumo_agua_existente') }}"
+     data-guardar-url="{{ url_for('gestion_ambiental.api_captura_consumo_agua') }}">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
@@ -455,9 +495,9 @@
       <div class="reg-cabecera" id="modalRegCabecera"></div>
       <div class="modal-body p-0" id="modalRegCuerpo"></div>
       <div class="modal-footer">
-        <a class="ga-btn ga-btn-sm reg-btn-primario" id="modalRegEditar" href="#">
-          <i class='bx bx-edit'></i> Editar registro
-        </a>
+        <button type="button" class="ga-btn ga-btn-sm reg-btn-primario" id="modalRegGuardar">
+          <i class='bx bx-save'></i> Guardar cambios
+        </button>
         <button type="button" class="ga-btn ga-btn-sm reg-btn-secundario" data-bs-dismiss="modal">
           <i class='bx bx-x'></i> Cerrar
         </button>
@@ -478,12 +518,38 @@
   var sedeNombre = modalEl.dataset.sedeNombre || '';
   var capturaUrl = modalEl.dataset.capturaUrl || '';
   var staticUrl = modalEl.dataset.staticUrl || '/static/';
+  var existenteUrl = modalEl.dataset.existenteUrl || '';
+  var guardarUrl = modalEl.dataset.guardarUrl || '';
 
   var cuerpo = document.getElementById('modalRegCuerpo');
   var cabecera = document.getElementById('modalRegCabecera');
   var subtitulo = document.getElementById('modalRegSubtitulo');
-  var btnEditar = document.getElementById('modalRegEditar');
+  var btnGuardar = document.getElementById('modalRegGuardar');
   var modal = new bootstrap.Modal(modalEl);
+  var idxActual = null;
+
+  // Columna de la tabla -> clave que espera la API de captura.
+  var EDITABLES = {
+    'lectura_contador_aves': 'contador_aves',
+    'contador_agua_domestico_oficinas': 'domestico',
+    'contador_mortalidad': 'mortalidad',
+    'lectura_contador_lavanderia': 'lavanderia',
+    'lectura_contador_agua_salida_ptap': 'ptap',
+    'lectura_galpon_1': 'galpon_1',
+    'lectura_galpon_2': 'galpon_2',
+    'lectura_lavanderia_lourdes': 'lavanderia',
+    'numero_aves_final': 'aves',
+    'num_aves_final': 'aves',
+    'numero_de_personas': 'personas',
+    'cantidad_ganado': 'ganado',
+    'observacion': 'observacion'
+  };
+
+  var REQUERIDOS = {
+    lourdes: { ptap: true, galpon_1: true, galpon_2: true,
+               lavanderia: true, aves: true },
+    vargas: { contador_aves: true, domestico: true, aves: true }
+  };
 
   function esc(texto) {
     var div = document.createElement('div');
@@ -499,12 +565,21 @@
 
   function valorCelda(col, fila) {
     if (col.tipo === 'firma') {
+      var htmlFirma = '';
       if (fila.firma_url) {
-        return '<img class="reg-firma" src="' + esc(staticUrl + fila.firma_url) +
+        htmlFirma = '<img class="reg-firma" src="' + esc(staticUrl + fila.firma_url) +
           '" alt="Firma del registro">';
+      } else {
+        htmlFirma = fila.firma_texto && fila.firma_texto !== '\u2014'
+          ? esc(fila.firma_texto) : '<span class="hist-vacio">&mdash;</span>';
       }
-      return fila.firma_texto && fila.firma_texto !== '\u2014'
-        ? esc(fila.firma_texto) : '<span class="hist-vacio">&mdash;</span>';
+      if (capturaUrl) {
+        htmlFirma += '<a class="reg-link-firma" target="_blank" rel="noopener" href="' +
+          esc(capturaUrl + '?sede=' + encodeURIComponent(sede) +
+            '&fecha=' + encodeURIComponent(fila.fecha_iso || '')) +
+          '"><i class="bx bx-edit"></i> Cambiar firma</a>';
+      }
+      return htmlFirma;
     }
 
     var valor = fila[col.clave];
@@ -530,7 +605,39 @@
     return clave === 'firma' || clave === 'observacion';
   }
 
-  function pintar(fila) {
+  function campoEditable(col, registro) {
+    var clave = EDITABLES[col.clave];
+    var requerido = REQUERIDOS[sede] && REQUERIDOS[sede][clave];
+    var etiqueta = esc(col.titulo) +
+      (requerido ? ' <b class="reg-requerido">*</b>' : '');
+
+    if (clave === 'observacion') {
+      return '<tr><th scope="row">' + etiqueta + '</th><td>' +
+        '<textarea class="reg-input reg-textarea" data-campo="observacion" ' +
+        'data-etiqueta="Observación" rows="2">' +
+        esc(registro.observacion || '') + '</textarea></td></tr>';
+    }
+
+    var valor = null;
+    if (clave === 'aves') valor = registro.aves;
+    else if (clave === 'personas') valor = registro.personas;
+    else if (clave === 'ganado') valor = registro.ganado;
+    else if (registro.valores) valor = registro.valores[clave];
+
+    var esEntero = clave === 'aves' || clave === 'personas' ||
+      clave === 'ganado';
+    var paso = esEntero ? '1' : '0.01';
+    var modo = esEntero ? 'numeric' : 'decimal';
+    var textoValor = (valor === null || valor === undefined) ? '' : String(valor);
+
+    return '<tr><th scope="row">' + etiqueta + '</th><td>' +
+      '<input type="number" class="reg-input" data-campo="' + clave + '" ' +
+      'data-etiqueta="' + esc(col.titulo) + '" step="' + paso + '" ' +
+      'inputmode="' + modo + '" min="0" value="' + esc(textoValor) + '"' +
+      (requerido ? ' required' : '') + '></td></tr>';
+  }
+
+  function pintar(fila, registro) {
     var grupos = [
       { titulo: 'Lecturas y consumos', filas: [] },
       { titulo: 'Población', filas: [] },
@@ -542,8 +649,13 @@
           col.clave === 'mes') {
         return;
       }
-      var html = '<tr><th scope="row">' + esc(col.titulo) + '</th><td>' +
-        valorCelda(col, fila) + '</td></tr>';
+      var html;
+      if (EDITABLES[col.clave]) {
+        html = campoEditable(col, registro);
+      } else {
+        html = '<tr><th scope="row">' + esc(col.titulo) + '</th><td>' +
+          valorCelda(col, fila) + '</td></tr>';
+      }
       if (esCierre(col.clave)) {
         grupos[2].filas.push(html);
       } else if (esPoblacion(col.clave)) {
@@ -567,16 +679,161 @@
       esc(sedeNombre) + '</strong></span>' +
       '<span><i class="bx bx-calendar"></i> Registro del <strong>' +
       esc(fechaLarga(fila.fecha_iso)) + '</strong></span>';
-    subtitulo.textContent = 'Consulta todos los datos guardados de la fecha';
-    btnEditar.href = capturaUrl + '?sede=' + encodeURIComponent(sede) +
-      '&fecha=' + encodeURIComponent(fila.fecha_iso || '');
+    subtitulo.textContent = 'Edita los datos y guarda los cambios. ' +
+      'Los consumos se recalculan al guardar.';
+    btnGuardar.disabled = false;
   }
 
   function abrir(idx) {
     var fila = datos.filas[idx];
     if (!fila) return;
-    pintar(fila);
+    idxActual = idx;
     modal.show();
+
+    cabecera.innerHTML =
+      '<span><i class="bx bx-map"></i> Sede <strong>' +
+      esc(sedeNombre) + '</strong></span>' +
+      '<span><i class="bx bx-calendar"></i> Registro del <strong>' +
+      esc(fechaLarga(fila.fecha_iso)) + '</strong></span>';
+    subtitulo.textContent = 'Cargando registro…';
+    cuerpo.innerHTML = '<div class="reg-cargando">' +
+      '<span class="spinner-border spinner-border-sm" role="status" ' +
+      'aria-hidden="true"></span> Cargando registro…</div>';
+    btnGuardar.disabled = true;
+
+    if (!existenteUrl) {
+      cuerpo.innerHTML = '<div class="reg-cargando">' +
+        'No se pudo cargar el registro.</div>';
+      return;
+    }
+
+    fetch(existenteUrl + '?sede=' + encodeURIComponent(sede) +
+          '&fecha=' + encodeURIComponent(fila.fecha_iso || ''),
+          { headers: { 'Accept': 'application/json' } })
+      .then(function (res) { return res.json(); })
+      .then(function (registro) {
+        if (!registro || registro.existe !== true) {
+          cuerpo.innerHTML = '<div class="reg-cargando">' +
+            'Este registro no tiene datos editables.</div>';
+          btnGuardar.disabled = false;
+          return;
+        }
+        pintar(fila, registro);
+      })
+      .catch(function () {
+        cuerpo.innerHTML = '<div class="reg-cargando">' +
+          'No se pudo cargar el registro. Intenta de nuevo.</div>';
+        btnGuardar.disabled = false;
+      });
+  }
+
+  function mostrarError(mensaje) {
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'error',
+        title: 'No se pudo actualizar',
+        text: mensaje
+      });
+    } else {
+      window.alert(mensaje);
+    }
+  }
+
+  function enviarCambios(payload) {
+    var textoOriginal = btnGuardar.innerHTML;
+    btnGuardar.disabled = true;
+    btnGuardar.innerHTML = '<span class="spinner-border spinner-border-sm" ' +
+      'role="status" aria-hidden="true"></span> Guardando…';
+
+    fetch(guardarUrl || '/ga/api/captura/consumo-agua', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.status === 'ok') {
+          if (window.Swal) {
+            Swal.fire({
+              icon: 'success',
+              title: data.msg || 'Registro actualizado',
+              text: 'Consumo de agua del ' + fechaLarga(payload.fecha),
+              timer: 1500,
+              showConfirmButton: false
+            }).then(function () { window.location.reload(); });
+          } else {
+            window.location.reload();
+          }
+          return;
+        }
+        mostrarError(data.msg || 'No se pudo actualizar el registro.');
+      })
+      .catch(function () {
+        mostrarError('No hay conexión con el servidor.');
+      })
+      .finally(function () {
+        btnGuardar.disabled = false;
+        btnGuardar.innerHTML = textoOriginal;
+      });
+  }
+
+  function guardarCambios() {
+    var fila = datos.filas[idxActual];
+    if (!fila) return;
+
+    var payload = {
+      sede: sede,
+      fecha: fila.fecha_iso,
+      actualizar: true,
+      firma: ''
+    };
+    var faltan = [];
+
+    Array.prototype.forEach.call(
+      cuerpo.querySelectorAll('[data-campo]'),
+      function (el) {
+        var clave = el.getAttribute('data-campo');
+        var valor = (el.value || '').trim();
+        if (el.hasAttribute('required') && valor === '') {
+          faltan.push(el.getAttribute('data-etiqueta') || clave);
+          el.classList.add('reg-input-error');
+        } else {
+          el.classList.remove('reg-input-error');
+          payload[clave] = valor;
+        }
+      }
+    );
+
+    if (faltan.length) {
+      mostrarError('Falta completar: ' + faltan.join(', ') + '.');
+      return;
+    }
+
+    function confirmar() {
+      enviarCambios(payload);
+    }
+
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'warning',
+        title: '¿Actualizar el registro?',
+        html: 'Se reemplazarán los datos guardados del <strong>' +
+          fechaLarga(fila.fecha_iso) + '</strong>.',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, actualizar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#97271C'
+      }).then(function (res) {
+        if (res.isConfirmed) confirmar();
+      });
+    } else if (window.confirm('¿Actualizar el registro del ' +
+                              fechaLarga(fila.fecha_iso) + '?')) {
+      confirmar();
+    }
+  }
+
+  if (btnGuardar) {
+    btnGuardar.addEventListener('click', guardarCambios);
   }
 
   document.querySelectorAll('tr.hist-fila').forEach(function (tr) {
