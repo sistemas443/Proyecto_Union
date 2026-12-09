@@ -2,7 +2,7 @@
 {% block title %}Semana {{ semana }} · Sistema digestivo{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=20">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=21">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}">
 {% include 'digestivo/_pwa_head.html' %}
 {% endblock %}
@@ -278,5 +278,5 @@
     anulado: {{ anulado|tojson }}
   };
 </script>
-<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=20"></script>
+<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=21"></script>
 {% endblock %}

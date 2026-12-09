@@ -2,7 +2,7 @@
 {% block title %}{{ 'Editar' if evaluacion else 'Registrar' }} evaluación · Semana {{ semana }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=20">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=21">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}">
 {% include 'digestivo/_pwa_head.html' %}
 {% endblock %}
@@ -33,12 +33,6 @@
       </div>
     </div>
     <div class="dg-page-actions dg-form-actions-top">
-      {% if evaluacion and puede_eliminar %}
-      <button type="button" class="btn btn-sm btn-outline-light dg-icon-btn" id="btnEliminarRegistro"
-              title="Eliminar evaluación" aria-label="Eliminar evaluación">
-        <i class="fas fa-trash" aria-hidden="true"></i>
-      </button>
-      {% endif %}
       <a class="btn btn-sm btn-light" id="btnVolver"
          href="{{ url_for('digestivo.semana', semana=semana) }}">
         <i class="fas fa-arrow-left me-1"></i> Volver
@@ -233,5 +227,5 @@
     loteInicial: {% if lote_inicial %}{{ lote_inicial.id }}{% else %}null{% endif %}
   };
 </script>
-<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=20"></script>
+<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=21"></script>
 {% endblock %}

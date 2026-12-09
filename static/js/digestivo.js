@@ -1556,9 +1556,6 @@
         guardar(evento);
       }
     });
-    $('#btnEliminarRegistro')?.addEventListener('click', () => {
-      if (estado.idEvaluacion) abrirEliminar(estado.idEvaluacion);
-    });
     $('#btnConfirmarEliminar')?.addEventListener('click', confirmarEliminar);
     enlazarFotos();
     enlazarLoteRegistro();
