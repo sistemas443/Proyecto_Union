@@ -744,7 +744,43 @@ html[data-bs-theme="dark"] .dg-readonly {
 .dg-pendiente-estado.is-pendiente{background:#fdf7e6;color:#8a5a00;border:1px solid #f0e0bb}
 .dg-pendiente-estado.is-error,.dg-pendiente-estado.is-conflicto{background:#fdecee;color:#b02a37;border:1px solid #f5c2c7}
 @media (max-width:576px){.dg-pendiente-card{gap:6px}.dg-pendiente-estado{margin-left:0}}
-.dg-instalar-btn{color:#2c3e50;border-color:#2c3e50;font-weight:600;background:#fff}
-.dg-instalar-btn:hover{background:#2c3e50;border-color:#2c3e50;color:#fff}
 .dg-fecha-desfasada{color:#b02a37;font-weight:600;white-space:nowrap}
 .dg-fila-desfasada{background:#fff7f7}
+
+/* Tabla general compacta (Semana 6 y Semana 12) */
+#tablaSemana { min-width: 900px; font-size: .72rem; }
+#tablaSemana thead th {
+  padding: 5px 4px;
+  letter-spacing: .02em;
+}
+#tablaSemana tbody td { padding: 3px 4px; font-size: .72rem; }
+#tablaSemana thead th:nth-child(-n+4),
+#tablaSemana thead th:last-child { width: 1%; }
+#tablaSemana tbody td.dg-obs-cell { padding: 3px 5px; }
+#tablaSemana .dg-val {
+  min-width: 38px;
+  padding: 1px 4px;
+  font-size: .7rem;
+}
+#tablaSemana .dg-acciones { text-align: center; }
+#tablaSemana .dg-acciones .btn {
+  width: 24px; min-width: 24px; height: 24px;
+  padding: 0; margin: 0 1px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #6b7280;
+  font-size: .72rem;
+  border-radius: 5px;
+}
+#tablaSemana .dg-acciones .btn i { font-size: .72rem; }
+#tablaSemana .dg-acciones .btn:hover,
+#tablaSemana .dg-acciones .btn:focus-visible {
+  background: #eef2f7;
+  color: #2c3e50;
+}
+#tablaSemana .dg-acciones .btn-outline-danger:hover,
+#tablaSemana .dg-acciones .btn-outline-danger:focus-visible {
+  background: #fdecee;
+  color: #b02a37;
+}

@@ -1,4 +1,4 @@
-/* Registro del service worker, instalación en tablet e indicador offline. */
+/* Registro del service worker e indicador offline. */
 (function () {
   const BASE = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo';
   const SW = BASE + '/sw.js';
@@ -22,48 +22,6 @@
         });
     });
   }
-
-  let promptInstalacion = null;
-  const botonInstalar = document.getElementById('btnInstalarDigestivo');
-  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true;
-
-  function mostrarBotonInstalar() {
-    if (botonInstalar && !standalone) botonInstalar.style.display = '';
-  }
-
-  function ocultarBotonInstalar() {
-    if (botonInstalar) botonInstalar.style.display = 'none';
-  }
-
-  if (standalone) {
-    ocultarBotonInstalar();
-  } else {
-    mostrarBotonInstalar();
-  }
-
-  window.addEventListener('beforeinstallprompt', function (evento) {
-    evento.preventDefault();
-    promptInstalacion = evento;
-    mostrarBotonInstalar();
-  });
-
-  if (botonInstalar) {
-    botonInstalar.addEventListener('click', async function () {
-      if (!promptInstalacion) {
-        alert('Para instalar: abre el menú de Chrome y elige "Agregar a pantalla de inicio".');
-        return;
-      }
-      promptInstalacion.prompt();
-      try { await promptInstalacion.userChoice; } catch (e) {}
-      promptInstalacion = null;
-      ocultarBotonInstalar();
-    });
-  }
-
-  window.addEventListener('appinstalled', function () {
-    ocultarBotonInstalar();
-  });
 
   let forzadoOffline = false;
 
@@ -138,6 +96,5 @@
     marcarOffline: marcarOffline,
     marcarOnline: marcarOnline,
     pintarEstado: pintarEstado,
-    mostrarInstalar: mostrarBotonInstalar,
   };
 })();
