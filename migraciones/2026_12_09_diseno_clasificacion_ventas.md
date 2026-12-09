@@ -40,14 +40,77 @@ producción.
    inventario ni se venden; solo se reportan por lote.
 4. Las cantidades de venta son **huevos por tipo** (C, B, A, AA, EXTRA, JUMBO).
 5. **Sin precios** por ahora; se evaluará en una fase posterior.
-6. Quien **confirma y anula** pedidos será el rol **Líder Clasificación**
-   (por crear).
-7. Pendiente: definir si el módulo semanal se retira (A) o queda como reporte
-   automático (B).
+6. El **vendedor** crea sus pedidos con su propio usuario (rol Vendedor, por
+   crear). El **Líder Clasificación** los confirma y anula.
+7. La clasificación diaria requiere **aprobación del Líder Clasificación**
+   antes de generar la entrada al inventario.
+8. Los **ajustes de inventario** son exclusivos de **Superadmin**.
+9. Los pedidos se pueden **editar**; solo **Superadmin** puede eliminarlos.
+10. Los reportes por lote incluyen solo **clasificación y merma** por ahora.
+11. **Módulo semanal: opción C** (convivencia). Se mantiene la captura actual y
+    la integración con los módulos existentes se parametriza después.
+    Ver sección 1.2.
 
 **Categorías de inventario (vendibles):** C, B, A, AA, EXTRA, JUMBO.
 
 **Merma (solo reporte):** revoltura, totiado, sucio, yema.
+
+### 1.2 Integración con los módulos existentes (opción C)
+
+Los módulos actuales leen de `clasificacion_produccion` (semanal):
+
+- pantalla **Clasificación producción**;
+- **Consolidados**: acumulados clasificadora, rotura de huevo, gráficos;
+- reportes de **lotes**.
+
+Para que la convivencia no rompa nada, el módulo diario se construye aparte y
+se define desde ahora el **contrato de datos** para la futura integración:
+
+| Pieza | Uso |
+|---|---|
+| `clasificacion_registro` + hijas | Captura diaria y aprobación |
+| `sem_prod` calculado | Misma semana de producción de `bd_vargas` |
+| Categorías homologadas | C, B, A, AA, EXTRA, JUMBO (+ merma) |
+| `configuracion_clasificacion.fuente_semanal` | `manual` (hoy) / `diaria` / `hibrida` por lote o global |
+| `vw_clasificacion_semanal` | Vista que, según el parámetro, lee del semanal manual o agrega el diario |
+
+**Cómo viajaría la información después:**
+
+1. Se aprueba una clasificación diaria.
+2. Un proceso de integración agrupa los días por **lote + semana**.
+3. Escribe/actualiza `clasificacion_produccion` o la vista semanal, según el
+   parámetro.
+4. Los módulos existentes siguen leyendo la misma tabla/vista: no se toca su
+   código.
+5. Mientras esté en `manual`, el diario **no** escribe el semanal.
+6. Se agrega una **pantalla de conciliación** que compara diario vs semanal por
+   lote y semana y muestra diferencias; así se detecta la divergencia mientras
+   conviven.
+
+**Importante:** como ambos se capturan a mano, el mismo período puede existir
+dos veces con valores distintos. La conciliación y el parámetro de fuente son
+obligatorios antes de activar la integración automática.
+
+### 1.3 Anulación de una clasificación ya aprobada
+
+Si una clasificación aprobada ya generó una entrada de inventario y luego se
+anula, no se borra el movimiento: se registra una **reversión**.
+
+Ejemplo: entran 10.000 huevos C, se venden 8.000 y quedan 2.000. Anular la
+entrada de 10.000 dejaría el stock en −8.000, lo cual no es válido.
+
+Opciones:
+
+| Opción | Comportamiento |
+|---|---|
+| **A. Bloquear** | Solo se anula si el stock actual alcanza para revertir la entrada completa. |
+| **B. Permitir negativo** | Se revierte y el stock queda negativo (no recomendado). |
+| **C. Reversión parcial** | Se revierte lo disponible y queda un pendiente por ajustar. |
+| **D. Superadmin** | Se bloquea al Líder; Superadmin ajusta primero y luego anula. |
+
+**Recomendación:** A + D. El Líder solo puede anular si hay stock suficiente;
+si no, Superadmin hace el ajuste y después la anulación. Siempre con movimiento
+de reversión y auditoría.
 
 ## 2. Cómo funciona hoy ventas en AppSheet
 
@@ -116,6 +179,16 @@ por categoría.
 - `inventario_stock`: una fila por categoría vendible con la cantidad actual.
   Se mantiene en la misma transacción del movimiento (o se calcula por suma).
 
+### Flujo de clasificación y aprobación
+
+1. Se captura la clasificación diaria (cabecera + pre/post/total/físico).
+2. Queda en estado **borrador**.
+3. El **Líder Clasificación** revisa y **aprueba**.
+4. Al aprobar, en una transacción se crean las entradas de inventario con el
+   **total físico** de C, B, A, AA, EXTRA y JUMBO, guardando `lote_id` y fecha.
+5. La merma no genera movimientos; solo queda para los reportes del lote.
+6. Si se rechaza, vuelve a borrador con la observación del Líder.
+
 ### Ventas
 
 - `vendedores` (nombre, teléfono, activo).
@@ -147,21 +220,27 @@ por categoría.
 
 ## 4. Pantallas funcionales (fase 1)
 
-1. **Registro de clasificación**: cabecera + pestañas pre/post/total/físico.
-2. **Inventario**: stock por categoría, kardex y ajustes.
-3. **Catálogos**: vendedores, clientes y vehículos.
-4. **Pedidos**: listado, formulario con líneas, confirmar/anular.
-5. **Reportes**: ventas por vendedor/cliente/fecha y stock vs clasificación.
+1. **Registro de clasificación**: cabecera + pestañas pre/post/total/físico,
+   guardado en borrador y envío a aprobación.
+2. **Bandeja de aprobación**: el Líder Clasificación revisa, aprueba o rechaza.
+3. **Inventario**: stock global por categoría, kardex y ajustes (Superadmin).
+4. **Catálogos**: vendedores, clientes y vehículos.
+5. **Pedidos**: el vendedor crea/edita; el Líder confirma/anula; Superadmin
+   elimina.
+6. **Reportes**: clasificación y merma por lote, ventas por vendedor/cliente y
+   conciliación diario vs semanal.
+7. **Conciliación semanal** (opción C): compara el diario con
+   `clasificacion_produccion` por lote y semana.
 
 ## 5. Interconexión
 
 ```text
-Clasificación diaria
-        │  (confirmar)
+Clasificación diaria (borrador)
+        │  (aprueba Líder Clasificación)
         ▼
-Entradas de inventario ──► Stock por categoría
+Entradas de inventario ──► Stock global por categoría
                                  ▲
-                                 │ (confirmar pedido: salida)
+                                 │ (confirma pedido: salida)
                             Pedido / vendedor / cliente
 ```
 
@@ -179,16 +258,15 @@ Entradas de inventario ──► Stock por categoría
 
 ## 7. Decisiones pendientes
 
-1. **Módulo semanal:** ¿se retira (A) o queda como reporte automático de solo
-   lectura (B)?
-2. ¿Los pedidos los crea el vendedor con su propio usuario o los crea el
-   **Líder Clasificación**?
-3. ¿La entrada de inventario se genera automáticamente al confirmar la
-   clasificación o requiere una aprobación?
-4. ¿El rol **Líder Clasificación** también hace ajustes de inventario o solo
-   confirma/anula pedidos?
-5. ¿Los reportes por lote deben incluir ventas por lote o solo clasificación y
-   merma?
-6. ¿Se pueden editar o eliminar pedidos en borrador? (se asume que sí).
-7. Si se anula una clasificación que ya generó entradas, ¿se revierte el
-   inventario solo si el stock alcanza?
+1. **Anulación con stock insuficiente:** ¿se aplica A + D (bloquear al Líder y
+   permitir ajuste/anulación a Superadmin)? Ver sección 1.3.
+2. ¿El **Líder Clasificación** solo aprueba clasificaciones, o también las
+   crea/edita?
+3. ¿El **vendedor** puede consultar el stock global antes de crear el pedido?
+4. ¿El motivo será obligatorio en ajustes y anulaciones?
+5. ¿La **conciliación diario vs semanal** se muestra desde el inicio o solo
+   cuando se active la integración?
+6. ¿Se muestra la **semana de producción** en el registro diario y en los
+   listados, además de la fecha?
+7. ¿Los pedidos en borrador se pueden eliminar por el vendedor o solo por
+   Superadmin (como los confirmados)?
