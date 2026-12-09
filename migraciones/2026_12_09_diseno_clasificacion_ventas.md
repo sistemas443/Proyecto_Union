@@ -10,22 +10,44 @@ Hay dos módulos con propósitos distintos:
 
 - **Módulo semanal actual (Flask)**: una fila por lote y semana de producción
   (SV 18–110) con jumbo, extra, AA, A, B, C, pipo, sucio, totiado, yema,
-  acumulados y porcentajes. Es un **resumen semanal**.
+  acumulados y porcentajes. Es un **resumen semanal** y hoy es editable.
 - **Registro de clasificación (AppSheet)**: una **cabecera diaria** por fecha y
   lote, con producción de máquina, conteo físico y tablas hijas de pre, post y
   total.
 
-Las opciones son:
+Con la migración, hay que decidir qué pasa con la pantalla semanal:
 
-| Opción | Qué significa |
+| Opción | Qué implica |
 |---|---|
-| **A. Reemplazar** | El registro diario pasa a ser la única captura. El semanal se calcula como reporte/agregación de los días. |
-| **B. Alimentar** | Se sigue capturando el diario y el sistema actualiza automáticamente la tabla semanal. |
-| **C. Convivir** | Se mantienen ambos con captura manual. |
+| **A. Retirar** | Se quita del menú y deja de capturarse. El diario es la única fuente. Los reportes semanales se reconstruyen desde el diario. La tabla histórica existente se conserva sin borrarse. |
+| **B. Dejar como reporte automático** | La pantalla sigue existiendo, pero **de solo lectura**: sus valores se calculan agrupando los registros diarios por lote y semana. No se captura dos veces. |
+| **C. Convivir** | Se mantienen las dos capturas manuales. No recomendado: duplica trabajo y permite diferencias. |
 
-**Recomendación:** A (una sola fuente de verdad) y, si se necesita la vista
-semanal, generarla por consulta. La opción C duplica trabajo y abre la puerta a
-diferencias entre módulos.
+**Recomendación:** B. Mantiene la vista que el equipo ya conoce, pero con una
+sola fuente de verdad (el diario). Si prefieres simplificar, A también es
+válida.
+
+Para calcular la semana de cada registro diario se usa la misma referencia de
+`bd_vargas` (`sem_prod` y rango de fechas) que ya usan los módulos de
+producción.
+
+### Decisiones tomadas
+
+1. El inventario se alimenta con el **total físico contado**.
+2. El inventario es **global por categoría**. Las consultas por lote se hacen
+   desde los registros de clasificación (entradas), no desde el stock global.
+3. `revoltura`, `totiado`, `sucio` y `yema` son **merma**: no entran al
+   inventario ni se venden; solo se reportan por lote.
+4. Las cantidades de venta son **huevos por tipo** (C, B, A, AA, EXTRA, JUMBO).
+5. **Sin precios** por ahora; se evaluará en una fase posterior.
+6. Quien **confirma y anula** pedidos será el rol **Líder Clasificación**
+   (por crear).
+7. Pendiente: definir si el módulo semanal se retira (A) o queda como reporte
+   automático (B).
+
+**Categorías de inventario (vendibles):** C, B, A, AA, EXTRA, JUMBO.
+
+**Merma (solo reporte):** revoltura, totiado, sucio, yema.
 
 ## 2. Cómo funciona hoy ventas en AppSheet
 
@@ -80,15 +102,18 @@ por categoría.
 |---|---|
 | id | PK |
 | fecha | fecha del movimiento |
-| categoria | C, B, A, AA, EXTRA, JUMBO, revoltura, totiado, sucio, yema |
+| categoria | C, B, A, AA, EXTRA, JUMBO (solo vendibles) |
 | cantidad | positiva (entrada) o negativa (salida) |
 | tipo | `entrada_clasificacion`, `salida_venta`, `devolucion`, `ajuste` |
 | origen_tipo / origen_id | pedido, clasificación o ajuste |
-| lote_id | opcional, para trazabilidad |
+| lote_id | en entradas, para consultas y trazabilidad por lote |
 | observacion | motivo |
 | usuario_id, creado_en | auditoría |
 
-- `inventario_stock`: una fila por categoría con la cantidad actual.
+> La **merma** (`revoltura`, `totiado`, `sucio`, `yema`) no genera movimientos de
+> inventario; se guarda en las tablas de clasificación para los reportes por lote.
+
+- `inventario_stock`: una fila por categoría vendible con la cantidad actual.
   Se mantiene en la misma transacción del movimiento (o se calcula por suma).
 
 ### Ventas
@@ -98,12 +123,12 @@ por categoría.
 - `vehiculos` (placa, vendedor asignado, activo).
 - `pedidos` (cabecera): número, fecha, vendedor, cliente, vehículo, estado,
   observaciones, usuario.
-- `pedido_detalle`: pedido, categoría, cantidad, precio unitario (opcional).
+- `pedido_detalle`: pedido, categoría, cantidad (sin precio por ahora).
 
 ### Flujo de descuento de inventario
 
 1. El vendedor crea el pedido en **borrador** con sus líneas.
-2. Al **confirmar**, en una sola transacción:
+2. El **Líder Clasificación** confirma; en una sola transacción:
    - Bloquear las filas de stock (`SELECT … FOR UPDATE`).
    - Validar que exista cantidad suficiente por categoría.
    - Insertar movimientos de salida.
@@ -154,11 +179,16 @@ Entradas de inventario ──► Stock por categoría
 
 ## 7. Decisiones pendientes
 
-1. ¿El inventario se alimenta con el **total físico** o con el total producido
-   por máquina?
-2. ¿El inventario es **global por categoría** o se lleva por lote/fecha?
-3. ¿Las categorías revoltura, totiado, sucio y yema son vendibles o merma?
-4. ¿Las cantidades de venta son **huevos** o carros/cubetas?
-5. ¿Se manejarán precios y totales de venta?
-6. ¿Quién confirma y anula pedidos (rol)?
-7. ¿El vendedor puede vender de varios lotes o siempre del inventario global?
+1. **Módulo semanal:** ¿se retira (A) o queda como reporte automático de solo
+   lectura (B)?
+2. ¿Los pedidos los crea el vendedor con su propio usuario o los crea el
+   **Líder Clasificación**?
+3. ¿La entrada de inventario se genera automáticamente al confirmar la
+   clasificación o requiere una aprobación?
+4. ¿El rol **Líder Clasificación** también hace ajustes de inventario o solo
+   confirma/anula pedidos?
+5. ¿Los reportes por lote deben incluir ventas por lote o solo clasificación y
+   merma?
+6. ¿Se pueden editar o eliminar pedidos en borrador? (se asume que sí).
+7. Si se anula una clasificación que ya generó entradas, ¿se revierte el
+   inventario solo si el stock alcanza?
