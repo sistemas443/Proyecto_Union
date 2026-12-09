@@ -416,6 +416,15 @@ def obtener(sede, fecha):
         }
         for clave, col in extras:
             datos[clave] = reg[col]
+
+        # AppSheet deja filas con la fecha pero todas las lecturas en NULL.
+        # No son registros capturados: se tratan como inexistentes.
+        tiene_datos = any(v is not None for v in datos['valores'].values())
+        tiene_datos = tiene_datos or datos['aves'] is not None
+        for clave, _ in extras:
+            tiene_datos = tiene_datos or datos[clave] is not None
+        if not tiene_datos:
+            return {'existe': False, 'anterior': anterior}
         return datos
     finally:
         cur.close()
@@ -441,7 +450,12 @@ def _guardar_firma(data_url, uid):
 
 
 def guardar(sede, datos, usuario_id=None, usuario_nombre=None):
-    """Valida, calcula diferencias e inserta el registro.
+    """Valida, calcula diferencias e inserta o actualiza el registro.
+
+    Si la fecha ya tiene un registro con datos, solo se actualiza cuando el
+    cliente envía ``actualizar = True`` (el formulario pide confirmación).
+    Las filas vacías que deja AppSheet (todas las lecturas en NULL) se tratan
+    como inexistentes y se completan.
 
     Devuelve (ok, mensaje, datos_extra).
     """
@@ -464,18 +478,45 @@ def guardar(sede, datos, usuario_id=None, usuario_nombre=None):
     if aves is None:
         return False, 'Indica el número de aves final.', {}
 
+    actualizar = bool(datos.get('actualizar'))
+    extras = []
+    if sede == 'lourdes':
+        extras = [('personas', 'numero_de_personas'),
+                  ('ganado', 'cantidad_ganado')]
+
     conn = get_ga_connection()
     cur = conn.cursor()
     try:
+        columnas = [conf['id']]
+        columnas += [col for _, col, _, _ in conf['contadores']]
+        columnas.append(conf['aves_col'])
+        columnas += [col for _, col in extras]
+        columnas.append('firma')
         cur.execute(
-            f"SELECT 1 FROM {conf['tabla']} WHERE {conf['fecha']} = %s LIMIT 1",
-            (fecha,))
-        if cur.fetchone():
-            conn.rollback()
-            return False, 'Ya existe un registro para esa fecha.', {}
+            f"SELECT {', '.join(columnas)} FROM {conf['tabla']} "
+            f"WHERE {conf['fecha']} = %s LIMIT 1", (fecha,))
+        fila = cur.fetchone()
+
+        existente = None
+        firma_anterior = None
+        tiene_datos = False
+        if fila:
+            nombres = [d[0] for d in cur.description]
+            reg = dict(zip(nombres, fila))
+            tiene_datos = any(reg[col] is not None
+                              for _, col, _, _ in conf['contadores'])
+            tiene_datos = tiene_datos or reg[conf['aves_col']] is not None
+            for _, col in extras:
+                tiene_datos = tiene_datos or reg[col] is not None
+            if tiene_datos and not actualizar:
+                conn.rollback()
+                return False, ('Ya existe un registro para esa fecha. '
+                               'Confirma que deseas actualizarlo.'), {}
+            existente = reg[conf['id']]
+            firma_anterior = reg['firma']
 
         firma = _guardar_firma(datos.get('firma'), str(uuid.uuid4()))
-        if not firma:
+        if not firma and not firma_anterior:
             conn.rollback()
             return False, 'La firma es obligatoria.', {}
 
@@ -488,40 +529,81 @@ def guardar(sede, datos, usuario_id=None, usuario_nombre=None):
                 if actual is not None and previo is not None:
                     diferencias[clave] = round(actual - previo, 4)
 
-        uid = f'WEB-{uuid.uuid4()}'
         observacion = (datos.get('observacion') or '').strip() or None
         mes = MESES[fecha.month - 1]
+        actualizado = bool(actualizar and fila and tiene_datos)
 
         if sede == 'lourdes':
             litros = diferencias.get('ptap')
             litros = round(litros * 1000, 2) if litros is not None else None
-            cur.execute("""
-                INSERT INTO lourdes_consumo_agua (
-                    lourdes_consumo_agua_id, fecha, mes,
-                    lectura_contador_agua_salida_ptap, consumo_litro_salida_ptap,
-                    lectura_galpon_1, lectura_galpon_2, lectura_lavanderia_lourdes,
-                    cantidad_ganado, numero_aves_final, numero_de_personas,
-                    firma, observacion)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-            """, (uid, fecha, mes, valores.get('ptap'), litros,
-                  valores.get('galpon_1'), valores.get('galpon_2'),
-                  valores.get('lavanderia'),
-                  _entero(datos.get('ganado')), aves,
-                  _entero(datos.get('personas')), firma, observacion))
+            if existente:
+                cur.execute("""
+                    UPDATE lourdes_consumo_agua SET
+                        mes=%s,
+                        lectura_contador_agua_salida_ptap=%s,
+                        consumo_litro_salida_ptap=%s,
+                        lectura_galpon_1=%s,
+                        lectura_galpon_2=%s,
+                        lectura_lavanderia_lourdes=%s,
+                        cantidad_ganado=%s,
+                        numero_aves_final=%s,
+                        numero_de_personas=%s,
+                        firma=COALESCE(%s, firma),
+                        observacion=%s
+                    WHERE lourdes_consumo_agua_id=%s
+                """, (mes, valores.get('ptap'), litros,
+                      valores.get('galpon_1'), valores.get('galpon_2'),
+                      valores.get('lavanderia'),
+                      _entero(datos.get('ganado')), aves,
+                      _entero(datos.get('personas')), firma,
+                      observacion, existente))
+            else:
+                existente = f'WEB-{uuid.uuid4()}'
+                cur.execute("""
+                    INSERT INTO lourdes_consumo_agua (
+                        lourdes_consumo_agua_id, fecha, mes,
+                        lectura_contador_agua_salida_ptap, consumo_litro_salida_ptap,
+                        lectura_galpon_1, lectura_galpon_2, lectura_lavanderia_lourdes,
+                        cantidad_ganado, numero_aves_final, numero_de_personas,
+                        firma, observacion)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                """, (existente, fecha, mes, valores.get('ptap'), litros,
+                      valores.get('galpon_1'), valores.get('galpon_2'),
+                      valores.get('lavanderia'),
+                      _entero(datos.get('ganado')), aves,
+                      _entero(datos.get('personas')), firma, observacion))
         else:
-            cur.execute("""
-                INSERT INTO vargas_consumo_agua (
-                    vargas_id, fecha_registro, lectura_contador_aves,
-                    contador_agua_domestico_oficinas, contador_mortalidad,
-                    lectura_contador_lavanderia, num_aves_final, firma, observacion)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-            """, (uid, fecha, valores.get('contador_aves'), valores.get('domestico'),
-                  valores.get('mortalidad'), valores.get('lavanderia'),
-                  aves, firma, observacion))
+            if existente:
+                cur.execute("""
+                    UPDATE vargas_consumo_agua SET
+                        lectura_contador_aves=%s,
+                        contador_agua_domestico_oficinas=%s,
+                        contador_mortalidad=%s,
+                        lectura_contador_lavanderia=%s,
+                        num_aves_final=%s,
+                        firma=COALESCE(%s, firma),
+                        observacion=%s
+                    WHERE vargas_id=%s
+                """, (valores.get('contador_aves'), valores.get('domestico'),
+                      valores.get('mortalidad'), valores.get('lavanderia'),
+                      aves, firma, observacion, existente))
+            else:
+                existente = f'WEB-{uuid.uuid4()}'
+                cur.execute("""
+                    INSERT INTO vargas_consumo_agua (
+                        vargas_id, fecha_registro, lectura_contador_aves,
+                        contador_agua_domestico_oficinas, contador_mortalidad,
+                        lectura_contador_lavanderia, num_aves_final, firma, observacion)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                """, (existente, fecha, valores.get('contador_aves'),
+                      valores.get('domestico'), valores.get('mortalidad'),
+                      valores.get('lavanderia'), aves, firma, observacion))
 
         conn.commit()
-        return True, 'Registro guardado.', {
-            'id': uid,
+        return True, ('Registro actualizado.' if actualizado
+                      else 'Registro guardado.'), {
+            'id': existente,
+            'actualizado': actualizado,
             'diferencias': diferencias,
             'anterior': anterior,
         }

@@ -96,13 +96,15 @@
   .cap-firma-pie small { font-size: .72rem; color: var(--ga-ink-3); }
   .cap-firma-pie[hidden] { display: none; }
   .cap-firma-existente {
-    height: 130px; display: flex; align-items: center; justify-content: center;
-    padding: 6px; border: 1.5px solid var(--ga-line-strong); border-radius: 10px;
+    min-height: 48px; display: flex; align-items: center; gap: 8px;
+    padding: 4px 8px; margin-bottom: 6px;
+    border: 1px solid var(--ga-line-strong); border-radius: 8px;
     background: #fff;
   }
   .cap-firma-existente[hidden] { display: none; }
-  .cap-firma-existente img { max-height: 118px; max-width: 100%; object-fit: contain; }
-  .cap-firma-existente span { font-size: .78rem; color: var(--ga-ink-3); }
+  .cap-firma-existente img { max-height: 44px; max-width: 160px; object-fit: contain; }
+  .cap-firma-existente span { font-size: .76rem; color: var(--ga-ink-3); }
+  .cap-firma-etiqueta { font-weight: 700; }
 
   .cap-acciones { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .cap-btn-guardar {
@@ -131,21 +133,7 @@
   .cap-aviso-existente strong { display: block; font-size: .84rem; }
   .cap-aviso-existente span { color: var(--ga-ink-2); }
 
-  .cap-revision [data-clave],
-  .cap-revision #aves,
-  .cap-revision #personas,
-  .cap-revision #ganado,
-  .cap-revision #observacion {
-    background: var(--ga-none-soft); color: var(--ga-ink-2);
-    border-color: var(--ga-line);
-  }
-  [data-bs-theme="dark"] .cap-revision [data-clave],
-  [data-bs-theme="dark"] .cap-revision #aves,
-  [data-bs-theme="dark"] .cap-revision #personas,
-  [data-bs-theme="dark"] .cap-revision #ganado,
-  [data-bs-theme="dark"] .cap-revision #observacion {
-    background: #232a31; border-color: #3c4650;
-  }
+
 
   .cap-lista { display: flex; flex-direction: column; gap: 10px; }
   .cap-reg {
@@ -214,7 +202,7 @@
           <i class='bx bx-info-circle'></i>
           <div>
             <strong>Ya existe un registro para esta fecha.</strong>
-            <span>Se muestran los datos guardados y el guardado está bloqueado para no reemplazarlos. Cambia la fecha para capturar otro día.</span>
+            <span>Puedes revisar o editar los datos. Al guardar se pedirá confirmación para actualizar el registro y no reemplazarlo por error.</span>
           </div>
         </div>
 
@@ -274,6 +262,7 @@
             <h2>Firma</h2>
             <div class="cap-firma">
               <div class="cap-firma-existente" id="firmaExistente" hidden>
+                <span class="cap-firma-etiqueta">Firma actual:</span>
                 <img id="firmaExistenteImg" alt="Firma del registro" hidden>
                 <span id="firmaExistenteTexto">Sin firma registrada</span>
               </div>

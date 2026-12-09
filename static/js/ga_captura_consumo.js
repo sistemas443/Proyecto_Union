@@ -21,7 +21,7 @@
   var firmaExistenteTexto = document.getElementById('firmaExistenteTexto');
   var firmaPie = document.getElementById('firmaPie');
   var revisionActiva = false;
-  var textoGuardar = btn.innerHTML;
+  var registroExistente = null;
   var solicitudFecha = 0;
 
   function esc(texto) {
@@ -158,19 +158,17 @@
 
   function activarRevision(registro) {
     revisionActiva = true;
-    form.classList.add('cap-revision');
+    registroExistente = registro;
 
     inputs.forEach(function (inp) {
       var valor = registro.valores ? registro.valores[inp.dataset.clave] : null;
       inp.value = (valor === null || valor === undefined) ? '' : valor;
-      inp.readOnly = true;
       inp.classList.remove('invalido');
     });
 
     if (avesInput) {
       avesInput.value = (registro.aves === null || registro.aves === undefined)
         ? '' : registro.aves;
-      avesInput.readOnly = true;
     }
 
     ['personas', 'ganado'].forEach(function (id) {
@@ -178,14 +176,10 @@
       if (!el) return;
       var valor = registro[id];
       el.value = (valor === null || valor === undefined) ? '' : valor;
-      el.readOnly = true;
     });
 
     var observacion = document.getElementById('observacion');
-    if (observacion) {
-      observacion.value = registro.observacion || '';
-      observacion.readOnly = true;
-    }
+    if (observacion) observacion.value = registro.observacion || '';
 
     if (firmaExistente) {
       firmaExistente.hidden = false;
@@ -199,19 +193,21 @@
         firmaExistenteTexto.hidden = false;
       }
     }
-    if (canvas) canvas.hidden = true;
-    if (firmaPie) firmaPie.hidden = true;
-    if (preview) preview.hidden = true;
+    if (firmaPie) {
+      var ayuda = firmaPie.querySelector('small');
+      if (ayuda) {
+        ayuda.textContent = 'Firma actual guardada. Dibuja aquí solo si deseas cambiarla.';
+      }
+    }
 
     avisoExistente.hidden = false;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="bx bx-lock-alt"></i> Registro ya existe';
+    actualizarPreview();
   }
 
   function desactivarRevision(limpiar) {
     if (!revisionActiva) return;
     revisionActiva = false;
-    form.classList.remove('cap-revision');
+    registroExistente = null;
 
     inputs.forEach(function (inp) { inp.readOnly = false; });
     if (avesInput) avesInput.readOnly = false;
@@ -223,14 +219,11 @@
     if (observacion) observacion.readOnly = false;
 
     if (firmaExistente) firmaExistente.hidden = true;
-    if (canvas) {
-      canvas.hidden = false;
-      ajustarCanvas();
+    if (firmaPie) {
+      var ayuda = firmaPie.querySelector('small');
+      if (ayuda) ayuda.textContent = 'Firma con el dedo o el mouse.';
     }
-    if (firmaPie) firmaPie.hidden = false;
     avisoExistente.hidden = true;
-    btn.disabled = false;
-    btn.innerHTML = textoGuardar;
 
     if (limpiar) limpiarFormulario();
     actualizarPreview();
@@ -253,7 +246,8 @@
         if (data.existe) {
           activarRevision(data);
         } else {
-          desactivarRevision(revisionActiva);
+          var habia = !!registroExistente;
+          desactivarRevision(habia);
           actualizarPreview();
         }
       })
@@ -266,7 +260,6 @@
   /* ---------------- Vista previa ---------------- */
   function actualizarPreview() {
     if (!preview) return;
-    if (revisionActiva) { preview.hidden = true; return; }
     var filas = [];
     var total = 0;
 
@@ -305,9 +298,6 @@
 
   /* ---------------- Guardar ---------------- */
   function recolectar() {
-    if (revisionActiva) {
-      return { error: 'Ya existe un registro para esta fecha. El guardado está bloqueado.' };
-    }
     var datos = {
       sede: CAP.sede,
       fecha: document.getElementById('fecha').value,
@@ -333,9 +323,14 @@
 
     if (!datos.fecha) return { error: 'Selecciona la fecha del registro.' };
     if (numero(datos.aves) === null) return { error: 'Indica el número de aves final.' };
-    if (!tieneFirma) return { error: 'La firma es obligatoria.' };
 
-    datos.firma = canvas.toDataURL('image/png');
+    var firmaGuardada = registroExistente && registroExistente.firma;
+    if (!tieneFirma && !firmaGuardada) {
+      return { error: 'La firma es obligatoria.' };
+    }
+
+    datos.firma = tieneFirma ? canvas.toDataURL('image/png') : '';
+    datos.actualizar = !!registroExistente;
     return { datos: datos };
   }
 
@@ -343,48 +338,69 @@
     ev.preventDefault();
     ocultarAlerta();
 
-    if (revisionActiva) {
-      alerta('Ya existe un registro para esta fecha. Cambia la fecha para capturar otro día.');
-      return;
-    }
-
     var r = recolectar();
     if (r.error) { alerta(r.error); return; }
 
-    var textoOriginal = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Guardando…';
+    function enviar() {
+      var textoOriginal = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Guardando…';
 
-    fetch('/ga/api/captura/consumo-agua', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(r.datos)
-    })
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        if (data.status === 'ok') {
-          if (window.Swal) {
-            Swal.fire({
-              icon: 'success',
-              title: 'Registro guardado',
-              text: 'Consumo de agua del ' + r.datos.fecha,
-              timer: 1500,
-              showConfirmButton: false
-            }).then(function () { window.location.reload(); });
-          } else {
-            window.location.reload();
+      fetch('/ga/api/captura/consumo-agua', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(r.datos)
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.status === 'ok') {
+            if (window.Swal) {
+              Swal.fire({
+                icon: 'success',
+                title: data.msg || 'Registro guardado',
+                text: 'Consumo de agua del ' + fechaCorta(r.datos.fecha),
+                timer: 1600,
+                showConfirmButton: false
+              }).then(function () { window.location.reload(); });
+            } else {
+              window.location.reload();
+            }
+            return;
           }
-          return;
-        }
-        alerta(data.msg || 'No se pudo guardar el registro.');
-      })
-      .catch(function () {
-        alerta('No hay conexión con el servidor. La captura sin internet estará disponible en la próxima fase.');
-      })
-      .finally(function () {
-        btn.disabled = false;
-        btn.innerHTML = textoOriginal;
-      });
+          alerta(data.msg || 'No se pudo guardar el registro.');
+        })
+        .catch(function () {
+          alerta('No hay conexión con el servidor. La captura sin internet estará disponible en la próxima fase.');
+        })
+        .finally(function () {
+          btn.disabled = false;
+          btn.innerHTML = textoOriginal;
+        });
+    }
+
+    if (r.datos.actualizar) {
+      var fechaTxt = fechaCorta(r.datos.fecha);
+      if (window.Swal) {
+        Swal.fire({
+          icon: 'warning',
+          title: '¿Actualizar el registro?',
+          html: 'Ya existe un registro para el <strong>' + fechaTxt +
+            '</strong>.<br>Se reemplazarán los datos guardados.',
+          showCancelButton: true,
+          confirmButtonText: 'Sí, actualizar',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: '#97271C'
+        }).then(function (res) {
+          if (res.isConfirmed) enviar();
+        });
+      } else if (window.confirm('¿Actualizar el registro del ' + fechaTxt +
+                                 '? Se reemplazarán los datos guardados.')) {
+        enviar();
+      }
+      return;
+    }
+
+    enviar();
   });
 
   if (fechaInput) {
