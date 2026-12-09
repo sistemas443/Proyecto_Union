@@ -7,26 +7,43 @@ Origen: definición de la app (`/api/template/...`), no de la base (ver estado d
 
 ## 1. Estado de conexión
 
-La app **no carga datos**: las 16 tablas responden con el mismo error de AppSheet:
+**Resuelto.** La app vuelve a cargar y leer datos. Fuente activa: `database-2`.
+El preview funciona con la cuenta `clasificacion@avicolasanmartin.com`.
 
-> Data table '…' is not accessible due to: One more entries were not retrieved from the token store.
+El error anterior (`One more entries were not retrieved from the token store`) era
+del token de la fuente y afectaba a todas las tablas por igual.
 
-Tablas afectadas: `AGG_VENTA`, `INVENTARIO_H`, `MENU_TOTAL_FISICO`, `VENDEDOR`,
-`PLACA_VEHICULOS`, `MENU_VENDEDOR`, `CLIENTE`, `CLASIFIACION_HUEVO`, `LOTES`,
-`HUEVO_REAL_FISICO`, `MENU_POS_PRODUCCION`, `MENU_PRE_PRODUCCION`,
-`POST_PRODUCCION`, `MENU_TOTAL_PRODUCIDO`, `TOTAL_PRODUCCION`, `PRE_PRODUCCION`.
+> Aparte queda el error al **copiar una tabla a `database-3`**
+> (`AuthTokenFramework.AuthTokenServiceException`): es del token de esa fuente
+> nueva, no de la app. No bloquea la revisión ni la migración.
 
-Como fallan **todas** por igual, el problema es de la fuente de datos
-(`database-2`), no de una tabla puntual:
+Ninguna de las tablas de la app existe hoy en `data_vargas` del portal; la app
+apunta a otra base (la "raíz").
 
-1. Entrar a **Data → database-2** y reautenticar/editar la conexión.
-2. Verificar que la base raíz tenga las tablas `public.*` y que el usuario
-   tenga permisos de lectura/escritura.
-3. Regenerar el esquema de las tablas.
-4. Si persiste, quitar y volver a agregar la fuente conservando el mapeo.
+## 1.1 Revisión funcional (app en marcha)
 
-Ninguna de estas tablas existe hoy en `data_vargas` del portal; la app apunta a
-otra base.
+La app abre en **CLASIFICACIONES TOTALES**: lista de tarjetas agrupada por lote,
+con búsqueda, filtro, botón **Agregar** y por registro **IR A DETALLES** y
+**ACTUALIZAR DATOS**.
+
+Datos actuales: **4 registros** de clasificación, lotes `65-7` y `69-10`,
+fechas de abril y mayo de 2026. Hay valores atípicos (`43.926.647`, `60.000`,
+`50.000`), propios de datos de prueba o capturas incompletas.
+
+El detalle muestra la cabecera y cuatro tablas hijas expandibles:
+
+| Sección | Columnas visibles |
+|---|---|
+| Cabecera | FECHA · LOTE · TOTAL PRODUCIDO MAQUINA · TOTAL HUEVO EN FISICO · DIFERENCIA VS REAL |
+| TOTAL HUEVO FISICO | lote, fecha y hora, carros/pilas/cubetas por categoría y totales por tipo |
+| INGRESAR DATOS DE PRE-PRODUCCIÓN | lote, fecha y hora, SUCIO, TOTIADO, YEMA, CASCARA, TOTAL |
+| INGRESAR DATOS DE POST-PRODUCCIÓN | lote, fecha y hora, OBSERVACIONES, SUCIO, TOTIADO, YEMA, CASCARA, TOTAL |
+| INGRESAR TOTAL PRODUCIDO | lote, fecha y hora, JUMBO, EXTRA, AA, A, B, C, evidencia del panel, observaciones |
+
+El formulario **Agregar** usa pestañas:
+`REGISTRO PRINCIPAL · PRE PRODUCCIÓN · POST PRODUCCIÓN · TOTAL PRODUCIDO · TOTAL HUEVO FISICO`,
+con navegación Anterior/Siguiente. Cada pestaña hija permite agregar filas
+anidadas ("Nuevo") sin salir del formulario.
 
 ## 2. Inventario
 
@@ -115,6 +132,20 @@ sobrante jumbo 15. Fórmulas clave:
 - `b = n_c_b + n_p_b + c_s_b + c_h_s_b`
 - `c = n_c_c + n_p_c + c_s_c + c_h_s_c`
 - `total_real = jumbo + extra + aa + b + c`  ← nota: la suma no incluye `a`
+
+### Automatizaciones (acciones AppSheet)
+
+La app mantiene los totales con acciones al guardar las tablas hijas:
+
+- `Forzar Recálculo` (cabecera)
+- `Actualizar Padre Action - 1` / `- 2`
+- `Preproduccion_Update`, `Posproduccion_Update`,
+  `Total_Produccion_Update`, `Huevo_Real_Update`
+- `Preproduccion_true/false`, `Posproduccion_true/false`,
+  `Total_Huevo_true`, `Huevo_real_Fisico_true`
+
+En la migración esos cálculos deben vivir en el **servidor** (trigger o función
+al guardar), no en acciones del cliente.
 
 ### Ventas (posible módulo aparte)
 
