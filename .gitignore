@@ -7,6 +7,9 @@ __pycache__/
 # Respaldos locales (archivos .bak y volcados de BD)
 respaldos/
 
+# Fotos cargadas por usuarios del modulo digestivo
+static/uploads/digestivo/
+
 # Archivos de configuración de OpenCode (no subir a producción)
 AGENTS.md
 opencode.json
