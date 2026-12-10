@@ -59,7 +59,7 @@ producción.
 13. La **semana de producción** se calcula automáticamente por lote desde
     gestión de lotes (`bd_vargas`); no se digita.
 14. La anulación de una clasificación con stock insuficiente se **bloquea**; el
-    Superadmin ajusta y luego anula (opción A + D de la sección 1.3).
+    Superadmin ajusta y luego anula (opción A + D de la sección 1.4).
 15. La conciliación acepta un **margen** de diferencia, pero deja **notificación**
     y estado “Revisar” mientras exista.
 16. La conciliación la ven y marcan **Líder Clasificación y Superadmin**.
@@ -67,7 +67,15 @@ producción.
 18. Un pedido **confirmado no se elimina**: primero se anula (revirtiendo el
     inventario) y solo después Superadmin puede eliminarlo.
 19. La clasificación puede ser **individual** o **mixta entre lotes hermanos**;
-    ver sección 1.4.
+    ver sección 1.3.
+20. Los lotes hermanos se definen por **prefijo** (`70`, `72`, etc.). No se
+    mezclan lotes de prefijos distintos.
+21. La clasificación mixta también puede aplicarse a **lotes concluidos**, pero
+    no es obligatoria: siempre se puede clasificar individual.
+22. Un lote puede tener **una sola clasificación por día** (individual o dentro
+    de una mixta), validado en el servidor.
+23. La **fecha de corte** y el cambio de modo de fuente los aprueban **Líder
+    Clasificación y Superadmin**.
 
 **Categorías de inventario (vendibles):** C, B, A, AA, EXTRA, JUMBO.
 
@@ -131,6 +139,24 @@ Ejemplo, lote 72-11, semana 45:
 Con eso se ve de inmediato que faltan 200 jumbo y 100 B en el diario (o que el
 semanal está inflado).
 
+**¿Qué es el margen?** Es la tolerancia máxima de diferencia que se acepta entre
+el semanal y el diario antes de considerarlo un error. Ejemplo: si el semanal
+dice 5.000 jumbo y el diario 4.970, la diferencia es 30 (0,6 %). Con un margen
+de 1 % se considera “cuadra con tolerancia”, pero **igual se muestra la
+notificación** para estar atento. Si la diferencia supera el margen, pasa a
+“Revisar”.
+
+Fórmula propuesta:
+
+```text
+diferencia = diario - semanal
+porcentaje = |diferencia| / semanal × 100
+```
+
+Se puede definir el margen por porcentaje, por cantidad absoluta o ambos (por
+ejemplo, 1 % o 20 huevos, lo que sea mayor) para no generar falsas alarmas en
+categorías con pocos huevos.
+
 La pantalla tendría:
 
 - Filtros por lote, semana, rango de fechas y estado.
@@ -170,7 +196,7 @@ Condiciones mínimas para avanzar de fase:
 La fecha de corte, el margen y el modo quedan en una tabla de configuración y
 todo cambio se registra en auditoría.
 
-### 1.4 Clasificación individual o mixta de lotes hermanos
+### 1.3 Clasificación individual o mixta de lotes hermanos
 
 Hoy hay lotes que comparten prefijo (por ejemplo `70-12` y `70-14`, o `72-11` y
 `72-13`) y se pueden clasificar **mezclados**. También debe poderse clasificar
@@ -198,16 +224,48 @@ Hoy hay lotes que comparten prefijo (por ejemplo `70-12` y `70-14`, o `72-11` y
 - La merma se reporta a nivel de registro y de grupo; si es mixta, se muestra
   como **compartida** entre los lotes, salvo que se defina una distribución.
 
+#### Reparto del total en una clasificación mixta
+
+Objetivo: mostrar el total de huevos y el porcentaje que corresponde a cada lote
+con el mayor grado de exactitud posible.
+
+Orden de métodos (se usa el primero disponible):
+
+1. **Producción del día por lote**: peso = producción del lote ÷ suma de los
+   lotes. Es exacto si la producción está atribuida por lote antes de mezclar.
+2. **Producción por categoría del día por lote**: reparto exacto por categoría.
+3. **Promedio histórico**: promedio de las últimas clasificaciones individuales
+   del lote (por ejemplo, 4 semanas). Es una estimación.
+4. **Aves encasetadas**: peso por tamaño del lote. Menos exacto, solo respaldo.
+5. **Reparto manual** del Líder con motivo obligatorio (auditado).
+
+Cálculo:
+
+```text
+peso_lote = base_lote / suma(bases)
+total_lote = redondear(total_grupo × peso_lote)
+```
+
+Se aplica el **método del mayor residuo** para que la suma de los lotes coincida
+exactamente con el total del grupo (sin diferencias de 1 huevo). Se repite por
+categoría y para la merma.
+
+En pantalla se indica el método usado: “calculado por producción del día”,
+“estimado por histórico” o “ajuste manual”. El registro guarda pesos, método y
+usuario para auditoría.
+
+> Si hay producción del día por lote, el reparto es exacto. Si solo se conoce el
+> total del grupo, el porcentaje es una estimación y así se muestra.
+
 #### Pendiente de definir
 
-- ¿Los lotes hermanos se definen por **prefijo** (`70`, `72`) o por otra regla
-  (misma fecha de recepción, misma granja)?
-- En una clasificación mixta, ¿los reportes por lote deben **repartir** el total
-  entre los lotes (por porcentaje o por porción definida) o mostrarlo como
-  **grupo** (`70 · mixto`)?
-- ¿Se permite mezclar más de dos lotes?
+- ¿Existe **producción diaria por lote** en el sistema para usarla como peso?
+- ¿Se conoce la producción **por categoría** por lote o solo el total?
+- ¿Cuántas semanas de histórico usar para el promedio?
+- ¿Se permite el **reparto manual**? (se recomienda sí, con motivo y auditoría).
+- ¿Máximo de lotes por mixta: dos o todos los hermanos del prefijo?
 
-### 1.3 Anulación de una clasificación ya aprobada
+### 1.4 Anulación de una clasificación ya aprobada
 
 Si una clasificación aprobada ya generó una entrada de inventario y luego se
 anula, no se borra el movimiento: se registra una **reversión**.
@@ -375,16 +433,15 @@ Entradas de inventario ──► Stock global por categoría
 
 ## 7. Decisiones pendientes
 
-1. ¿Los **lotes hermanos** se definen por prefijo (`70`, `72`) o por otra regla
-   (fecha de recepción, granja, etc.)?
-2. En una clasificación **mixta**, ¿los reportes por lote deben repartir el total
-   entre los lotes o mostrarlo como grupo (`70 · mixto`)?
-3. ¿Se permite mezclar **más de dos lotes** en un mismo registro?
-4. ¿Qué **margen** se acepta en la conciliación (1 %, 0,5 % u otro) y desde qué
-   diferencia se notifica?
-5. ¿La clasificación **mixta** aplica solo a lotes activos o también a
-   concluidos?
-6. ¿Se puede clasificar individualmente un lote que ya está incluido en una
-   mixta del mismo día? (se propone bloquear el solapamiento).
-7. ¿Quién aprueba la **fecha de corte** y el cambio de modo: Líder, Superadmin o
+1. ¿Existe **producción diaria por lote** en el sistema para usarla como peso
+   del reparto mixto?
+2. ¿Se conoce la producción **por categoría** por lote o solo el total?
+3. ¿Cuántas semanas de histórico se usan para el promedio cuando no hay
+   producción del día?
+4. ¿Se permite el **reparto manual** del Líder con motivo y auditoría?
+5. ¿Máximo de lotes por mixta: **dos** o todos los hermanos del prefijo?
+6. ¿Qué **margen** se acepta en la conciliación: porcentaje, cantidad absoluta o
+   ambos, y con qué valor (1 %, 0,5 %, 20 huevos…)?
+7. ¿La **notificación** por diferencia dentro del margen va a Líder, Superadmin o
    ambos?
+8. ¿Se permite mezclar lotes concluidos con **semanas distintas** o se bloquea?
