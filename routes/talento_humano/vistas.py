@@ -857,6 +857,121 @@ def api_catalogo_toggle(campo, id):
 
 
 # ============================================================
+# GESTIÓN UNIFICADA DE CATÁLOGOS (editar / crear / activar)
+# ============================================================
+def _validar_grupo_catalogo(grupo, campo):
+    if grupo == 'catalogo':
+        if campo not in Catalogo.TABLAS:
+            raise ValueError('Catálogo no válido')
+    elif grupo == 'eps':
+        pass
+    elif grupo == 'arl':
+        pass
+    elif grupo == 'talla':
+        if campo not in Talla.TABLAS:
+            raise ValueError('Talla no válida')
+    else:
+        raise ValueError('Grupo no válido')
+
+
+@talento_humano_bp.route('/api/gestion-catalogos/<grupo>/<campo>')
+@login_requerido
+@talento_humano_requerido
+def api_gestion_catalogos_list(grupo, campo):
+    try:
+        _validar_grupo_catalogo(grupo, campo)
+    except ValueError as e:
+        return jsonify({'status': 'error', 'msg': str(e)}), 400
+    if grupo == 'catalogo':
+        registros = Catalogo.get_all(campo, activas_solo=False)
+    elif grupo == 'eps':
+        registros = EPS.get_all(activas_solo=False)
+    elif grupo == 'arl':
+        registros = ARL.get_all(activas_solo=False)
+    else:
+        registros = Talla.get_all(campo, activas_solo=False)
+    return jsonify({'status': 'ok', 'registros': [dict(r) for r in registros]})
+
+
+@talento_humano_bp.route('/api/gestion-catalogos/<grupo>/<campo>/crear', methods=['POST'])
+@login_requerido
+@talento_humano_requerido
+def api_gestion_catalogos_crear(grupo, campo):
+    data = request.get_json(silent=True) or {}
+    nombre = str(data.get('nombre', '')).strip()
+    if not nombre:
+        return jsonify({'status': 'error', 'msg': 'El nombre es obligatorio'}), 400
+    try:
+        _validar_grupo_catalogo(grupo, campo)
+        if grupo == 'catalogo':
+            nuevo = Catalogo.create(campo, nombre)
+        elif grupo == 'eps':
+            nuevo = EPS.create(nombre)
+        elif grupo == 'arl':
+            nuevo = ARL.create(nombre)
+        else:
+            nuevo = Talla.create(campo, nombre)
+    except ValueError as e:
+        return jsonify({'status': 'error', 'msg': str(e)}), 400
+    except Exception as e:
+        current_app.logger.error(f"[ERROR CREAR CATALOGO {grupo}/{campo}]: {e}")
+        return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
+    return jsonify({'status': 'ok', 'id': nuevo, 'nombre': nombre.upper()})
+
+
+@talento_humano_bp.route('/api/gestion-catalogos/<grupo>/<campo>/<int:id>', methods=['PUT'])
+@login_requerido
+@talento_humano_requerido
+def api_gestion_catalogos_editar(grupo, campo, id):
+    data = request.get_json(silent=True) or {}
+    nombre = str(data.get('nombre', '')).strip()
+    activa = data.get('activa', True)
+    if not nombre:
+        return jsonify({'status': 'error', 'msg': 'El nombre es obligatorio'}), 400
+    try:
+        _validar_grupo_catalogo(grupo, campo)
+        if grupo == 'catalogo':
+            ok = Catalogo.update(campo, id, nombre, activa)
+        elif grupo == 'eps':
+            ok = EPS.update(id, nombre, data.get('codigo'), activa)
+        elif grupo == 'arl':
+            ok = ARL.update(id, nombre, data.get('codigo'), activa)
+        else:
+            ok = Talla.update(campo, id, nombre, data.get('codigo'), activa)
+    except ValueError as e:
+        return jsonify({'status': 'error', 'msg': str(e)}), 400
+    except Exception as e:
+        current_app.logger.error(f"[ERROR EDITAR CATALOGO {grupo}/{campo}]: {e}")
+        return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
+    if not ok:
+        return jsonify({'status': 'error', 'msg': 'Registro no encontrado'}), 404
+    return jsonify({'status': 'ok'})
+
+
+@talento_humano_bp.route('/api/gestion-catalogos/<grupo>/<campo>/<int:id>/toggle', methods=['POST'])
+@login_requerido
+@talento_humano_requerido
+def api_gestion_catalogos_toggle(grupo, campo, id):
+    if session.get('user_rol') != 'Superadmin':
+        return jsonify({'status': 'error', 'msg': 'Solo Superadmin puede eliminar registros'}), 403
+    try:
+        _validar_grupo_catalogo(grupo, campo)
+        if grupo == 'catalogo':
+            nueva = Catalogo.toggle_activa(campo, id)
+        elif grupo == 'eps':
+            nueva = EPS.toggle_activa(id)
+        elif grupo == 'arl':
+            nueva = ARL.toggle_activa(id)
+        else:
+            nueva = Talla.toggle_activa(campo, id)
+    except ValueError as e:
+        return jsonify({'status': 'error', 'msg': str(e)}), 400
+    if nueva is None:
+        return jsonify({'status': 'error', 'msg': 'Registro no encontrado'}), 404
+    return jsonify({'status': 'ok', 'activa': nueva})
+
+
+# ============================================================
 # HELPERS
 # ============================================================
 CAMPOS_BOOL_FORM = (

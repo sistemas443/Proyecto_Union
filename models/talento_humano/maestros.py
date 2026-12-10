@@ -61,12 +61,20 @@ class EPS:
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
+                cur.execute("SELECT nombre FROM eps WHERE id = %s", (eps_id,))
+                row = cur.fetchone()
+                if not row:
+                    return False
+                viejo = row[0]
+                nuevo = nombre.strip().upper()
                 cur.execute(
                     "UPDATE eps SET nombre = %s, codigo = %s, activa = %s WHERE id = %s",
-                    (nombre.strip().upper(), codigo.strip().upper() if codigo else None, activa, eps_id)
+                    (nuevo, codigo.strip().upper() if codigo else None, activa, eps_id)
                 )
+                if viejo != nuevo:
+                    cur.execute("UPDATE colaboradores SET eps = %s WHERE eps = %s", (nuevo, viejo))
                 conn.commit()
-                return cur.rowcount > 0
+                return True
         except Exception as e:
             conn.rollback()
             if "unique constraint" in str(e).lower():
@@ -140,12 +148,20 @@ class ARL:
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
+                cur.execute("SELECT nombre FROM arl WHERE id = %s", (arl_id,))
+                row = cur.fetchone()
+                if not row:
+                    return False
+                viejo = row[0]
+                nuevo = nombre.strip().upper()
                 cur.execute(
                     "UPDATE arl SET nombre = %s, codigo = %s, activa = %s WHERE id = %s",
-                    (nombre.strip().upper(), codigo.strip().upper() if codigo else None, activa, arl_id)
+                    (nuevo, codigo.strip().upper() if codigo else None, activa, arl_id)
                 )
+                if viejo != nuevo:
+                    cur.execute("UPDATE colaboradores SET arl = %s WHERE arl = %s", (nuevo, viejo))
                 conn.commit()
-                return cur.rowcount > 0
+                return True
         except Exception as e:
             conn.rollback()
             if "unique constraint" in str(e).lower():
@@ -186,6 +202,13 @@ class Talla:
         'pantalon': 'Pantalón',
         'botas': 'Botas',
         'casco': 'Casco',
+    }
+
+    COLUMNAS_PROPAGACION = {
+        'camisa': 'talla_camisa',
+        'pantalon': 'talla_pantalon',
+        'botas': 'talla_botas',
+        'casco': 'talla_casco',
     }
 
     @classmethod
@@ -258,15 +281,28 @@ class Talla:
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
+                cur.execute(f"SELECT nombre FROM {tabla} WHERE id = %s", (talla_id,))
+                row = cur.fetchone()
+                if not row:
+                    return False
+                viejo = row[0]
+                nuevo = nombre.strip().upper()
                 cur.execute(
                     f"""UPDATE {tabla} SET nombre = %s, codigo = %s, activa = %s
                         WHERE id = %s""",
-                    (nombre.strip().upper(),
+                    (nuevo,
                      codigo.strip().upper() if codigo else None,
                      activa, talla_id)
                 )
+                if viejo != nuevo:
+                    columna = cls.COLUMNAS_PROPAGACION.get(tipo)
+                    if columna:
+                        cur.execute(
+                            f"UPDATE colaboradores SET {columna} = %s WHERE {columna} = %s",
+                            (nuevo, viejo)
+                        )
                 conn.commit()
-                return cur.rowcount > 0
+                return True
         except Exception as e:
             conn.rollback()
             if "unique constraint" in str(e).lower():
@@ -313,6 +349,7 @@ class Catalogo:
         'fondo_cesantias': 'fondos_cesantias',
         'caja_compensacion': 'cajas_compensacion',
         'banco': 'bancos',
+        'lugar_expedicion': 'lugares_expedicion',
     }
 
     ETIQUETAS = {
@@ -328,6 +365,41 @@ class Catalogo:
         'fondo_cesantias': 'Fondo de cesantías',
         'caja_compensacion': 'Caja de compensación',
         'banco': 'Banco',
+        'lugar_expedicion': 'Lugar de expedición',
+    }
+
+    # Al renombrar un registro, actualizar las columnas que guardan el texto.
+    PROPAGACION = {
+        'area': [
+            ('colaboradores', 'area'),
+            ('usuarios', 'area'),
+            ('evaluaciones_desempeno', 'area'),
+            ('indicadores_evaluacion', 'area'),
+        ],
+        'ciudad': [
+            ('colaboradores', 'ciudad'),
+            ('colaboradores', 'lugar_nacimiento_ciudad'),
+            ('cabecera_lotes', 'ciudad'),
+        ],
+        'ciudad_nacimiento': [
+            ('colaboradores', 'ciudad'),
+            ('colaboradores', 'lugar_nacimiento_ciudad'),
+            ('cabecera_lotes', 'ciudad'),
+        ],
+        'departamento': [
+            ('colaboradores', 'departamento'),
+        ],
+        'departamento_nacimiento': [
+            ('colaboradores', 'lugar_nacimiento_departamento'),
+        ],
+        'pais_nacimiento': [('colaboradores', 'lugar_nacimiento_pais')],
+        'nacionalidad': [('colaboradores', 'nacionalidad')],
+        'religion': [('colaboradores', 'religion')],
+        'fondo_pension': [('colaboradores', 'fondo_pension')],
+        'fondo_cesantias': [('colaboradores', 'fondo_cesantias')],
+        'caja_compensacion': [('colaboradores', 'caja_compensacion')],
+        'banco': [('colaboradores', 'banco')],
+        'lugar_expedicion': [('colaboradores', 'lugar_expedicion_doc')],
     }
 
     @classmethod
@@ -396,13 +468,25 @@ class Catalogo:
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
+                cur.execute(f"SELECT nombre FROM {tabla} WHERE id = %s", (registro_id,))
+                row = cur.fetchone()
+                if not row:
+                    return False
+                viejo = row[0]
+                nuevo = nombre.strip().upper()
                 cur.execute(
                     f"""UPDATE {tabla} SET nombre = %s, activa = %s
                         WHERE id = %s""",
-                    (nombre.strip().upper(), activa, registro_id)
+                    (nuevo, activa, registro_id)
                 )
+                if viejo != nuevo:
+                    for tabla_destino, columna in cls.PROPAGACION.get(campo, []):
+                        cur.execute(
+                            f"UPDATE {tabla_destino} SET {columna} = %s WHERE {columna} = %s",
+                            (nuevo, viejo)
+                        )
                 conn.commit()
-                return cur.rowcount > 0
+                return True
         except Exception as e:
             conn.rollback()
             if "unique constraint" in str(e).lower():
