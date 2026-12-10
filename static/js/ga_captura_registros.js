@@ -1,0 +1,430 @@
+/* Captura genérica de registros — Gestión Ambiental */
+(function () {
+  'use strict';
+
+  var CAP = window.CAP_REGISTRO || {};
+  var form = document.getElementById('formRegistro');
+  if (!form) return;
+
+  var fechaInput = document.getElementById('fecha');
+  var alertaEl = document.getElementById('alerta');
+  var btn = document.getElementById('btnGuardar');
+  var avisoExistente = document.getElementById('avisoExistente');
+  var firmaExistente = document.getElementById('firmaExistente');
+  var firmaExistenteImg = document.getElementById('firmaExistenteImg');
+  var firmaExistenteTexto = document.getElementById('firmaExistenteTexto');
+  var firmaAyuda = document.getElementById('firmaAyuda');
+  var observacion = document.getElementById('observacion');
+  var COMPONENTES = CAP.componentes || [];
+  var tsComponentes = null;
+
+  var registroExistente = null;
+  var solicitudFecha = 0;
+
+  function todosLosInputs() {
+    return Array.prototype.slice.call(document.querySelectorAll('[data-col]'));
+  }
+
+  function alerta(mensaje) {
+    alertaEl.textContent = mensaje;
+    alertaEl.classList.add('visible');
+    alertaEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function ocultarAlerta() {
+    alertaEl.classList.remove('visible');
+  }
+
+  /* ---------------- Componentes del análisis (laboratorio) ---------------- */
+  function componenteAgregado(titulo) {
+    var tarjetas = document.querySelectorAll('.cap-componente');
+    for (var i = 0; i < tarjetas.length; i++) {
+      if (tarjetas[i].dataset.componente === titulo) return true;
+    }
+    return false;
+  }
+
+  function refrescarOpciones() {
+    var disponibles = COMPONENTES.filter(function (c) {
+      return !componenteAgregado(c.titulo);
+    });
+
+    if (tsComponentes) {
+      tsComponentes.clearOptions();
+      disponibles.forEach(function (c) {
+        tsComponentes.addOption({ value: c.titulo, text: c.titulo });
+      });
+      tsComponentes.refreshOptions(false);
+      tsComponentes.clear(true);
+      return;
+    }
+
+    var select = document.getElementById('componenteSelect');
+    if (!select) return;
+    select.innerHTML = '<option value="">Seleccione un componente…</option>';
+    disponibles.forEach(function (c) {
+      var opt = document.createElement('option');
+      opt.value = c.titulo;
+      opt.textContent = c.titulo;
+      select.appendChild(opt);
+    });
+  }
+
+  function quitarComponente(tarjeta) {
+    tarjeta.remove();
+    refrescarOpciones();
+  }
+
+  function agregarComponente(titulo, valores) {
+    var comp = null;
+    COMPONENTES.forEach(function (c) {
+      if (c.titulo === titulo) comp = c;
+    });
+    if (!comp || componenteAgregado(titulo)) return;
+
+    var tarjeta = document.createElement('div');
+    tarjeta.className = 'cap-componente';
+    tarjeta.dataset.componente = titulo;
+
+    var cabecera = document.createElement('div');
+    cabecera.className = 'cap-componente-head';
+    var nombre = document.createElement('strong');
+    nombre.textContent = titulo;
+    var quitar = document.createElement('button');
+    quitar.type = 'button';
+    quitar.className = 'cap-componente-quitar';
+    quitar.title = 'Quitar componente';
+    quitar.innerHTML = '&times;';
+    quitar.addEventListener('click', function () { quitarComponente(tarjeta); });
+    cabecera.appendChild(nombre);
+    cabecera.appendChild(quitar);
+
+    var grid = document.createElement('div');
+    grid.className = 'cap-campos';
+    comp.campos.forEach(function (campo) {
+      var etiqueta = document.createElement('label');
+      etiqueta.className = 'cap-campo';
+      var texto = document.createElement('span');
+      texto.textContent = campo.etiqueta;
+      etiqueta.appendChild(texto);
+
+      var input = document.createElement('input');
+      input.className = 'cap-input';
+      if (campo.tipo === 'texto') {
+        input.type = 'text';
+      } else {
+        input.type = 'number';
+        input.step = campo.tipo === 'entero' ? '1' : '0.01';
+        input.min = '0';
+        input.inputMode = campo.tipo === 'entero' ? 'numeric' : 'decimal';
+      }
+      input.dataset.col = campo.col;
+      input.dataset.etiqueta = campo.etiqueta;
+      input.id = 'campo_' + campo.col;
+
+      var valor = valores ? valores[campo.col] : null;
+      if (valor !== null && valor !== undefined) input.value = valor;
+
+      etiqueta.appendChild(input);
+      grid.appendChild(etiqueta);
+    });
+
+    tarjeta.appendChild(cabecera);
+    tarjeta.appendChild(grid);
+    document.getElementById('componentesLista').appendChild(tarjeta);
+  }
+
+  function limpiarComponentes() {
+    var lista = document.getElementById('componentesLista');
+    if (lista) lista.innerHTML = '';
+    refrescarOpciones();
+  }
+
+  function iniciarComponentes() {
+    if (!COMPONENTES.length) return;
+    refrescarOpciones();
+
+    var select = document.getElementById('componenteSelect');
+    if (window.TomSelect && select) {
+      tsComponentes = new TomSelect(select, {
+        maxOptions: 300,
+        placeholder: 'Buscar componente…',
+        sortField: { field: 'text', direction: 'asc' }
+      });
+    }
+
+    var boton = document.getElementById('btnAgregarComponente');
+    if (boton) {
+      boton.addEventListener('click', function () {
+        var valor = tsComponentes ? tsComponentes.getValue() : (select ? select.value : '');
+        if (!valor) {
+          if (window.Swal) Swal.fire('Componente', 'Selecciona un componente para agregar.', 'info');
+          return;
+        }
+        agregarComponente(valor, null);
+        refrescarOpciones();
+      });
+    }
+  }
+
+  /* ---------------- Firma ---------------- */
+  var canvas = document.getElementById('firma');
+  var ctx = canvas ? canvas.getContext('2d') : null;
+  var dibujando = false;
+  var tieneFirma = false;
+
+  function colorTinta() {
+    return document.documentElement.getAttribute('data-bs-theme') === 'dark'
+      ? '#e8edf3' : '#1b1f23';
+  }
+
+  function ajustarCanvas() {
+    if (!canvas || !ctx) return;
+    var rect = canvas.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = colorTinta();
+  }
+
+  function limpiarCanvas() {
+    if (!canvas || !ctx) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
+    tieneFirma = false;
+  }
+
+  function punto(ev) {
+    var r = canvas.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+
+  if (canvas && ctx) {
+    ajustarCanvas();
+    window.addEventListener('resize', ajustarCanvas);
+
+    canvas.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) { }
+      dibujando = true;
+      var p = punto(ev);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    });
+
+    canvas.addEventListener('pointermove', function (ev) {
+      if (!dibujando) return;
+      ev.preventDefault();
+      var p = punto(ev);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      tieneFirma = true;
+    });
+
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (tipo) {
+      canvas.addEventListener(tipo, function () { dibujando = false; });
+    });
+
+    var limpiar = document.getElementById('limpiarFirma');
+    if (limpiar) limpiar.addEventListener('click', limpiarCanvas);
+  }
+
+  /* ---------------- Fecha ya registrada ---------------- */
+  function fechaCorta(iso) {
+    if (!iso) return '';
+    var p = String(iso).slice(0, 10).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+  }
+
+  function limpiarFormulario() {
+    todosLosInputs().forEach(function (inp) {
+      inp.value = '';
+      inp.classList.remove('invalido');
+    });
+    if (observacion) observacion.value = '';
+    limpiarCanvas();
+    limpiarComponentes();
+    registroExistente = null;
+    if (firmaExistente) firmaExistente.hidden = true;
+    if (avisoExistente) avisoExistente.hidden = true;
+    if (firmaAyuda) firmaAyuda.textContent = 'Firma con el dedo o el mouse.';
+    ocultarAlerta();
+  }
+
+  function prellenar(datos) {
+    registroExistente = datos;
+
+    if (COMPONENTES.length) {
+      limpiarComponentes();
+      COMPONENTES.forEach(function (comp) {
+        var alguno = comp.campos.some(function (c) {
+          var v = datos.valores ? datos.valores[c.col] : null;
+          return v !== null && v !== undefined && v !== '';
+        });
+        if (alguno) agregarComponente(comp.titulo, datos.valores);
+      });
+      refrescarOpciones();
+    }
+
+    todosLosInputs().forEach(function (inp) {
+      var valor = datos.valores ? datos.valores[inp.dataset.col] : null;
+      inp.value = (valor === null || valor === undefined) ? '' : valor;
+      inp.classList.remove('invalido');
+    });
+    if (observacion) observacion.value = datos.observacion || '';
+
+    if (firmaExistente) {
+      firmaExistente.hidden = false;
+      if (datos.firma) {
+        firmaExistenteImg.src = datos.firma;
+        firmaExistenteImg.hidden = false;
+        firmaExistenteTexto.hidden = true;
+      } else {
+        firmaExistenteImg.hidden = true;
+        firmaExistenteImg.removeAttribute('src');
+        firmaExistenteTexto.hidden = false;
+      }
+    }
+    if (firmaAyuda) {
+      firmaAyuda.textContent = datos.firma
+        ? 'Firma actual guardada. Dibuja aquí solo si deseas cambiarla.'
+        : 'No hay firma guardada: dibuja la firma para guardar.';
+    }
+    if (avisoExistente) avisoExistente.hidden = false;
+  }
+
+  function verificarFecha() {
+    if (!fechaInput || !CAP.existenteUrl) return;
+    var fecha = fechaInput.value;
+    if (!fecha) return;
+
+    var actual = ++solicitudFecha;
+    var url = CAP.existenteUrl + '?fecha=' + encodeURIComponent(fecha);
+
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (actual !== solicitudFecha || data.status !== 'ok') return;
+        if (data.existe) prellenar(data);
+        else limpiarFormulario();
+      })
+      .catch(function () { });
+  }
+
+  /* ---------------- Guardar ---------------- */
+  function recolectar() {
+    var datos = {
+      fecha: fechaInput ? fechaInput.value : '',
+      observacion: (observacion ? observacion.value : '').trim()
+    };
+    if (!datos.fecha) return { error: 'Selecciona la fecha del registro.' };
+
+    var lista = todosLosInputs();
+    for (var i = 0; i < lista.length; i++) {
+      var inp = lista[i];
+      if (inp.required && (inp.value || '').trim() === '') {
+        inp.classList.add('invalido');
+        inp.focus();
+        return { error: 'Falta completar ' + inp.dataset.etiqueta + '.' };
+      }
+      inp.classList.remove('invalido');
+      if (inp.type === 'number') {
+        datos[inp.dataset.col] = inp.value === '' ? '' : numero(inp.value);
+      } else {
+        datos[inp.dataset.col] = (inp.value || '').trim();
+      }
+    }
+
+    var firmaGuardada = registroExistente && registroExistente.firma;
+    if (!tieneFirma && !firmaGuardada) {
+      return { error: 'La firma es obligatoria.' };
+    }
+
+    datos.firma = tieneFirma ? canvas.toDataURL('image/png') : '';
+    datos.actualizar = !!registroExistente;
+    return { datos: datos };
+  }
+
+  function numero(valor) {
+    var n = parseFloat(String(valor == null ? '' : valor).replace(',', '.'));
+    return isFinite(n) ? n : null;
+  }
+
+  function enviar(datos) {
+    var textoOriginal = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Guardando…';
+
+    fetch(CAP.guardarUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(datos)
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.status !== 'ok') {
+          alerta(data.msg || 'No se pudo guardar el registro.');
+          return;
+        }
+        if (window.Swal) {
+          Swal.fire({
+            icon: 'success',
+            title: data.msg || 'Registro guardado',
+            text: 'Registro del ' + fechaCorta(datos.fecha),
+            timer: 1600,
+            showConfirmButton: false
+          }).then(function () { window.location.reload(); });
+        } else {
+          window.location.reload();
+        }
+      })
+      .catch(function () {
+        alerta('No hay conexión con el servidor. Intenta de nuevo.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+        btn.innerHTML = textoOriginal;
+      });
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    ocultarAlerta();
+
+    var r = recolectar();
+    if (r.error) { alerta(r.error); return; }
+
+    if (r.datos.actualizar) {
+      var fechaTxt = fechaCorta(r.datos.fecha);
+      if (window.Swal) {
+        Swal.fire({
+          icon: 'warning',
+          title: '¿Actualizar el registro?',
+          html: 'Ya existe un registro para el <strong>' + fechaTxt +
+            '</strong>.<br>Se reemplazarán los datos guardados.',
+          showCancelButton: true,
+          confirmButtonText: 'Sí, actualizar',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: '#97271C'
+        }).then(function (res) {
+          if (res.isConfirmed) enviar(r.datos);
+        });
+      } else if (window.confirm('¿Actualizar el registro del ' + fechaTxt + '?')) {
+        enviar(r.datos);
+      }
+      return;
+    }
+
+    enviar(r.datos);
+  });
+
+  iniciarComponentes();
+  if (fechaInput) fechaInput.addEventListener('change', verificarFecha);
+  verificarFecha();
+})();
