@@ -374,6 +374,67 @@ def submodulos_de(linea, tema):
     return SUBMODULOS_POR_TEMA.get((linea, tema), [])
 
 
+CAPTURAS_POR_LINEA = {
+    'levante': [
+        {'clave': 'agua-consumo', 'nombre': 'Consumo de agua Lourdes',
+         'detalle': 'Consumo promedio por ave y consumo doméstico.',
+         'icono': 'bx-droplet', 'tema': 'agua', 'resto': 'consumo'},
+        {'clave': 'agua-lab', 'nombre': 'Análisis de agua Lourdes · laboratorio',
+         'detalle': 'Parámetros fisicoquímicos y microbiológicos.',
+         'icono': 'bx-test-tube', 'tema': 'agua', 'resto': 'laboratorio'},
+        {'clave': 'agua-insitu', 'nombre': 'Mediciones in situ de agua Lourdes',
+         'detalle': 'pH y cloro medidos en planta y galpones.',
+         'icono': 'bx-water', 'tema': 'agua', 'resto': 'in-situ'},
+        {'clave': 'agua-residual', 'nombre': 'Análisis aguas residuales',
+         'detalle': 'DQO, DBO, grasas, caudal y metales.',
+         'icono': 'bx-water', 'tema': 'agua', 'resto': 'residuales'},
+        {'clave': 'pollinaza-lab', 'nombre': 'Análisis de laboratorio en pollinaza',
+         'detalle': 'Laboratorio de abono de la línea de levante.',
+         'icono': 'bx-test-tube', 'tema': None},
+        {'clave': 'residuos', 'nombre': 'Residuos sólidos Lourdes',
+         'detalle': 'Orgánicos, ordinarios, especiales y reciclables.',
+         'icono': 'bx-recycle', 'tema': 'residuos'},
+        {'clave': 'combustible', 'nombre': 'Consumo de combustible',
+         'detalle': 'Consumo de GLP de la operación.',
+         'icono': 'bx-gas-pump', 'tema': 'combustibles'},
+        {'clave': 'pollinaza-traz', 'nombre': 'Trazabilidad de pollinaza',
+         'detalle': 'Seguimiento del abono producido y vendido.',
+         'icono': 'bx-line-chart', 'tema': None},
+    ],
+    'produccion': [
+        {'clave': 'agua-consumo', 'nombre': 'Consumo de agua Vargas',
+         'detalle': 'Consumo promedio por ave y consumo doméstico.',
+         'icono': 'bx-droplet', 'tema': 'agua', 'resto': 'consumo'},
+        {'clave': 'agua-lab', 'nombre': 'Análisis de laboratorio agua',
+         'detalle': 'Parámetros fisicoquímicos y microbiológicos.',
+         'icono': 'bx-test-tube', 'tema': 'agua', 'resto': 'laboratorio'},
+        {'clave': 'agua-insitu', 'nombre': 'Mediciones in situ de agua Vargas',
+         'detalle': 'pH, cloro y hierro medidos en planta y galpones.',
+         'icono': 'bx-water', 'tema': 'agua', 'resto': 'in-situ'},
+        {'clave': 'agua-residual', 'nombre': 'Análisis agua residual',
+         'detalle': 'DQO, DBO, grasas, caudal y metales.',
+         'icono': 'bx-water', 'tema': 'agua', 'resto': 'residuales'},
+        {'clave': 'abono-lab', 'nombre': 'Análisis de abono Vargas · laboratorio',
+         'detalle': 'Laboratorio de abono de la planta de producción.',
+         'icono': 'bx-test-tube', 'tema': None},
+        {'clave': 'residuos', 'nombre': 'Residuos sólidos Vargas',
+         'detalle': 'Orgánicos, ordinarios, especiales y reciclables.',
+         'icono': 'bx-recycle', 'tema': 'residuos'},
+        {'clave': 'combustible', 'nombre': 'Consumo de combustible',
+         'detalle': 'Consumo de gasolina y ACPM de la operación.',
+         'icono': 'bx-gas-pump', 'tema': 'combustibles'},
+        {'clave': 'gallinaza', 'nombre': 'Parámetros gallinaza',
+         'detalle': 'Abono producido por ave y ventas de abono.',
+         'icono': 'bx-leaf', 'tema': 'gallinaza'},
+    ],
+}
+
+
+def capturas_de(linea):
+    """Formatos de captura configurados para la línea."""
+    return CAPTURAS_POR_LINEA.get((linea or '').strip().lower(), [])
+
+
 def _gind(id_, nombre, corto, grupo, unidad, decimales, fisico, criterio,
           limite_min=None, limite_max=None, vistas=None, fuente_unica=None,
           col_fecha='fecha', col_valor='valor_real', col_tipo=None,

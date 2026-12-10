@@ -1,0 +1,78 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Registro de clasificación — Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .reg-miga{display:flex;align-items:center;gap:6px;font-size:.78rem;
+    color:var(--ga-ink-3);margin-bottom:14px}
+  .reg-miga a{color:var(--ga-ink-3);text-decoration:none}
+  .reg-miga b{color:var(--ga-ink)}
+  .reg-miga i{font-size:1rem;color:var(--ga-line-strong)}
+  .reg-panel{margin-top:24px;background:#fff;border:1px solid var(--ga-line);
+    border-radius:14px;padding:26px 24px}
+  .reg-estado{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;
+    border-radius:999px;background:var(--ga-warn-soft);color:var(--ga-warn);
+    font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  .reg-panel h2{margin:14px 0 6px;font-size:1.15rem;font-weight:650;
+    color:var(--ga-ink)}
+  .reg-panel p{margin:0 0 16px;color:var(--ga-ink-3);font-size:.86rem}
+  .reg-lista{margin:0;padding:0;list-style:none;display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+  .reg-lista li{display:flex;align-items:flex-start;gap:9px;padding:11px 12px;
+    border:1px solid var(--ga-line);border-radius:10px;background:#fbfbfa;
+    font-size:.82rem;color:var(--ga-ink-2)}
+  .reg-lista i{color:var(--ga-brand);font-size:1.05rem;margin-top:1px}
+  .reg-nota{margin-top:18px;padding:12px 14px;border-radius:10px;
+    background:var(--ga-brand-soft);border:1px solid #e7cfca;
+    color:var(--ga-ink-2);font-size:.8rem}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <div class="reg-miga">
+    <span>Clasificación</span>
+    <i class='bx bx-chevron-right'></i>
+    <b>Registro de clasificación</b>
+  </div>
+
+  <header class="ga-head">
+    <div>
+      <h1 class="ga-title">Registro de clasificación</h1>
+      <p class="ga-subtitle">
+        Módulo del área de clasificación · en análisis para su migración desde AppSheet
+      </p>
+    </div>
+  </header>
+
+  <div class="reg-panel">
+    <span class="reg-estado"><i class='bx bx-time-five'></i> En análisis</span>
+    <h2>Pendiente de acceso a la aplicación AppSheet</h2>
+    <p>
+      Con el acceso temporal a la cuenta se hará el levantamiento del módulo y la
+      propuesta de modelo en PostgreSQL. Se revisará:
+    </p>
+    <ul class="reg-lista">
+      <li><i class='bx bx-table'></i><span>Tablas, columnas y tipos de datos</span></li>
+      <li><i class='bx bx-edit'></i><span>Formularios y flujo de captura</span></li>
+      <li><i class='bx bx-math'></i><span>Fórmulas, columnas calculadas y validaciones</span></li>
+      <li><i class='bx bx-show'></i><span>Vistas, filtros, agrupaciones y permisos</span></li>
+      <li><i class='bx bx-data'></i><span>Volumen de registros e histórico</span></li>
+      <li><i class='bx bx-link'></i><span>Relaciones con lotes, clasificación y consolidados</span></li>
+    </ul>
+    <div class="reg-nota">
+      <i class='bx bx-info-circle'></i>
+      Mientras el módulo se analiza, esta opción queda habilitada en el menú.
+      Cuando el levantamiento esté listo, aquí se publicará la vista funcional migrada.
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

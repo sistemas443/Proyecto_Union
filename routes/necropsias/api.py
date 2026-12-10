@@ -12,7 +12,7 @@ Rutas:
     POST /api/necropsias/aves/<id>/hallazgos   guardar hallazgos del ave
     GET  /archivos/<uuid>                servir foto autenticada
 """
-from datetime import date
+from datetime import date, timedelta
 import io
 import os
 from urllib.parse import urlencode
@@ -186,6 +186,19 @@ def _lotes_por_estado(lotes):
 @necropsias_bp.route('/necropsias/indicadores')
 @login_requerido
 def pagina_indicadores():
+    """Menú de indicadores del módulo de necropsias."""
+    hoy = date.today()
+    resumen = Necropsias.resumen(date(hoy.year, 1, 1), hoy)
+    return render_template(
+        'necropsias/indicadores_hub.html',
+        resumen=resumen,
+        anio=hoy.year,
+    )
+
+
+@necropsias_bp.route('/necropsias/indicadores/condiciones-ave')
+@login_requerido
+def pagina_indicadores_condiciones():
     """Indicadores de condición corporal y calificación de calcio."""
     desde_txt = (request.args.get('desde') or '').strip()
     hasta_txt = (request.args.get('hasta') or '').strip()
@@ -225,6 +238,194 @@ def pagina_indicadores():
         lotes_activos=grupos.get('ACTIVO', []),
         lotes_concluidos=grupos.get('CONCLUIDO', []),
         filtros={'desde': desde_txt, 'hasta': hasta_txt, 'lotes': lotes_sel},
+        anio=hoy.year,
+    )
+
+
+def _rango_periodo(periodo, hoy=None):
+    """Devuelve (desde, hasta, desde_txt, hasta_txt) para un periodo elegido."""
+    hoy = hoy or date.today()
+    if periodo == 'mes':
+        desde, hasta = date(hoy.year, hoy.month, 1), hoy
+    elif periodo == 'mes_anterior':
+        hasta = date(hoy.year, hoy.month, 1) - timedelta(days=1)
+        desde = date(hasta.year, hasta.month, 1)
+    elif periodo == '30':
+        desde, hasta = hoy - timedelta(days=29), hoy
+    elif periodo == '90':
+        desde, hasta = hoy - timedelta(days=89), hoy
+    elif periodo == 'todo':
+        return None, None, '', ''
+    else:  # anio
+        desde, hasta = date(hoy.year, 1, 1), hoy
+    return desde, hasta, desde.isoformat(), hasta.isoformat()
+
+
+@necropsias_bp.route('/necropsias/indicadores/lesiones')
+@login_requerido
+def pagina_indicadores_lesiones():
+    """Consolidado de lesiones encontradas por sistema y necropsia."""
+    desde_txt = (request.args.get('desde') or '').strip()
+    hasta_txt = (request.args.get('hasta') or '').strip()
+    periodo = (request.args.get('periodo') or '').strip()
+
+    lotes_sel = []
+    for valor in request.args.getlist('lote'):
+        for parte in str(valor).split(','):
+            parte = parte.strip()
+            if parte and parte not in lotes_sel:
+                lotes_sel.append(parte)
+
+    hoy = date.today()
+    desde = hasta = None
+    if periodo and periodo != 'personalizado':
+        # Los periodos preestablecidos mandan sobre las fechas que vengan en la URL.
+        desde, hasta, desde_txt, hasta_txt = _rango_periodo(periodo, hoy)
+    elif desde_txt or hasta_txt:
+        periodo = 'personalizado'
+        if desde_txt:
+            try:
+                desde = date.fromisoformat(desde_txt[:10])
+            except ValueError:
+                desde_txt = ''
+        if hasta_txt:
+            try:
+                hasta = date.fromisoformat(hasta_txt[:10])
+            except ValueError:
+                hasta_txt = ''
+    else:
+        periodo = 'anio'
+        desde, hasta, desde_txt, hasta_txt = _rango_periodo(periodo, hoy)
+
+    datos = Necropsias.indicadores_lesiones(desde, hasta, lotes_sel or None)
+    necropsias = datos['necropsias']
+    total_cols = len(necropsias)
+
+    por_pagina = 12
+    try:
+        inicio = int(request.args.get('inicio') or 0)
+    except (TypeError, ValueError):
+        inicio = 0
+    inicio = max(0, (inicio // por_pagina) * por_pagina)
+    if total_cols and inicio >= total_cols:
+        inicio = ((total_cols - 1) // por_pagina) * por_pagina
+    columnas = necropsias[inicio:inicio + por_pagina]
+    fin = inicio + len(columnas)
+
+    def _enlace(nuevo_inicio):
+        parametros = {'inicio': nuevo_inicio}
+        if periodo:
+            parametros['periodo'] = periodo
+        if desde_txt:
+            parametros['desde'] = desde_txt
+        if hasta_txt:
+            parametros['hasta'] = hasta_txt
+        if lotes_sel:
+            parametros['lote'] = lotes_sel
+        return url_for('necropsias.pagina_indicadores_lesiones', **parametros)
+
+    grupos = _lotes_por_estado(Necropsias.lotes())
+
+    return render_template(
+        'necropsias/indicadores_lesiones.html',
+        necropsias=necropsias,
+        sistemas=datos['sistemas'],
+        columnas=columnas,
+        inicio=inicio,
+        fin=fin,
+        total_cols=total_cols,
+        por_pagina=por_pagina,
+        url_anterior=_enlace(max(0, inicio - por_pagina)) if inicio > 0 else None,
+        url_siguiente=_enlace(inicio + por_pagina) if fin < total_cols else None,
+        lotes_activos=grupos.get('ACTIVO', []),
+        lotes_concluidos=grupos.get('CONCLUIDO', []),
+        filtros={'desde': desde_txt, 'hasta': hasta_txt,
+                 'lotes': lotes_sel, 'periodo': periodo},
+        anio=hoy.year,
+    )
+
+
+@necropsias_bp.route('/necropsias/indicadores/causa-muerte')
+@login_requerido
+def pagina_indicadores_causa_muerte():
+    """Indicador de causa de muerte por necropsia."""
+    desde_txt = (request.args.get('desde') or '').strip()
+    hasta_txt = (request.args.get('hasta') or '').strip()
+    periodo = (request.args.get('periodo') or '').strip()
+
+    lotes_sel = []
+    for valor in request.args.getlist('lote'):
+        for parte in str(valor).split(','):
+            parte = parte.strip()
+            if parte and parte not in lotes_sel:
+                lotes_sel.append(parte)
+
+    hoy = date.today()
+    desde = hasta = None
+    if periodo and periodo != 'personalizado':
+        desde, hasta, desde_txt, hasta_txt = _rango_periodo(periodo, hoy)
+    elif desde_txt or hasta_txt:
+        periodo = 'personalizado'
+        if desde_txt:
+            try:
+                desde = date.fromisoformat(desde_txt[:10])
+            except ValueError:
+                desde_txt = ''
+        if hasta_txt:
+            try:
+                hasta = date.fromisoformat(hasta_txt[:10])
+            except ValueError:
+                hasta_txt = ''
+    else:
+        periodo = 'anio'
+        desde, hasta, desde_txt, hasta_txt = _rango_periodo(periodo, hoy)
+
+    datos = Necropsias.indicadores_causas(desde, hasta, lotes_sel or None)
+    por_lote = Necropsias.indicadores_causas_por_lote(desde, hasta, lotes_sel or None)
+    necropsias = datos['necropsias']
+    total_cols = len(necropsias)
+
+    por_pagina = 12
+    try:
+        inicio = int(request.args.get('inicio') or 0)
+    except (TypeError, ValueError):
+        inicio = 0
+    inicio = max(0, (inicio // por_pagina) * por_pagina)
+    if total_cols and inicio >= total_cols:
+        inicio = ((total_cols - 1) // por_pagina) * por_pagina
+    columnas = necropsias[inicio:inicio + por_pagina]
+    fin = inicio + len(columnas)
+
+    def _enlace(nuevo_inicio):
+        parametros = {'inicio': nuevo_inicio}
+        if periodo:
+            parametros['periodo'] = periodo
+        if desde_txt:
+            parametros['desde'] = desde_txt
+        if hasta_txt:
+            parametros['hasta'] = hasta_txt
+        if lotes_sel:
+            parametros['lote'] = lotes_sel
+        return url_for('necropsias.pagina_indicadores_causa_muerte', **parametros)
+
+    grupos = _lotes_por_estado(Necropsias.lotes())
+
+    return render_template(
+        'necropsias/indicadores_causa_muerte.html',
+        necropsias=necropsias,
+        causas=datos['causas'],
+        por_lote=por_lote,
+        columnas=columnas,
+        inicio=inicio,
+        fin=fin,
+        total_cols=total_cols,
+        por_pagina=por_pagina,
+        url_anterior=_enlace(max(0, inicio - por_pagina)) if inicio > 0 else None,
+        url_siguiente=_enlace(inicio + por_pagina) if fin < total_cols else None,
+        lotes_activos=grupos.get('ACTIVO', []),
+        lotes_concluidos=grupos.get('CONCLUIDO', []),
+        filtros={'desde': desde_txt, 'hasta': hasta_txt,
+                 'lotes': lotes_sel, 'periodo': periodo},
         anio=hoy.year,
     )
 

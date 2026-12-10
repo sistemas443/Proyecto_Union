@@ -1,0 +1,56 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Capturación de datos · {{ linea.nombre }} — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-edit-alt'></i></span>
+        <span class="ga-title-text">{{ linea.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>Capturación de datos</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Selecciona el formato que quieres registrar o consultar</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <div class="ga-temas">
+    {% for t in tarjetas %}
+      {% if t.url %}
+      <a class="ga-tema-card" data-vt href="{{ t.url }}">
+        <span class="ga-tema-art" aria-hidden="true"><i class='bx {{ t.icono }}'></i></span>
+        <span class="ga-tema-name">{{ t.nombre }}</span>
+        <span class="ga-tema-desc">{{ t.detalle }}</span>
+        <span class="ga-tema-meta">{{ t.accion or 'Consultar' }}</span>
+      </a>
+      {% else %}
+      <span class="ga-tema-card is-disabled" aria-disabled="true">
+        <span class="ga-tema-art" aria-hidden="true"><i class='bx {{ t.icono }}'></i></span>
+        <span class="ga-tema-name">{{ t.nombre }}</span>
+        <span class="ga-tema-desc">{{ t.detalle }}</span>
+        <span class="ga-tema-meta">En construcción</span>
+      </span>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

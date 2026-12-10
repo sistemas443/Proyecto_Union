@@ -8,6 +8,9 @@
                 <h5 class="modal-title fw-bold" id="modalColaboradorTitulo">
                     <i class='bx bx-user-plus me-2'></i>Registrar Colaborador
                 </h5>
+                <button type="button" class="btn btn-sm btn-outline-light me-2" onclick="abrirGestionCatalogos()" title="Gestionar catálogos">
+                    <i class='bx bx-cog'></i> Catálogos
+                </button>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
@@ -86,7 +89,7 @@
                                                 <option value="NIT">NIT</option>
                                             </select>
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-5">
                                             <label class="form-label fw-bold text-secondary">N° Documento <span class="text-danger">*</span></label>
                                             <div class="input-group input-group-sm">
                                                 <input type="text" class="form-control" name="num_doc" id="form_num_doc" required
@@ -96,7 +99,25 @@
                                                 </span>
                                             </div>
                                         </div>
-                                        <div class="col-md-5">
+                                        <div class="col-md-4">
+                                            <label class="form-label fw-bold text-secondary">Lugar Expedición Doc</label>
+                                            <div class="input-group input-group-sm">
+                                                <select class="form-select form-select-sm border-end-0" name="lugar_expedicion_doc" id="form_lugar_expedicion_doc">
+                                                    <option value="">Seleccione lugar</option>
+                                                </select>
+                                                <button type="button" class="btn fw-bold text-white shadow-sm" style="background-color: #97271C; border: none;" onclick="abrirModalNuevoCatalogo('lugar_expedicion')" title="Crear nuevo lugar"><i class='bx bx-plus'></i></button>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-3">
+                                            <label class="form-label fw-bold text-secondary">Primer Apellido <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control form-control-sm" name="primer_apellido" id="form_primer_apellido" required>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label fw-bold text-secondary">Segundo Apellido</label>
+                                            <input type="text" class="form-control form-control-sm" name="segundo_apellido" id="form_segundo_apellido">
+                                        </div>
+                                        <div class="col-md-3">
                                             <label class="form-label fw-bold text-secondary">Primer Nombre <span class="text-danger">*</span></label>
                                             <input type="text" class="form-control form-control-sm" name="primer_nombre" id="form_primer_nombre" required>
                                         </div>
@@ -104,18 +125,7 @@
                                             <label class="form-label fw-bold text-secondary">Segundo Nombre</label>
                                             <input type="text" class="form-control form-control-sm" name="segundo_nombre" id="form_segundo_nombre">
                                         </div>
-                                        <div class="col-md-5">
-                                            <label class="form-label fw-bold text-secondary">Primer Apellido <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control form-control-sm" name="primer_apellido" id="form_primer_apellido" required>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label fw-bold text-secondary">Segundo Apellido</label>
-                                            <input type="text" class="form-control form-control-sm" name="segundo_apellido" id="form_segundo_apellido">
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label fw-bold text-secondary">Lugar Expedición Doc</label>
-                                            <input type="text" class="form-control form-control-sm" name="lugar_expedicion_doc" id="form_lugar_expedicion_doc" placeholder="Ciudad, Departamento">
-                                        </div>
+
                                         <div class="col-md-3">
                                             <label class="form-label fw-bold text-secondary">Fecha Expedición</label>
                                             <input type="date" class="form-control form-control-sm" name="fecha_expedicion_doc" id="form_fecha_expedicion_doc">
@@ -1437,6 +1447,68 @@
                 <button type="button" class="btn btn-sm fw-bold text-white px-4" style="background-color:#97271C;" id="btnGuardarFamiliar" onclick="guardarFamiliar()">
                     <i class='bx bx-save me-1'></i> Guardar
                 </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: GESTIÓN DE CATÁLOGOS -->
+<script>window.ES_SUPERADMIN = {{ 'true' if session.get('user_rol') == 'Superadmin' else 'false' }};</script>
+<div class="modal fade" id="modalGestionCatalogos" tabindex="-1" aria-hidden="true" style="z-index: 1075;">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white border-0" style="background-color: #343a40;">
+                <h5 class="modal-title fw-bold"><i class='bx bx-cog me-2'></i>Gestionar catálogos</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-bold text-secondary small">Catálogo</label>
+                        <select id="gestion_catalogo_grupo" class="form-select form-select-sm" onchange="cargarGestionCatalogo()">
+                            <optgroup label="Colaborador">
+                                <option value="catalogo:area">Área</option>
+                                <option value="catalogo:lugar_expedicion">Lugar de expedición</option>
+                                <option value="catalogo:ciudad">Ciudad</option>
+                                <option value="catalogo:departamento">Departamento</option>
+                                <option value="catalogo:ciudad_nacimiento">Ciudad de nacimiento</option>
+                                <option value="catalogo:departamento_nacimiento">Departamento de nacimiento</option>
+                                <option value="catalogo:pais_nacimiento">País de nacimiento</option>
+                                <option value="catalogo:nacionalidad">Nacionalidad</option>
+                                <option value="catalogo:religion">Religión</option>
+                                <option value="catalogo:fondo_pension">Fondo de pensión</option>
+                                <option value="catalogo:fondo_cesantias">Fondo de cesantías</option>
+                                <option value="catalogo:caja_compensacion">Caja de compensación</option>
+                                <option value="catalogo:banco">Banco</option>
+                            </optgroup>
+                            <optgroup label="Seguridad social y dotación">
+                                <option value="eps:eps">EPS</option>
+                                <option value="arl:arl">ARL</option>
+                                <option value="talla:camisa">Talla camisa</option>
+                                <option value="talla:pantalon">Talla pantalón</option>
+                                <option value="talla:botas">Talla botas</option>
+                                <option value="talla:casco">Talla casco</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label fw-bold text-secondary small">Agregar registro</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="gestion_catalogo_nuevo" class="form-control" placeholder="Nombre del registro">
+                            <button type="button" class="btn fw-bold text-white" style="background-color:#97271C;" onclick="crearGestionCatalogo()">
+                                <i class='bx bx-plus'></i> Agregar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="gestion_catalogo_lista" class="d-flex flex-column gap-2" style="max-height: 50vh; overflow:auto;">
+                    <div class="text-muted small">Cargando…</div>
+                </div>
+                <small class="text-muted d-block mt-3">
+                    <i class='bx bx-info-circle'></i>
+                    Al editar un registro se actualiza en todos los módulos donde se usa.
+                    Solo Superadmin puede eliminar/desactivar.
+                </small>
             </div>
         </div>
     </div>

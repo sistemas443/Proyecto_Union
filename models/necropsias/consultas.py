@@ -312,7 +312,7 @@ class Necropsias:
                 JOIN necropsia_ave a ON a.id = nh.id_ave
                 JOIN necropsia n ON n.id = a.id_necropsia
                 JOIN necropsia_hallazgo_catalogo h ON h.id = nh.id_hallazgo
-                WHERE n.eliminado_en IS NULL AND nh.nivel > 0
+                WHERE n.eliminado_en IS NULL
                   AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
                   AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
                 GROUP BY h.nombre
@@ -1185,6 +1185,8 @@ class Necropsias:
                     n.id,
                     n.fecha,
                     l.lote,
+                    l.variedad,
+                    l.marca_galpon,
                     COUNT(a.id) AS aves,
                     ROUND(AVG(a.peso), 1) AS peso_prom,
                     MAX(a.peso) AS peso_max,
@@ -1202,7 +1204,7 @@ class Necropsias:
                   AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
                   AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
                   AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
-                GROUP BY n.id, n.fecha, l.lote
+                GROUP BY n.id, n.fecha, l.lote, l.variedad, l.marca_galpon
                 ORDER BY n.fecha, l.lote
             """, {'desde': desde, 'hasta': hasta, 'lotes': lotes})
             filas = [dict(f) for f in cur.fetchall()]
@@ -1212,6 +1214,8 @@ class Necropsias:
 
         for f in filas:
             f['fecha'] = _fecha(f['fecha'])
+            f['variedad'] = (f.get('variedad') or '').strip()
+            f['marca_galpon'] = (f.get('marca_galpon') or '').strip()
             aves = f.get('aves') or 0
             for campo in ('peso_prom', 'peso_max', 'peso_min'):
                 f[campo] = _num(f.get(campo))
@@ -1223,6 +1227,302 @@ class Necropsias:
                 f[grupo + '_pct_regular'] = round(regular * 100 / aves, 1) if aves else 0
                 f[grupo + '_pct_bajo'] = round(bajo * 100 / aves, 1) if aves else 0
         return filas
+
+    @staticmethod
+    def indicadores_lesiones(desde=None, hasta=None, lotes=None):
+        """Consolidado de lesiones encontradas por sistema y necropsia.
+
+        Devuelve las necropsias del período (columnas) y, por sistema, las
+        lesiones del catálogo con la cantidad de aves afectadas en cada una.
+        """
+        if isinstance(lotes, str):
+            lotes = [lotes]
+        if lotes:
+            lotes = [str(x).strip() for x in lotes if str(x).strip()] or None
+        else:
+            lotes = None
+
+        params = {'desde': desde, 'hasta': hasta, 'lotes': lotes}
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT n.id, n.fecha, l.lote, l.variedad, l.marca_galpon,
+                       (SELECT count(*) FROM necropsia_ave a
+                         WHERE a.id_necropsia = n.id) AS aves
+                FROM necropsia n
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                ORDER BY n.fecha DESC, l.lote
+            """, params)
+            necropsias = [{
+                'id': f['id'],
+                'fecha': _fecha(f['fecha']),
+                'lote': f['lote'],
+                'aves': int(_num(f['aves']) or 0),
+                'variedad': (f['variedad'] or '').strip(),
+                'marca_galpon': (f['marca_galpon'] or '').strip(),
+            } for f in cur.fetchall()]
+
+            cur.execute("""
+                SELECT s.id AS id_sistema, s.nombre AS sistema,
+                       s.orden AS orden_sistema,
+                       h.id AS id_lesion, h.nombre AS lesion,
+                       h.orden AS orden_lesion
+                FROM necropsia_sistema s
+                JOIN necropsia_hallazgo_catalogo h ON h.id_sistema = s.id
+                ORDER BY s.orden, h.orden, h.nombre
+            """)
+            catalogo = cur.fetchall()
+
+            cur.execute("""
+                SELECT s.id AS id_sistema, h.id AS id_lesion,
+                       n.id AS id_necropsia, COUNT(DISTINCT a.id) AS aves
+                FROM necropsia_hallazgo nh
+                JOIN necropsia_ave a ON a.id = nh.id_ave
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                JOIN necropsia_hallazgo_catalogo h ON h.id = nh.id_hallazgo
+                JOIN necropsia_sistema s ON s.id = h.id_sistema
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY s.id, h.id, n.id
+            """, params)
+            hallazgos = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
+
+        sistemas = {}
+        for fila in catalogo:
+            sis = sistemas.setdefault(fila['id_sistema'], {
+                'id': fila['id_sistema'],
+                'nombre': fila['sistema'],
+                'orden': fila['orden_sistema'],
+                'lesiones': {},
+            })
+            sis['lesiones'].setdefault(fila['id_lesion'], {
+                'id': fila['id_lesion'],
+                'nombre': fila['lesion'],
+                'orden': fila['orden_lesion'],
+                'valores': {},
+                'total': 0,
+            })
+
+        for fila in hallazgos:
+            sis = sistemas.get(fila['id_sistema'])
+            if not sis:
+                continue
+            lesion = sis['lesiones'].setdefault(fila['id_lesion'], {
+                'id': fila['id_lesion'],
+                'nombre': 'Lesión %s' % fila['id_lesion'],
+                'orden': 999,
+                'valores': {},
+                'total': 0,
+            })
+            cantidad = int(_num(fila['aves']) or 0)
+            if not cantidad:
+                continue
+            lesion['valores'][fila['id_necropsia']] = cantidad
+            lesion['total'] += cantidad
+
+        resultado = []
+        for sis in sorted(sistemas.values(), key=lambda s: (s['orden'], s['nombre'])):
+            lesiones = sorted(sis['lesiones'].values(),
+                              key=lambda l: (l['orden'], l['nombre']))
+            resultado.append({
+                'id': sis['id'],
+                'nombre': sis['nombre'],
+                'orden': sis['orden'],
+                'lesiones': lesiones,
+                'con_datos': any(l['total'] for l in lesiones),
+            })
+
+        return {'necropsias': necropsias, 'sistemas': resultado}
+
+    @staticmethod
+    def indicadores_causas(desde=None, hasta=None, lotes=None):
+        """Causa de muerte por necropsia: columnas de necropsias y filas de causas."""
+        if isinstance(lotes, str):
+            lotes = [lotes]
+        if lotes:
+            lotes = [str(x).strip() for x in lotes if str(x).strip()] or None
+        else:
+            lotes = None
+
+        params = {'desde': desde, 'hasta': hasta, 'lotes': lotes}
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT n.id, n.fecha, l.lote, l.variedad, l.marca_galpon,
+                       (SELECT count(*) FROM necropsia_ave a
+                         WHERE a.id_necropsia = n.id) AS aves
+                FROM necropsia n
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                ORDER BY n.fecha DESC, l.lote
+            """, params)
+            necropsias = [{
+                'id': f['id'],
+                'fecha': _fecha(f['fecha']),
+                'lote': f['lote'],
+                'aves': int(_num(f['aves']) or 0),
+                'variedad': (f['variedad'] or '').strip(),
+                'marca_galpon': (f['marca_galpon'] or '').strip(),
+            } for f in cur.fetchall()]
+
+            cur.execute("SELECT id, nombre FROM necropsia_causa_muerte ORDER BY nombre")
+            causas = {
+                f['id']: {'id': f['id'], 'nombre': f['nombre'],
+                          'valores': {}, 'total': 0}
+                for f in cur.fetchall()
+            }
+
+            cur.execute("""
+                SELECT c.id AS id_causa, n.id AS id_necropsia,
+                       COUNT(a.id) AS aves
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY c.id, n.id
+            """, params)
+            for fila in cur.fetchall():
+                causa = causas.get(fila['id_causa'])
+                if not causa:
+                    continue
+                cantidad = int(_num(fila['aves']) or 0)
+                if not cantidad:
+                    continue
+                causa['valores'][fila['id_necropsia']] = cantidad
+                causa['total'] += cantidad
+
+            # Aves sin causa asignada.
+            cur.execute("""
+                SELECT n.id AS id_necropsia, COUNT(a.id) AS aves
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                WHERE n.eliminado_en IS NULL AND a.id_causa IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY n.id
+            """, params)
+            sin_causa = {'id': 0, 'nombre': 'SIN CAUSA ASIGNADA',
+                         'valores': {}, 'total': 0}
+            for fila in cur.fetchall():
+                cantidad = int(_num(fila['aves']) or 0)
+                if cantidad:
+                    sin_causa['valores'][fila['id_necropsia']] = cantidad
+                    sin_causa['total'] += cantidad
+        finally:
+            cur.close()
+            conn.close()
+
+        lista = list(causas.values())
+        if sin_causa['total']:
+            lista.append(sin_causa)
+
+        return {'necropsias': necropsias, 'causas': lista}
+
+    @staticmethod
+    def indicadores_causas_por_lote(desde=None, hasta=None, lotes=None):
+        """Causas más frecuentes de muerte en cada lote para el período."""
+        if isinstance(lotes, str):
+            lotes = [lotes]
+        if lotes:
+            lotes = [str(x).strip() for x in lotes if str(x).strip()] or None
+        else:
+            lotes = None
+
+        params = {'desde': desde, 'hasta': hasta, 'lotes': lotes}
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT l.lote, c.nombre AS causa, COUNT(a.id) AS aves
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                JOIN necropsia_causa_muerte c ON c.id = a.id_causa
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY l.lote, c.nombre
+                ORDER BY l.lote, count(a.id) DESC, c.nombre
+            """, params)
+            filas = cur.fetchall()
+
+            cur.execute("""
+                SELECT l.lote, MAX(l.variedad) AS variedad,
+                       MAX(l.marca_galpon) AS marca_galpon,
+                       COUNT(a.id) AS total
+                FROM necropsia_ave a
+                JOIN necropsia n ON n.id = a.id_necropsia
+                JOIN cabecera_lotes l ON l.id = n.id_lote
+                WHERE n.eliminado_en IS NULL
+                  AND (%(desde)s IS NULL OR n.fecha >= %(desde)s)
+                  AND (%(hasta)s IS NULL OR n.fecha <= %(hasta)s)
+                  AND (%(lotes)s IS NULL OR l.lote = ANY(%(lotes)s))
+                GROUP BY l.lote
+            """, params)
+            totales = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
+
+        por_lote = {}
+        for fila in filas:
+            reg = por_lote.setdefault(fila['lote'], {
+                'lote': fila['lote'], 'total': 0, 'causas': [],
+                'variedad': '', 'marca_galpon': '',
+            })
+            aves = int(_num(fila['aves']) or 0)
+            if aves:
+                reg['causas'].append({'nombre': fila['causa'], 'aves': aves})
+
+        for fila in totales:
+            reg = por_lote.setdefault(fila['lote'], {
+                'lote': fila['lote'], 'total': 0, 'causas': [],
+                'variedad': '', 'marca_galpon': '',
+            })
+            reg['total'] = int(_num(fila['total']) or 0)
+            reg['variedad'] = (fila['variedad'] or '').strip()
+            reg['marca_galpon'] = (fila['marca_galpon'] or '').strip()
+
+        def clave_lote(nombre):
+            partes = str(nombre).split('-')
+            pref = int(partes[0]) if partes[0].isdigit() else 0
+            cons = 0
+            if len(partes) > 1 and partes[1].isdigit():
+                cons = int(partes[1])
+            return (-pref, -cons, str(nombre))
+
+        resultado = []
+        for nombre in sorted(por_lote, key=clave_lote):
+            reg = por_lote[nombre]
+            reg['causas'].sort(key=lambda c: (-c['aves'], c['nombre']))
+            reg['causas'] = reg['causas'][:3]
+            for causa in reg['causas']:
+                causa['pct'] = (round(causa['aves'] * 100 / reg['total'], 1)
+                                if reg['total'] else 0)
+            resultado.append(reg)
+        return resultado
 
     @staticmethod
     def ruta_archivo(uuid):

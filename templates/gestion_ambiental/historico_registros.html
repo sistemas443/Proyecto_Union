@@ -1,0 +1,347 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Histórico — {{ modulo.nombre }} — {{ linea.nombre }}{% endblock %}
+
+{% macro pagina_url(n) -%}
+{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave,
+           desde=desde or none, hasta=hasta or none,
+           solo=('1' if solo else '0'), pagina=n) }}
+{%- endmacro %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .hist-page { max-width: 1420px; }
+  .hist-seg {
+    display: flex; width: fit-content; padding: 4px; gap: 4px;
+    background: var(--ga-none-soft); border-radius: 999px; margin-top: 12px;
+  }
+  .hist-seg a {
+    padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: .82rem;
+    color: var(--ga-ink-2); text-decoration: none; min-height: 40px;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .hist-seg a.is-active { background: var(--ga-brand); color: #fff; }
+  .hist-acciones { justify-content: flex-start; }
+
+  .hist-filtros {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius); padding: 14px 16px; margin: 18px 0 12px;
+  }
+  .hist-filtros label {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  .hist-filtros input[type="date"], .hist-filtros select {
+    min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
+  }
+  .hist-filtros input[type="date"]:focus, .hist-filtros select:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+  }
+  .hist-resumen {
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+    margin: 0 0 10px; font-size: .82rem; color: var(--ga-ink-3); font-weight: 600;
+  }
+  .hist-resumen strong { color: var(--ga-ink); font-size: .95rem; }
+  .hist-hint { margin: 0 0 8px; font-size: .74rem; color: var(--ga-ink-3); }
+
+  .hist-tabla-wrap {
+    border: 1px solid var(--ga-line); border-radius: var(--ga-radius);
+    overflow: auto; max-height: calc(100vh - 300px);
+    background: var(--ga-surface, #fff);
+  }
+  .hist-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .8rem; }
+  .hist-tabla th {
+    position: sticky; top: 0; z-index: 3;
+    background: #34383d; color: #f4f1ec; text-align: right;
+    font-size: .66rem; text-transform: uppercase; letter-spacing: .05em;
+    font-weight: 600; padding: 10px; white-space: nowrap;
+    border-bottom: 1px solid #2a2d31;
+  }
+  .hist-tabla th.hist-fecha, .hist-tabla th.hist-texto,
+  .hist-tabla th.hist-firma { text-align: left; }
+  .hist-tabla td {
+    padding: 8px 10px; border-bottom: 1px solid var(--ga-line);
+    white-space: nowrap; color: var(--ga-ink-2);
+  }
+  .hist-tabla tbody tr:last-child td { border-bottom: 0; }
+  .hist-tabla td.hist-num, .hist-tabla td.hist-entero {
+    text-align: right; color: var(--ga-ink); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hist-tabla td.hist-fecha { font-weight: 700; color: var(--ga-ink); }
+  .hist-tabla td.hist-texto {
+    white-space: normal; min-width: 170px; max-width: 300px; line-height: 1.45;
+  }
+  .hist-tabla th:first-child, .hist-tabla td:first-child { position: sticky; left: 0; z-index: 2; }
+  .hist-tabla th:first-child { z-index: 4; }
+  .hist-tabla td:first-child { background: var(--ga-surface, #fff); }
+  [data-bs-theme="dark"] .hist-tabla td:first-child { background: #1e242b; }
+
+  .hist-tabla tbody tr.hist-fila { cursor: pointer; }
+  .hist-tabla tbody tr.hist-fila:hover td { background: var(--ga-brand-soft); }
+  .hist-tabla tbody tr.hist-fila:focus-visible {
+    outline: 2px solid var(--ga-brand); outline-offset: -2px;
+  }
+
+  .hist-firma a { display: inline-block; line-height: 0; text-decoration: none; }
+  .hist-firma-img {
+    height: 30px; width: auto; max-width: 110px; object-fit: contain;
+    border: 1px solid var(--ga-line); border-radius: 5px;
+    background: #fff; padding: 1px 3px; vertical-align: middle;
+  }
+  .hist-firma-appsheet, .hist-firma-nodisponible {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border: 1px dashed var(--ga-line-strong);
+    border-radius: 999px; font-size: .72rem; font-weight: 700;
+    color: var(--ga-ink-3); white-space: nowrap;
+  }
+  .hist-vacio { color: var(--ga-none); }
+  .hist-vacio-tabla {
+    padding: 40px 18px; text-align: center; color: var(--ga-ink-3); font-size: .88rem;
+  }
+  .hist-paginacion {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    justify-content: center; margin-top: 16px;
+  }
+  .hist-paginacion .ga-btn.disabled { opacity: .4; pointer-events: none; }
+  .hist-pagina-info { font-size: .8rem; color: var(--ga-ink-3); font-weight: 700; }
+
+  /* Modal de detalle / edición */
+  .reg-cabecera {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
+    font-size: .82rem; color: var(--ga-ink-3); font-weight: 600;
+    padding: 10px 14px; border-bottom: 1px solid var(--ga-line);
+  }
+  .reg-cabecera strong { color: var(--ga-ink); font-size: .92rem; }
+  .reg-grupo th {
+    background: var(--ga-surface-2, #f7f4f0); color: var(--ga-ink-2);
+    font-size: .7rem; text-transform: uppercase; letter-spacing: .05em;
+    padding: 8px 14px; border-bottom: 1px solid var(--ga-line);
+  }
+  .reg-tabla { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  .reg-tabla th, .reg-tabla td {
+    padding: 8px 14px; border-bottom: 1px solid var(--ga-line); vertical-align: middle;
+  }
+  .reg-tabla th {
+    width: 46%; text-align: left; color: var(--ga-ink-3); font-weight: 600;
+  }
+  .reg-tabla td { color: var(--ga-ink); font-weight: 700; }
+  .reg-input {
+    width: 100%; min-height: 38px; padding: 6px 10px; font-size: .86rem; font-weight: 600;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 8px; outline: none;
+  }
+  .reg-input:focus { border-color: var(--ga-brand); box-shadow: 0 0 0 3px rgba(151, 39, 28, .14); }
+  .reg-textarea { resize: vertical; min-height: 64px; }
+  .reg-firma {
+    max-height: 80px; max-width: 200px; object-fit: contain;
+    border: 1px solid var(--ga-line); border-radius: 6px; background: #fff; padding: 2px 4px;
+  }
+  .reg-link-firma { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-size: .76rem; font-weight: 700; color: var(--ga-brand); text-decoration: none; }
+  .reg-link-firma:hover { text-decoration: underline; }
+  .reg-sin-firma { color: var(--ga-ink-3); font-size: .78rem; font-weight: 600; background: var(--ga-none-soft); }
+  .reg-sin-componentes { color: var(--ga-ink-3); font-size: .78rem; font-weight: 600; background: var(--ga-none-soft); }
+
+  @media (max-width: 720px) {
+    .hist-page { padding-left: 14px; padding-right: 14px; }
+    .hist-page .ga-filters { width: 100%; }
+    .hist-acciones { justify-content: flex-start; }
+    .hist-tabla { font-size: .74rem; }
+    .hist-tabla th, .hist-tabla td { padding: 7px 8px; }
+    .hist-tabla-wrap { max-height: none; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page hist-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-table'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ modulo.sede|capitalize }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Todos los registros reportados</span>
+      </p>
+
+    </div>
+    <div class="ga-filters hist-acciones">
+      <div class="hist-seg" role="group" aria-label="Vista">
+        <a href="{{ url_for('gestion_ambiental.captura_registro', clave=modulo_clave) }}">
+          <i class='bx bx-plus-circle'></i> Ingresar nuevo registro
+        </a>
+        <a class="is-active" href="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
+          <i class='bx bx-table'></i> Histórico
+        </a>
+      </div>
+      {% if lineas_modulo|length > 1 %}
+      <div class="hist-seg" role="group" aria-label="Línea">
+        {% for item in lineas_modulo %}
+        <a href="{{ item.url }}" class="{{ 'is-active' if item.activa }}">{{ item.nombre }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <form class="hist-filtros" method="get"
+        action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
+    <label>
+      Desde
+      <input type="date" name="desde" value="{{ desde }}">
+    </label>
+    <label>
+      Hasta
+      <input type="date" name="hasta" value="{{ hasta }}">
+    </label>
+    <label>
+      Mostrar
+      <select name="solo">
+        <option value="1" {{ 'selected' if solo }}>Solo registros con datos</option>
+        <option value="0" {{ 'selected' if not solo }}>Todos los registros</option>
+      </select>
+    </label>
+    <button type="submit" class="ga-btn ga-btn-sm">
+      <i class='bx bx-filter-alt'></i> Filtrar
+    </button>
+    <a class="ga-btn ga-btn-sm"
+       href="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
+      <i class='bx bx-reset'></i> Limpiar
+    </a>
+  </form>
+
+  <div class="hist-resumen">
+    <span><strong>{{ datos.total }}</strong> registros</span>
+    <span>Página {{ datos.pagina }} de {{ datos.paginas }}</span>
+    {% if desde or hasta %}
+    <span>
+      {% if desde %}Desde {{ desde.split('-')[2] }}/{{ desde.split('-')[1] }}/{{ desde.split('-')[0] }}{% endif %}
+      {% if desde and hasta %} — {% endif %}
+      {% if hasta %}Hasta {{ hasta.split('-')[2] }}/{{ hasta.split('-')[1] }}/{{ hasta.split('-')[0] }}{% endif %}
+    </span>
+    {% endif %}
+  </div>
+
+  {% if datos.filas %}
+  <p class="hist-hint">
+    <i class='bx bx-move-horizontal'></i>
+    Desliza la tabla para ver todas las columnas. Haz clic en un registro para verlo o editarlo.
+  </p>
+  <div class="hist-tabla-wrap">
+    <table class="hist-tabla" aria-label="Histórico de {{ modulo.nombre }}">
+      <thead>
+        <tr>
+          {% for col, titulo, tipo in datos.columnas %}
+          {% set clase = 'num' if tipo in ('num', 'num4') else tipo %}
+          <th scope="col" class="hist-{{ clase }}">{{ titulo }}</th>
+          {% endfor %}
+          <th scope="col" class="hist-firma">Firma</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in datos.filas %}
+        <tr class="hist-fila" tabindex="0" role="button" data-idx="{{ loop.index0 }}"
+            aria-label="Ver el registro del {{ fila.fecha_txt }}">
+          {% for col, titulo, tipo in datos.columnas %}
+          {% set clase = 'num' if tipo in ('num', 'num4') else tipo %}
+          <td class="hist-{{ clase }}">{{ fila[col ~ '_txt'] }}</td>
+          {% endfor %}
+          <td class="hist-firma">
+            {% if fila.firma_url %}
+            <a href="{{ url_for('static', filename=fila.firma_url) }}"
+               target="_blank" rel="noopener" title="Abrir firma">
+              <img class="hist-firma-img" src="{{ url_for('static', filename=fila.firma_url) }}"
+                   alt="Firma" loading="lazy">
+            </a>
+            {% elif fila.firma_texto == 'No disponible' %}
+            <span class="hist-firma-nodisponible" title="La firma no está en el servidor">
+              <i class='bx bx-error-circle'></i> No disponible
+            </span>
+            {% elif fila.firma_texto == 'AppSheet' %}
+            <span class="hist-firma-appsheet" title="Firma en AppSheet: {{ fila.firma_ruta }}">
+              <i class='bx bx-cloud'></i> AppSheet
+            </span>
+            {% else %}
+            <span class="hist-vacio">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if datos.paginas > 1 %}
+  <nav class="hist-paginacion" aria-label="Paginación">
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina <= 1 }}" href="{{ pagina_url(1) }}">Primera</a>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina <= 1 }}" href="{{ pagina_url(datos.pagina - 1) }}">Anterior</a>
+    <span class="hist-pagina-info">{{ datos.pagina }} / {{ datos.paginas }}</span>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina >= datos.paginas }}" href="{{ pagina_url(datos.pagina + 1) }}">Siguiente</a>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina >= datos.paginas }}" href="{{ pagina_url(datos.paginas) }}">Última</a>
+  </nav>
+  {% endif %}
+
+  <script type="application/json" id="histRegistrosJson">{{ {'filas': datos.filas} | tojson }}</script>
+
+  <div class="modal fade" id="modalRegistro" tabindex="-1" aria-hidden="true"
+       data-captura-url="{{ url_for('gestion_ambiental.captura_registro', clave=modulo_clave) }}"
+       data-guardar-url="{{ url_for('gestion_ambiental.api_registro_guardar', clave=modulo_clave) }}"
+       data-static-url="{{ url_for('static', filename='') }}">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-2">
+            <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-detail'></i></span>
+            <div>
+              <h5 class="modal-title mb-0">{{ modulo.nombre }}</h5>
+              <small class="text-muted" id="modalRegSubtitulo"></small>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="reg-cabecera" id="modalRegCabecera"></div>
+        <div class="modal-body p-0" id="modalRegCuerpo"></div>
+        <div class="modal-footer">
+          <button type="button" class="ga-btn ga-btn-sm" id="modalRegGuardar">
+            <i class='bx bx-save'></i> Guardar cambios
+          </button>
+          <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="hist-vacio-tabla">
+    <i class='bx bx-info-circle'></i>
+    No hay registros que coincidan con el filtro.
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if datos.filas %}
+<script>
+  window.MODAL_REGISTRO = {
+    campos: {{ campos|tojson }},
+    grupos: {{ grupos|tojson }},
+    calculos: {{ calculos|tojson }},
+    componentes: {{ componentes|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261209') }}"></script>
+{% endif %}
+{% endblock %}

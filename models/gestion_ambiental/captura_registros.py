@@ -1,0 +1,890 @@
+# models/gestion_ambiental/captura_registros.py
+"""Captura genérica de registros de Gestión Ambiental.
+
+Cada módulo declara su tabla de master_ga, la columna de fecha, los campos que
+se ingresan y los cálculos que replica AppSheet (ver `docs/appsheet_ga`).
+
+Se reutilizan los helpers de `captura.py` (números, formatos y firmas) para que
+el histórico y las capturas se vean iguales en todos los módulos.
+"""
+import uuid
+from datetime import date, time
+from decimal import Decimal
+
+from models.base import get_ga_connection
+from models.gestion_ambiental.captura import (
+    _entero,
+    _formato_numero,
+    _guardar_firma,
+    _num,
+    _url_firma,
+)
+from models.gestion_ambiental.capturas_lab import MODULOS_LAB
+
+
+# ---------------------------------------------------------------------------
+# Cálculos auxiliares (tolerantes a nulos y división por cero)
+# ---------------------------------------------------------------------------
+def _suma(valores, *claves):
+    total = 0
+    hay = False
+    for clave in claves:
+        valor = valores.get(clave)
+        if valor is not None:
+            total += valor
+            hay = True
+    return round(total, 6) if hay else None
+
+
+def _div(numerador, denominador, factor=1):
+    if numerador is None or not denominador:
+        return None
+    return round((numerador / denominador) * factor, 8)
+
+
+def _promedio(valores, *claves):
+    vistos = [valores.get(c) for c in claves if valores.get(c) is not None]
+    return round(sum(vistos) / len(vistos), 6) if vistos else None
+
+
+def _serializar(valor):
+    """Convierte fechas y horas de la BD a texto apto para JSON/HTML."""
+    if valor is None:
+        return None
+    if isinstance(valor, time):
+        return valor.strftime('%H:%M')
+    if isinstance(valor, date):
+        return valor.isoformat()
+    return valor
+
+
+def _preparar_glp(fecha, valores, cur):
+    """Calcula el consumo de GLP contra las lecturas anteriores.
+
+    Consumo = (lecturas anteriores + recargos) - lecturas actuales, para cada
+    tanque. La fórmula de AppSheet multiplica el total por 26,79 para pasarlo
+    a kW; aquí se corrige la referencia (el histórico guardado usaba la suma
+    del día anterior como si fuera consumo).
+    """
+    cur.execute(
+        "SELECT lectura_contador_glp_tanque_1, lectura_contador_glp_tanque_2 "
+        "FROM lourdes_consu_combustible "
+        "WHERE fecha < %s AND (lectura_contador_glp_tanque_1 IS NOT NULL "
+        "OR lectura_contador_glp_tanque_2 IS NOT NULL) "
+        "ORDER BY fecha DESC LIMIT 1", (fecha,))
+    anterior = cur.fetchone()
+    if not anterior:
+        valores['consumo_glp_total'] = None
+        return
+
+    def _f(valor):
+        return float(valor) if valor is not None else 0.0
+
+    prev1, prev2 = _f(anterior[0]), _f(anterior[1])
+    act1 = _f(valores.get('lectura_contador_glp_tanque_1'))
+    act2 = _f(valores.get('lectura_contador_glp_tanque_2'))
+    rec1 = _f(valores.get('agregar_recargo_tanque_1'))
+    rec2 = _f(valores.get('agregar_recargo_tanque_2'))
+
+    consumo = (prev1 + rec1 - act1) + (prev2 + rec2 - act2)
+    valores['consumo_glp_total'] = round(max(consumo, 0.0), 2)
+
+
+# ---------------------------------------------------------------------------
+# Definición de módulos
+# ---------------------------------------------------------------------------
+MODULOS = {
+    'residuos-produccion': {
+        'nombre': 'Residuos sólidos',
+        'titulo': 'Residuos sólidos — Producción (Vargas)',
+        'linea': 'produccion',
+        'sede': 'vargas',
+        'icono': 'bx-recycle',
+        'tabla': 'vargas_residuos_solidos',
+        'id_col': 'residuos_solidos_id',
+        'fecha_col': 'fecha',
+        'grupos': [
+            {'titulo': 'Datos generales', 'campos': [
+                ('num_aves_inicial', 'Aves iniciales', 'entero', False),
+                ('num_aves_final', 'Aves finales', 'entero', False),
+                ('num_empleados', 'Empleados', 'entero', False),
+                ('aves_muertas', 'Aves muertas', 'entero', False),
+                ('huevo_producido', 'Huevos producidos', 'entero', False),
+            ]},
+            {'titulo': 'Residuos generados (kg)', 'campos': [
+                ('cant_residuos_ordinarios', 'Ordinarios', 'num', False),
+                ('cant_residuos_peligrosos', 'Especiales / peligrosos', 'num', False),
+                ('cant_residuos_reciclables', 'Reciclables', 'num', False),
+                ('cant_residuos_organicos_comedor', 'Orgánicos comedor', 'num', False),
+                ('cant_residuos_organicos_clasificadora',
+                 'Orgánicos clasificadora', 'num', False),
+            ]},
+            {'titulo': 'Abono', 'campos': [
+                ('venta_abono_kg', 'Venta de abono (kg)', 'num', True),
+            ]},
+        ],
+        'calculos': [
+            ('total_residuos_generados', 'Total residuos generados (kg)',
+             lambda v: _suma(v, 'cant_residuos_ordinarios', 'cant_residuos_peligrosos',
+                             'cant_residuos_reciclables',
+                             'cant_residuos_organicos_comedor',
+                             'cant_residuos_organicos_clasificadora')),
+            ('total_residuos_aprovechados', 'Total residuos aprovechados (kg)',
+             lambda v: _suma(v, 'cant_residuos_reciclables',
+                             'cant_residuos_organicos_comedor',
+                             'cant_residuos_organicos_clasificadora')),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento',
+             lambda v: _div(v.get('total_residuos_generados'), v.get('total_residuos_aprovechados'), 100)),
+            ('ind_residuos_ordinarios', 'Ordinarios por ave',
+             lambda v: _div(v.get('cant_residuos_ordinarios'), v.get('num_aves_final'))),
+            ('ind_residuos_peligrosos', 'Especiales por ave',
+             lambda v: _div(v.get('cant_residuos_peligrosos'), v.get('num_aves_final'))),
+            ('ind_residuos_reciclables', 'Reciclables por ave',
+             lambda v: _div(v.get('cant_residuos_reciclables'), v.get('num_aves_final'))),
+            ('ind_residuos_organicos_comedor', 'Orgánicos por empleado',
+             lambda v: _div(v.get('cant_residuos_organicos_comedor'), v.get('num_empleados'))),
+            ('ind_abono_generado', 'Abono por ave',
+             lambda v: _div(v.get('venta_abono_kg'), v.get('num_aves_inicial'))),
+            ('ind_mortalidad', 'Mortalidad (%)',
+             lambda v: _div(v.get('aves_muertas'), v.get('num_aves_inicial'), 100)),
+            ('kg_mortalidad', 'Kg mortalidad',
+             lambda v: (round(v['aves_muertas'] * 1.8, 6)
+                        if v.get('aves_muertas') is not None else None)),
+            ('cantidad_residuos_compostados', 'Residuos compostados (kg)',
+             lambda v: _suma(v, 'kg_mortalidad', 'cant_residuos_organicos_comedor',
+                             'cant_residuos_organicos_clasificadora')),
+        ],
+        'historico': [
+            ('num_aves_inicial', 'Aves iniciales', 'entero'),
+            ('num_aves_final', 'Aves finales', 'entero'),
+            ('total_residuos_generados', 'Residuos generados (kg)', 'num'),
+            ('total_residuos_aprovechados', 'Aprovechados (kg)', 'num'),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num'),
+            ('aves_muertas', 'Aves muertas', 'entero'),
+            ('ind_mortalidad', 'Mortalidad (%)', 'num'),
+            ('kg_mortalidad', 'Kg mortalidad', 'num'),
+        ],
+    },
+    'residuos-levante': {
+        'nombre': 'Residuos sólidos',
+        'titulo': 'Residuos sólidos — Levante (Lourdes)',
+        'linea': 'levante',
+        'sede': 'lourdes',
+        'icono': 'bx-recycle',
+        'tabla': 'lourdes_residuos_solidos',
+        'id_col': 'lourdes_residuos_id',
+        'fecha_col': 'fecha',
+        'grupos': [
+            {'titulo': 'Datos generales', 'campos': [
+                ('num_aves_inicial', 'Aves iniciales', 'entero', False),
+                ('num_aves_final', 'Aves finales', 'entero', False),
+                ('num_empleados', 'Empleados', 'entero', False),
+                ('aves_muertas', 'Aves muertas', 'num', False),
+            ]},
+            {'titulo': 'Residuos generados (kg)', 'campos': [
+                ('cant_residuos_ordinarios', 'Ordinarios', 'num', False),
+                ('cant_residuos_peligrosos', 'Especiales / peligrosos', 'num', False),
+                ('cant_residuos_reciclables', 'Reciclables', 'num', False),
+                ('cant_residuos_organicos_comedor', 'Orgánicos comedor', 'num', False),
+            ]},
+            {'titulo': 'Certificado', 'campos': [
+                ('certificado_emitido', 'Certificado emitido', 'texto', False),
+            ]},
+        ],
+        'calculos': [
+            ('total_residuos_generados', 'Total residuos generados (kg)',
+             lambda v: _suma(v, 'cant_residuos_ordinarios', 'cant_residuos_peligrosos',
+                             'cant_residuos_reciclables',
+                             'cant_residuos_organicos_comedor')),
+            ('total_residuos_aprovechados', 'Total residuos aprovechados (kg)',
+             lambda v: _suma(v, 'cant_residuos_reciclables',
+                             'cant_residuos_organicos_comedor')),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento',
+             lambda v: _div(v.get('total_residuos_generados'), v.get('total_residuos_aprovechados'), 100)),
+            ('ind_residuos_ordinarios', 'Ordinarios por ave',
+             lambda v: _div(v.get('cant_residuos_ordinarios'), v.get('num_aves_final'))),
+            ('ind_residuos_peligrosos', 'Especiales por ave',
+             lambda v: _div(v.get('cant_residuos_peligrosos'), v.get('num_aves_final'))),
+            ('ind_residuos_reciclables', 'Reciclables por ave',
+             lambda v: _div(v.get('cant_residuos_reciclables'), v.get('num_aves_final'))),
+            ('ind_mortalidad', 'Mortalidad (%)',
+             lambda v: _div(v.get('aves_muertas'), v.get('num_aves_inicial'), 100)),
+            ('kg_mortalidad', 'Kg mortalidad',
+             lambda v: (round(v['aves_muertas'] * 0.8, 6)
+                        if v.get('aves_muertas') is not None else None)),
+        ],
+        'historico': [
+            ('num_aves_inicial', 'Aves iniciales', 'entero'),
+            ('num_aves_final', 'Aves finales', 'entero'),
+            ('total_residuos_generados', 'Residuos generados (kg)', 'num'),
+            ('total_residuos_aprovechados', 'Aprovechados (kg)', 'num'),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num'),
+            ('aves_muertas', 'Aves muertas', 'entero'),
+            ('ind_mortalidad', 'Mortalidad (%)', 'num'),
+            ('kg_mortalidad', 'Kg mortalidad', 'num'),
+        ],
+    },
+    'combustible-produccion': {
+        'nombre': 'Consumo de combustible',
+        'titulo': 'Consumo de combustible — Producción (Vargas)',
+        'linea': 'produccion',
+        'sede': 'vargas',
+        'icono': 'bx-gas-pump',
+        'tabla': 'vargas_consumo_combustible',
+        'id_col': 'consu_combustible_id',
+        'fecha_col': 'fecha_registro',
+        'grupos': [
+            {'titulo': 'Energía', 'campos': [
+                ('consu_energia_epm_kw', 'Consumo energía EPM (kWh)', 'num', True),
+            ]},
+            {'titulo': 'Gasolina', 'campos': [
+                ('consumo_en_galon_gasolina', 'Gasto en gasolina ($)', 'num', False),
+                ('valor_actual_de_la_gasolina', 'Precio galón gasolina ($)', 'num', False),
+            ]},
+            {'titulo': 'ACPM', 'campos': [
+                ('consumo_en_galon_acpm', 'Gasto en ACPM ($)', 'num', False),
+                ('valor_actual_del_acpm', 'Precio galón ACPM ($)', 'num', False),
+            ]},
+        ],
+        'calculos': [
+            ('galones_consumidos_en_gasolina', 'Galones gasolina',
+             lambda v: _div(v.get('consumo_en_galon_gasolina'),
+                            v.get('valor_actual_de_la_gasolina'))),
+            ('galones_consumidos_acpm', 'Galones ACPM',
+             lambda v: _div(v.get('consumo_en_galon_acpm'),
+                            v.get('valor_actual_del_acpm'))),
+            ('consu_acpm_kw', 'Consumo ACPM (kW)',
+             lambda v: (round(v['galones_consumidos_acpm'] * 40.7, 6)
+                        if v.get('galones_consumidos_acpm') is not None else None)),
+            ('consu_gasolina_kw', 'Consumo gasolina (kW)',
+             lambda v: (round(v['galones_consumidos_en_gasolina'] * 33.6, 6)
+                        if v.get('galones_consumidos_en_gasolina') is not None else None)),
+        ],
+        'historico': [
+            ('galones_consumidos_en_gasolina', 'Galones gasolina', 'num'),
+            ('galones_consumidos_acpm', 'Galones ACPM', 'num'),
+            ('consu_gasolina_kw', 'Gasolina (kW)', 'num'),
+            ('consu_acpm_kw', 'ACPM (kW)', 'num'),
+            ('consu_energia_epm_kw', 'Energía EPM (kWh)', 'num'),
+        ],
+    },
+    'agua-insitu-produccion': {
+        'nombre': 'Mediciones in situ de agua',
+        'titulo': 'Mediciones in situ — Producción (Vargas)',
+        'linea': 'produccion',
+        'sede': 'vargas',
+        'icono': 'bx-water',
+        'tabla': 'vargas_mediciones_in_situ_agua',
+        'id_col': 'mediciones_in_situ_agua_id',
+        'fecha_col': 'fecha_registro',
+        'grupos': [
+            {'titulo': 'Planta (PTAP)', 'campos': [
+                ('ph_ptap_am', 'pH PTAP (AM)', 'num', False),
+                ('cloro_ptap_inicial', 'Cloro PTAP inicial', 'num', True),
+                ('cloro_intermedio', 'Cloro intermedio', 'num', False),
+                ('cloro_galpon_final', 'Cloro galpón final', 'num', False),
+                ('hierro_ptap', 'Hierro PTAP', 'num', False),
+            ]},
+            {'titulo': 'Galpón inicial', 'campos': [
+                ('galpon_inicial', 'Galpón inicial', 'texto', True),
+                ('hora_inicial_am', 'Hora inicial AM', 'hora', False),
+                ('toma_1_ph_galpon_inicial_am', 'Toma 1 pH (AM)', 'num', False),
+                ('toma_2_ph_galpon_inicial_am', 'Toma 2 pH (AM)', 'num', False),
+                ('hora_inicial_pm', 'Hora inicial PM', 'hora', False),
+                ('toma_1_ph_galpon_inicial_pm', 'Toma 1 pH (PM)', 'num', False),
+                ('toma_2_ph_galpon_inicial_pm', 'Toma 2 pH (PM)', 'num', False),
+            ]},
+            {'titulo': 'Galpón intermedio', 'campos': [
+                ('galpon_intermedio', 'Galpón intermedio', 'texto', True),
+                ('hora_medio_am', 'Hora medio AM', 'hora', False),
+                ('toma_1_ph_galpon_medio_am', 'Toma 1 pH (AM)', 'num', False),
+                ('toma_2_ph_galpon_medio_am', 'Toma 2 pH (AM)', 'num', False),
+                ('hora_medio_pm', 'Hora medio PM', 'hora', False),
+                ('toma_1_ph_galpon_medio_pm', 'Toma 1 pH (PM)', 'num', False),
+                ('toma_2_ph_galpon_inicial_pm_1', 'Toma 2 pH (PM)', 'num', False),
+            ]},
+            {'titulo': 'Galpón final', 'campos': [
+                ('galpon_final', 'Galpón final', 'texto', True),
+                ('hora_final_am', 'Hora final AM', 'hora', False),
+                ('toma_1_ph_galpon_final_am', 'Toma 1 pH (AM)', 'num', False),
+                ('toma_2_ph_galpon_final_am', 'Toma 2 pH (AM)', 'num', False),
+                ('hora_final_pm', 'Hora final PM', 'hora', False),
+                ('toma_1_ph_galpon_final_pm', 'Toma 1 pH (PM)', 'num', False),
+                ('toma_2_ph_galpon_final_pm', 'Toma 2 pH (PM)', 'num', False),
+            ]},
+        ],
+        'calculos': [
+            ('promedio_inicial_am', 'Promedio inicial AM',
+             lambda v: _promedio(v, 'toma_1_ph_galpon_inicial_am',
+                                 'toma_2_ph_galpon_inicial_am')),
+            ('promedio_inicial_pm', 'Promedio inicial PM',
+             lambda v: _promedio(v, 'toma_1_ph_galpon_inicial_pm',
+                                 'toma_2_ph_galpon_inicial_pm')),
+            ('promedio_medio_am', 'Promedio medio AM',
+             lambda v: _promedio(v, 'toma_1_ph_galpon_medio_am',
+                                 'toma_2_ph_galpon_medio_am')),
+            ('promedio_medio_pm', 'Promedio medio PM',
+             lambda v: _promedio(v, 'toma_1_ph_galpon_medio_pm',
+                                 'toma_2_ph_galpon_inicial_pm_1')),
+            ('promedio_final_am', 'Promedio final AM',
+             lambda v: _promedio(v, 'toma_1_ph_galpon_final_am',
+                                 'toma_2_ph_galpon_final_am')),
+            ('promedio_final_pm', 'Promedio final PM',
+             lambda v: _promedio(v, 'toma_1_ph_galpon_final_pm',
+                                 'toma_2_ph_galpon_final_pm')),
+        ],
+        'historico': [
+            ('ph_ptap_am', 'pH PTAP', 'num'),
+            ('cloro_ptap_inicial', 'Cloro PTAP', 'num'),
+            ('cloro_intermedio', 'Cloro intermedio', 'num'),
+            ('cloro_galpon_final', 'Cloro galpón final', 'num'),
+            ('promedio_inicial_am', 'Prom. inicial AM', 'num'),
+            ('promedio_final_pm', 'Prom. final PM', 'num'),
+            ('hierro_ptap', 'Hierro PTAP', 'num'),
+        ],
+    },
+    'agua-insitu-levante': {
+        'nombre': 'Mediciones in situ de agua',
+        'titulo': 'Mediciones in situ — Levante (Lourdes)',
+        'linea': 'levante',
+        'sede': 'lourdes',
+        'icono': 'bx-water',
+        'tabla': 'lourdes_mediciones_in_situ_agua',
+        'id_col': 'lourdes_mediciones_in_situ_agua_id',
+        'fecha_col': 'fecha_registro',
+        'grupos': [
+            {'titulo': 'Planta (PTAP)', 'campos': [
+                ('ph_ptap_am', 'pH PTAP (AM)', 'num', False),
+                ('cloro_ptap_inicial', 'Cloro PTAP inicial', 'num', True),
+                ('hora_de_la_toma', 'Hora de la toma', 'hora', False),
+            ]},
+            {'titulo': 'Galpones — inicial', 'campos': [
+                ('toma_1_ph_galpon_inicial', 'Toma 1 pH', 'num', False),
+                ('toma_1_cloro_galpon_inicial', 'Toma 1 cloro', 'num', False),
+                ('toma_2_ph_galpon_inicial', 'Toma 2 pH', 'num', False),
+                ('toma_2_cloro_galpon_inicial', 'Toma 2 cloro', 'num', False),
+            ]},
+            {'titulo': 'Galpones — final', 'campos': [
+                ('toma_1_ph_galpon_final', 'Toma 1 pH', 'num', False),
+                ('toma_1_cloro_galpon_final', 'Toma 1 cloro', 'num', False),
+                ('toma_2_ph_galpon_final', 'Toma 2 pH', 'num', False),
+                ('toma_2_cloro_galpon_final', 'Toma 2 cloro', 'num', False),
+            ]},
+            {'titulo': 'Insumos', 'campos': [
+                ('cal_hidratada_gr', 'Cal hidratada (gr)', 'num', False),
+                ('sulfato_de_aluminio_gr', 'Sulfato de aluminio (gr)', 'num', False),
+            ]},
+        ],
+        'calculos': [
+            ('promedio_toma_final_ph', 'Promedio pH final',
+             lambda v: _promedio(v, 'toma_1_ph_galpon_final',
+                                 'toma_2_ph_galpon_final')),
+            ('promedio_cloro_inicial', 'Promedio cloro inicial',
+             lambda v: _promedio(v, 'toma_1_cloro_galpon_inicial',
+                                 'toma_2_cloro_galpon_inicial')),
+            ('promedio_cloro_final', 'Promedio cloro final',
+             lambda v: _promedio(v, 'toma_1_cloro_galpon_final',
+                                 'toma_2_cloro_galpon_final')),
+            ('promedio_cloro_total', 'Promedio cloro total',
+             lambda v: _promedio(v, 'toma_1_cloro_galpon_inicial',
+                                 'toma_2_cloro_galpon_inicial',
+                                 'toma_1_cloro_galpon_final',
+                                 'toma_2_cloro_galpon_final')),
+        ],
+        'historico': [
+            ('ph_ptap_am', 'pH PTAP', 'num'),
+            ('cloro_ptap_inicial', 'Cloro PTAP', 'num'),
+            ('toma_1_ph_galpon_inicial', 'Toma 1 pH inicial', 'num'),
+            ('toma_2_ph_galpon_final', 'Toma 2 pH final', 'num'),
+            ('promedio_cloro_inicial', 'Prom. cloro inicial', 'num'),
+            ('promedio_cloro_total', 'Prom. cloro total', 'num'),
+        ],
+    },
+    'pollinaza-traz-levante': {
+        'nombre': 'Trazabilidad de pollinaza',
+        'titulo': 'Trazabilidad de pollinaza — Levante (Lourdes)',
+        'linea': 'levante',
+        'sede': 'lourdes',
+        'icono': 'bx-line-chart',
+        'tabla': 'lourdes_parametros_pollinaza',
+        'id_col': 'lourdes_para_pollinaza_id',
+        'fecha_col': 'fecha',
+        'grupos': [
+            {'titulo': 'Toma AM', 'campos': [
+                ('hora_inicial_am', 'Hora inicial AM', 'hora', False),
+                ('toma_1_temp_am_galpon_1', 'Galpón 1 — toma 1 (°C)', 'num', False),
+                ('toma_2_temp_am_galpon_1', 'Galpón 1 — toma 2 (°C)', 'num', True),
+                ('toma_1_temp_am_galpon_2', 'Galpón 2 — toma 1 (°C)', 'num', False),
+                ('toma_2_temp_am_galpon_2', 'Galpón 2 — toma 2 (°C)', 'num', True),
+                ('porcentaje_humedad_estacion_inicial', '% humedad inicial', 'num', False),
+            ]},
+            {'titulo': 'Toma PM', 'campos': [
+                ('hora_final', 'Hora final', 'hora', False),
+                ('toma_1_temp_pm_galpon_1', 'Galpón 1 — toma 1 (°C)', 'num', True),
+                ('toma_2_temp_pm_galpon_1', 'Galpón 1 — toma 2 (°C)', 'num', False),
+                ('toma_1_temp_pm_galpon_2', 'Galpón 2 — toma 1 (°C)', 'num', True),
+                ('toma_2_temp_pm_galpon_2', 'Galpón 2 — toma 2 (°C)', 'num', False),
+                ('porcentaje_humedad_estacion_final', '% humedad final', 'num', False),
+            ]},
+            {'titulo': 'Salida', 'campos': [
+                ('salida_bultos', 'Salida (bultos)', 'num', False),
+            ]},
+        ],
+        'calculos': [],
+        'historico': [
+            ('toma_1_temp_am_galpon_1', 'Temp. AM G1', 'num'),
+            ('toma_2_temp_am_galpon_1', 'Temp. AM G1 (2)', 'num'),
+            ('toma_1_temp_pm_galpon_1', 'Temp. PM G1', 'num'),
+            ('toma_1_temp_pm_galpon_2', 'Temp. PM G2', 'num'),
+            ('porcentaje_humedad_estacion_inicial', '% humedad inicial', 'num'),
+            ('salida_bultos', 'Salida (bultos)', 'num'),
+        ],
+    },
+    'combustible-levante': {
+        'nombre': 'Consumo de combustible (GLP)',
+        'titulo': 'Consumo de combustible — Levante (Lourdes)',
+        'linea': 'levante',
+        'sede': 'lourdes',
+        'icono': 'bx-gas-pump',
+        'tabla': 'lourdes_consu_combustible',
+        'id_col': 'lourdes_combustible_id',
+        'fecha_col': 'fecha',
+        'grupos': [
+            {'titulo': 'Tanque 1', 'campos': [
+                ('lectura_contador_glp_tanque_1', 'Lectura contador GLP', 'num', False),
+                ('agregar_recargo_tanque_1', 'Recargo del tanque', 'num', False),
+            ]},
+            {'titulo': 'Tanque 2', 'campos': [
+                ('lectura_contador_glp_tanque_2', 'Lectura contador GLP', 'num', False),
+                ('agregar_recargo_tanque_2', 'Recargo del tanque', 'num', False),
+            ]},
+            {'titulo': 'Energía', 'campos': [
+                ('consu_energia_epm_kw', 'Consumo energía EPM (kWh)', 'num', False),
+            ]},
+            {'titulo': 'Mantenimiento', 'campos': [
+                ('cambio_de_valvulas', 'Cambio de válvulas', 'texto', False),
+                ('prueba_quinquenal', 'Prueba quinquenal', 'texto', False),
+                ('retiro_de_sedimento', 'Retiro de sedimento', 'texto', False),
+                ('limpieza', 'Limpieza', 'texto', False),
+                ('tipo_mantenimiento', 'Tipo de mantenimiento', 'texto', False),
+            ]},
+        ],
+        'calculos': [
+            ('consu_glp_kw', 'Consumo GLP (kW)',
+             lambda v: (round(v['consumo_glp_total'] * 26.79, 2)
+                        if v.get('consumo_glp_total') is not None else None)),
+        ],
+        'preparar': _preparar_glp,
+        'historico': [
+            ('lectura_contador_glp_tanque_1', 'Lectura tanque 1', 'num'),
+            ('lectura_contador_glp_tanque_2', 'Lectura tanque 2', 'num'),
+            ('consu_glp_kw', 'Consumo GLP (kW)', 'num'),
+            ('consu_energia_epm_kw', 'Energía EPM (kWh)', 'num'),
+        ],
+    },
+    'gallinaza-produccion': {
+        'nombre': 'Parámetros de gallinaza',
+        'titulo': 'Parámetros de gallinaza — Producción (Vargas)',
+        'linea': 'produccion',
+        'sede': 'vargas',
+        'icono': 'bx-leaf',
+        'tabla': 'vargas_parametros_gallinaza',
+        'id_col': 'parametros_gallinaza_id',
+        'fecha_col': 'fecha_registro',
+        'grupos': [
+            {'titulo': 'Datos generales', 'campos': [
+                ('fecha_informe', 'Fecha del informe', 'fecha', False),
+                ('mes', 'Mes', 'texto', False),
+            ]},
+            {'titulo': 'Estación inicial', 'campos': [
+                ('temperatura_estacion_inicial', 'Temperatura (°C)', 'num', False),
+                ('peso_final_estacion_inicial', 'Peso final (kg)', 'num', False),
+            ]},
+            {'titulo': 'Estación final', 'campos': [
+                ('temperatura_estacion_final', 'Temperatura (°C)', 'num', False),
+                ('peso_final_estacion_final', 'Peso final (kg)', 'num', False),
+            ]},
+            {'titulo': 'Calidad del aire', 'campos': [
+                ('nh3_ppm', 'NH3 (ppm)', 'num', False),
+                ('ppm_permisible', 'PPM permisible', 'num', False),
+                ('temperatura_c', 'Temperatura (°C)', 'num', False),
+            ]},
+            {'titulo': 'Promedios de exposición', 'campos': [
+                ('promedio_exp_mensual', 'Promedio mensual', 'num', False),
+                ('promedio_exp_semanal', 'Promedio semanal', 'num', False),
+            ]},
+        ],
+        'calculos': [
+            ('peso_inicial_estacion_inicial', 'Peso inicial estación inicial',
+             lambda v: 3),
+            ('peso_inicial_estacion_final', 'Peso inicial estación final',
+             lambda v: 3),
+            ('humedad_gallinaza_estacion_inicial', 'Humedad estación inicial (%)',
+             lambda v: (_div(3 - v['peso_final_estacion_inicial'], 3, 100)
+                        if v.get('peso_final_estacion_inicial') is not None else None)),
+            ('humedad_gallinaza_estacion_final', 'Humedad estación final (%)',
+             lambda v: (_div(3 - v['peso_final_estacion_final'], 3, 100)
+                        if v.get('peso_final_estacion_final') is not None else None)),
+        ],
+        'historico': [
+            ('temperatura_estacion_inicial', 'Temp. inicial (°C)', 'num'),
+            ('peso_final_estacion_inicial', 'Peso final inicial (kg)', 'num'),
+            ('humedad_gallinaza_estacion_inicial', 'Humedad inicial (%)', 'num'),
+            ('temperatura_estacion_final', 'Temp. final (°C)', 'num'),
+            ('peso_final_estacion_final', 'Peso final final (kg)', 'num'),
+            ('humedad_gallinaza_estacion_final', 'Humedad final (%)', 'num'),
+        ],
+    },
+}
+
+# Formularios de laboratorio (análisis de agua, residuales, abono y pollinaza).
+MODULOS.update(MODULOS_LAB)
+
+# La especificación de AppSheet repite algunas columnas con nombres distintos;
+# se conserva la primera aparición para no duplicar columnas al guardar.
+for _conf in MODULOS.values():
+    _vistos = set()
+    for _grupo in _conf['grupos']:
+        _nuevos = []
+        for _c, _e, _t, _r in _grupo['campos']:
+            if _c in _vistos:
+                continue
+            _vistos.add(_c)
+            _nuevos.append((_c, _e, _t, _r))
+        _grupo['campos'] = _nuevos
+    _conf['grupos'] = [_g for _g in _conf['grupos'] if _g['campos']]
+    _vistos_hist = set()
+    _conf['historico'] = [
+        (_c, _t, _tipo) for _c, _t, _tipo in _conf['historico']
+        if not (_c in _vistos_hist or _vistos_hist.add(_c))
+    ]
+
+# Laboratorio de agua: se diligencia por componentes (parámetro + símbolo/valor).
+# El formulario solo muestra los componentes que el usuario decide reportar.
+for _clave in ('agua-lab-produccion', 'agua-lab-levante'):
+    _conf = MODULOS.get(_clave)
+    if not _conf:
+        continue
+    _conf['componentes'] = True
+    for _grupo in _conf['grupos'][1:]:
+        _grupo['campos'] = [(c, e, t, False) for c, e, t, _r in _grupo['campos']]
+
+
+def modulo(clave):
+    """Devuelve la definición de un módulo o None."""
+    return MODULOS.get((clave or '').strip().lower())
+
+
+def _campos(conf):
+    for grupo in conf['grupos']:
+        for campo in grupo['campos']:
+            # La firma y la observación se manejan aparte en el formulario.
+            if campo[0] in ('observacion', 'firma'):
+                continue
+            yield campo
+
+
+def _convertir(valor, tipo):
+    if tipo == 'entero':
+        return _entero(valor)
+    if tipo == 'num':
+        return _num(valor)
+    if tipo in ('texto', 'hora', 'fecha'):
+        texto = ('' if valor is None else str(valor)).strip()
+        return texto or None
+    return valor
+
+
+def _columnas_lectura(conf):
+    """Columnas de entrada + calculadas + firma y observación."""
+    columnas = [c for c, _, _, _ in _campos(conf)]
+    columnas += [c for c, _, _ in conf['calculos']]
+    return columnas
+
+
+def _valores_calculados(conf, valores):
+    """Completa el diccionario con los campos calculados (en orden)."""
+    for columna, _, funcion in conf['calculos']:
+        valores[columna] = funcion(valores)
+    return valores
+
+
+def _formatear(valor, tipo):
+    if tipo == 'fecha':
+        if isinstance(valor, date):
+            return valor.strftime('%d/%m/%Y')
+        return str(valor) if valor else '\u2014'
+    if tipo == 'hora':
+        serializado = _serializar(valor)
+        return serializado or '\u2014'
+    if tipo == 'texto':
+        texto = '' if valor is None else str(valor).strip()
+        return texto or '\u2014'
+    if tipo == 'entero':
+        return _formato_numero(valor, 0)
+    return _formato_numero(valor, 2)
+
+
+def obtener(clave, fecha):
+    """Registro de una fecha (lecturas, cálculos, firma y observación)."""
+    conf = modulo(clave)
+    if not conf or not fecha:
+        return {'existe': False}
+
+    columnas = [conf['id_col'], conf['fecha_col']] + _columnas_lectura(conf)
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f"SELECT {', '.join(columnas)}, firma, observacion "
+            f"FROM {conf['tabla']} WHERE {conf['fecha_col']} = %s LIMIT 1",
+            (fecha,))
+        fila = cur.fetchone()
+        if not fila:
+            return {'existe': False}
+        nombres = [d[0] for d in cur.description]
+        reg = dict(zip(nombres, fila))
+    finally:
+        cur.close()
+        conn.close()
+
+    valores = {}
+    campos = {c: t for c, _, t, _ in _campos(conf)}
+    for columna in _columnas_lectura(conf):
+        tipo = campos.get(columna, 'num')
+        if tipo in ('texto', 'hora', 'fecha'):
+            valores[columna] = _serializar(reg[columna])
+        else:
+            valores[columna] = (float(reg[columna])
+                                if reg[columna] is not None else None)
+
+    tiene_datos = any(valores.get(c) is not None for c, _, _, _ in _campos(conf))
+    if not tiene_datos:
+        return {'existe': False}
+
+    return {
+        'existe': True,
+        'id': reg[conf['id_col']],
+        'fecha': fecha.isoformat(),
+        'valores': valores,
+        'firma': _url_firma(conf['sede'], reg['firma']),
+        'firma_texto': ('Ver' if _url_firma(conf['sede'], reg['firma'])
+                        else ('No disponible' if reg['firma'] else '\u2014')),
+        'firma_ruta': reg['firma'],
+        'observacion': reg['observacion'],
+    }
+
+
+def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
+              por_pagina=50):
+    """Tabla paginada del módulo, con valores ya formateados."""
+    conf = modulo(clave)
+    if not conf:
+        return None
+
+    columnas = [('fecha', 'Fecha', 'fecha')] + [
+        (col, titulo, tipo) for col, titulo, tipo in conf['historico']]
+    entrada = [c for c, _, _, _ in _campos(conf)]
+    calculadas = [c for c, _, _ in conf['calculos']]
+    columnas_sql = ([conf['id_col'], conf['fecha_col']] + entrada
+                    + calculadas + ['firma', 'observacion'])
+
+    filtros = []
+    parametros = []
+    if desde:
+        filtros.append(f"{conf['fecha_col']} >= %s")
+        parametros.append(desde)
+    if hasta:
+        filtros.append(f"{conf['fecha_col']} <= %s")
+        parametros.append(hasta)
+    if solo_datos:
+        filtros.append('(' + ' OR '.join(f'{c} IS NOT NULL' for c in entrada) + ')')
+    donde = ' AND '.join(filtros) if filtros else 'TRUE'
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(f"SELECT COUNT(*) FROM {conf['tabla']} WHERE {donde}", parametros)
+        total = cur.fetchone()[0]
+        paginas = max(1, (total + por_pagina - 1) // por_pagina)
+        pagina = min(max(1, pagina), paginas)
+        desplazamiento = (pagina - 1) * por_pagina
+
+        cur.execute(
+            f"SELECT {', '.join(columnas_sql)} "
+            f"FROM {conf['tabla']} WHERE {donde} "
+            f"ORDER BY {conf['fecha_col']} DESC, {conf['id_col']} DESC "
+            f"LIMIT %s OFFSET %s",
+            parametros + [por_pagina, desplazamiento])
+
+        filas = []
+        for registro in cur.fetchall():
+            reg = dict(zip([d[0] for d in cur.description], registro))
+            fila = {'valores': {}}
+            for col in entrada + calculadas:
+                valor = reg.get(col)
+                if valor is None:
+                    fila['valores'][col] = None
+                elif isinstance(valor, (int, float, Decimal)) and not isinstance(valor, bool):
+                    fila['valores'][col] = float(valor)
+                else:
+                    fila['valores'][col] = _serializar(valor)
+
+            for col, _, tipo in columnas:
+                raw = reg[conf['fecha_col']] if col == 'fecha' else reg.get(col)
+                fila[col] = raw
+                fila[col + '_txt'] = _formatear(raw, tipo)
+
+            for col, _, _ in conf['calculos']:
+                fila[col + '_txt'] = _formatear(fila['valores'].get(col), 'num')
+
+            fecha_raw = reg[conf['fecha_col']]
+            fila['fecha_iso'] = (fecha_raw.isoformat()
+                                 if hasattr(fecha_raw, 'isoformat')
+                                 else (str(fecha_raw) if fecha_raw else ''))
+
+            firma_ruta = reg.get('firma')
+            firma_url = _url_firma(conf['sede'], firma_ruta)
+            fila['firma_url'] = firma_url
+            fila['firma_texto'] = ('Ver' if firma_url
+                                   else ('No disponible' if firma_ruta
+                                         else '\u2014'))
+            fila['firma_ruta'] = firma_ruta or None
+            fila['observacion'] = reg.get('observacion')
+            filas.append(fila)
+
+        return {
+            'columnas': columnas,
+            'filas': filas,
+            'total': total,
+            'pagina': pagina,
+            'paginas': paginas,
+            'por_pagina': por_pagina,
+        }
+    finally:
+        cur.close()
+        conn.close()
+
+
+def ultimos(clave, limite=6):
+    """Últimos registros capturados, para el panel lateral del formulario."""
+    conf = modulo(clave)
+    if not conf:
+        return []
+
+    columnas = [c for c, _, _ in conf['historico']][:3]
+    titulos = {c: t for c, t, _ in conf['historico']}
+    tipos = {c: tp for c, _, tp in conf['historico']}
+    fecha_col = conf['fecha_col']
+    entrada = [c for c, _, _, _ in _campos(conf)]
+    cols = [fecha_col] + columnas + ['observacion']
+    filtro = ' OR '.join(f'{c} IS NOT NULL' for c in entrada)
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f"SELECT {', '.join(cols)} FROM {conf['tabla']} "
+            f"WHERE {filtro} ORDER BY {fecha_col} DESC LIMIT %s",
+            (limite,))
+        salida = []
+        for fila in cur.fetchall():
+            reg = dict(zip(cols, fila))
+            fecha = reg[fecha_col]
+            salida.append({
+                'fecha': fecha.isoformat() if hasattr(fecha, 'isoformat') else str(fecha or ''),
+                'fecha_txt': _formatear(fecha, 'fecha'),
+                'datos': [(titulos[c], _formatear(reg.get(c), tipos[c]))
+                          for c in columnas],
+                'observacion': reg.get('observacion'),
+            })
+        return salida
+    finally:
+        cur.close()
+        conn.close()
+
+
+def guardar(clave, datos, usuario_id=None, usuario_nombre=None):
+    """Inserta o actualiza el registro de una fecha. Devuelve (ok, msg, extra)."""
+    conf = modulo(clave)
+    if not conf:
+        return False, 'Módulo no válido.', {}
+
+    fecha = datos.get('fecha')
+    if hasattr(fecha, 'isoformat'):
+        fecha = fecha.isoformat()
+    if not fecha:
+        return False, 'La fecha no es válida.', {}
+
+    valores = {}
+    for columna, etiqueta, tipo, requerido in _campos(conf):
+        valor = _convertir(datos.get(columna), tipo)
+        if requerido and valor is None:
+            return False, f'Falta completar {etiqueta}.', {}
+        valores[columna] = valor
+
+    actualizar = bool(datos.get('actualizar'))
+
+    columnas = [c for c, _, _, _ in _campos(conf)]
+    columnas += [c for c, _, _ in conf['calculos']]
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        preparar = conf.get('preparar')
+        if preparar:
+            preparar(fecha, valores, cur)
+        _valores_calculados(conf, valores)
+
+        cur.execute(
+            f"SELECT {conf['id_col']}, {', '.join(columnas)}, firma "
+            f"FROM {conf['tabla']} WHERE {conf['fecha_col']} = %s LIMIT 1",
+            (fecha,))
+        fila = cur.fetchone()
+
+        existente = None
+        firma_anterior = None
+        tiene_datos = False
+        if fila:
+            nombres = [d[0] for d in cur.description]
+            reg = dict(zip(nombres, fila))
+            existente = reg[conf['id_col']]
+            firma_anterior = reg['firma']
+            tiene_datos = any(reg[c] is not None for c, _, _, _ in _campos(conf))
+
+        if tiene_datos and not actualizar:
+            conn.rollback()
+            return False, ('Ya existe un registro para esa fecha. '
+                           'Confirma que deseas actualizarlo.'), {}
+
+        firma = _guardar_firma(datos.get('firma'), str(uuid.uuid4()))
+        if not firma and not firma_anterior:
+            conn.rollback()
+            return False, 'La firma es obligatoria.', {}
+
+        observacion = (datos.get('observacion') or '').strip() or None
+
+        if existente:
+            sets = ', '.join(f'{c} = %s' for c in columnas)
+            cur.execute(
+                f"UPDATE {conf['tabla']} SET {sets}, firma = COALESCE(%s, firma), "
+                f"observacion = %s WHERE {conf['id_col']} = %s",
+                [valores.get(c) for c in columnas] + [firma, observacion, existente])
+        else:
+            nuevo_id = f'WEB-{uuid.uuid4()}'
+            columnas_insert = [conf['id_col'], conf['fecha_col']] + columnas
+            marcadores = ', '.join(['%s'] * (len(columnas_insert) + 2))
+            cur.execute(
+                f"INSERT INTO {conf['tabla']} ({', '.join(columnas_insert)}, "
+                f"firma, observacion) VALUES ({marcadores})",
+                [nuevo_id, fecha] + [valores.get(c) for c in columnas]
+                + [firma, observacion])
+
+        conn.commit()
+        return True, ('Registro actualizado.' if existente else 'Registro guardado.'), {}
+    except Exception as e:
+        conn.rollback()
+        return False, f'No se pudo guardar el registro: {e}', {}
+    finally:
+        cur.close()
+        conn.close()

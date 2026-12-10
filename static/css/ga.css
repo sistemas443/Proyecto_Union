@@ -1135,6 +1135,20 @@
 
 .ga-tema-card.is-disabled {
   opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Formato pendiente: icono apagado y sin acceso */
+.ga-tema-card.is-disabled .ga-tema-art {
+  opacity: 0.28;
+  filter: grayscale(1);
+  color: var(--ga-ink-3);
+  background: color-mix(in srgb, var(--ga-ink-3) 8%, transparent);
+}
+
+.ga-tema-card.is-disabled .ga-tema-meta {
+  color: var(--ga-ink-3);
+  font-weight: 700;
 }
 
 .ga-tema-art {

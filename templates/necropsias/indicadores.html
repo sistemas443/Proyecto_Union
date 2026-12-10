@@ -15,8 +15,8 @@
     border-bottom:1px solid #e8ecf1;display:flex;align-items:center;gap:8px}
   .ind-tarjeta h2 .n{margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;
     font-size:.74rem;color:var(--muted)}
-  .ind-lienzo{padding:14px 15px;height:380px}
-  .ind-lienzo canvas{max-height:360px}
+  .ind-lienzo{padding:14px 15px;height:430px}
+  .ind-lienzo canvas{max-height:410px}
   .ind-sub{display:flex;align-items:center;gap:7px;padding:10px 15px 8px;
     border-top:1px solid #eef1f5;font-size:.66rem;font-weight:700;
     text-transform:uppercase;letter-spacing:.06em;color:#6b7280}
@@ -44,23 +44,23 @@
   .ind-leyenda i{width:12px;height:12px;border-radius:3px;display:inline-block}
   .ind-pista{margin-left:auto;color:var(--muted);font-size:.68rem;
     display:inline-flex;align-items:center;gap:4px}
-  .ind-filtros .ind-campo-lote{flex:1 1 300px;min-width:240px}
+  .ind-lotes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+    padding:0 15px 12px;font-size:.68rem;color:#495057}
+  .ind-lotes:empty{display:none}
+  .ind-lotes-titulo{font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+    font-size:.6rem;color:#6b7280}
+  .ind-lote-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #e5e7eb;
+    border-radius:999px;padding:2px 8px;background:#fbfbfb;font-weight:600;
+    white-space:nowrap}
+  .ind-lote-chip i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  .ind-filtros .ind-campo-lote{flex:1 1 280px;min-width:240px;max-width:380px}
   .ind-campo-nota{font-weight:500;font-size:.62rem;color:var(--muted);
     text-transform:none;letter-spacing:0;margin-left:4px}
-  .ind-filtros .ts-wrapper{width:100%}
-  .ind-filtros .ts-control{min-height:38px;border:1px solid var(--border);border-radius:8px;
-    padding:4px 6px;font-size:.8rem;background:#fff;box-shadow:none}
-  .ind-filtros .ts-control:focus-within{border-color:#b9973f;
-    box-shadow:0 0 0 3px rgba(185,151,63,.15)}
-  .ind-filtros .ts-control .item{background:#f4ecd8;border:1px solid #e4d6b2;
-    color:#6b5316;border-radius:6px;font-size:.7rem;font-weight:600;padding:2px 6px}
-  .ind-filtros .ts-control .item .remove{border-left-color:#d9c8a0;color:#6b5316}
-  .ind-filtros .ts-dropdown{font-size:.78rem;border-radius:8px;overflow:hidden}
-  .ind-filtros .ts-dropdown .optgroup-header{font-size:.64rem;font-weight:700;
-    text-transform:uppercase;letter-spacing:.06em;color:#8a7a4e;background:#faf6ea;
-    padding:6px 10px}
-  .ind-filtros .ts-dropdown .option{padding:5px 10px}
-  .ind-filtros .ts-dropdown .option.active{background:#f4ecd8;color:#5f4a12}
+  .ind-filtros .lote-picker,
+  .ind-filtros .lp{width:100%}
+  .ind-filtros .lp-trigger{width:100%;min-height:38px;font-size:.8rem;border-radius:8px}
+  .ind-filtros .lp-opcion-todos{border-bottom:1px solid #eef1f4;font-weight:600}
+  .ind-filtros .lp-popover{z-index:1100}
   .ind-titulo{display:flex;align-items:center;gap:9px;margin:20px 0 10px;
     font-size:1.02rem;font-weight:700;color:#1f2430;letter-spacing:.01em}
   .ind-titulo:before{content:"";width:4px;height:17px;border-radius:2px;background:#c8a24a}
@@ -108,13 +108,15 @@
   <div class="nec-miga">
     <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
     <i class='bx bx-chevron-right'></i>
-    <b>Indicadores</b>
+    <a href="{{ url_for('necropsias.pagina_indicadores') }}">Indicadores</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Condiciones del ave</b>
   </div>
 
   <div class="nec-head">
     {{ nec_icono('necropsias_indicadores', 'bx-bar-chart-alt-2', 'Indicadores') }}
     <div>
-      <h1>Indicadores de necropsias</h1>
+      <h1>Evaluación de condiciones del ave</h1>
       <p>Condición corporal y calificación de calcio · por defecto, año {{ anio }}</p>
     </div>
     <div class="nec-acciones">
@@ -122,32 +124,42 @@
               title="Ver los indicadores en pantalla completa">
         <i class='bx bx-expand'></i> Pantalla completa
       </button>
-      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_indicadores') }}">
         <i class='bx bx-arrow-back'></i> Volver
       </a>
     </div>
   </div>
 
   <form class="nec-card ind-filtros" method="get" data-form-propio
-        action="{{ url_for('necropsias.pagina_indicadores') }}">
+        action="{{ url_for('necropsias.pagina_indicadores_condiciones') }}">
     <div class="nec-campo ind-campo-lote">
-      <label>Lote <span class="ind-campo-nota">puedes elegir varios</span></label>
-      <select name="lote" id="filtroLotes" multiple data-placeholder="Todos los lotes">
-        {% if lotes_activos %}
-        <optgroup label="ACTIVOS ({{ lotes_activos|length }})">
-          {% for l in lotes_activos %}
-          <option value="{{ l.lote }}" {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
-          {% endfor %}
-        </optgroup>
-        {% endif %}
-        {% if lotes_concluidos %}
-        <optgroup label="CONCLUIDOS ({{ lotes_concluidos|length }})">
-          {% for l in lotes_concluidos %}
-          <option value="{{ l.lote }}" {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
-          {% endfor %}
-        </optgroup>
-        {% endif %}
-      </select>
+      <label>Seleccione un lote <span class="ind-campo-nota">puedes elegir varios</span></label>
+      <div class="lote-picker">
+        <select name="lote" id="filtroLotes" multiple data-lote-picker>
+          {% if lotes_activos %}
+          <optgroup label="ACTIVOS ({{ lotes_activos|length }})">
+            {% for l in lotes_activos %}
+            <option value="{{ l.lote }}" data-estado="ACTIVO"
+                    data-prefijo="{{ l.lote.split('-')[0] }}"
+                    data-fecha="{{ l.fecha or '' }}"
+                    data-variedad="{{ l.variedad or '' }}"
+                    {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+          {% if lotes_concluidos %}
+          <optgroup label="CONCLUIDOS ({{ lotes_concluidos|length }})">
+            {% for l in lotes_concluidos %}
+            <option value="{{ l.lote }}" data-estado="CONCLUIDO"
+                    data-prefijo="{{ l.lote.split('-')[0] }}"
+                    data-fecha="{{ l.fecha or '' }}"
+                    data-variedad="{{ l.variedad or '' }}"
+                    {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+        </select>
+      </div>
     </div>
     <div class="nec-campo">
       <label>Desde</label>
@@ -178,6 +190,7 @@
       <span><i style="background:#c62828"></i> Bajo</span>
       <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra (fecha · lote) para filtrar la tabla</span>
     </div>
+    <div class="ind-lotes" aria-label="Lotes incluidos en el gráfico"></div>
     <div class="ind-lienzo">
       {% if filas %}
       <canvas id="graficoCalcio" height="120"></canvas>
@@ -239,6 +252,7 @@
       <span><i style="background:#c62828"></i> Bajo</span>
       <span class="ind-pista"><i class='bx bx-pointer'></i> Clic en una barra (fecha · lote) para filtrar la tabla</span>
     </div>
+    <div class="ind-lotes" aria-label="Lotes incluidos en el gráfico"></div>
     <div class="ind-lienzo">
       {% if filas %}
       <canvas id="graficoCondicion" height="120"></canvas>
@@ -299,27 +313,6 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-// Filtro de lote: varios a la vez, agrupados en ACTIVOS y CONCLUIDOS.
-(function () {
-  var el = document.getElementById('filtroLotes');
-  if (!el || typeof TomSelect === 'undefined') return;
-  new TomSelect(el, {
-    plugins: ['remove_button', 'checkbox_options'],
-    maxItems: null,
-    maxOptions: 500,
-    hideSelected: false,
-    closeAfterSelect: false,
-    dropdownParent: 'body',
-    placeholder: 'Todos los lotes',
-    render: {
-      no_results: function () {
-        return '<div class="no-results" style="padding:8px 10px">Sin lotes que coincidan</div>';
-      }
-    }
-  });
-})();
-</script>
-<script>
 (function () {
   var bruto = document.getElementById('datosIndicadores');
   if (!bruto) return;
@@ -347,6 +340,29 @@
     porClave[clave].calcio_bajo += f.calcio_bajo || 0;
   });
 
+  // Aves evaluadas y datos del lote por necropsia (tooltips).
+  var avesPorClave = {};
+  var infoPorClave = {};
+  datos.forEach(function (f) {
+    var clave = String(f.fecha).slice(0, 10) + '|' + (f.lote || '');
+    avesPorClave[clave] = (avesPorClave[clave] || 0) + (f.aves || 0);
+    if (!infoPorClave[clave]) {
+      infoPorClave[clave] = { variedad: f.variedad || '', marca: f.marca_galpon || '' };
+    }
+  });
+  document.querySelectorAll('tbody tr[data-clave]').forEach(function (tr) {
+    var clave = tr.dataset.clave;
+    var aves = avesPorClave[clave];
+    if (aves === undefined) return;
+    var info = infoPorClave[clave] || {};
+    var detalle = (aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas');
+    if (info.variedad) detalle += ' · ' + info.variedad;
+    if (info.marca) detalle += ' · Galpón ' + info.marca;
+    tr.querySelectorAll('td').forEach(function (td) {
+      td.title = detalle;
+    });
+  });
+
   var claves = Object.keys(porClave).sort();
   var etiquetas = claves.map(function (clave) {
     var partes = clave.split('|');
@@ -370,6 +386,29 @@
   function colorDeLote(lote) {
     var i = lotesUnicos.indexOf(lote);
     return PALETA_LOTES[(i < 0 ? lotesUnicos.length : i) % PALETA_LOTES.length];
+  }
+
+  // Chips con los lotes que entran en la proyección de los gráficos.
+  var infoPorLote = {};
+  datos.forEach(function (f) {
+    if (!infoPorLote[f.lote]) {
+      infoPorLote[f.lote] = { variedad: f.variedad || '', marca: f.marca_galpon || '' };
+    }
+  });
+
+  function pintarLotes() {
+    var html = '<span class="ind-lotes-titulo">Lotes en el gráfico (' +
+      lotesUnicos.length + ')</span>';
+    lotesUnicos.forEach(function (lote) {
+      var info = infoPorLote[lote] || {};
+      var titulo = (info.variedad || 'Sin variedad') +
+        (info.marca ? ' · Marca galpón: ' + info.marca : '');
+      html += '<span class="ind-lote-chip" title="' + titulo + '"><i style="background:' +
+        colorDeLote(lote) + '"></i>' + lote + '</span>';
+    });
+    document.querySelectorAll('.ind-lotes').forEach(function (cont) {
+      cont.innerHTML = html;
+    });
   }
 
   function desvanecer(hex, alfa) {
@@ -431,9 +470,9 @@
         scales: {
           x: { stacked: true, ticks: {
             maxRotation: 90, minRotation: 90,
-            autoSkip: true, maxTicksLimit: 40,
+            autoSkip: true, maxTicksLimit: 30,
             padding: 7,
-            font: { size: 8, weight: 600 },
+            font: { size: 11, weight: 500 },
             // Cada etiqueta lleva el color de su lote.
             color: function (ctx) {
               // tick.value es el índice real de la barra (aunque haya saltos).
@@ -451,7 +490,19 @@
           legend: { display: false },
           tooltip: { callbacks: {
             title: function (items) { return items[0].label; },
-            label: function (item) { return item.dataset.label + ': ' + item.raw; }
+            label: function (item) { return item.dataset.label + ': ' + item.raw; },
+            footer: function (items) {
+              var clave = claves[items[0].dataIndex];
+              var aves = avesPorClave[clave];
+              var info = infoPorClave[clave] || {};
+              var lineas = [];
+              if (info.variedad) lineas.push('Variedad: ' + info.variedad);
+              if (info.marca) lineas.push('Marca galpón: ' + info.marca);
+              if (aves !== undefined) {
+                lineas.push(aves === 1 ? '1 ave evaluada' : aves + ' aves evaluadas');
+              }
+              return lineas;
+            }
           } }
         }
       }
@@ -516,6 +567,7 @@
     (window.__indGraficos = window.__indGraficos || []).push(grafico);
   }
 
+  pintarLotes();
   crear('graficoCalcio', 'calcio');
   crear('graficoCondicion', 'cond');
 })();

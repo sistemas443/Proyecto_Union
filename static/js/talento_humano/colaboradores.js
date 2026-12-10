@@ -5,6 +5,7 @@
 let modalColaboradorUI;
 let modalBuscarJefeUI;
 let tomSelectJefe = null;
+let tomSelectLugarExpedicion = null;
 
 // --- Pestañas auxiliares (Capacitaciones / Experiencia / Familiares) ---
 let modalCapacitacionUI = null;
@@ -326,6 +327,9 @@ function resetFormulario() {
 
     // Reiniciar desplegables de selección múltiple
     sincronizarMultiSelects();
+
+    // Lugar de expedición: reflejar el reset en el buscador de municipios
+    sincronizarLugarExpedicion('lugar_expedicion', document.getElementById('form_lugar_expedicion_doc'));
 }
 
 function valorFechaInput(v) {
@@ -1066,6 +1070,7 @@ const CATALOGOS_TH = {
     nacionalidad:            { select: 'form_nacionalidad',      etiqueta: 'Nacionalidad',              nombre_label: 'Nombre de la nacionalidad' },
     religion:                { select: 'form_religion',          etiqueta: 'Religión',                  nombre_label: 'Nombre de la religión' },
     area:                    { select: 'form_area',              etiqueta: 'Área',                      nombre_label: 'Nombre del área' },
+    lugar_expedicion:        { select: 'form_lugar_expedicion_doc', campo: 'lugar_expedicion_doc', etiqueta: 'Lugar de expedición', nombre_label: 'Nombre del lugar' },
     fondo_pension:           { select: 'form_fondo_pension',     etiqueta: 'Fondo de pensión',          nombre_label: 'Nombre del fondo' },
     fondo_cesantias:         { select: 'form_fondo_cesantias',   etiqueta: 'Fondo de cesantías',        nombre_label: 'Nombre del fondo' },
     caja_compensacion:       { select: 'form_caja_compensacion', etiqueta: 'Caja de compensación',      nombre_label: 'Nombre de la caja' },
@@ -1100,6 +1105,7 @@ function cargarCatalogo(campo, seleccionar = null, forzar = false) {
     // Ya cargado: solo aplicar el valor (evita carreras entre peticiones)
     if (catalogosCargados[campo] && !forzar && select.options.length > 1) {
         aplicarValorSelect(select, objetivo);
+        sincronizarLugarExpedicion(campo, select);
         return Promise.resolve();
     }
 
@@ -1117,8 +1123,34 @@ function cargarCatalogo(campo, seleccionar = null, forzar = false) {
             });
             catalogosCargados[campo] = true;
             aplicarValorSelect(select, objetivo);
+            sincronizarLugarExpedicion(campo, select);
         })
         .catch(() => {});
+}
+
+// ============================================================
+// LUGAR DE EXPEDICIÓN: buscador de municipios (TomSelect)
+// ============================================================
+function sincronizarLugarExpedicion(campo, select) {
+    if (campo !== 'lugar_expedicion' || !select || !window.TomSelect) return;
+    const valor = select.value || '';
+
+    if (!tomSelectLugarExpedicion) {
+        tomSelectLugarExpedicion = new TomSelect(select, {
+            allowEmptyOption: true,
+            maxOptions: 300,
+            placeholder: 'Buscar municipio…',
+            sortField: { field: 'text', direction: 'asc' },
+            render: {
+                no_results: function () {
+                    return '<div class="no-results">Sin coincidencias</div>';
+                }
+            }
+        });
+    }
+
+    tomSelectLugarExpedicion.sync();
+    tomSelectLugarExpedicion.setValue(valor, true);
 }
 
 function cargarCatalogosTodos() {
@@ -1204,6 +1236,176 @@ function guardarNuevoCatalogo(boton) {
             }
             Swal.fire('Error', 'Error de conexión', 'error');
         });
+}
+
+// ============================================================
+// GESTIÓN DE CATÁLOGOS (editar / crear / activar)
+// ============================================================
+let modalGestionCatalogosUI = null;
+
+function abrirGestionCatalogos() {
+    if (!modalGestionCatalogosUI) {
+        const el = document.getElementById('modalGestionCatalogos');
+        if (el) modalGestionCatalogosUI = new bootstrap.Modal(el);
+    }
+    if (!modalGestionCatalogosUI) return;
+    modalGestionCatalogosUI.show();
+    cargarGestionCatalogo();
+}
+
+function _grupoCampoGestion() {
+    const sel = document.getElementById('gestion_catalogo_grupo');
+    const partes = (sel ? sel.value : '').split(':');
+    return { grupo: partes[0], campo: partes[1] };
+}
+
+function cargarGestionCatalogo() {
+    const { grupo, campo } = _grupoCampoGestion();
+    const cont = document.getElementById('gestion_catalogo_lista');
+    if (!cont || !grupo) return;
+    cont.innerHTML = '<div class="text-muted small">Cargando…</div>';
+    fetch(`/talento_humano/api/gestion-catalogos/${grupo}/${campo}`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.status !== 'ok') throw new Error(data.msg || 'Error');
+            cont.innerHTML = '';
+            if (!data.registros.length) {
+                cont.innerHTML = '<div class="text-muted small">No hay registros.</div>';
+                return;
+            }
+            data.registros.forEach(function (r) {
+                const row = document.createElement('div');
+                row.className = 'd-flex align-items-center gap-2 bg-white border rounded px-2 py-1';
+
+                const nombre = document.createElement('span');
+                nombre.className = 'flex-grow-1 small' + (r.activa === false ? ' text-muted text-decoration-line-through' : '');
+                nombre.textContent = r.nombre + (r.codigo ? ` (${r.codigo})` : '');
+                row.appendChild(nombre);
+
+                if (r.activa === false) {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-secondary';
+                    badge.textContent = 'Inactivo';
+                    row.appendChild(badge);
+                }
+
+                const btnEdit = document.createElement('button');
+                btnEdit.type = 'button';
+                btnEdit.className = 'btn btn-sm btn-outline-secondary';
+                btnEdit.title = 'Editar';
+                btnEdit.innerHTML = "<i class='bx bx-edit-alt'></i>";
+                btnEdit.addEventListener('click', function () { editarGestionCatalogo(r.id, r.nombre, r.codigo || ''); });
+                row.appendChild(btnEdit);
+
+                if (window.ES_SUPERADMIN) {
+                    const btnDel = document.createElement('button');
+                    btnDel.type = 'button';
+                    btnDel.className = 'btn btn-sm btn-outline-danger';
+                    btnDel.title = r.activa === false ? 'Reactivar' : 'Desactivar';
+                    btnDel.innerHTML = "<i class='bx bx-trash'></i>";
+                    btnDel.addEventListener('click', function () { eliminarGestionCatalogo(r.id, r.nombre); });
+                    row.appendChild(btnDel);
+                }
+
+                cont.appendChild(row);
+            });
+        })
+        .catch(function (err) {
+            cont.innerHTML = `<div class="text-danger small">${err.message || 'No se pudo cargar.'}</div>`;
+        });
+}
+
+function _recargarSelectGestion(grupo, campo) {
+    if (grupo === 'catalogo') cargarCatalogo(campo, null, true);
+    else if (grupo === 'eps') cargarEPS(null, true);
+    else if (grupo === 'arl') cargarARL(null, true);
+    else if (grupo === 'talla') cargarTalla(campo, null, true);
+}
+
+function crearGestionCatalogo() {
+    const { grupo, campo } = _grupoCampoGestion();
+    const input = document.getElementById('gestion_catalogo_nuevo');
+    const nombre = input.value.trim();
+    if (!nombre) { Swal.fire('Campo requerido', 'Escribe el nombre', 'warning'); return; }
+    fetch(`/talento_humano/api/gestion-catalogos/${grupo}/${campo}/crear`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: nombre })
+    })
+        .then(r => r.json())
+        .then(data => {
+            if (data.status !== 'ok') { Swal.fire('Error', data.msg, 'error'); return; }
+            input.value = '';
+            cargarGestionCatalogo();
+            _recargarSelectGestion(grupo, campo);
+            Swal.fire('¡Creado!', data.nombre, 'success');
+        })
+        .catch(function () { Swal.fire('Error', 'Error de conexión', 'error'); });
+}
+
+function editarGestionCatalogo(id, nombreActual, codigoActual) {
+    const { grupo, campo } = _grupoCampoGestion();
+    const conCodigo = (grupo === 'eps' || grupo === 'arl');
+    const esc = (v) => String(v == null ? '' : v).replace(/"/g, '&quot;');
+    Swal.fire({
+        title: 'Editar registro',
+        html:
+            `<input id="swal_cat_nombre" class="swal2-input" value="${esc(nombreActual)}" placeholder="Nombre">` +
+            (conCodigo ? `<input id="swal_cat_codigo" class="swal2-input" value="${esc(codigoActual)}" placeholder="Código (opcional)">` : ''),
+        showCancelButton: true,
+        confirmButtonText: 'Guardar',
+        confirmButtonColor: '#97271C',
+        preConfirm: function () {
+            const nombre = document.getElementById('swal_cat_nombre').value.trim();
+            if (!nombre) { Swal.showValidationMessage('Escribe el nombre'); return false; }
+            const codigo = document.getElementById('swal_cat_codigo')
+                ? document.getElementById('swal_cat_codigo').value.trim()
+                : null;
+            return { nombre: nombre, codigo: codigo };
+        }
+    }).then(function (res) {
+        if (!res.isConfirmed) return;
+        fetch(`/talento_humano/api/gestion-catalogos/${grupo}/${campo}/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre: res.value.nombre, codigo: res.value.codigo, activa: true })
+        })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status !== 'ok') { Swal.fire('Error', data.msg, 'error'); return; }
+                cargarGestionCatalogo();
+                _recargarSelectGestion(grupo, campo);
+                Swal.fire('Actualizado', 'El cambio se aplicó en todos los módulos.', 'success');
+            })
+            .catch(function () { Swal.fire('Error', 'Error de conexión', 'error'); });
+    });
+}
+
+function eliminarGestionCatalogo(id, nombre) {
+    const { grupo, campo } = _grupoCampoGestion();
+    if (!window.ES_SUPERADMIN) {
+        Swal.fire('Permiso', 'Solo Superadmin puede eliminar o desactivar registros.', 'warning');
+        return;
+    }
+    Swal.fire({
+        title: '¿Eliminar / desactivar?',
+        html: `Se desactivará <strong>${String(nombre).replace(/</g, '&lt;')}</strong> si está en uso.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, continuar',
+        confirmButtonColor: '#97271C'
+    }).then(function (res) {
+        if (!res.isConfirmed) return;
+        fetch(`/talento_humano/api/gestion-catalogos/${grupo}/${campo}/${id}/toggle`, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status !== 'ok') { Swal.fire('Error', data.msg, 'error'); return; }
+                cargarGestionCatalogo();
+                _recargarSelectGestion(grupo, campo);
+                Swal.fire('Listo', 'Registro actualizado.', 'success');
+            })
+            .catch(function () { Swal.fire('Error', 'Error de conexión', 'error'); });
+    });
 }
 
 // ============================================================

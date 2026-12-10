@@ -1,0 +1,600 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Indicador de causa de muerte — Avícola San Martín{% endblock %}
+
+{% block head %}
+{% include 'necropsias/_estilos.html' %}
+<style>
+  .les-filtros{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:13px 15px}
+  .les-filtros .nec-campo{flex:0 1 150px}
+  .les-filtros .nec-btn{height:34px}
+  .les-filtros .les-campo-lote{flex:1 1 280px;min-width:230px;max-width:330px}
+  .les-filtros .les-campo-periodo{flex:0 1 170px}
+  .les-filtros .les-botones{display:flex;gap:8px;margin-left:auto}
+  .les-filtros .lote-picker,
+  .les-filtros .lp{width:100%}
+  .les-filtros .lp-trigger{width:100%;min-height:38px;font-size:.8rem;border-radius:8px}
+  .les-filtros .lp-opcion-todos{border-bottom:1px solid #eef1f4;font-weight:600}
+  .les-filtros .lp-popover{z-index:1100}
+  .les-resumen{margin:14px 0 4px;font-size:.78rem;color:var(--muted)}
+  .les-resumen b{color:#1f2430}
+  .les-escala{display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+    margin:2px 0 12px;font-size:.7rem;color:#6b7280}
+  .les-escala b{font-weight:600;color:#495057}
+  .les-escala i{width:11px;height:11px;border-radius:50%;display:inline-block;
+    margin-right:5px;vertical-align:-1px;border:1px solid rgba(0,0,0,.08)}
+  .les-escala .e0{background:#fff}
+  .les-escala .e1{background:#f5d36b}
+  .les-escala .e2{background:#e2685f}
+  .les-escala .e3{background:#9b59d0}
+
+  .les-bloque{margin:20px 0 6px}
+  .les-titulo{display:flex;align-items:center;gap:9px;margin:0 0 8px;
+    font-size:.9rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#1f2430}
+  .les-titulo:before{content:"";width:4px;height:16px;border-radius:2px;background:#c8a24a}
+  .les-titulo small{margin-left:auto;font-weight:500;font-size:.68rem;text-transform:none;
+    letter-spacing:0;color:var(--muted)}
+  .les-fs{margin-left:8px;border:0;background:#f1f3f6;color:#495057;
+    width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;
+    justify-content:center;cursor:pointer;flex:0 0 auto;padding:0;font-size:15px;line-height:1}
+  .les-fs:hover{background:#e4e8ee;color:#1f2430}
+
+  .les-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+
+  .les-tabla-card{background:#fff;border:1px solid var(--border);border-radius:10px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);overflow:hidden;min-width:0;
+    display:flex;flex-direction:column}
+  .les-tabla-scroll{overflow:auto;max-height:430px}
+  .les-tabla{width:100%;border-collapse:collapse;font-size:.72rem;white-space:nowrap}
+  .les-tabla th,.les-tabla td{padding:5px 8px;border-bottom:1px solid #eef1f5;text-align:right}
+  .les-tabla thead th{background:#f7f4ec;color:#6b7280;font-size:.6rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;z-index:2}
+  .les-tabla thead tr:nth-child(2) th{font-size:.66rem;color:#495057;letter-spacing:0;
+    text-transform:none}
+  .les-tabla .les-lesion{text-align:left;position:sticky;left:0;background:#fff;
+    font-weight:600;color:#374151;min-width:210px;max-width:290px;white-space:normal;z-index:1}
+  .les-tabla thead .les-lesion{background:#f7f4ec;z-index:3;white-space:nowrap}
+  .les-tabla tbody tr:hover td.nv{filter:brightness(.96)}
+  .les-tabla tbody tr:hover .les-lesion{background:#fbf7ec}
+  .les-tabla td.nv{font-weight:600;font-variant-numeric:tabular-nums}
+  .les-tabla td.nv-0{color:#c2c8d0;font-weight:400;background:#fff}
+  .les-tabla td.nv-amarillo{background:#fdf3cf;color:#7a5d12}
+  .les-tabla td.nv-rojo{background:#fbe3e0;color:#a3261e}
+  .les-tabla td.nv-morado{background:#efe4fb;color:#6b21a8}
+  .les-tabla td.nv:not(.nv-0):before{content:"\2713";font-size:.58rem;
+    margin-right:3px;vertical-align:1px;opacity:.65}
+
+  /* Resumen de causas más frecuentes por lote */
+  .cm-lotes .les-lesion{min-width:90px}
+  .cm-lotes th.izq{text-align:left}
+  .cm-lotes td.izq{text-align:left;white-space:normal;min-width:150px}
+  .cm-lotes .cm-marca{display:block;font-size:.62rem;color:#6b7280;
+    text-transform:uppercase;letter-spacing:.03em;margin-top:1px}
+  .cm-lotes td.primera{font-weight:700;color:#1f2430}
+  .cm-lotes td.num{font-variant-numeric:tabular-nums}
+  .cm-lotes th.g1,
+  .cm-lotes td.g1{background:#fdeaea}
+  .cm-lotes th.g2,
+  .cm-lotes td.g2{background:#fdf7d6}
+  .cm-lotes th.g3,
+  .cm-lotes td.g3{background:#fdeedf}
+  .cm-lotes th.g1,
+  .cm-lotes th.g2,
+  .cm-lotes th.g3{color:#5a4a2a}
+  .les-pag{display:flex;align-items:center;justify-content:flex-end;gap:10px;
+    padding:7px 10px;border-top:1px solid #eef1f5;background:#fcfbf8;
+    font-size:.68rem;color:var(--muted);margin-top:auto}
+  .les-pag a{display:inline-flex;align-items:center;justify-content:center;
+    min-width:24px;height:22px;border:1px solid var(--border);border-radius:6px;
+    color:#495057;text-decoration:none;background:#fff}
+  .les-pag a:hover{border-color:#c8a24a;color:#8a6d1f}
+  .les-pag .desactivado{opacity:.35;pointer-events:none}
+
+  .les-chart-card{background:#fff;border:1px solid var(--border);border-radius:10px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);padding:11px 12px;min-width:0;
+    display:flex;flex-direction:column}
+  .les-chart-card h3{margin:0 0 8px;font-size:.68rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.05em;color:#6b7280}
+  .les-chart-card h3 span{float:right;font-weight:500;text-transform:none;
+    letter-spacing:0;color:var(--muted);font-size:.66rem}
+  .les-leyenda{display:flex;flex-wrap:wrap;gap:5px;font-size:.64rem;color:#495057;
+    max-height:96px;overflow:auto;margin-bottom:8px}
+  .les-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #e9ecef;
+    border-radius:4px;padding:2px 6px;background:#fbfbfb;white-space:nowrap}
+  .les-chip i{width:9px;height:9px;border-radius:2px;display:inline-block;flex:0 0 auto}
+  .les-chart{position:relative;flex:1 1 auto;min-height:320px}
+  .les-chart canvas{max-height:400px}
+  .les-vacio{padding:26px 16px;text-align:center;color:var(--muted);font-size:.8rem;
+    display:flex;align-items:center;justify-content:center;flex:1}
+
+  .les-nota{margin-top:16px;font-size:.72rem;color:var(--muted);line-height:1.5;
+    background:#fbf8f1;border:1px solid #efe6d2;border-radius:8px;padding:10px 12px}
+  .les-nota i{color:#b9973f;margin-right:4px}
+
+  /* Pantalla completa: página o un bloque a la vez. */
+  .les-bloque:fullscreen,
+  .les-bloque.les-fs-abierta{background:#f4f1ea;padding:18px 22px;
+    display:flex;flex-direction:column;overflow:auto;margin:0}
+  .les-bloque:fullscreen .les-grid,
+  .les-bloque.les-fs-abierta .les-grid{flex:1 1 auto;min-height:0;align-items:stretch;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
+  .les-bloque:fullscreen .les-chart-card,
+  .les-bloque.les-fs-abierta .les-chart-card{order:-1}
+  .les-bloque:fullscreen .les-tabla-card,
+  .les-bloque.les-fs-abierta .les-tabla-card,
+  .les-bloque:fullscreen .les-chart-card,
+  .les-bloque.les-fs-abierta .les-chart-card{height:100%}
+  .les-bloque:fullscreen .les-tabla-scroll,
+  .les-bloque.les-fs-abierta .les-tabla-scroll{max-height:none;flex:1 1 auto}
+  .les-bloque:fullscreen .les-chart,
+  .les-bloque.les-fs-abierta .les-chart{min-height:0;flex:1 1 auto}
+  .les-bloque:fullscreen .les-chart canvas,
+  .les-bloque.les-fs-abierta .les-chart canvas{max-height:none !important}
+  .les-bloque.les-fs-abierta{position:fixed;inset:0;z-index:9100}
+  .nec-page:fullscreen,
+  .nec-page.les-pantalla-falsa{background:#f4f1ea;overflow:auto;padding:18px 22px}
+  .nec-page.les-pantalla-falsa{position:fixed;inset:0;z-index:9000}
+
+  @media (max-width: 1200px){
+    .les-grid{grid-template-columns:minmax(0,1fr)}
+    .les-chart{min-height:330px}
+  }
+  @media (max-width: 640px){
+    .les-filtros .nec-campo{flex:1 1 140px}
+    .les-tabla .les-lesion{min-width:160px}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+<div class="nec-page" id="causasPagina">
+
+  <div class="nec-miga">
+    <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
+    <i class='bx bx-chevron-right'></i>
+    <a href="{{ url_for('necropsias.pagina_indicadores') }}">Indicadores</a>
+    <i class='bx bx-chevron-right'></i>
+    <b>Causa de muerte</b>
+  </div>
+
+  <div class="nec-head">
+    {{ nec_icono('necropsias_indicadores', 'bx-error-alt', 'Causa de muerte') }}
+    <div>
+      <h1>Indicador de causa de muerte</h1>
+      <p>Distribución de causas registradas por ave y necropsia · por defecto, año {{ anio }}</p>
+    </div>
+    <div class="nec-acciones">
+      <button class="nec-btn nec-btn-ghost" type="button" id="btnPantallaCausas"
+              title="Ver los indicadores en pantalla completa">
+        <i class='bx bx-expand'></i> Pantalla completa
+      </button>
+      <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_indicadores') }}">
+        <i class='bx bx-arrow-back'></i> Volver
+      </a>
+    </div>
+  </div>
+
+  <form class="nec-card les-filtros" method="get" data-form-propio
+        action="{{ url_for('necropsias.pagina_indicadores_causa_muerte') }}">
+    <div class="nec-campo les-campo-lote">
+      <label>Lote <span class="ind-campo-nota">puedes elegir varios</span></label>
+      <div class="lote-picker">
+        <select name="lote" id="filtroLotesCausas" multiple data-lote-picker>
+          {% if lotes_activos %}
+          <optgroup label="ACTIVOS ({{ lotes_activos|length }})">
+            {% for l in lotes_activos %}
+            <option value="{{ l.lote }}" data-estado="ACTIVO"
+                    data-prefijo="{{ l.lote.split('-')[0] }}"
+                    data-fecha="{{ l.fecha or '' }}"
+                    data-variedad="{{ l.variedad or '' }}"
+                    {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+          {% if lotes_concluidos %}
+          <optgroup label="CONCLUIDOS ({{ lotes_concluidos|length }})">
+            {% for l in lotes_concluidos %}
+            <option value="{{ l.lote }}" data-estado="CONCLUIDO"
+                    data-prefijo="{{ l.lote.split('-')[0] }}"
+                    data-fecha="{{ l.fecha or '' }}"
+                    data-variedad="{{ l.variedad or '' }}"
+                    {{ 'selected' if l.lote in filtros.lotes }}>LOTE {{ l.lote }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+        </select>
+      </div>
+    </div>
+    <div class="nec-campo les-campo-periodo">
+      <label>Selecciona un periodo</label>
+      <select name="periodo" id="periodoCausas">
+        <option value="anio" {{ 'selected' if filtros.periodo == 'anio' }}>Año {{ anio }}</option>
+        <option value="mes" {{ 'selected' if filtros.periodo == 'mes' }}>Este mes</option>
+        <option value="mes_anterior" {{ 'selected' if filtros.periodo == 'mes_anterior' }}>Mes anterior</option>
+        <option value="30" {{ 'selected' if filtros.periodo == '30' }}>Últimos 30 días</option>
+        <option value="90" {{ 'selected' if filtros.periodo == '90' }}>Últimos 90 días</option>
+        <option value="todo" {{ 'selected' if filtros.periodo == 'todo' }}>Todo el histórico</option>
+        <option value="personalizado" {{ 'selected' if filtros.periodo == 'personalizado' }}>Personalizado</option>
+      </select>
+    </div>
+    <div class="nec-campo">
+      <label>Desde</label>
+      <input type="date" name="desde" value="{{ filtros.desde or '' }}">
+    </div>
+    <div class="nec-campo">
+      <label>Hasta</label>
+      <input type="date" name="hasta" value="{{ filtros.hasta or '' }}">
+    </div>
+    <div class="les-botones">
+      <button class="nec-btn nec-btn-primary" type="submit">
+        <i class='bx bx-filter-alt'></i> Filtrar
+      </button>
+      <a class="nec-btn nec-btn-ghost"
+         href="{{ url_for('necropsias.pagina_indicadores_causa_muerte') }}">Limpiar</a>
+    </div>
+  </form>
+
+  <p class="les-resumen">
+    <b>{{ total_cols }}</b> necropsias ·
+    {{ causas|length }} causas ·
+    {% if filtros.desde or filtros.hasta %}
+      del {{ filtros.desde|fecha_dmy }} al {{ filtros.hasta|fecha_dmy }}
+    {% else %}
+      todo el histórico
+    {% endif %}
+    {% if filtros.lotes %} · {{ filtros.lotes|length }} lote{{ 's' if filtros.lotes|length != 1 }}{% endif %}
+  </p>
+
+  <div class="les-escala">
+    <b>Escala de reportes:</b>
+    <span><i class="e0"></i>0</span>
+    <span><i class="e1"></i>1 – 3</span>
+    <span><i class="e2"></i>4 – 7</span>
+    <span><i class="e3"></i>8 o más</span>
+  </div>
+
+  {% if not total_cols %}
+  <div class="nec-vacio-card">
+    <i class='bx bx-error-alt'></i>
+    <p>No hay necropsias para los filtros seleccionados.</p>
+  </div>
+  {% else %}
+  <section class="les-bloque">
+    <h2 class="les-titulo">Causa de muerte
+      <small>{{ causas|length }} causas · {{ total_cols }} necropsias</small>
+      <button class="les-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
+    </h2>
+
+    <div class="les-grid">
+      <div class="les-tabla-card">
+        <div class="les-tabla-scroll">
+          <table class="les-tabla">
+            <thead>
+              <tr>
+                <th class="les-lesion">Fecha</th>
+                {% for c in columnas %}
+                <th title="{{ c.fecha|fecha_dmy }} · Lote {{ c.lote }}{% if c.variedad %} · {{ c.variedad }}{% endif %}{% if c.marca_galpon %} · Galpón {{ c.marca_galpon }}{% endif %} · {{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }}">{{ c.fecha[8:10] }}/{{ c.fecha[5:7] }}</th>
+                {% endfor %}
+              </tr>
+              <tr>
+                <th class="les-lesion">Lote</th>
+                {% for c in columnas %}
+                <th>{{ c.lote }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for causa in causas %}
+              <tr>
+                <th class="les-lesion" scope="row">{{ causa.nombre }}</th>
+                {% for c in columnas %}
+                {% set v = causa.valores.get(c.id, 0) %}
+                {% set nivel = 'nv-0' if not v else ('nv-amarillo' if v <= 3 else ('nv-rojo' if v <= 7 else 'nv-morado')) %}
+                <td class="nv {{ nivel }}"
+                    title="{{ c.aves }} ave{{ 's' if c.aves != 1 }} evaluada{{ 's' if c.aves != 1 }} · {{ c.fecha|fecha_dmy }} · Lote {{ c.lote }}{% if c.variedad %} · {{ c.variedad }}{% endif %}{% if c.marca_galpon %} · Galpón {{ c.marca_galpon }}{% endif %}">{{ v }}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="les-pag">
+          <span>{{ inicio + 1 }} – {{ fin }} de {{ total_cols }}</span>
+          <a class="{{ 'desactivado' if not url_anterior }}"
+             href="{{ url_anterior or '#' }}" title="Columnas anteriores"><i class='bx bx-chevron-left'></i></a>
+          <a class="{{ 'desactivado' if not url_siguiente }}"
+             href="{{ url_siguiente or '#' }}" title="Columnas siguientes"><i class='bx bx-chevron-right'></i></a>
+        </div>
+      </div>
+
+      <div class="les-chart-card">
+        <h3>Causa de muerte · gráfica
+          <span>15 causas más frecuentes</span>
+        </h3>
+        <div class="les-leyenda" id="leyendaCausas"></div>
+        <div class="les-chart">
+          <canvas id="graficoCausas"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="les-bloque">
+    <h2 class="les-titulo">Causas más frecuentes por lote
+      <small>según el tramo de fechas y los lotes filtrados</small>
+      <button class="les-fs" type="button" title="Pantalla completa"><i class='bx bx-expand'></i></button>
+    </h2>
+
+    <div class="les-tabla-card">
+      <div class="les-tabla-scroll">
+        <table class="les-tabla cm-lotes">
+          <thead>
+            <tr>
+              <th class="les-lesion">Lote</th>
+              <th class="izq">Variedad / marca galpón</th>
+              <th class="izq g1">1.ª causa</th><th class="g1">Aves</th><th class="g1">% del lote</th>
+              <th class="izq g2">2.ª causa</th><th class="g2">Aves</th>
+              <th class="izq g3">3.ª causa</th><th class="g3">Aves</th>
+              <th>Total aves</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for reg in por_lote %}
+            {% set causas = reg.causas %}
+            <tr>
+              <th class="les-lesion" scope="row">{{ reg.lote }}</th>
+              <td class="izq">{{ reg.variedad or '—' }}
+                {% if reg.marca_galpon %}<span class="cm-marca">{{ reg.marca_galpon }}</span>{% endif %}
+              </td>
+              {% for i in range(3) %}
+                {% set c = causas[i] if causas|length > i else none %}
+                <td class="{{ 'izq primera' if i == 0 else 'izq' }} g{{ i + 1 }}">{{ c.nombre if c else '—' }}</td>
+                <td class="num g{{ i + 1 }}">{{ c.aves if c else '—' }}</td>
+                {% if i == 0 %}
+                <td class="num g1">{{ c.pct|pct(1) if c else '—' }}</td>
+                {% endif %}
+              {% endfor %}
+              <td class="num">{{ reg.total }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="les-vacio">Sin datos para los filtros seleccionados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p class="les-nota">
+    <i class='bx bx-info-circle'></i>
+    Cada celda cuenta las aves cuya causa de muerte registrada es esa en la necropsia.
+    El ✓ marca los valores mayores que cero; las columnas se paginan de 12 en 12 y la
+    gráfica muestra las 15 causas más frecuentes del periodo.
+  </p>
+  {% endif %}
+
+</div>
+
+<script type="application/json" id="datosCausas">{{ {
+  'necropsias': necropsias,
+  'causas': causas
+}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// Cambiar el periodo aplica el filtro de inmediato.
+(function () {
+  var sel = document.getElementById('periodoCausas');
+  if (!sel) return;
+  var form = sel.closest('form');
+  var fechas = form.querySelectorAll('input[name="desde"], input[name="hasta"]');
+
+  // Las fechas siempre se pueden editar: al tocarlas, el periodo pasa a personalizado.
+  fechas.forEach(function (i) {
+    ['change', 'input'].forEach(function (ev) {
+      i.addEventListener(ev, function () { sel.value = 'personalizado'; });
+    });
+  });
+
+  sel.addEventListener('change', function () {
+    if (sel.value === 'personalizado') return;
+    form.submit();
+  });
+})();
+
+// Barras apiladas: una barra por necropsia y una serie por causa.
+(function () {
+  var bruto = document.getElementById('datosCausas');
+  if (!bruto || typeof Chart === 'undefined') return;
+  var datos = JSON.parse(bruto.textContent);
+  var necropsias = datos.necropsias || [];
+
+  var PALETA = ['#2563eb', '#f0b429', '#be185d', '#0f766e', '#7c3aed',
+    '#c2410c', '#15803d', '#0e7490', '#a21caf', '#4d7c0f',
+    '#b91c1c', '#1d4ed8', '#047857', '#86198f', '#b45309'];
+  function color(i) { return PALETA[i % PALETA.length]; }
+  function corta(iso) {
+    return String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7);
+  }
+  function larga(iso) {
+    return String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) + '/' +
+      String(iso).slice(0, 4);
+  }
+
+  var causas = (datos.causas || [])
+    .filter(function (c) { return c.total > 0; })
+    .sort(function (a, b) { return b.total - a.total; })
+    .slice(0, 15);
+
+  var leyenda = document.getElementById('leyendaCausas');
+  if (leyenda) {
+    leyenda.innerHTML = causas.map(function (c, i) {
+      return '<span class="les-chip"><i style="background:' + color(i) + '"></i>' +
+        c.nombre + '</span>';
+    }).join('');
+  }
+
+  var grafico = new Chart(document.getElementById('graficoCausas'), {
+    type: 'bar',
+    data: {
+      labels: necropsias.map(function (n) { return corta(n.fecha); }),
+      datasets: causas.map(function (c, i) {
+        return {
+          label: c.nombre,
+          data: necropsias.map(function (n) { return c.valores[n.id] || 0; }),
+          backgroundColor: color(i),
+          stack: 'causas'
+        };
+      })
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { autoSkip: true, maxTicksLimit: 30, maxRotation: 90,
+                   minRotation: 90, padding: 6,
+                   font: { size: 11, weight: 500 } }
+        },
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: function (items) {
+              var n = necropsias[items[0].dataIndex];
+              if (!n) return '';
+              var lineas = [larga(n.fecha) + ' · Lote ' + n.lote];
+              if (n.variedad) lineas.push('Variedad: ' + n.variedad);
+              if (n.marca_galpon) lineas.push('Marca galpón: ' + n.marca_galpon);
+              return lineas;
+            },
+            label: function (item) {
+              return item.dataset.label + ': ' + item.raw;
+            },
+            footer: function (items) {
+              var n = necropsias[items[0].dataIndex];
+              if (!n) return '';
+              return n.aves === 1 ? '1 ave evaluada' : (n.aves || 0) + ' aves evaluadas';
+            }
+          }
+        }
+      }
+    }
+  });
+  (window.__causasGraficos = window.__causasGraficos || []).push(grafico);
+})();
+
+// ------------------------------------------------------------------
+// Pantalla completa: página completa o un bloque a la vez.
+// ------------------------------------------------------------------
+(function () {
+  var pagina = document.getElementById('causasPagina');
+  var btnPagina = document.getElementById('btnPantallaCausas');
+  if (!pagina) return;
+
+  var soporta = !!(pagina.requestFullscreen || pagina.webkitRequestFullscreen);
+
+  function elementoCompleto() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function pedir(el) {
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    try {
+      var r = fn.call(el);
+      if (r && typeof r.catch === 'function') r.catch(function () { alternarFalsa(el); });
+    } catch (e) {
+      alternarFalsa(el);
+    }
+  }
+
+  function salir() {
+    var fn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (fn) { try { fn.call(document); } catch (e) {} }
+  }
+
+  function alternarFalsa(el) {
+    var clase = el === pagina ? 'les-pantalla-falsa' : 'les-fs-abierta';
+    var abrir = !el.classList.contains(clase);
+    pagina.classList.remove('les-pantalla-falsa');
+    document.querySelectorAll('.les-fs-abierta').forEach(function (o) {
+      o.classList.remove('les-fs-abierta');
+    });
+    if (abrir) el.classList.add(clase);
+    ajustar();
+    pintarBotones();
+  }
+
+  function alternar(el) {
+    if (!soporta) { alternarFalsa(el); return; }
+    if (elementoCompleto() === el) { salir(); }
+    else { pedir(el); }
+  }
+
+  function ajustar() {
+    setTimeout(function () {
+      (window.__causasGraficos || []).forEach(function (g) {
+        try { g.resize(); } catch (e) {}
+      });
+      var abiertas = document.querySelectorAll('.les-pantalla-falsa, .les-fs-abierta').length;
+      var nativo = elementoCompleto();
+      document.body.style.overflow = (abiertas || nativo) ? 'hidden' : '';
+    }, 160);
+  }
+
+  function pintarBotones() {
+    var activo = elementoCompleto();
+    if (btnPagina) {
+      var paginaAbierta = activo === pagina || pagina.classList.contains('les-pantalla-falsa');
+      btnPagina.innerHTML = paginaAbierta
+        ? "<i class='bx bx-exit-fullscreen'></i> Salir"
+        : "<i class='bx bx-expand'></i> Pantalla completa";
+      btnPagina.title = paginaAbierta ? 'Salir de pantalla completa'
+                                       : 'Ver los indicadores en pantalla completa';
+    }
+    document.querySelectorAll('.les-fs').forEach(function (b) {
+      var bloque = b.closest('.les-bloque');
+      var abierta = activo === bloque || (bloque && bloque.classList.contains('les-fs-abierta'));
+      b.innerHTML = abierta ? "<i class='bx bx-exit-fullscreen'></i>" : "<i class='bx bx-expand'></i>";
+      b.title = abierta ? 'Salir de pantalla completa' : 'Pantalla completa';
+    });
+  }
+
+  if (btnPagina) btnPagina.addEventListener('click', function () { alternar(pagina); });
+
+  document.querySelectorAll('.les-fs').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var bloque = b.closest('.les-bloque');
+      if (bloque) alternar(bloque);
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var abiertas = document.querySelectorAll('.les-fs-abierta, .les-pantalla-falsa');
+    if (!abiertas.length) return;
+    abiertas.forEach(function (el) {
+      el.classList.remove('les-fs-abierta', 'les-pantalla-falsa');
+    });
+    document.body.style.overflow = '';
+    ajustar();
+    pintarBotones();
+  });
+
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+    document.addEventListener(ev, function () { ajustar(); pintarBotones(); });
+  });
+
+  pintarBotones();
+})();
+</script>
+{% endblock %}

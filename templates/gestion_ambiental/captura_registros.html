@@ -1,0 +1,317 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}{{ modulo.nombre }} — {{ linea.nombre }} — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .cap-page { max-width: 1120px; }
+  .cap-head { margin-bottom: 12px; }
+  .cap-sede {
+    display: inline-flex; padding: 3px; gap: 3px;
+    background: var(--ga-none-soft); border-radius: 999px; margin-top: 8px;
+  }
+  .cap-sede a {
+    padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .82rem;
+    color: var(--ga-ink-2); text-decoration: none; min-height: 36px;
+    display: inline-flex; align-items: center;
+  }
+  .cap-sede a.is-active { background: var(--ga-brand); color: #fff; }
+
+  .cap-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+  @media (max-width: 980px) { .cap-layout { grid-template-columns: 1fr; } }
+
+  .cap-card {
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius); padding: 16px;
+  }
+  [data-bs-theme="dark"] .cap-card { background: var(--ga-surface, #1e242b); }
+
+  .cap-card h2 {
+    font-size: .72rem; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ga-ink-3); margin: 14px 0 8px;
+  }
+  .cap-card h2:first-of-type { margin-top: 0; }
+
+  .cap-help { font-size: .76rem; color: var(--ga-ink-3); margin: 0 0 8px; }
+
+  .cap-campos {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 10px 12px;
+  }
+  .cap-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .cap-campo > span { font-size: .76rem; font-weight: 700; color: var(--ga-ink-2); }
+  .cap-campo > span b { color: var(--ga-brand); }
+
+  .cap-input, .cap-textarea {
+    width: 100%; min-height: 44px; padding: 7px 12px;
+    font-size: 1rem; font-weight: 600; color: var(--ga-ink);
+    background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .cap-textarea { min-height: 64px; font-weight: 400; font-size: .92rem; resize: vertical; }
+  .cap-input:focus, .cap-textarea:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+  }
+  .cap-input.invalido { border-color: var(--ga-bad); box-shadow: 0 0 0 3px rgba(179, 38, 30, .12); }
+  [data-bs-theme="dark"] .cap-input,
+  [data-bs-theme="dark"] .cap-textarea { background: #232b34; border-color: #3c4650; color: #e8edf3; }
+
+  .cap-firma { position: relative; }
+  .cap-firma canvas {
+    width: 100%; height: 130px; display: block;
+    border: 1.5px dashed var(--ga-line-strong); border-radius: 10px;
+    background: #fff; touch-action: none; cursor: crosshair;
+  }
+  [data-bs-theme="dark"] .cap-firma canvas { background: #1b2229; border-color: #3c4650; }
+  .cap-firma-pie { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .cap-firma-pie small { font-size: .72rem; color: var(--ga-ink-3); }
+  .cap-firma-existente {
+    min-height: 48px; display: flex; align-items: center; gap: 8px;
+    padding: 4px 8px; margin-bottom: 6px;
+    border: 1px solid var(--ga-line-strong); border-radius: 8px; background: #fff;
+  }
+  .cap-firma-existente[hidden] { display: none; }
+  .cap-firma-existente img { max-height: 44px; max-width: 160px; object-fit: contain; }
+  .cap-firma-existente span { font-size: .76rem; color: var(--ga-ink-3); }
+  .cap-firma-etiqueta { font-weight: 700; }
+
+  .cap-acciones { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .cap-btn-guardar {
+    min-height: 46px; padding: 0 22px; border: 0; border-radius: 10px;
+    background: var(--ga-brand); color: #fff; font-weight: 800; font-size: .95rem;
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  }
+  .cap-btn-guardar:disabled { opacity: .6; cursor: not-allowed; }
+  .cap-btn-guardar:hover { background: var(--ga-brand-dark); }
+
+  .cap-alerta {
+    display: none; margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+    background: var(--ga-bad-soft); color: var(--ga-bad); font-size: .82rem; font-weight: 600;
+  }
+  .cap-alerta.visible { display: block; }
+
+  .cap-aviso-existente {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 12px; margin-bottom: 12px;
+    border: 1px solid #e6c27a; border-radius: 10px;
+    background: var(--ga-warn-soft); color: var(--ga-warn);
+    font-size: .8rem; line-height: 1.45;
+  }
+  .cap-aviso-existente[hidden] { display: none; }
+  .cap-aviso-existente i { font-size: 1.2rem; line-height: 1; }
+  .cap-aviso-existente strong { display: block; font-size: .84rem; }
+  .cap-aviso-existente span { color: var(--ga-ink-2); }
+
+  .cap-componentes-add {
+    display: flex; gap: 8px; align-items: center; margin-bottom: 10px;
+  }
+  .cap-componentes-add > .ts-wrapper { flex: 1 1 auto; min-width: 0; }
+  .cap-componentes-lista { display: flex; flex-direction: column; gap: 10px; }
+  .cap-componente {
+    border: 1px solid var(--ga-line); border-radius: 10px;
+    padding: 10px 12px; background: var(--ga-surface-2, #faf7f3);
+  }
+  [data-bs-theme="dark"] .cap-componente { background: #232b34; }
+  .cap-componente-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 8px;
+  }
+  .cap-componente-head strong { font-size: .84rem; color: var(--ga-ink); }
+  .cap-componente-quitar {
+    border: 0; background: transparent; color: var(--ga-bad);
+    font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 0 4px;
+  }
+
+  .cap-lista { display: flex; flex-direction: column; gap: 10px; }
+  .cap-reg {
+    border: 1px solid var(--ga-line); border-radius: 12px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .cap-reg-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .cap-reg-fecha { font-weight: 800; font-size: .88rem; }
+  .cap-reg-datos { font-size: .72rem; color: var(--ga-ink-2); line-height: 1.5; }
+  .cap-vacio { font-size: .82rem; color: var(--ga-ink-3); }
+
+  @media (max-width: 640px) {
+    .cap-page { padding-left: 12px; padding-right: 12px; }
+    .cap-campos { grid-template-columns: 1fr; }
+    .cap-acciones { justify-content: stretch; }
+    .cap-btn-guardar { width: 100%; justify-content: center; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page cap-page">
+
+  <header class="ga-head cap-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono or "bx-recycle" }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ modulo.sede|capitalize }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Registra los datos del día</span>
+      </p>
+      {% if lineas_modulo|length > 1 %}
+      <div class="cap-sede" role="group" aria-label="Línea">
+        {% for item in lineas_modulo %}
+        <a href="{{ item.url }}" class="{{ 'is-active' if item.activa }}">{{ item.nombre }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="ga-filters">
+      <a class="ga-btn ga-btn-sm"
+         href="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
+        <i class='bx bx-table'></i> Histórico
+      </a>
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <div class="cap-layout">
+
+    <section class="cap-card" aria-label="Formulario de {{ modulo.nombre }}">
+      <form id="formRegistro" novalidate>
+        <div class="cap-aviso-existente" id="avisoExistente" hidden role="status">
+          <i class='bx bx-info-circle'></i>
+          <div>
+            <strong>Ya existe un registro para esta fecha.</strong>
+            <span>Puedes revisar o editar los datos. Al guardar se pedirá confirmación para actualizar el registro y no reemplazarlo por error.</span>
+          </div>
+        </div>
+
+        <h2>Datos generales</h2>
+        <div class="cap-campos">
+          <label class="cap-campo">
+            <span>Fecha del registro <b>*</b></span>
+            <input type="date" id="fecha" class="cap-input" value="{{ fecha_inicial }}" required>
+          </label>
+        </div>
+
+        {% for grupo in modulo.grupos %}
+        {% if not modulo.componentes or loop.first %}
+        <h2>{{ grupo.titulo }}</h2>
+        <div class="cap-campos">
+          {% for col, etiqueta, tipo, requerido in grupo.campos %}
+          <label class="cap-campo">
+            <span>{{ etiqueta }}{% if requerido %} <b>*</b>{% endif %}</span>
+            {% if tipo == 'texto' %}
+            <input type="text" class="cap-input" data-col="{{ col }}"
+                   data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                   {% if requerido %}required{% endif %}>
+            {% elif tipo == 'hora' %}
+            <input type="time" class="cap-input" data-col="{{ col }}"
+                   data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                   {% if requerido %}required{% endif %}>
+            {% elif tipo == 'fecha' %}
+            <input type="date" class="cap-input" data-col="{{ col }}"
+                   data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                   {% if requerido %}required{% endif %}>
+            {% elif tipo == 'entero' %}
+            <input type="number" step="1" min="0" inputmode="numeric"
+                   class="cap-input" data-col="{{ col }}" data-etiqueta="{{ etiqueta }}"
+                   id="campo_{{ col }}" {% if requerido %}required{% endif %}>
+            {% else %}
+            <input type="number" step="0.01" min="0" inputmode="decimal"
+                   class="cap-input" data-col="{{ col }}" data-etiqueta="{{ etiqueta }}"
+                   id="campo_{{ col }}" {% if requerido %}required{% endif %}>
+            {% endif %}
+          </label>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        {% if modulo.componentes %}
+        <h2>Componentes del análisis</h2>
+        <p class="cap-help">Agrega solo los parámetros que se reportaron. Los que no agregues quedan vacíos (NULL).</p>
+        <div class="cap-componentes">
+          <div class="cap-componentes-add">
+            <select id="componenteSelect" class="cap-input" aria-label="Componente del análisis"></select>
+            <button type="button" class="ga-btn ga-btn-sm" id="btnAgregarComponente">
+              <i class='bx bx-plus'></i> Agregar
+            </button>
+          </div>
+          <div id="componentesLista" class="cap-componentes-lista"></div>
+        </div>
+        {% endif %}
+
+        <h2>Firma</h2>
+        <div class="cap-firma">
+          <div class="cap-firma-existente" id="firmaExistente" hidden>
+            <span class="cap-firma-etiqueta">Firma actual:</span>
+            <img id="firmaExistenteImg" alt="Firma del registro" hidden>
+            <span id="firmaExistenteTexto">Sin firma registrada</span>
+          </div>
+          <canvas id="firma" aria-label="Firma del responsable"></canvas>
+          <div class="cap-firma-pie">
+            <small id="firmaAyuda">Firma con el dedo o el mouse.</small>
+            <button type="button" class="ga-btn ga-btn-sm" id="limpiarFirma">Limpiar</button>
+          </div>
+        </div>
+
+        <h2>Observación</h2>
+        <textarea id="observacion" class="cap-textarea" rows="2"
+                  placeholder="Novedades, ajustes o notas (opcional)"></textarea>
+
+        <div class="cap-alerta" id="alerta" role="alert"></div>
+
+        <div class="cap-acciones">
+          <button type="submit" class="cap-btn-guardar" id="btnGuardar">
+            <i class='bx bx-save'></i> Guardar registro
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="cap-card" aria-label="Últimos registros">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <h2 style="margin-top:0; margin-bottom:0;">Últimos registros</h2>
+        <a class="ga-btn ga-btn-sm"
+           href="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">Ver todo</a>
+      </div>
+      {% if ultimos %}
+      <div class="cap-lista">
+        {% for r in ultimos %}
+        <article class="cap-reg">
+          <div class="cap-reg-top">
+            <span class="cap-reg-fecha">{{ r.fecha_txt }}</span>
+          </div>
+          {% if r.datos %}
+          <div class="cap-reg-datos">
+            {% for titulo, valor in r.datos %}{{ titulo }}: {{ valor }}{% if not loop.last %} · {% endif %}{% endfor %}
+          </div>
+          {% endif %}
+          {% if r.observacion %}<div class="cap-reg-datos">{{ r.observacion }}</div>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="cap-vacio">Todavía no hay registros de este módulo.</p>
+      {% endif %}
+    </aside>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CAP_REGISTRO = {
+    clave: {{ modulo_clave|tojson }},
+    existenteUrl: {{ url_for('gestion_ambiental.api_registro_existente', clave=modulo_clave)|tojson }},
+    guardarUrl: {{ url_for('gestion_ambiental.api_registro_guardar', clave=modulo_clave)|tojson }},
+    campos: {{ campos|tojson }},
+    componentes: {{ componentes|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/ga_captura_registros.js', v='20261209') }}"></script>
+{% endblock %}

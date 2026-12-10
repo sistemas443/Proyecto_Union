@@ -29,6 +29,8 @@ from flask import (
 )
 
 from models.gestion_ambiental import services
+from models.gestion_ambiental import captura
+from models.gestion_ambiental import captura_registros
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
     MODULOS_HUB,
@@ -37,6 +39,7 @@ from models.gestion_ambiental.estructura import (
 from models.gestion_ambiental.general import (
     LINEAS_GENERAL,
     SEDES_GENERAL,
+    capturas_de,
     conteo_general,
     indicadores_de_submodulo,
     indicadores_general,
@@ -215,7 +218,7 @@ def _url_linea_con_resto(linea, resto, agua_completa=False):
             resto='/'.join(destino),
         )
     if not partes:
-        return url_for('gestion_ambiental.linea_temas', linea=linea)
+        return url_for('gestion_ambiental.linea_indicadores', linea=linea)
     if len(partes) == 1:
         return url_for(
             'gestion_ambiental.linea_tablero',
@@ -388,7 +391,36 @@ def legacy_vargas(resto=''):
 @login_requerido
 @gestion_ambiental_requerido
 def linea_temas(linea):
-    """Temas de una linea de Gestion Ambiental."""
+    """Portada de una linea: acceso a sus indicadores."""
+    linea_actual = (linea or '').strip().lower()
+    if linea_actual == 'general':
+        return redirect(
+            url_for('gestion_ambiental.general_consolidados'), code=302)
+    if linea_actual not in LINEAS_GENERAL:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+
+    info = LINEAS_GENERAL[linea_actual]
+    activos = sum(1 for tema in info['temas'].values() if tema['activo'])
+    return render_template(
+        'gestion_ambiental/linea_inicio.html',
+        linea=info,
+        linea_slug=linea_actual,
+        temas_activos=activos,
+        capturas_total=len(capturas_de(linea_actual)),
+        volver_url=url_for('gestion_ambiental.inicio'),
+        volver_texto='Menú principal',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'], None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/<linea>/indicadores')
+@login_requerido
+@gestion_ambiental_requerido
+def linea_indicadores(linea):
+    """Temas e indicadores de una linea de Gestion Ambiental."""
     linea_actual = (linea or '').strip().lower()
     if linea_actual == 'general':
         return redirect(
@@ -415,13 +447,181 @@ def linea_temas(linea):
         linea_slug=linea_actual,
         temas=info['temas'],
         etiquetas=etiquetas,
-        volver_url=url_for('gestion_ambiental.inicio'),
-        volver_texto='Menú principal',
+        volver_url=url_for('gestion_ambiental.linea_temas', linea=linea_actual),
+        volver_texto=info['nombre'],
         migas=_migas(
             ('Módulos', url_for('gestion_ambiental.inicio')),
-            (info['nombre'], None),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Indicadores', None),
         ),
     )
+
+
+@gestion_ambiental_bp.route('/ga/<linea>/capturacion')
+@login_requerido
+@gestion_ambiental_requerido
+def linea_capturacion(linea):
+    """Formatos de captura de datos de una linea."""
+    linea_actual = (linea or '').strip().lower()
+    if linea_actual == 'general':
+        return redirect(
+            url_for('gestion_ambiental.general_consolidados'), code=302)
+    if linea_actual not in LINEAS_GENERAL:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+
+    info = LINEAS_GENERAL[linea_actual]
+    tarjetas = []
+    for item in capturas_de(linea_actual):
+        tarjeta = dict(item)
+        clave_modulo = '%s-%s' % (item.get('clave'), linea_actual)
+        if item.get('clave') == 'agua-consumo':
+            planta = 'lourdes' if linea_actual == 'levante' else 'vargas'
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.captura_consumo_agua', sede=planta)
+            tarjeta['accion'] = 'Capturar'
+        elif captura_registros.modulo(clave_modulo):
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.captura_registro', clave=clave_modulo)
+            tarjeta['accion'] = 'Capturar'
+        else:
+            # Formatos que aún no tienen captura en la web: se dejan
+            # inhabilitados para no enviar al usuario a otro tablero.
+            tarjeta['url'] = None
+            tarjeta['accion'] = 'En construcción'
+        tarjetas.append(tarjeta)
+
+    return render_template(
+        'gestion_ambiental/capturacion.html',
+        linea=info,
+        linea_slug=linea_actual,
+        tarjetas=tarjetas,
+        volver_url=url_for('gestion_ambiental.linea_temas', linea=linea_actual),
+        volver_texto=info['nombre'],
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Capturación de datos', None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/captura/consumo-agua')
+@login_requerido
+@gestion_ambiental_requerido
+def captura_consumo_agua():
+    """Formulario de captura de Consumo de agua (Lourdes o Vargas)."""
+    sede = (request.args.get('sede') or 'lourdes').strip().lower()
+    if sede not in captura.SEDES:
+        sede = 'lourdes'
+    conf = captura.SEDES[sede]
+    linea_slug = 'levante' if sede == 'lourdes' else 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+    hoy = date.today()
+    # Permite abrir el formulario en una fecha concreta desde el histórico.
+    fecha_sel = _fecha_compacta(request.args.get('fecha'))
+    fecha_inicial = (fecha_sel or hoy)
+
+    return render_template(
+        'gestion_ambiental/captura_consumo_agua.html',
+        sede=sede,
+        conf=conf,
+        sedes=captura.SEDES,
+        linea=info,
+        hoy=hoy.isoformat(),
+        fecha_inicial=fecha_inicial.isoformat(),
+        ultima=captura.ultima(sede, antes_de=fecha_inicial),
+        registros=captura.listar(sede, 6),
+        volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            ('Consumo de agua', None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/captura/consumo-agua/historico')
+@login_requerido
+@gestion_ambiental_requerido
+def historico_consumo_agua():
+    """Tabla con todo el histórico de consumo de agua de una sede."""
+    sede = (request.args.get('sede') or 'lourdes').strip().lower()
+    if sede not in captura.SEDES:
+        sede = 'lourdes'
+    conf = captura.SEDES[sede]
+    linea_slug = 'levante' if sede == 'lourdes' else 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+
+    desde = _fecha_compacta(request.args.get('desde'))
+    hasta = _fecha_compacta(request.args.get('hasta'))
+    solo = request.args.get('solo', '1') != '0'
+    try:
+        pagina = int(request.args.get('pagina') or 1)
+    except (TypeError, ValueError):
+        pagina = 1
+
+    datos = captura.historico(sede, desde, hasta, solo, pagina)
+
+    return render_template(
+        'gestion_ambiental/captura_consumo_agua_historico.html',
+        sede=sede,
+        conf=conf,
+        sedes=captura.SEDES,
+        linea=info,
+        datos=datos,
+        desde=desde.isoformat() if desde else '',
+        hasta=hasta.isoformat() if hasta else '',
+        solo=solo,
+        volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            ('Consumo de agua',
+             url_for('gestion_ambiental.captura_consumo_agua', sede=sede)),
+            ('Histórico', None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/api/captura/consumo-agua/existente')
+@login_requerido
+@gestion_ambiental_requerido
+def api_consumo_agua_existente():
+    """Datos de un registro ya guardado para una fecha concreta."""
+    sede = (request.args.get('sede') or '').strip().lower()
+    fecha = _fecha_compacta(request.args.get('fecha'))
+    if sede not in captura.SEDES or not fecha:
+        return jsonify({'status': 'error', 'msg': 'Datos no válidos.'}), 400
+
+    datos = captura.obtener(sede, fecha)
+    datos['firma_url'] = (url_for('static', filename=datos['firma'])
+                          if datos.get('firma') else None)
+    datos['status'] = 'ok'
+    return jsonify(datos)
+
+
+@gestion_ambiental_bp.route('/ga/api/captura/consumo-agua', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_captura_consumo_agua():
+    """Guarda un registro de consumo de agua."""
+    datos = request.get_json(silent=True) or {}
+    ok, mensaje, extra = captura.guardar(
+        (datos.get('sede') or '').strip().lower(), datos,
+        session.get('user_id'), session.get('user_nombre'))
+    respuesta = {'status': 'ok' if ok else 'error', 'msg': mensaje}
+    respuesta.update(extra)
+    return jsonify(respuesta), (200 if ok else 400)
 
 
 @gestion_ambiental_bp.route('/ga/<linea>/<tema>')
@@ -447,11 +647,11 @@ def linea_tablero(linea, tema, resto=''):
     tema_actual = (tema or '').strip().lower()
     if tema_actual not in info_linea['temas']:
         return redirect(url_for(
-            'gestion_ambiental.linea_temas', linea=linea_actual), code=302)
+            'gestion_ambiental.linea_indicadores', linea=linea_actual), code=302)
     if not info_linea['temas'][tema_actual]['activo']:
         flash('Este tema estará disponible próximamente.', 'info')
         return redirect(url_for(
-            'gestion_ambiental.linea_temas', linea=linea_actual), code=302)
+            'gestion_ambiental.linea_indicadores', linea=linea_actual), code=302)
 
     sede_filtro = info_linea['sede']
     partes = [p for p in (resto or '').split('/') if p]
@@ -519,11 +719,14 @@ def linea_tablero(linea, tema, resto=''):
                     (info_linea['nombre'],
                      url_for('gestion_ambiental.linea_temas',
                              linea=linea_actual)),
+                    ('Indicadores',
+                     url_for('gestion_ambiental.linea_indicadores',
+                             linea=linea_actual)),
                     (tema_info['nombre'], None),
                 ),
                 volver_url=url_for(
-                    'gestion_ambiental.linea_temas', linea=linea_actual),
-                volver_texto=info_linea['nombre'],
+                    'gestion_ambiental.linea_indicadores', linea=linea_actual),
+                volver_texto='Indicadores',
                 tarjetas=tarjetas(submodulos),
                 ver_todos_url=(
                     url_pagina(['completo'])
@@ -550,6 +753,9 @@ def linea_tablero(linea, tema, resto=''):
                         ('Módulos', url_for('gestion_ambiental.inicio')),
                         (info_linea['nombre'],
                          url_for('gestion_ambiental.linea_temas',
+                                 linea=linea_actual)),
+                        ('Indicadores',
+                         url_for('gestion_ambiental.linea_indicadores',
                                  linea=linea_actual)),
                         (info_linea['temas'][tema_actual]['nombre'],
                          url_pagina()),
@@ -588,8 +794,8 @@ def linea_tablero(linea, tema, resto=''):
         titulo = info_linea['temas'][tema_actual]['nombre']
         icono = info_linea['temas'][tema_actual]['icono']
         volver_url = url_for(
-            'gestion_ambiental.linea_temas', linea=linea_actual)
-        volver_texto = info_linea['nombre']
+            'gestion_ambiental.linea_indicadores', linea=linea_actual)
+        volver_texto = 'Indicadores'
         indicador = partes[0] if partes else None
 
     disponibles = {i['id'] for i in lista}
@@ -629,6 +835,8 @@ def linea_tablero(linea, tema, resto=''):
         ('Módulos', url_for('gestion_ambiental.inicio')),
         (info_linea['nombre'],
          url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+        ('Indicadores',
+         url_for('gestion_ambiental.linea_indicadores', linea=linea_actual)),
     )
     if es_completo:
         migas.append({
@@ -749,3 +957,151 @@ def linea_tablero(linea, tema, resto=''):
                       tablero_datos['resumen']['ultima_fecha']),
     })
     return render_template('gestion_ambiental/general_tablero.html', **contexto)
+
+# ============================================================
+# CAPTURA GENÉRICA DE REGISTROS (residuos, combustibles, ...)
+# ============================================================
+def _contexto_registro(conf, clave, endpoint):
+    info = LINEAS_GENERAL[conf['linea']]
+    tema = clave.rsplit('-', 1)[0]
+    lineas_modulo = []
+    for slug in ('produccion', 'levante'):
+        otro = captura_registros.modulo('%s-%s' % (tema, slug))
+        if not otro:
+            continue
+        lineas_modulo.append({
+            'nombre': LINEAS_GENERAL[slug]['nombre'],
+            'activa': slug == conf['linea'],
+            'url': url_for(endpoint, clave='%s-%s' % (tema, slug)),
+        })
+    return {
+        'modulo': conf,
+        'modulo_clave': clave,
+        'linea': info,
+        'lineas_modulo': lineas_modulo,
+        'volver_url': url_for('gestion_ambiental.linea_capturacion',
+                              linea=conf['linea']),
+        'volver_texto': 'Capturación de datos',
+        'migas': _migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'], url_for('gestion_ambiental.linea_temas',
+                                    linea=conf['linea'])),
+            ('Capturación de datos', url_for(
+                'gestion_ambiental.linea_capturacion', linea=conf['linea'])),
+            (conf['nombre'], None),
+        ),
+    }
+
+
+def _js_config(conf):
+    """Campos y grupos que consume el JS de captura/histórico."""
+    campos = [
+        {'col': col, 'etiqueta': etiqueta, 'tipo': tipo, 'requerido': requerido}
+        for grupo in conf['grupos']
+        for col, etiqueta, tipo, requerido in grupo['campos']
+    ]
+    grupos = [
+        {'titulo': grupo['titulo'], 'cols': [c[0] for c in grupo['campos']]}
+        for grupo in conf['grupos']
+    ]
+    calculos = [{'col': col, 'etiqueta': etiqueta}
+                for col, etiqueta, _ in conf['calculos']]
+    componentes = []
+    if conf.get('componentes'):
+        for grupo in conf['grupos'][1:]:
+            componentes.append({
+                'titulo': grupo['titulo'],
+                'campos': [{'col': c, 'etiqueta': e, 'tipo': t}
+                           for c, e, t, _r in grupo['campos']],
+            })
+    return campos, grupos, calculos, componentes
+
+
+@gestion_ambiental_bp.route('/ga/registros/<clave>')
+@login_requerido
+@gestion_ambiental_requerido
+def captura_registro(clave):
+    """Formulario de captura de un módulo genérico."""
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+
+    hoy = date.today()
+    fecha_sel = _fecha_compacta(request.args.get('fecha'))
+    contexto = _contexto_registro(conf, clave, 'gestion_ambiental.captura_registro')
+    campos, grupos, calculos, componentes = _js_config(conf)
+    return render_template(
+        'gestion_ambiental/captura_registros.html',
+        hoy=hoy.isoformat(),
+        fecha_inicial=(fecha_sel or hoy).isoformat(),
+        ultimos=captura_registros.ultimos(clave),
+        componentes=componentes,
+        campos=campos,
+        grupos=grupos,
+        calculos=calculos,
+        **contexto
+    )
+
+
+@gestion_ambiental_bp.route('/ga/registros/<clave>/historico')
+@login_requerido
+@gestion_ambiental_requerido
+def historico_registro(clave):
+    """Histórico paginado de un módulo genérico."""
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+
+    desde = _fecha_compacta(request.args.get('desde'))
+    hasta = _fecha_compacta(request.args.get('hasta'))
+    solo = request.args.get('solo', '1') != '0'
+    pagina = request.args.get('pagina', 1, type=int) or 1
+
+    datos = captura_registros.historico(clave, desde, hasta, solo, pagina)
+    contexto = _contexto_registro(conf, clave, 'gestion_ambiental.historico_registro')
+    campos, grupos, calculos, componentes = _js_config(conf)
+    return render_template(
+        'gestion_ambiental/historico_registros.html',
+        datos=datos,
+        componentes=componentes,
+        campos=campos,
+        grupos=grupos,
+        calculos=calculos,
+        desde=desde.isoformat() if desde else '',
+        hasta=hasta.isoformat() if hasta else '',
+        solo=solo,
+        **contexto
+    )
+
+
+@gestion_ambiental_bp.route('/ga/api/registros/<clave>/existente')
+@login_requerido
+@gestion_ambiental_requerido
+def api_registro_existente(clave):
+    """Datos del registro de una fecha para prellenar el formulario."""
+    conf = captura_registros.modulo(clave)
+    fecha = _fecha_compacta(request.args.get('fecha'))
+    if not conf or not fecha:
+        return jsonify({'status': 'error', 'msg': 'Datos no válidos.'}), 400
+    datos = captura_registros.obtener(clave, fecha)
+    return jsonify(dict({'status': 'ok'}, **datos))
+
+
+@gestion_ambiental_bp.route('/ga/api/registros/<clave>', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_registro_guardar(clave):
+    """Guarda (crea o actualiza) el registro de una fecha."""
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return jsonify({'status': 'error', 'msg': 'Módulo no válido.'}), 404
+
+    datos = request.get_json(silent=True) or {}
+    ok, mensaje, _extra = captura_registros.guardar(
+        clave, datos,
+        usuario_id=session.get('user_id'),
+        usuario_nombre=session.get('user_nombre'),
+    )
+    if not ok:
+        return jsonify({'status': 'error', 'msg': mensaje}), 400
+    return jsonify({'status': 'ok', 'msg': mensaje})

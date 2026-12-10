@@ -1,0 +1,632 @@
+﻿# models/gestion_ambiental/captura.py
+"""Captura de datos de Gestión Ambiental.
+
+Escribe en las tablas que ya existen en master_ga (las mismas que usa el
+aplicativo de AppSheet). Por ahora solo Consumo de agua.
+"""
+import base64
+import os
+import re
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from models.base import get_ga_connection
+
+BASE_PROYECTO = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+RUTA_ESTATICA = os.path.join(BASE_PROYECTO, 'static')
+
+MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+         'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+SEDES = {
+    'lourdes': {
+        'nombre': 'Lourdes',
+        'tabla': 'lourdes_consumo_agua',
+        'id': 'lourdes_consumo_agua_id',
+        'fecha': 'fecha',
+        'aves_col': 'numero_aves_final',
+        'contadores': [
+            ('ptap', 'lectura_contador_agua_salida_ptap', 'Salida PTAP', True),
+            ('galpon_1', 'lectura_galpon_1', 'Galpón 1', True),
+            ('galpon_2', 'lectura_galpon_2', 'Galpón 2', True),
+            ('lavanderia', 'lectura_lavanderia_lourdes', 'Lavandería', True),
+        ],
+    },
+    'vargas': {
+        'nombre': 'Vargas',
+        'tabla': 'vargas_consumo_agua',
+        'id': 'vargas_id',
+        'fecha': 'fecha_registro',
+        'aves_col': 'num_aves_final',
+        'contadores': [
+            ('contador_aves', 'lectura_contador_aves', 'Contador aves', True),
+            ('domestico', 'contador_agua_domestico_oficinas', 'Doméstico / oficinas', True),
+            ('mortalidad', 'contador_mortalidad', 'Mortalidad', False),
+            ('lavanderia', 'lectura_contador_lavanderia', 'Lavandería', False),
+        ],
+    },
+}
+
+
+# Columnas que se muestran en la tabla histórica, en el orden en que AppSheet
+# las presenta: cada contador va seguido de su consumo en m3 y en litros.
+# 'calc' indica que la columna se calcula por diferencia de lecturas:
+# (columna base, factor). 'num4' muestra cuatro decimales.
+#
+# Ojo con la dirección de la diferencia: en la hoja original el consumo de
+# aves se calcula contra la lectura del día SIGUIENTE (fila D: D+1 - D),
+# mientras que mortalidad, doméstico, lavandería y todos los contadores de
+# Lourdes se calculan contra la lectura ANTERIOR (D - D-1). Se replica tal
+# cual con 'dir': 'siguiente'; sin esa clave se usa la lectura anterior.
+COLUMNAS_HISTORICO = {
+    'lourdes': [
+        {'clave': 'fecha', 'titulo': 'Fecha', 'tipo': 'fecha'},
+        {'clave': 'mes', 'titulo': 'Mes', 'tipo': 'texto'},
+        {'clave': 'lectura_contador_agua_salida_ptap',
+         'titulo': 'Lectura contador salida PTAP', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_ptap', 'titulo': 'Consumo m³ PTAP', 'tipo': 'num4',
+         'calc': ('lectura_contador_agua_salida_ptap', 1)},
+        {'clave': 'consumo_l_ptap', 'titulo': 'Consumo litros PTAP', 'tipo': 'num',
+         'calc': ('lectura_contador_agua_salida_ptap', 1000)},
+        {'clave': 'lectura_galpon_1', 'titulo': 'Lectura galpón 1', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_galpon_1', 'titulo': 'Consumo m³ galpón 1', 'tipo': 'num4',
+         'calc': ('lectura_galpon_1', 1)},
+        {'clave': 'consumo_l_galpon_1', 'titulo': 'Consumo litros galpón 1', 'tipo': 'num',
+         'calc': ('lectura_galpon_1', 1000)},
+        {'clave': 'lectura_galpon_2', 'titulo': 'Lectura galpón 2', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_galpon_2', 'titulo': 'Consumo m³ galpón 2', 'tipo': 'num4',
+         'calc': ('lectura_galpon_2', 1)},
+        {'clave': 'consumo_l_galpon_2', 'titulo': 'Consumo litros galpón 2', 'tipo': 'num',
+         'calc': ('lectura_galpon_2', 1000)},
+        {'clave': 'lectura_lavanderia_lourdes', 'titulo': 'Lectura lavandería', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_lavanderia', 'titulo': 'Consumo m³ lavandería', 'tipo': 'num4',
+         'calc': ('lectura_lavanderia_lourdes', 1)},
+        {'clave': 'consumo_l_lavanderia', 'titulo': 'Consumo litros lavandería', 'tipo': 'num',
+         'calc': ('lectura_lavanderia_lourdes', 1000)},
+        {'clave': 'cantidad_ganado', 'titulo': 'Cantidad ganado', 'tipo': 'entero'},
+        {'clave': 'numero_aves_final', 'titulo': 'Número de aves final', 'tipo': 'entero'},
+        {'clave': 'numero_de_personas', 'titulo': 'Número de personas', 'tipo': 'entero'},
+        {'clave': 'consumo_real', 'titulo': 'Consumo real', 'tipo': 'num4'},
+        {'clave': 'promedio_consu_ave_mes', 'titulo': 'Prom. L/ave mes', 'tipo': 'num'},
+        {'clave': 'consumo_domestico_diario', 'titulo': 'Doméstico diario', 'tipo': 'num'},
+        {'clave': 'firma', 'titulo': 'Firma', 'tipo': 'firma'},
+        {'clave': 'observacion', 'titulo': 'Observación', 'tipo': 'texto'},
+    ],
+    'vargas': [
+        {'clave': 'fecha_registro', 'titulo': 'Fecha registro', 'tipo': 'fecha'},
+        {'clave': 'lectura_contador_aves', 'titulo': 'Lectura contador aves', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_aves', 'titulo': 'Consumo m³ aves', 'tipo': 'num4',
+         'calc': ('lectura_contador_aves', 1), 'dir': 'siguiente'},
+        {'clave': 'consumo_l_aves', 'titulo': 'Consumo litros aves', 'tipo': 'num',
+         'calc': ('lectura_contador_aves', 1000), 'dir': 'siguiente'},
+        {'clave': 'contador_mortalidad', 'titulo': 'Contador mortalidad', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_mortalidad', 'titulo': 'Consumo m³ mortalidad', 'tipo': 'num4',
+         'calc': ('contador_mortalidad', 1)},
+        {'clave': 'consumo_l_mortalidad', 'titulo': 'Consumo litros mortalidad', 'tipo': 'num',
+         'calc': ('contador_mortalidad', 1000)},
+        {'clave': 'contador_agua_domestico_oficinas',
+         'titulo': 'Contador agua doméstico', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_domestico', 'titulo': 'Consumo m³ doméstico', 'tipo': 'num4',
+         'calc': ('contador_agua_domestico_oficinas', 1)},
+        {'clave': 'consumo_l_domestico', 'titulo': 'Consumo litros doméstico', 'tipo': 'num',
+         'calc': ('contador_agua_domestico_oficinas', 1000)},
+        {'clave': 'lectura_contador_lavanderia',
+         'titulo': 'Lectura contador lavandería', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_lavanderia', 'titulo': 'Consumo m³ lavandería', 'tipo': 'num4',
+         'calc': ('lectura_contador_lavanderia', 1)},
+        {'clave': 'consumo_l_lavanderia', 'titulo': 'Consumo litros lavandería', 'tipo': 'num',
+         'calc': ('lectura_contador_lavanderia', 1000)},
+        {'clave': 'num_aves_final', 'titulo': 'Número de aves final', 'tipo': 'entero'},
+        {'clave': 'ind_consu_agua_gremio', 'titulo': 'Ind. consumo agua gremio', 'tipo': 'num4'},
+        {'clave': 'ind_consu_agua', 'titulo': 'Ind. consumo agua', 'tipo': 'num4'},
+        {'clave': 'firma', 'titulo': 'Firma', 'tipo': 'firma'},
+        {'clave': 'observacion', 'titulo': 'Observación', 'tipo': 'texto'},
+    ],
+}
+
+
+def _num(valor):
+    """Convierte '1.234,56', '1234.56' o '' en float/None."""
+    if valor is None:
+        return None
+    if isinstance(valor, (int, float, Decimal)):
+        return float(valor)
+    texto = str(valor).strip().replace(' ', '')
+    if not texto:
+        return None
+    if ',' in texto and '.' in texto:
+        texto = texto.replace('.', '').replace(',', '.')
+    else:
+        texto = texto.replace(',', '.')
+    try:
+        return float(texto)
+    except ValueError:
+        return None
+
+
+def _entero(valor):
+    numero = _num(valor)
+    return None if numero is None else int(round(numero))
+
+
+def _fecha(valor):
+    if not valor:
+        return date.today()
+    if isinstance(valor, date):
+        return valor
+    try:
+        return datetime.strptime(str(valor)[:10], '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+
+def ultima(sede, antes_de=None):
+    """Última lectura registrada (antes de una fecha, si se indica)."""
+    conf = SEDES.get(sede)
+    if not conf:
+        return None
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        campos = ', '.join(c for _, c, _, _ in conf['contadores'])
+        primer_contador = conf['contadores'][0][1]
+        sql = (f"SELECT {conf['fecha']}, {campos}, {conf['aves_col']} "
+               f"FROM {conf['tabla']} WHERE {conf['fecha']} IS NOT NULL "
+               f"AND {primer_contador} IS NOT NULL")
+        parametros = []
+        if antes_de:
+            sql += f" AND {conf['fecha']} < %s"
+            parametros.append(antes_de)
+        sql += f" ORDER BY {conf['fecha']} DESC LIMIT 1"
+        cur.execute(sql, parametros)
+        fila = cur.fetchone()
+        if not fila:
+            return None
+        return {
+            'fecha': fila[0].isoformat() if fila[0] else None,
+            'valores': {clave: (float(fila[i + 1]) if fila[i + 1] is not None else None)
+                        for i, (clave, _, _, _) in enumerate(conf['contadores'])},
+            'aves': fila[-1],
+        }
+    finally:
+        cur.close()
+        conn.close()
+
+
+def listar(sede, limite=6):
+    conf = SEDES.get(sede)
+    if not conf:
+        return []
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        campos = ', '.join(c for _, c, _, _ in conf['contadores'])
+        cur.execute(
+            f"SELECT {conf['id']}, {conf['fecha']}, {campos}, {conf['aves_col']}, "
+            f"firma, observacion FROM {conf['tabla']} "
+            f"WHERE {conf['fecha']} IS NOT NULL AND " +
+            ' AND '.join(f"{c} IS NOT NULL" for _, c, _, _ in conf['contadores']) +
+            f" ORDER BY {conf['fecha']} DESC LIMIT %s",
+            (limite,))
+        salida = []
+        for fila in cur.fetchall():
+            salida.append({
+                'id': fila[0],
+                'fecha': fila[1].isoformat() if fila[1] else None,
+                'valores': {clave: (float(fila[i + 2]) if fila[i + 2] is not None else None)
+                            for i, (clave, _, _, _) in enumerate(conf['contadores'])},
+                'aves': fila[-3],
+                'firma': fila[-2],
+                'observacion': fila[-1],
+            })
+        return salida
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _formato_numero(valor, decimales=2):
+    """Número con separador de miles y decimales al estilo colombiano."""
+    if valor is None:
+        return '\u2014'
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return '\u2014'
+    texto = f'{numero:,.{decimales}f}'
+    return texto.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def _url_firma(sede, ruta):
+    """Devuelve la URL relativa de una firma, local o histórica de AppSheet."""
+    if not ruta:
+        return None
+    ruta = str(ruta)
+    if ruta.startswith('uploads/'):
+        # Algunas firmas capturadas desde la web pueden faltar en disco.
+        if os.path.exists(os.path.join(RUTA_ESTATICA,
+                                       ruta.replace('/', os.sep))):
+            return ruta
+        return None
+    nombre = os.path.basename(ruta)
+    candidato = f'uploads/ga/firmas/appsheet/{sede}/{nombre}'
+    if os.path.exists(os.path.join(RUTA_ESTATICA,
+                                   candidato.replace('/', os.sep))):
+        return candidato
+    return None
+
+
+def _formato_historico(valor, tipo):
+    if tipo == 'fecha':
+        return valor.strftime('%d/%m/%Y') if valor else '\u2014'
+    if tipo == 'texto':
+        texto = '' if valor is None else str(valor).strip()
+        return texto or '\u2014'
+    if tipo == 'entero':
+        return _formato_numero(valor, 0)
+    if tipo == 'num4':
+        return _formato_numero(valor, 4)
+    return _formato_numero(valor, 2)
+
+
+def historico(sede, desde=None, hasta=None, solo_datos=True,
+              pagina=1, por_pagina=50):
+    """Tabla paginada con todo el histórico de una sede.
+
+    Las columnas de consumo se calculan con la diferencia contra la lectura
+    anterior, igual que las fórmulas de la hoja original. Devuelve las
+    columnas, las filas ya formateadas y los datos de paginación.
+    """
+    conf = SEDES.get(sede)
+    if not conf:
+        return None
+    columnas = COLUMNAS_HISTORICO[sede]
+    fecha = conf['fecha']
+
+    # La ventana LAG necesita ver todas las filas, así que se calcula en un
+    # CTE antes de aplicar los filtros de fecha y de paginación.
+    campos_base = [fecha, conf['id']]
+    for col in columnas:
+        if col['clave'] in (fecha, conf['id']):
+            continue
+        calc = col.get('calc')
+        if calc:
+            base, factor = calc
+            ventana = f'OVER (ORDER BY {fecha}, {conf["id"]})'
+            if col.get('dir') == 'siguiente':
+                # Consumo de aves en la hoja original: lectura siguiente - actual.
+                expr = f'(LEAD({base}) {ventana} - {base})'
+            else:
+                # Resto de contadores: lectura actual - lectura anterior.
+                expr = f'({base} - LAG({base}) {ventana})'
+            if factor != 1:
+                expr = f'(({expr}) * {factor})'
+            campos_base.append(f'{expr} AS {col["clave"]}')
+        else:
+            campos_base.append(col['clave'])
+    cte = (f'WITH base AS (SELECT {", ".join(campos_base)} '
+           f'FROM {conf["tabla"]} WHERE {fecha} IS NOT NULL)')
+    campos = ', '.join(col['clave'] for col in columnas)
+
+    filtros = []
+    parametros = []
+    if desde:
+        filtros.append(f'{fecha} >= %s')
+        parametros.append(desde)
+    if hasta:
+        filtros.append(f'{fecha} <= %s')
+        parametros.append(hasta)
+    if solo_datos:
+        filtros.append(
+            '(' + ' OR '.join(f'{c} IS NOT NULL'
+                              for _, c, _, _ in conf['contadores']) + ')')
+    donde = ' AND '.join(filtros) if filtros else 'TRUE'
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f'{cte} SELECT COUNT(*) FROM base WHERE {donde}', parametros)
+        total = cur.fetchone()[0]
+        paginas = max(1, (total + por_pagina - 1) // por_pagina)
+        pagina = min(max(1, pagina), paginas)
+        desplazamiento = (pagina - 1) * por_pagina
+
+        cur.execute(
+            f'{cte} SELECT {campos} FROM base WHERE {donde} '
+            f'ORDER BY {fecha} DESC, {conf["id"]} DESC '
+            f'LIMIT %s OFFSET %s',
+            parametros + [por_pagina, desplazamiento])
+
+        filas = []
+        idx_fecha = next(
+            (i for i, col in enumerate(columnas) if col['clave'] == fecha), 0)
+        for registro in cur.fetchall():
+            fila = {}
+            fecha_raw = registro[idx_fecha]
+            fila['fecha_iso'] = (fecha_raw.isoformat()
+                                 if hasattr(fecha_raw, 'isoformat')
+                                 else (str(fecha_raw) if fecha_raw else ''))
+            for i, col in enumerate(columnas):
+                valor = registro[i]
+                if col['tipo'] == 'firma':
+                    ruta = str(valor) if valor else ''
+                    firma_url = _url_firma(sede, ruta)
+                    if firma_url:
+                        firma_texto = 'Ver'
+                    elif ruta.startswith('uploads/'):
+                        firma_texto = 'No disponible'
+                    elif ruta:
+                        firma_texto = 'AppSheet'
+                    else:
+                        firma_texto = '\u2014'
+                    fila['firma_url'] = firma_url
+                    fila['firma_texto'] = firma_texto
+                    fila['firma_ruta'] = ruta or None
+                else:
+                    fila[col['clave']] = _formato_historico(valor, col['tipo'])
+            filas.append(fila)
+
+        return {
+            'columnas': columnas,
+            'filas': filas,
+            'total': total,
+            'pagina': pagina,
+            'paginas': paginas,
+            'por_pagina': por_pagina,
+        }
+    finally:
+        cur.close()
+        conn.close()
+
+
+def obtener(sede, fecha):
+    """Datos del registro existente para una fecha y la lectura anterior.
+
+    Se usa en el formulario para revisar un día ya capturado antes de que el
+    usuario intente guardarlo otra vez.
+    """
+    conf = SEDES.get(sede)
+    if not conf or not fecha:
+        return {'existe': False}
+
+    extras = []
+    if sede == 'lourdes':
+        extras = [('personas', 'numero_de_personas'),
+                  ('ganado', 'cantidad_ganado')]
+
+    columnas = [conf['id'], conf['fecha']]
+    columnas += [col for _, col, _, _ in conf['contadores']]
+    columnas.append(conf['aves_col'])
+    columnas += [col for _, col in extras]
+    columnas += ['firma', 'observacion']
+
+    anterior = ultima(sede, antes_de=fecha)
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f"SELECT {', '.join(columnas)} FROM {conf['tabla']} "
+            f"WHERE {conf['fecha']} = %s LIMIT 1", (fecha,))
+        fila = cur.fetchone()
+        if not fila:
+            return {'existe': False, 'anterior': anterior}
+
+        nombres = [d[0] for d in cur.description]
+        reg = dict(zip(nombres, fila))
+        datos = {
+            'existe': True,
+            'id': reg[conf['id']],
+            'fecha': fecha.isoformat(),
+            'valores': {
+                clave: (float(reg[col]) if reg[col] is not None else None)
+                for clave, col, _, _ in conf['contadores']
+            },
+            'aves': reg[conf['aves_col']],
+            'firma': _url_firma(sede, reg['firma']),
+            'firma_ruta': reg['firma'],
+            'anterior': anterior,
+            'observacion': reg['observacion'],
+        }
+        for clave, col in extras:
+            datos[clave] = reg[col]
+
+        # AppSheet deja filas con la fecha pero todas las lecturas en NULL.
+        # No son registros capturados: se tratan como inexistentes.
+        tiene_datos = any(v is not None for v in datos['valores'].values())
+        tiene_datos = tiene_datos or datos['aves'] is not None
+        for clave, _ in extras:
+            tiene_datos = tiene_datos or datos[clave] is not None
+        if not tiene_datos:
+            return {'existe': False, 'anterior': anterior}
+        return datos
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _guardar_firma(data_url, uid):
+    if not data_url or not isinstance(data_url, str):
+        return None
+    m = re.match(r'^data:image/(png|jpeg);base64,(.+)$', data_url, re.S)
+    if not m:
+        return None
+    try:
+        crudo = base64.b64decode(m.group(2))
+    except Exception:
+        return None
+    ruta_abs = os.path.join(RUTA_ESTATICA, 'uploads', 'ga', 'firmas')
+    os.makedirs(ruta_abs, exist_ok=True)
+    nombre = f'{uid}.png'
+    with open(os.path.join(ruta_abs, nombre), 'wb') as fh:
+        fh.write(crudo)
+    return f'uploads/ga/firmas/{nombre}'
+
+
+def guardar(sede, datos, usuario_id=None, usuario_nombre=None):
+    """Valida, calcula diferencias e inserta o actualiza el registro.
+
+    Si la fecha ya tiene un registro con datos, solo se actualiza cuando el
+    cliente envía ``actualizar = True`` (el formulario pide confirmación).
+    Las filas vacías que deja AppSheet (todas las lecturas en NULL) se tratan
+    como inexistentes y se completan.
+
+    Devuelve (ok, mensaje, datos_extra).
+    """
+    conf = SEDES.get(sede)
+    if not conf:
+        return False, 'Sede no válida.', {}
+
+    fecha = _fecha(datos.get('fecha'))
+    if not fecha:
+        return False, 'La fecha no es válida.', {}
+
+    valores = {}
+    for clave, columna, etiqueta, obligatorio in conf['contadores']:
+        numero = _num(datos.get(clave))
+        if obligatorio and numero is None:
+            return False, f'Falta la lectura de {etiqueta}.', {}
+        valores[clave] = numero
+
+    aves = _entero(datos.get('aves'))
+    if aves is None:
+        return False, 'Indica el número de aves final.', {}
+
+    actualizar = bool(datos.get('actualizar'))
+    extras = []
+    if sede == 'lourdes':
+        extras = [('personas', 'numero_de_personas'),
+                  ('ganado', 'cantidad_ganado')]
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        columnas = [conf['id']]
+        columnas += [col for _, col, _, _ in conf['contadores']]
+        columnas.append(conf['aves_col'])
+        columnas += [col for _, col in extras]
+        columnas.append('firma')
+        cur.execute(
+            f"SELECT {', '.join(columnas)} FROM {conf['tabla']} "
+            f"WHERE {conf['fecha']} = %s LIMIT 1", (fecha,))
+        fila = cur.fetchone()
+
+        existente = None
+        firma_anterior = None
+        tiene_datos = False
+        if fila:
+            nombres = [d[0] for d in cur.description]
+            reg = dict(zip(nombres, fila))
+            tiene_datos = any(reg[col] is not None
+                              for _, col, _, _ in conf['contadores'])
+            tiene_datos = tiene_datos or reg[conf['aves_col']] is not None
+            for _, col in extras:
+                tiene_datos = tiene_datos or reg[col] is not None
+            if tiene_datos and not actualizar:
+                conn.rollback()
+                return False, ('Ya existe un registro para esa fecha. '
+                               'Confirma que deseas actualizarlo.'), {}
+            existente = reg[conf['id']]
+            firma_anterior = reg['firma']
+
+        firma = _guardar_firma(datos.get('firma'), str(uuid.uuid4()))
+        if not firma and not firma_anterior:
+            conn.rollback()
+            return False, 'La firma es obligatoria.', {}
+
+        anterior = ultima(sede, antes_de=fecha)
+        diferencias = {}
+        if anterior:
+            for clave, _, _, _ in conf['contadores']:
+                actual = valores.get(clave)
+                previo = anterior['valores'].get(clave)
+                if actual is not None and previo is not None:
+                    diferencias[clave] = round(actual - previo, 4)
+
+        observacion = (datos.get('observacion') or '').strip() or None
+        mes = MESES[fecha.month - 1]
+        actualizado = bool(actualizar and fila and tiene_datos)
+
+        if sede == 'lourdes':
+            litros = diferencias.get('ptap')
+            litros = round(litros * 1000, 2) if litros is not None else None
+            if existente:
+                cur.execute("""
+                    UPDATE lourdes_consumo_agua SET
+                        mes=%s,
+                        lectura_contador_agua_salida_ptap=%s,
+                        consumo_litro_salida_ptap=%s,
+                        lectura_galpon_1=%s,
+                        lectura_galpon_2=%s,
+                        lectura_lavanderia_lourdes=%s,
+                        cantidad_ganado=%s,
+                        numero_aves_final=%s,
+                        numero_de_personas=%s,
+                        firma=COALESCE(%s, firma),
+                        observacion=%s
+                    WHERE lourdes_consumo_agua_id=%s
+                """, (mes, valores.get('ptap'), litros,
+                      valores.get('galpon_1'), valores.get('galpon_2'),
+                      valores.get('lavanderia'),
+                      _entero(datos.get('ganado')), aves,
+                      _entero(datos.get('personas')), firma,
+                      observacion, existente))
+            else:
+                existente = f'WEB-{uuid.uuid4()}'
+                cur.execute("""
+                    INSERT INTO lourdes_consumo_agua (
+                        lourdes_consumo_agua_id, fecha, mes,
+                        lectura_contador_agua_salida_ptap, consumo_litro_salida_ptap,
+                        lectura_galpon_1, lectura_galpon_2, lectura_lavanderia_lourdes,
+                        cantidad_ganado, numero_aves_final, numero_de_personas,
+                        firma, observacion)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                """, (existente, fecha, mes, valores.get('ptap'), litros,
+                      valores.get('galpon_1'), valores.get('galpon_2'),
+                      valores.get('lavanderia'),
+                      _entero(datos.get('ganado')), aves,
+                      _entero(datos.get('personas')), firma, observacion))
+        else:
+            if existente:
+                cur.execute("""
+                    UPDATE vargas_consumo_agua SET
+                        lectura_contador_aves=%s,
+                        contador_agua_domestico_oficinas=%s,
+                        contador_mortalidad=%s,
+                        lectura_contador_lavanderia=%s,
+                        num_aves_final=%s,
+                        firma=COALESCE(%s, firma),
+                        observacion=%s
+                    WHERE vargas_id=%s
+                """, (valores.get('contador_aves'), valores.get('domestico'),
+                      valores.get('mortalidad'), valores.get('lavanderia'),
+                      aves, firma, observacion, existente))
+            else:
+                existente = f'WEB-{uuid.uuid4()}'
+                cur.execute("""
+                    INSERT INTO vargas_consumo_agua (
+                        vargas_id, fecha_registro, lectura_contador_aves,
+                        contador_agua_domestico_oficinas, contador_mortalidad,
+                        lectura_contador_lavanderia, num_aves_final, firma, observacion)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                """, (existente, fecha, valores.get('contador_aves'),
+                      valores.get('domestico'), valores.get('mortalidad'),
+                      valores.get('lavanderia'), aves, firma, observacion))
+
+        conn.commit()
+        return True, ('Registro actualizado.' if actualizado
+                      else 'Registro guardado.'), {
+            'id': existente,
+            'actualizado': actualizado,
+            'diferencias': diferencias,
+            'anterior': anterior,
+        }
+    except Exception as e:
+        conn.rollback()
+        print(f'[GA CAPTURA] Error guardando consumo de agua: {e}')
+        return False, 'No se pudo guardar el registro. Intente de nuevo.', {}
+    finally:
+        cur.close()
+        conn.close()

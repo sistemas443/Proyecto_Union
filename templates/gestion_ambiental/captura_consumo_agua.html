@@ -1,0 +1,345 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Consumo de agua · {{ conf.nombre }} — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .cap-page { max-width: 1120px; }
+  .cap-head { margin-bottom: 12px; }
+  .cap-sede {
+    display: inline-flex; padding: 3px; gap: 3px;
+    background: var(--ga-none-soft); border-radius: 999px; margin-top: 8px;
+  }
+  .cap-sede a {
+    padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .82rem;
+    color: var(--ga-ink-2); text-decoration: none; min-height: 36px;
+    display: inline-flex; align-items: center;
+  }
+  .cap-sede a.is-active { background: var(--ga-brand); color: #fff; }
+
+  .cap-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+  @media (max-width: 980px) { .cap-layout { grid-template-columns: 1fr; } }
+
+  .cap-card {
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius); padding: 16px;
+  }
+  [data-bs-theme="dark"] .cap-card { background: var(--ga-surface, #1e242b); }
+
+  .cap-card h2 {
+    font-size: .72rem; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ga-ink-3); margin: 14px 0 8px;
+  }
+  .cap-card h2:first-of-type { margin-top: 0; }
+
+  .cap-help { font-size: .76rem; color: var(--ga-ink-3); margin: 0 0 8px; }
+
+  .cap-campos {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 10px 12px;
+  }
+  .cap-campos-datos { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+
+  .cap-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .cap-campo > span { font-size: .76rem; font-weight: 700; color: var(--ga-ink-2); }
+  .cap-campo > span b { color: var(--ga-brand); }
+  .cap-campo small { font-size: .68rem; color: var(--ga-ink-3); }
+
+  .cap-input, .cap-select, .cap-textarea {
+    width: 100%; min-height: 44px; padding: 7px 12px;
+    font-size: 1rem; font-weight: 600; color: var(--ga-ink);
+    background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .cap-textarea { min-height: 64px; font-weight: 400; font-size: .92rem; resize: vertical; }
+  .cap-input:focus, .cap-select:focus, .cap-textarea:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+  }
+  .cap-input.invalido { border-color: var(--ga-bad); box-shadow: 0 0 0 3px rgba(179, 38, 30, .12); }
+  [data-bs-theme="dark"] .cap-input,
+  [data-bs-theme="dark"] .cap-select,
+  [data-bs-theme="dark"] .cap-textarea { background: #232b34; border-color: #3c4650; color: #e8edf3; }
+
+  .cap-preview {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    background: var(--ga-brand-soft); border: 1px solid var(--ga-line);
+  }
+  .cap-preview h3 { margin: 0 0 7px; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ga-brand); }
+  .cap-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .cap-preview-item { background: rgba(255,255,255,.7); border-radius: 8px; padding: 6px 8px; }
+  [data-bs-theme="dark"] .cap-preview-item { background: rgba(0,0,0,.18); }
+  .cap-preview-item span { display: block; font-size: .64rem; color: var(--ga-ink-3); }
+  .cap-preview-item strong { font-size: .94rem; }
+  .cap-preview-item em {
+    display: block; margin-top: 1px; font-style: normal;
+    font-size: .72rem; font-weight: 600; color: var(--ga-ink-2);
+  }
+  .cap-preview-total { margin-top: 7px; font-size: .78rem; font-weight: 700; color: var(--ga-ink-2); }
+
+  .cap-cierre {
+    display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 14px; align-items: start;
+  }
+  @media (max-width: 720px) { .cap-cierre { grid-template-columns: 1fr; gap: 0; } }
+
+  .cap-firma { position: relative; }
+  .cap-firma canvas {
+    width: 100%; height: 130px; display: block;
+    border: 1.5px dashed var(--ga-line-strong); border-radius: 10px;
+    background: #fff; touch-action: none; cursor: crosshair;
+  }
+  [data-bs-theme="dark"] .cap-firma canvas { background: #1b2229; border-color: #3c4650; }
+  .cap-firma-pie { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .cap-firma-pie small { font-size: .72rem; color: var(--ga-ink-3); }
+  .cap-firma-pie[hidden] { display: none; }
+  .cap-firma-existente {
+    min-height: 48px; display: flex; align-items: center; gap: 8px;
+    padding: 4px 8px; margin-bottom: 6px;
+    border: 1px solid var(--ga-line-strong); border-radius: 8px;
+    background: #fff;
+  }
+  .cap-firma-existente[hidden] { display: none; }
+  .cap-firma-existente img { max-height: 44px; max-width: 160px; object-fit: contain; }
+  .cap-firma-existente span { font-size: .76rem; color: var(--ga-ink-3); }
+  .cap-firma-etiqueta { font-weight: 700; }
+
+  .cap-acciones { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .cap-btn-guardar {
+    min-height: 46px; padding: 0 22px; border: 0; border-radius: 10px;
+    background: var(--ga-brand); color: #fff; font-weight: 800; font-size: .95rem;
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  }
+  .cap-btn-guardar:disabled { opacity: .6; cursor: not-allowed; }
+  .cap-btn-guardar:hover { background: var(--ga-brand-dark); }
+
+  .cap-alerta {
+    display: none; margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+    background: var(--ga-bad-soft); color: var(--ga-bad); font-size: .82rem; font-weight: 600;
+  }
+  .cap-alerta.visible { display: block; }
+
+  .cap-aviso-existente {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 12px; margin-bottom: 12px;
+    border: 1px solid #e6c27a; border-radius: 10px;
+    background: var(--ga-warn-soft); color: var(--ga-warn);
+    font-size: .8rem; line-height: 1.45;
+  }
+  .cap-aviso-existente[hidden] { display: none; }
+  .cap-aviso-existente i { font-size: 1.2rem; line-height: 1; }
+  .cap-aviso-existente strong { display: block; font-size: .84rem; }
+  .cap-aviso-existente span { color: var(--ga-ink-2); }
+
+
+
+  .cap-lista { display: flex; flex-direction: column; gap: 10px; }
+  .cap-reg {
+    border: 1px solid var(--ga-line); border-radius: 12px; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .cap-reg-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .cap-reg-fecha { font-weight: 800; font-size: .88rem; }
+  .cap-reg-aves { font-size: .72rem; color: var(--ga-ink-3); }
+  .cap-reg-datos { font-size: .72rem; color: var(--ga-ink-2); line-height: 1.5; }
+  .cap-vacio { font-size: .82rem; color: var(--ga-ink-3); }
+
+  @media (max-width: 640px) {
+    .cap-page { padding-left: 12px; padding-right: 12px; }
+    .cap-page .ga-head { flex-wrap: wrap; gap: 10px; }
+    .cap-page .ga-crumbs { flex-wrap: wrap; row-gap: 2px; }
+    .cap-page .ga-filters { width: 100%; }
+    .cap-page .ga-title-text { font-size: 1.35rem; }
+    .cap-layout, .cap-card, .cap-campos > * { min-width: 0; }
+    .cap-card { width: 100%; padding: 14px; padding-bottom: 80px; border-radius: 12px; }
+    .cap-firma canvas { height: 110px; }
+    .cap-acciones { position: sticky; bottom: 0; background: var(--ga-surface, #fff); padding: 10px 0; margin: 14px -14px -14px; padding-left: 14px; padding-right: 14px; border-top: 1px solid var(--ga-line); }
+    .cap-btn-guardar { width: 100%; justify-content: center; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page cap-page">
+
+  <header class="ga-head cap-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-droplet'></i></span>
+        <span class="ga-title-text">Consumo de agua</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ conf.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Registra las lecturas de los contadores</span>
+      </p>
+      <div class="cap-sede" role="group" aria-label="Sede">
+        {% for clave, c in sedes.items() %}
+        <a href="{{ url_for('gestion_ambiental.captura_consumo_agua', sede=clave) }}"
+           class="{{ 'is-active' if clave == sede }}">{{ c.nombre }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="ga-filters">
+      <a class="ga-btn ga-btn-sm"
+         href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">
+        <i class='bx bx-table'></i> Histórico
+      </a>
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <div class="cap-layout">
+
+    <section class="cap-card" aria-label="Formulario de consumo de agua">
+      <form id="formConsumo" data-form-propio novalidate>
+        <input type="hidden" id="sede" value="{{ sede }}">
+
+        <div class="cap-aviso-existente" id="avisoExistente" hidden role="status">
+          <i class='bx bx-info-circle'></i>
+          <div>
+            <strong>Ya existe un registro para esta fecha.</strong>
+            <span>Puedes revisar o editar los datos. Al guardar se pedirá confirmación para actualizar el registro y no reemplazarlo por error.</span>
+          </div>
+        </div>
+
+        <h2>Datos generales</h2>
+        <div class="cap-campos cap-campos-datos">
+          <label class="cap-campo">
+            <span>Fecha del registro <b>*</b></span>
+            <input type="date" id="fecha" class="cap-input" value="{{ fecha_inicial or hoy }}" required>
+          </label>
+          <label class="cap-campo">
+            <span>Número de aves final <b>*</b></span>
+            <input type="number" step="1" inputmode="numeric" min="0" id="aves" class="cap-input" required>
+          </label>
+          {% if sede == 'lourdes' %}
+          <label class="cap-campo">
+            <span>Número de personas</span>
+            <input type="number" step="1" inputmode="numeric" min="0" id="personas" class="cap-input">
+          </label>
+          <label class="cap-campo">
+            <span>Cantidad de ganado</span>
+            <input type="number" step="1" inputmode="numeric" min="0" id="ganado" class="cap-input">
+          </label>
+          {% endif %}
+        </div>
+
+        <h2>Lecturas de contadores</h2>
+        <p class="cap-help">Escribe la lectura tal como aparece en el contador; la diferencia se calcula sola.</p>
+        <div class="cap-campos">
+          {% for clave, columna, etiqueta, obligatorio in conf.contadores %}
+          <label class="cap-campo">
+            <span>{{ etiqueta }}{% if obligatorio %} <b>*</b>{% endif %}</span>
+            <input type="number" step="0.01" inputmode="decimal" min="0"
+                   class="cap-input" data-clave="{{ clave }}"
+                   data-etiqueta="{{ etiqueta }}"
+                   data-ultima="{{ (ultima.valores.get(clave) if ultima and ultima.valores else '') }}"
+                   placeholder="0,00" {% if obligatorio %}required{% endif %}>
+            <small>
+              {% if ultima and ultima.valores.get(clave) is not none %}
+                Última: {{ '{:,.2f}'.format(ultima.valores.get(clave)).replace(',', 'X').replace('.', ',').replace('X', '.') }}
+                · {{ ultima.fecha.split('-')[2] }}/{{ ultima.fecha.split('-')[1] }}/{{ ultima.fecha.split('-')[0] }}
+              {% else %}
+                Sin lectura anterior
+              {% endif %}
+            </small>
+          </label>
+          {% endfor %}
+        </div>
+
+        <div class="cap-preview" id="preview" hidden>
+          <h3>Consumo desde la última lectura</h3>
+          <div class="cap-preview-grid" id="previewGrid"></div>
+          <p class="cap-preview-total" id="previewTotal"></p>
+        </div>
+
+        <div class="cap-cierre">
+          <div>
+            <h2>Firma</h2>
+            <div class="cap-firma">
+              <div class="cap-firma-existente" id="firmaExistente" hidden>
+                <span class="cap-firma-etiqueta">Firma actual:</span>
+                <img id="firmaExistenteImg" alt="Firma del registro" hidden>
+                <span id="firmaExistenteTexto">Sin firma registrada</span>
+              </div>
+              <canvas id="firma" aria-label="Firma del responsable"></canvas>
+              <div class="cap-firma-pie" id="firmaPie">
+                <small>Firma con el dedo o el mouse.</small>
+                <button type="button" class="ga-btn ga-btn-sm" id="limpiarFirma">Limpiar</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h2>Observación</h2>
+            <textarea id="observacion" class="cap-textarea" rows="2"
+                      placeholder="Novedades, ajustes o notas (opcional)"></textarea>
+          </div>
+        </div>
+
+        <div class="cap-alerta" id="alerta" role="alert"></div>
+
+        <div class="cap-acciones">
+          <button type="submit" class="cap-btn-guardar" id="btnGuardar">
+            <i class='bx bx-save'></i> Guardar registro
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <aside class="cap-card" aria-label="Últimos registros">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <h2 style="margin-top:0; margin-bottom:0;">Últimos registros</h2>
+        <a class="ga-btn ga-btn-sm"
+           href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">Ver todo</a>
+      </div>
+      {% if registros %}
+      <div class="cap-lista">
+        {% for r in registros %}
+        <article class="cap-reg">
+          <div class="cap-reg-top">
+            <span class="cap-reg-fecha">{{ r.fecha.split('-')[2] }}/{{ r.fecha.split('-')[1] }}/{{ r.fecha.split('-')[0] }}</span>
+            <span class="cap-reg-aves">
+              {% if r.aves is not none %}{{ '{:,.0f}'.format(r.aves).replace(',', '.') }} aves{% else %}— aves{% endif %}
+            </span>
+          </div>
+          <div class="cap-reg-datos">
+            {% for clave, columna, etiqueta, obligatorio in conf.contadores %}
+              {% if r.valores.get(clave) is not none %}
+                {{ etiqueta }}: {{ '{:,.2f}'.format(r.valores.get(clave)).replace(',', 'X').replace('.', ',').replace('X', '.') }}{% if not loop.last %} · {% endif %}
+              {% endif %}
+            {% endfor %}
+          </div>
+          {% if r.observacion %}<div class="cap-reg-datos">{{ r.observacion }}</div>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="cap-vacio">Todavía no hay registros de esta sede.</p>
+      {% endif %}
+    </aside>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.CAP_CONSUMO = {
+    sede: {{ sede|tojson }},
+    hoy: {{ hoy|tojson }},
+    ultima: {{ (ultima or {})|tojson }},
+    existenteUrl: {{ url_for('gestion_ambiental.api_consumo_agua_existente')|tojson }},
+    contadores: [
+      {% for clave, columna, etiqueta, obligatorio in conf.contadores %}
+      { clave: {{ clave|tojson }}, etiqueta: {{ etiqueta|tojson }},
+        obligatorio: {{ 'true' if obligatorio else 'false' }} }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ]
+  };
+</script>
+<script src="{{ url_for('static', filename='js/ga_captura_consumo.js') }}"></script>
+{% endblock %}

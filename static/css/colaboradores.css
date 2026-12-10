@@ -1257,6 +1257,18 @@ main.container-fluid {
   box-shadow: 0 0 0 .2rem rgba(181, 118, 26, .15);
 }
 
+/* TomSelect dentro de un input-group (lugar de expedición) */
+.modal .input-group > .ts-wrapper {
+  flex: 1 1 auto;
+  width: 1%;
+  min-width: 0;
+}
+
+.modal .input-group > .ts-wrapper .ts-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .modal .ts-dropdown {
   color: var(--fh-ink);
   background: var(--fh-surface);

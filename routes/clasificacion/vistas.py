@@ -8,6 +8,13 @@ from models.comparador_lotes import construir_paneles, datos_lotes
 clasificacion_bp = Blueprint('clasificacion', __name__)
 
 
+@clasificacion_bp.route('/clasificacion/registro')
+@login_requerido
+def registro_clasificacion():
+    """Módulo de registro de clasificación (en análisis para migración)."""
+    return render_template('clasificacion/registro.html')
+
+
 @clasificacion_bp.route('/clasificacion-produccion', methods=['GET', 'POST'])
 @login_requerido
 def clas_prod():

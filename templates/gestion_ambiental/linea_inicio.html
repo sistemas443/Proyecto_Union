@@ -1,0 +1,56 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}{{ linea.nombre }} — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ linea.icono }}'></i></span>
+        <span class="ga-title-text">{{ linea.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ linea.descripcion }}</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <div class="ga-temas">
+    <a class="ga-tema-card" data-vt
+       href="{{ url_for('gestion_ambiental.linea_indicadores', linea=linea_slug) }}">
+      <span class="ga-tema-art" aria-hidden="true"><i class='bx bx-line-chart'></i></span>
+      <span class="ga-tema-name">Indicadores</span>
+      <span class="ga-tema-desc">Consulta y analiza los indicadores ambientales de esta línea.</span>
+      <span class="ga-tema-meta">
+        {{ temas_activos }} tema{% if temas_activos != 1 %}s{% endif %} disponible{% if temas_activos != 1 %}s{% endif %}
+      </span>
+    </a>
+
+    <a class="ga-tema-card" data-vt
+       href="{{ url_for('gestion_ambiental.linea_capturacion', linea=linea_slug) }}">
+      <span class="ga-tema-art" aria-hidden="true"><i class='bx bx-edit-alt'></i></span>
+      <span class="ga-tema-name">Capturación de datos</span>
+      <span class="ga-tema-desc">Formatos de registro y consulta de los datos ambientales.</span>
+      <span class="ga-tema-meta">
+        {{ capturas_total }} formato{% if capturas_total != 1 %}s{% endif %}
+      </span>
+    </a>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

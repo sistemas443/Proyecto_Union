@@ -36,3 +36,6 @@ fix-*.png
 /mockups/
 /_*.html
 
+
+# Firmas nuevas capturadas desde la web (las históricas de AppSheet sí se versionan)
+static/uploads/ga/firmas/*.png

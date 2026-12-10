@@ -1,0 +1,880 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Histórico · Consumo de agua · {{ conf.nombre }} — Gestión Ambiental{% endblock %}
+
+{% macro pagina_url(n) -%}
+{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede,
+           desde=desde or none, hasta=hasta or none,
+           solo=('1' if solo else '0'), pagina=n) }}
+{%- endmacro %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .hist-page { max-width: 1520px; }
+  .hist-seg {
+    display: flex; width: fit-content; padding: 4px; gap: 4px;
+    background: var(--ga-none-soft); border-radius: 999px; margin-top: 0;
+  }
+  .hist-acciones { justify-content: flex-end; }
+  .hist-seg a {
+    padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: .84rem;
+    color: var(--ga-ink-2); text-decoration: none; min-height: 40px;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .hist-seg a.is-active { background: var(--ga-brand); color: #fff; }
+
+  .hist-filtros {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius); padding: 14px 16px; margin: 18px 0 12px;
+  }
+  [data-bs-theme="dark"] .hist-filtros { background: #1e242b; }
+  .hist-filtros label {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  .hist-filtros input[type="date"], .hist-filtros select {
+    min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
+  }
+  .hist-filtros input[type="date"]:focus, .hist-filtros select:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+  }
+  [data-bs-theme="dark"] .hist-filtros input[type="date"],
+  [data-bs-theme="dark"] .hist-filtros select { background: #232b34; border-color: #3c4650; }
+
+  .hist-resumen {
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+    margin: 0 0 10px; font-size: .82rem; color: var(--ga-ink-3); font-weight: 600;
+  }
+  .hist-resumen strong { color: var(--ga-ink); font-size: .95rem; }
+  .hist-hint { margin: 0 0 8px; font-size: .74rem; color: var(--ga-ink-3); }
+
+  .hist-tabla-wrap {
+    border: 1px solid var(--ga-line); border-radius: var(--ga-radius);
+    overflow: auto; max-height: calc(100vh - 300px);
+    background: var(--ga-surface, #fff);
+  }
+  [data-bs-theme="dark"] .hist-tabla-wrap { background: #1e242b; }
+
+  .hist-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .8rem; }
+  .hist-tabla th {
+    position: sticky; top: 0; z-index: 3;
+    background: #34383d; color: #f4f1ec; text-align: right;
+    font-size: .66rem; text-transform: uppercase; letter-spacing: .05em;
+    font-weight: 600; padding: 10px 10px; white-space: nowrap;
+    border-bottom: 1px solid #2a2d31;
+  }
+  .hist-tabla th.hist-fecha,
+  .hist-tabla th.hist-texto,
+  .hist-tabla th.hist-firma { text-align: left; }
+
+  .hist-tabla td {
+    padding: 8px 10px; border-bottom: 1px solid var(--ga-line);
+    white-space: nowrap; color: var(--ga-ink-2);
+  }
+  .hist-tabla tbody tr:last-child td { border-bottom: 0; }
+  .hist-tabla tbody tr:hover td { background: var(--ga-brand-soft); }
+
+  .hist-tabla td.hist-num,
+  .hist-tabla td.hist-entero {
+    text-align: right; color: var(--ga-ink); font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hist-tabla td.hist-fecha { font-weight: 700; color: var(--ga-ink); }
+  .hist-tabla td.hist-texto {
+    white-space: normal; min-width: 170px; max-width: 300px;
+    line-height: 1.45;
+  }
+
+  /* Primera columna fija al desplazar en horizontal. */
+  .hist-tabla th:first-child,
+  .hist-tabla td:first-child { position: sticky; left: 0; z-index: 2; }
+  .hist-tabla th:first-child { z-index: 4; }
+  .hist-tabla td:first-child { background: var(--ga-surface, #fff); }
+  [data-bs-theme="dark"] .hist-tabla td:first-child { background: #1e242b; }
+  .hist-tabla tbody tr:hover td:first-child { background: var(--ga-brand-soft); }
+
+  .hist-firma a {
+    display: inline-block; line-height: 0; text-decoration: none;
+    border-bottom: 0;
+  }
+  .hist-firma-img {
+    height: 30px; width: auto; max-width: 110px; object-fit: contain;
+    border: 1px solid var(--ga-line); border-radius: 5px;
+    background: #fff; padding: 1px 3px; vertical-align: middle;
+    transition: box-shadow .15s, border-color .15s;
+  }
+  .hist-firma a:hover .hist-firma-img {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 2px rgba(151, 39, 28, .18);
+  }
+  [data-bs-theme="dark"] .hist-firma-img { background: #f4f1ec; }
+  .hist-firma-appsheet {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border: 1px dashed var(--ga-line-strong);
+    border-radius: 999px; font-size: .72rem; font-weight: 700;
+    color: var(--ga-ink-3); white-space: nowrap;
+  }
+  .hist-si { color: var(--ga-ok); font-weight: 700; }
+  .hist-vacio { color: var(--ga-none); }
+  .hist-firma-nodisponible {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border: 1px solid #e6c27a; border-radius: 999px;
+    background: var(--ga-warn-soft); color: var(--ga-warn);
+    font-size: .7rem; font-weight: 700; white-space: nowrap;
+  }
+
+  .hist-vacio-tabla {
+    padding: 40px 18px; text-align: center; color: var(--ga-ink-3); font-size: .88rem;
+  }
+
+  .hist-paginacion {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    justify-content: center; margin-top: 16px;
+  }
+  .hist-paginacion .ga-btn.disabled { opacity: .4; pointer-events: none; }
+  .hist-pagina-info { font-size: .8rem; color: var(--ga-ink-3); font-weight: 700; }
+
+  /* Fila clicable: abre el registro completo */
+  .hist-tabla tbody tr.hist-fila { cursor: pointer; }
+  .hist-tabla tbody tr.hist-fila:focus-visible {
+    outline: 2px solid var(--ga-brand);
+    outline-offset: -2px;
+  }
+
+  /* Modal de detalle del registro. El modal vive fuera de .ga-page, así que
+     necesita sus propios tokens de color. */
+  #modalRegistroAgua {
+    --ga-brand: #97271C;
+    --ga-brand-dark: #7a1f16;
+    --ga-brand-soft: #f6e9e7;
+    --ga-ink: #1b1f23;
+    --ga-ink-2: #4f5a63;
+    --ga-ink-3: #6a737c;
+    --ga-line: #e2e5e3;
+    --ga-line-strong: #cdd3cf;
+    --ga-ok: #1c7a4d;
+    --ga-warn: #a3600a;
+    --ga-warn-soft: #fdf1e0;
+    --ga-bad: #b3261e;
+    --ga-bad-soft: #fbeae9;
+    --ga-none: #7c868f;
+    --ga-none-soft: #eef0f1;
+    --ga-surface: #fff;
+  }
+  [data-bs-theme="dark"] #modalRegistroAgua {
+    --ga-brand: #d0574a;
+    --ga-brand-dark: #b3453a;
+    --ga-brand-soft: #2c1d1b;
+    --ga-ink: #e8edf3;
+    --ga-ink-2: #b6c0ca;
+    --ga-ink-3: #8d979f;
+    --ga-line: #313a44;
+    --ga-line-strong: #414c57;
+    --ga-ok: #52b98a;
+    --ga-warn: #e0a24a;
+    --ga-warn-soft: #322512;
+    --ga-bad: #e07a70;
+    --ga-bad-soft: #35191a;
+    --ga-none: #8d979f;
+    --ga-none-soft: #232a31;
+    --ga-surface: #1e242b;
+  }
+
+  #modalRegistroAgua .modal-content {
+    border: 0; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 24px 70px rgba(16, 24, 40, .28);
+  }
+  #modalRegistroAgua .modal-header {
+    padding: 16px 20px;
+    background: linear-gradient(135deg, var(--ga-brand-soft) 0%,
+                var(--ga-surface, #fff) 78%);
+    border-bottom: 1px solid var(--ga-line);
+  }
+  #modalRegistroAgua .modal-title { font-size: 1.02rem; font-weight: 800; }
+  .reg-modal-icon {
+    width: 38px; height: 38px; border-radius: 11px; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--ga-brand); color: #fff; font-size: 1.25rem;
+    box-shadow: 0 6px 14px rgba(151, 39, 28, .25);
+  }
+  #modalRegistroAgua .btn-close { opacity: .55; }
+  #modalRegistroAgua .btn-close:hover { opacity: 1; }
+
+  .reg-cabecera {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 10px 20px; background: var(--ga-none-soft);
+    border-bottom: 1px solid var(--ga-line);
+  }
+  .reg-cabecera span {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    font-size: .74rem; color: var(--ga-ink-3); font-weight: 600;
+  }
+  .reg-cabecera strong { color: var(--ga-ink); font-weight: 800; }
+  .reg-cabecera i { color: var(--ga-brand); font-size: .95rem; }
+
+  .reg-tabla { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  .reg-tabla th, .reg-tabla td {
+    padding: 8px 20px; border-bottom: 1px solid var(--ga-line);
+    vertical-align: middle;
+  }
+  .reg-tabla tbody tr:last-child th,
+  .reg-tabla tbody tr:last-child td { border-bottom: 0; }
+  .reg-tabla th {
+    width: 48%; text-align: left; color: var(--ga-ink-3);
+    font-weight: 600; font-size: .78rem;
+  }
+  .reg-tabla td { color: var(--ga-ink); font-weight: 700; }
+  .reg-tabla tbody tr:not(.reg-grupo):hover th,
+  .reg-tabla tbody tr:not(.reg-grupo):hover td { background: var(--ga-brand-soft); }
+  .reg-grupo th {
+    padding: 7px 20px; background: var(--ga-none-soft);
+    color: var(--ga-ink-3); font-size: .66rem; font-weight: 800;
+    letter-spacing: .08em; text-transform: uppercase;
+    border-bottom: 1px solid var(--ga-line);
+  }
+  .reg-firma {
+    display: block; max-height: 96px; max-width: 260px; object-fit: contain;
+    border: 1px solid var(--ga-line); border-radius: 10px;
+    background: #fff; padding: 6px; box-shadow: 0 2px 8px rgba(16, 24, 40, .06);
+  }
+  .reg-firma-nodisponible {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 8px;
+    background: var(--ga-warn-soft); color: var(--ga-warn);
+    border: 1px solid #e6c27a; font-size: .78rem; font-weight: 700;
+  }
+  .reg-observacion {
+    display: block; white-space: pre-wrap; font-weight: 500;
+    color: var(--ga-ink-2); background: var(--ga-none-soft);
+    border-radius: 8px; padding: 8px 10px; line-height: 1.45;
+  }
+  .reg-input {
+    width: 100%; min-height: 38px; padding: 6px 10px;
+    font-size: .86rem; font-weight: 700; color: var(--ga-ink);
+    background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 8px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .reg-input:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(151, 39, 28, .13);
+  }
+  .reg-input.reg-input-error {
+    border-color: var(--ga-bad);
+    box-shadow: 0 0 0 3px rgba(179, 38, 30, .12);
+  }
+  .reg-textarea { min-height: 64px; font-weight: 500; resize: vertical; }
+  .reg-requerido { color: var(--ga-brand); }
+  .reg-link-firma {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 6px; font-size: .74rem; font-weight: 700;
+    color: var(--ga-brand); text-decoration: none;
+  }
+  .reg-link-firma:hover { text-decoration: underline; }
+  .reg-cargando {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 36px 20px; color: var(--ga-ink-3);
+    font-size: .86rem; font-weight: 600;
+  }
+  [data-bs-theme="dark"] #modalRegistroAgua .reg-input {
+    background: #232a31; border-color: #3c4650; color: var(--ga-ink);
+  }
+  [data-bs-theme="dark"] #modalRegistroAgua .reg-input:focus {
+    border-color: var(--ga-brand);
+  }
+  #modalRegistroAgua .modal-footer {
+    padding: 12px 20px; border-top: 1px solid var(--ga-line);
+    background: var(--ga-surface, #fff);
+  }
+  .reg-btn-primario {
+    background: var(--ga-brand); border-color: var(--ga-brand); color: #fff;
+  }
+  .reg-btn-primario:hover {
+    background: var(--ga-brand-dark); border-color: var(--ga-brand-dark);
+    color: #fff;
+  }
+  .reg-btn-secundario {
+    background: transparent; border-color: var(--ga-line-strong);
+    color: var(--ga-ink-2);
+  }
+  .reg-btn-secundario:hover { background: var(--ga-none-soft); color: var(--ga-ink); }
+
+  [data-bs-theme="dark"] #modalRegistroAgua .modal-content { background: #1e242b; }
+  [data-bs-theme="dark"] .reg-cabecera { background: #232a31; }
+  [data-bs-theme="dark"] .reg-cabecera span { background: #1e242b; }
+  [data-bs-theme="dark"] .reg-grupo th { background: #232a31; }
+  [data-bs-theme="dark"] .reg-firma { background: #f4f1ec; }
+  [data-bs-theme="dark"] .reg-observacion { background: #232a31; }
+  [data-bs-theme="dark"] #modalRegistroAgua .modal-footer { background: #1e242b; }
+
+  @media (max-width: 576px) {
+    #modalRegistroAgua .modal-dialog { margin: .6rem; }
+    #modalRegistroAgua .modal-content { border-radius: 14px; }
+    #modalRegistroAgua .modal-header { padding: 14px 16px; }
+    .reg-cabecera { padding: 10px 16px; }
+    .reg-tabla th, .reg-tabla td { padding: 7px 16px; }
+    .reg-grupo th { padding: 7px 16px; }
+    #modalRegistroAgua .modal-footer { padding: 10px 16px; }
+    .reg-firma { max-width: 200px; max-height: 80px; }
+  }
+
+  @media (max-width: 720px) {
+    .hist-page { padding-left: 14px; padding-right: 14px; }
+    .hist-page .ga-head { flex-wrap: wrap; gap: 12px; }
+    .hist-page .ga-filters { width: 100%; }
+    .hist-acciones { justify-content: flex-start; }
+    .hist-tabla { font-size: .74rem; }
+    .hist-tabla th, .hist-tabla td { padding: 7px 8px; }
+    .hist-tabla-wrap { max-height: none; }
+    .hist-filtros { padding: 12px; }
+    .hist-filtros label { flex: 1 1 130px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ga-page hist-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-table'></i></span>
+        <span class="ga-title-text">Histórico de consumo de agua</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ conf.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Todos los registros reportados</span>
+      </p>
+
+    </div>
+    <div class="ga-filters hist-acciones">
+      <div class="hist-seg" role="group" aria-label="Vista">
+        <a href="{{ url_for('gestion_ambiental.captura_consumo_agua', sede=sede) }}">
+          <i class='bx bx-plus-circle'></i> Ingresar nuevo registro
+        </a>
+        <a class="is-active" href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">
+          <i class='bx bx-table'></i> Histórico
+        </a>
+      </div>
+
+      <div class="hist-seg" role="group" aria-label="Sede">
+        {% for clave, c in sedes.items() %}
+        <a href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=clave) }}"
+           class="{{ 'is-active' if clave == sede }}">{{ c.nombre }}</a>
+        {% endfor %}
+      </div>
+
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <form class="hist-filtros" method="get"
+        action="{{ url_for('gestion_ambiental.historico_consumo_agua') }}">
+    <input type="hidden" name="sede" value="{{ sede }}">
+    <label>
+      Desde
+      <input type="date" name="desde" value="{{ desde }}">
+    </label>
+    <label>
+      Hasta
+      <input type="date" name="hasta" value="{{ hasta }}">
+    </label>
+    <label>
+      Mostrar
+      <select name="solo">
+        <option value="1" {{ 'selected' if solo }}>Solo registros con lecturas</option>
+        <option value="0" {{ 'selected' if not solo }}>Todos los registros</option>
+      </select>
+    </label>
+    <button type="submit" class="ga-btn ga-btn-sm">
+      <i class='bx bx-filter-alt'></i> Filtrar
+    </button>
+    <a class="ga-btn ga-btn-sm"
+       href="{{ url_for('gestion_ambiental.historico_consumo_agua', sede=sede) }}">
+      <i class='bx bx-reset'></i> Limpiar
+    </a>
+  </form>
+
+  <div class="hist-resumen">
+    <span><strong>{{ datos.total }}</strong> registros</span>
+    <span>Página {{ datos.pagina }} de {{ datos.paginas }}</span>
+    {% if desde or hasta %}
+    <span>
+      {% if desde %}Desde {{ desde.split('-')[2] }}/{{ desde.split('-')[1] }}/{{ desde.split('-')[0] }}{% endif %}
+      {% if desde and hasta %} · {% endif %}
+      {% if hasta %}Hasta {{ hasta.split('-')[2] }}/{{ hasta.split('-')[1] }}/{{ hasta.split('-')[0] }}{% endif %}
+    </span>
+    {% endif %}
+  </div>
+
+  {% if datos.filas %}
+  <p class="hist-hint">
+    <i class='bx bx-move-horizontal'></i>
+    Desliza la tabla para ver todas las columnas. Haz clic en un registro para verlo o editarlo.
+  </p>
+  <div class="hist-tabla-wrap">
+    <table class="hist-tabla" aria-label="Histórico de consumo de agua de {{ conf.nombre }}">
+      <thead>
+        <tr>
+          {% for col in datos.columnas %}
+          {% set clase = 'num' if col.tipo in ('num', 'num4') else col.tipo %}
+          <th scope="col" class="hist-{{ clase }}">{{ col.titulo }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in datos.filas %}
+        <tr class="hist-fila" tabindex="0" role="button" data-idx="{{ loop.index0 }}"
+            aria-label="Ver el registro completo del {{ fila[datos.columnas[0].clave] }}">
+          {% for col in datos.columnas %}
+            {% if col.tipo == 'firma' %}
+            <td class="hist-firma">
+              {% if fila.firma_url %}
+              <a href="{{ url_for('static', filename=fila.firma_url) }}"
+                 target="_blank" rel="noopener" title="Abrir firma">
+                <img class="hist-firma-img"
+                     src="{{ url_for('static', filename=fila.firma_url) }}"
+                     alt="Firma" loading="lazy">
+              </a>
+              {% elif fila.firma_texto == 'No disponible' %}
+              <span class="hist-firma-nodisponible"
+                    title="El archivo de la firma no está en el servidor">
+                <i class='bx bx-error-circle'></i> No disponible
+              </span>
+              {% elif fila.firma_texto == 'AppSheet' %}
+              <span class="hist-firma-appsheet"
+                    title="Firma en AppSheet: {{ fila.firma_ruta }}">
+                <i class='bx bx-cloud'></i> AppSheet
+              </span>
+              {% else %}
+              <span class="hist-vacio">—</span>
+              {% endif %}
+            </td>
+            {% else %}
+            {% set clase = 'num' if col.tipo in ('num', 'num4') else col.tipo %}
+            <td class="hist-{{ clase }}">{{ fila[col.clave] }}</td>
+            {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if datos.paginas > 1 %}
+  <nav class="hist-paginacion" aria-label="Paginación">
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina <= 1 }}"
+       href="{{ pagina_url(1) }}">Primera</a>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina <= 1 }}"
+       href="{{ pagina_url(datos.pagina - 1) }}">Anterior</a>
+    <span class="hist-pagina-info">{{ datos.pagina }} / {{ datos.paginas }}</span>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina >= datos.paginas }}"
+       href="{{ pagina_url(datos.pagina + 1) }}">Siguiente</a>
+    <a class="ga-btn ga-btn-sm {{ 'disabled' if datos.pagina >= datos.paginas }}"
+       href="{{ pagina_url(datos.paginas) }}">Última</a>
+  </nav>
+  {% endif %}
+
+  {% else %}
+  <div class="hist-vacio-tabla">
+    <i class='bx bx-info-circle'></i>
+    No hay registros que coincidan con el filtro.
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if datos.filas %}
+<script type="application/json" id="histRegistrosJson">{{ {'columnas': datos.columnas, 'filas': datos.filas} | tojson }}</script>
+
+<div class="modal fade" id="modalRegistroAgua" tabindex="-1" aria-hidden="true"
+     data-sede="{{ sede }}" data-sede-nombre="{{ conf.nombre }}"
+     data-captura-url="{{ url_for('gestion_ambiental.captura_consumo_agua') }}"
+     data-static-url="{{ url_for('static', filename='') }}"
+     data-existente-url="{{ url_for('gestion_ambiental.api_consumo_agua_existente') }}"
+     data-guardar-url="{{ url_for('gestion_ambiental.api_captura_consumo_agua') }}">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="d-flex align-items-center gap-2">
+          <span class="reg-modal-icon"><i class='bx bx-droplet'></i></span>
+          <div>
+            <h5 class="modal-title mb-0">Registro de consumo de agua</h5>
+            <small class="text-muted" id="modalRegSubtitulo"></small>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="reg-cabecera" id="modalRegCabecera"></div>
+      <div class="modal-body p-0" id="modalRegCuerpo"></div>
+      <div class="modal-footer">
+        <button type="button" class="ga-btn ga-btn-sm reg-btn-primario" id="modalRegGuardar">
+          <i class='bx bx-save'></i> Guardar cambios
+        </button>
+        <button type="button" class="ga-btn ga-btn-sm reg-btn-secundario" data-bs-dismiss="modal">
+          <i class='bx bx-x'></i> Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+<script>
+(function () {
+  'use strict';
+  var modalEl = document.getElementById('modalRegistroAgua');
+  var datosEl = document.getElementById('histRegistrosJson');
+  if (!modalEl || !datosEl || !window.bootstrap) return;
+
+  var datos = JSON.parse(datosEl.textContent);
+  var sede = modalEl.dataset.sede || '';
+  var sedeNombre = modalEl.dataset.sedeNombre || '';
+  var capturaUrl = modalEl.dataset.capturaUrl || '';
+  var staticUrl = modalEl.dataset.staticUrl || '/static/';
+  var existenteUrl = modalEl.dataset.existenteUrl || '';
+  var guardarUrl = modalEl.dataset.guardarUrl || '';
+
+  var cuerpo = document.getElementById('modalRegCuerpo');
+  var cabecera = document.getElementById('modalRegCabecera');
+  var subtitulo = document.getElementById('modalRegSubtitulo');
+  var btnGuardar = document.getElementById('modalRegGuardar');
+  var modal = new bootstrap.Modal(modalEl);
+  var idxActual = null;
+
+  // Columna de la tabla -> clave que espera la API de captura.
+  var EDITABLES = {
+    'lectura_contador_aves': 'contador_aves',
+    'contador_agua_domestico_oficinas': 'domestico',
+    'contador_mortalidad': 'mortalidad',
+    'lectura_contador_lavanderia': 'lavanderia',
+    'lectura_contador_agua_salida_ptap': 'ptap',
+    'lectura_galpon_1': 'galpon_1',
+    'lectura_galpon_2': 'galpon_2',
+    'lectura_lavanderia_lourdes': 'lavanderia',
+    'numero_aves_final': 'aves',
+    'num_aves_final': 'aves',
+    'numero_de_personas': 'personas',
+    'cantidad_ganado': 'ganado',
+    'observacion': 'observacion'
+  };
+
+  var REQUERIDOS = {
+    lourdes: { ptap: true, galpon_1: true, galpon_2: true,
+               lavanderia: true, aves: true },
+    vargas: { contador_aves: true, domestico: true, aves: true }
+  };
+
+  function esc(texto) {
+    var div = document.createElement('div');
+    div.textContent = texto == null ? '' : String(texto);
+    return div.innerHTML;
+  }
+
+  function fechaLarga(iso) {
+    if (!iso) return '';
+    var p = String(iso).slice(0, 10).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+  }
+
+  function valorCelda(col, fila) {
+    if (col.tipo === 'firma') {
+      var htmlFirma = '';
+      if (fila.firma_url) {
+        htmlFirma = '<img class="reg-firma" src="' + esc(staticUrl + fila.firma_url) +
+          '" alt="Firma del registro">';
+      } else if (fila.firma_texto === 'No disponible') {
+        htmlFirma = '<span class="reg-firma-nodisponible">' +
+          '<i class="bx bx-error-circle"></i> Firma no disponible</span>';
+      } else {
+        htmlFirma = fila.firma_texto && fila.firma_texto !== '\u2014'
+          ? esc(fila.firma_texto) : '<span class="hist-vacio">&mdash;</span>';
+      }
+      if (capturaUrl) {
+        htmlFirma += '<a class="reg-link-firma" target="_blank" rel="noopener" href="' +
+          esc(capturaUrl + '?sede=' + encodeURIComponent(sede) +
+            '&fecha=' + encodeURIComponent(fila.fecha_iso || '')) +
+          '"><i class="bx bx-edit"></i> Cambiar firma</a>';
+      }
+      return htmlFirma;
+    }
+
+    var valor = fila[col.clave];
+    var vacio = valor === undefined || valor === null || valor === '' || valor === '\u2014';
+
+    if (col.tipo === 'texto') {
+      return vacio ? '<span class="hist-vacio">&mdash;</span>'
+        : '<span class="reg-observacion">' + esc(valor) + '</span>';
+    }
+    if (vacio) return '<span class="hist-vacio">&mdash;</span>';
+
+    var clase = (col.tipo === 'num' || col.tipo === 'num4' || col.tipo === 'entero')
+      ? ' class="reg-num"' : '';
+    return '<span' + clase + '>' + esc(valor) + '</span>';
+  }
+
+  function esPoblacion(clave) {
+    return clave === 'numero_aves_final' || clave === 'num_aves_final' ||
+      clave === 'numero_de_personas' || clave === 'cantidad_ganado';
+  }
+
+  function esCierre(clave) {
+    return clave === 'firma' || clave === 'observacion';
+  }
+
+  function campoEditable(col, registro) {
+    var clave = EDITABLES[col.clave];
+    var requerido = REQUERIDOS[sede] && REQUERIDOS[sede][clave];
+    var etiqueta = esc(col.titulo) +
+      (requerido ? ' <b class="reg-requerido">*</b>' : '');
+
+    if (clave === 'observacion') {
+      return '<tr><th scope="row">' + etiqueta + '</th><td>' +
+        '<textarea class="reg-input reg-textarea" data-campo="observacion" ' +
+        'data-etiqueta="Observación" rows="2">' +
+        esc(registro.observacion || '') + '</textarea></td></tr>';
+    }
+
+    var valor = null;
+    if (clave === 'aves') valor = registro.aves;
+    else if (clave === 'personas') valor = registro.personas;
+    else if (clave === 'ganado') valor = registro.ganado;
+    else if (registro.valores) valor = registro.valores[clave];
+
+    var esEntero = clave === 'aves' || clave === 'personas' ||
+      clave === 'ganado';
+    var paso = esEntero ? '1' : '0.01';
+    var modo = esEntero ? 'numeric' : 'decimal';
+    var textoValor = (valor === null || valor === undefined) ? '' : String(valor);
+
+    return '<tr><th scope="row">' + etiqueta + '</th><td>' +
+      '<input type="number" class="reg-input" data-campo="' + clave + '" ' +
+      'data-etiqueta="' + esc(col.titulo) + '" step="' + paso + '" ' +
+      'inputmode="' + modo + '" min="0" value="' + esc(textoValor) + '"' +
+      (requerido ? ' required' : '') + '></td></tr>';
+  }
+
+  function pintar(fila, registro) {
+    var grupos = [
+      { titulo: 'Lecturas y consumos', filas: [] },
+      { titulo: 'Población', filas: [] },
+      { titulo: 'Firma y observación', filas: [] }
+    ];
+
+    datos.columnas.forEach(function (col) {
+      if (col.clave === 'fecha' || col.clave === 'fecha_registro' ||
+          col.clave === 'mes') {
+        return;
+      }
+      var html;
+      if (EDITABLES[col.clave]) {
+        html = campoEditable(col, registro);
+      } else {
+        html = '<tr><th scope="row">' + esc(col.titulo) + '</th><td>' +
+          valorCelda(col, fila) + '</td></tr>';
+      }
+      if (esCierre(col.clave)) {
+        grupos[2].filas.push(html);
+      } else if (esPoblacion(col.clave)) {
+        grupos[1].filas.push(html);
+      } else {
+        grupos[0].filas.push(html);
+      }
+    });
+
+    var tabla = '<table class="reg-tabla">';
+    grupos.forEach(function (grupo) {
+      if (!grupo.filas.length) return;
+      tabla += '<tbody><tr class="reg-grupo"><th colspan="2">' +
+        esc(grupo.titulo) + '</th></tr>' + grupo.filas.join('') + '</tbody>';
+    });
+    tabla += '</table>';
+    cuerpo.innerHTML = tabla;
+
+    cabecera.innerHTML =
+      '<span><i class="bx bx-map"></i> Sede <strong>' +
+      esc(sedeNombre) + '</strong></span>' +
+      '<span><i class="bx bx-calendar"></i> Registro del <strong>' +
+      esc(fechaLarga(fila.fecha_iso)) + '</strong></span>';
+    subtitulo.textContent = 'Edita los datos y guarda los cambios. ' +
+      'Los consumos se recalculan al guardar.';
+    btnGuardar.disabled = false;
+  }
+
+  function abrir(idx) {
+    var fila = datos.filas[idx];
+    if (!fila) return;
+    idxActual = idx;
+    modal.show();
+
+    cabecera.innerHTML =
+      '<span><i class="bx bx-map"></i> Sede <strong>' +
+      esc(sedeNombre) + '</strong></span>' +
+      '<span><i class="bx bx-calendar"></i> Registro del <strong>' +
+      esc(fechaLarga(fila.fecha_iso)) + '</strong></span>';
+    subtitulo.textContent = 'Cargando registro…';
+    cuerpo.innerHTML = '<div class="reg-cargando">' +
+      '<span class="spinner-border spinner-border-sm" role="status" ' +
+      'aria-hidden="true"></span> Cargando registro…</div>';
+    btnGuardar.disabled = true;
+
+    if (!existenteUrl) {
+      cuerpo.innerHTML = '<div class="reg-cargando">' +
+        'No se pudo cargar el registro.</div>';
+      return;
+    }
+
+    fetch(existenteUrl + '?sede=' + encodeURIComponent(sede) +
+          '&fecha=' + encodeURIComponent(fila.fecha_iso || ''),
+          { headers: { 'Accept': 'application/json' } })
+      .then(function (res) { return res.json(); })
+      .then(function (registro) {
+        if (!registro || registro.existe !== true) {
+          cuerpo.innerHTML = '<div class="reg-cargando">' +
+            'Este registro no tiene datos editables.</div>';
+          btnGuardar.disabled = false;
+          return;
+        }
+        pintar(fila, registro);
+      })
+      .catch(function () {
+        cuerpo.innerHTML = '<div class="reg-cargando">' +
+          'No se pudo cargar el registro. Intenta de nuevo.</div>';
+        btnGuardar.disabled = false;
+      });
+  }
+
+  function mostrarError(mensaje) {
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'error',
+        title: 'No se pudo actualizar',
+        text: mensaje
+      });
+    } else {
+      window.alert(mensaje);
+    }
+  }
+
+  function enviarCambios(payload) {
+    var textoOriginal = btnGuardar.innerHTML;
+    btnGuardar.disabled = true;
+    btnGuardar.innerHTML = '<span class="spinner-border spinner-border-sm" ' +
+      'role="status" aria-hidden="true"></span> Guardando…';
+
+    fetch(guardarUrl || '/ga/api/captura/consumo-agua', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.status === 'ok') {
+          if (window.Swal) {
+            Swal.fire({
+              icon: 'success',
+              title: data.msg || 'Registro actualizado',
+              text: 'Consumo de agua del ' + fechaLarga(payload.fecha),
+              timer: 1500,
+              showConfirmButton: false
+            }).then(function () { window.location.reload(); });
+          } else {
+            window.location.reload();
+          }
+          return;
+        }
+        mostrarError(data.msg || 'No se pudo actualizar el registro.');
+      })
+      .catch(function () {
+        mostrarError('No hay conexión con el servidor.');
+      })
+      .finally(function () {
+        btnGuardar.disabled = false;
+        btnGuardar.innerHTML = textoOriginal;
+      });
+  }
+
+  function guardarCambios() {
+    var fila = datos.filas[idxActual];
+    if (!fila) return;
+
+    var payload = {
+      sede: sede,
+      fecha: fila.fecha_iso,
+      actualizar: true,
+      firma: ''
+    };
+    var faltan = [];
+
+    Array.prototype.forEach.call(
+      cuerpo.querySelectorAll('[data-campo]'),
+      function (el) {
+        var clave = el.getAttribute('data-campo');
+        var valor = (el.value || '').trim();
+        if (el.hasAttribute('required') && valor === '') {
+          faltan.push(el.getAttribute('data-etiqueta') || clave);
+          el.classList.add('reg-input-error');
+        } else {
+          el.classList.remove('reg-input-error');
+          payload[clave] = valor;
+        }
+      }
+    );
+
+    if (faltan.length) {
+      mostrarError('Falta completar: ' + faltan.join(', ') + '.');
+      return;
+    }
+
+    function confirmar() {
+      enviarCambios(payload);
+    }
+
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'warning',
+        title: '¿Actualizar el registro?',
+        html: 'Se reemplazarán los datos guardados del <strong>' +
+          fechaLarga(fila.fecha_iso) + '</strong>.',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, actualizar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#97271C'
+      }).then(function (res) {
+        if (res.isConfirmed) confirmar();
+      });
+    } else if (window.confirm('¿Actualizar el registro del ' +
+                              fechaLarga(fila.fecha_iso) + '?')) {
+      confirmar();
+    }
+  }
+
+  if (btnGuardar) {
+    btnGuardar.addEventListener('click', guardarCambios);
+  }
+
+  document.querySelectorAll('tr.hist-fila').forEach(function (tr) {
+    tr.addEventListener('click', function (ev) {
+      if (ev.target.closest('a')) return; // la firma abre en otra pestaña
+      abrir(parseInt(tr.dataset.idx, 10));
+    });
+    tr.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        abrir(parseInt(tr.dataset.idx, 10));
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

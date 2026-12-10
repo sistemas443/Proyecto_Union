@@ -159,6 +159,10 @@
   </div>
 
   <h6 class="fw-bold text-secondary text-uppercase d-flex align-items-center">Matriz Semana / Día x Lote (días {{ matriz.rango.min }}–{{ matriz.rango.max }})<span id="valorCampoMouse" class="valor-mouse"></span></h6>
+  <div class="text-muted mb-1" style="font-size:.72rem;">
+    Cada color marca el <strong>primer día</strong> en que el lote alcanzó 1%, 5%, 20%, 50% y 90%.
+    El 90% solo se marca después del 50% y sin picos de acumulación.
+  </div>
   <div class="cons-tabla-barra">
     <button type="button" class="cons-fs js-tabla-fs" title="Ver la tabla en pantalla completa">
       <i class="fas fa-expand" aria-hidden="true"></i><span>Pantalla completa</span>
