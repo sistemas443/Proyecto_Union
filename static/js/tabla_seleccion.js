@@ -140,6 +140,7 @@
     }
 
     function ocultarResultados() {
+      if (datos.style.display === 'none') return;
       datos.style.display = 'none';
       resultados.innerHTML = '';
       ajustarAltura();
@@ -180,6 +181,19 @@
       var pendiente = false;
       var arrastrando = false;
       var celdasMarcadas = [];
+      var marcadasSet = new Set();
+      var framePendiente = false;
+      var ultimoPunto = null;
+
+      // Referencias cacheadas: evita consultar el DOM por cada celda al
+      // calcular promedios o repintar la selección.
+      var cacheInputs = filas.map(function (fila) {
+        return Array.prototype.map.call(fila.cells, function (celda) {
+          return celda.querySelector('input');
+        });
+      });
+      var indiceFila = new Map();
+      filas.forEach(function (fila, indice) { indiceFila.set(fila, indice); });
 
       function rectangulo(a, b) {
         return {
@@ -188,14 +202,13 @@
         };
       }
 
-      function inputDe(fila, columna) {
-        if (!fila) return null;
-        var celda = fila.cells[columna];
-        return celda ? celda.querySelector('input') : null;
+      function inputDe(r, columna) {
+        var filaInputs = cacheInputs[r];
+        return filaInputs ? (filaInputs[columna] || null) : null;
       }
 
-      function columnaDe(fila, columna) {
-        var input = inputDe(fila, columna);
+      function columnaDe(r, columna) {
+        var input = inputDe(r, columna);
         return input ? (input.dataset.col || '') : '';
       }
 
@@ -219,15 +232,16 @@
       function formatear(numero) {
         return numero.toLocaleString('es-CO', {
           minimumFractionDigits: 0,
-          maximumFractionDigits: 2
+          maximumFractionDigits: 3
         });
       }
 
-      // Los promedios se muestran como números enteros.
-      function formatearEntero(numero) {
-        return Math.round(numero).toLocaleString('es-CO', {
+      // El promedio conserva hasta dos decimales (antes se redondeaba a entero
+      // y mostraba 43 para un promedio real de 42,78).
+      function formatearPromedio(numero) {
+        return numero.toLocaleString('es-CO', {
           minimumFractionDigits: 0,
-          maximumFractionDigits: 0
+          maximumFractionDigits: 3
         });
       }
 
@@ -267,8 +281,10 @@
           celda.classList.remove('celda-seleccionada');
           celda.classList.remove('celda-fecha-seleccionada');
           celda.style.boxShadow = '';
+          celda._selSombra = '';
         });
         celdasMarcadas = [];
+        marcadasSet = new Set();
       }
 
       function esRangoMultiple() {
@@ -279,7 +295,7 @@
         var suma = 0;
         var cuenta = 0;
         for (var r = desde; r <= hasta; r++) {
-          var input = inputDe(filas[r], columna);
+          var input = inputDe(r, columna);
           var valor = input ? parseNumero(input.value) : null;
           if (valor !== null) {
             suma += valor;
@@ -313,7 +329,7 @@
 
         var gruposHtml = '';
         for (var c = rango.c1; c <= rango.c2; c++) {
-          var columna = columnaDe(primeraFila, c);
+          var columna = columnaDe(rango.r1, c);
           if (!columna) continue;
 
           var resumen = resumirColumna(c, rango.r1, rango.r2);
@@ -321,7 +337,7 @@
 
           gruposHtml += '<span class="ps-seleccion-grupo">'
             + '<span class="ps-seleccion-columna">' + etiquetaColumna(columna) + '</span>'
-            + datoHtml('Promedio', formatearEntero(resumen.promedio))
+            + datoHtml('Promedio', formatearPromedio(resumen.promedio))
             + datoHtml('Recuento', resumen.cuenta)
             + datoHtml('Suma', formatear(resumen.suma))
             + '</span>';
@@ -341,18 +357,32 @@
         ancla = null;
         pendiente = false;
         arrastrando = false;
+        ultimoPunto = null;
+        framePendiente = false;
         contenedor.classList.remove('seleccion-activa');
         limpiarMarcas();
         if (activo === controlador) ocultarResultados();
       }
 
-      function pintar() {
-        limpiarMarcas();
+      function sombraBorde(r, c) {
+        var sombras = [];
+        if (r === rango.r1) sombras.push('inset 0 1px 0 0 var(--action-primary)');
+        if (r === rango.r2) sombras.push('inset 0 -1px 0 0 var(--action-primary)');
+        if (c === rango.c1) sombras.push('inset 1px 0 0 0 var(--action-primary)');
+        if (c === rango.c2) sombras.push('inset -1px 0 0 0 var(--action-primary)');
+        return sombras.join(', ');
+      }
 
+      function pintar() {
         if (!rango) {
+          limpiarMarcas();
           if (activo === controlador) ocultarResultados();
           return;
         }
+
+        // Se calcula el nuevo conjunto y solo se toca lo que cambió: repintar
+        // cientos de celdas en cada mousemove era lo que hacía lenta la selección.
+        var nuevas = new Set();
 
         for (var r = rango.r1; r <= rango.r2; r++) {
           var fila = filas[r];
@@ -361,23 +391,38 @@
           for (var c = rango.c1; c <= rango.c2; c++) {
             var celda = fila.cells[c];
             if (!celda) continue;
-            celda.classList.add('celda-seleccionada');
+            nuevas.add(celda);
 
-            var sombras = [];
-            if (r === rango.r1) sombras.push('inset 0 1px 0 0 var(--action-primary)');
-            if (r === rango.r2) sombras.push('inset 0 -1px 0 0 var(--action-primary)');
-            if (c === rango.c1) sombras.push('inset 1px 0 0 0 var(--action-primary)');
-            if (c === rango.c2) sombras.push('inset -1px 0 0 0 var(--action-primary)');
-            celda.style.boxShadow = sombras.join(', ');
+            if (!marcadasSet.has(celda)) {
+              celda.classList.add('celda-seleccionada');
+            }
 
-            celdasMarcadas.push(celda);
+            var sombra = sombraBorde(r, c);
+            if (sombra !== (celda._selSombra || '')) {
+              celda.style.boxShadow = sombra;
+              celda._selSombra = sombra;
+            }
           }
 
           if (columnaFecha >= 0 && fila.cells[columnaFecha]) {
-            fila.cells[columnaFecha].classList.add('celda-fecha-seleccionada');
-            celdasMarcadas.push(fila.cells[columnaFecha]);
+            var celdaFecha = fila.cells[columnaFecha];
+            nuevas.add(celdaFecha);
+            if (!marcadasSet.has(celdaFecha)) {
+              celdaFecha.classList.add('celda-fecha-seleccionada');
+            }
           }
         }
+
+        celdasMarcadas.forEach(function (celda) {
+          if (nuevas.has(celda)) return;
+          celda.classList.remove('celda-seleccionada');
+          celda.classList.remove('celda-fecha-seleccionada');
+          celda.style.boxShadow = '';
+          celda._selSombra = '';
+        });
+
+        celdasMarcadas = Array.from(nuevas);
+        marcadasSet = nuevas;
 
         if (!arrastrando && !pendiente && activo === controlador) actualizarPanel();
       }
@@ -389,7 +434,8 @@
         if (!celda) return null;
         var fila = celda.closest('tr[data-id]');
         if (!fila || !cuerpo.contains(fila)) return null;
-        return { fila: filas.indexOf(fila), celda: celda };
+        var indice = indiceFila.get(fila);
+        return { fila: indice === undefined ? -1 : indice, celda: celda };
       }
 
       function desplazarPorBorde(y) {
@@ -397,6 +443,22 @@
         var margen = 32;
         if (y - rect.top < margen) contenedor.scrollTop -= 45;
         else if (rect.bottom - y < margen) contenedor.scrollTop += 45;
+      }
+
+      function procesarMovimiento(x, y) {
+        if (!arrastrando) return;
+        desplazarPorBorde(y);
+
+        var destino = celdaBajo(x, y);
+        if (!destino || destino.fila < 0 || !ancla) return;
+
+        var siguiente = rectangulo(ancla, { r: destino.fila, c: destino.celda.cellIndex });
+        var cambio = !rango || siguiente.r1 !== rango.r1 || siguiente.r2 !== rango.r2 ||
+          siguiente.c1 !== rango.c1 || siguiente.c2 !== rango.c2;
+        if (cambio) {
+          rango = siguiente;
+          pintar();
+        }
       }
 
       function manejarMovimiento(e) {
@@ -417,27 +479,27 @@
         }
 
         e.preventDefault();
-        desplazarPorBorde(e.clientY);
 
-        var destino = celdaBajo(e.clientX, e.clientY);
-        if (destino && destino.fila >= 0 && ancla) {
-          var siguiente = rectangulo(ancla, { r: destino.fila, c: destino.celda.cellIndex });
-          var cambio = !rango || siguiente.r1 !== rango.r1 || siguiente.r2 !== rango.r2 ||
-            siguiente.c1 !== rango.c1 || siguiente.c2 !== rango.c2;
-          if (cambio) {
-            rango = siguiente;
-            pintar();
-          }
-        }
+        // Un solo repintado por frame: antes se recalculaba la selección en
+        // cada evento mousemove y se sentía pegajoso en tablas largas.
+        ultimoPunto = { x: e.clientX, y: e.clientY };
+        if (framePendiente) return;
+        framePendiente = true;
+        requestAnimationFrame(function () {
+          framePendiente = false;
+          if (ultimoPunto) procesarMovimiento(ultimoPunto.x, ultimoPunto.y);
+        });
       }
 
       function terminarArrastre() {
         if (arrastrando) {
+          if (ultimoPunto) procesarMovimiento(ultimoPunto.x, ultimoPunto.y);
           contenedor.classList.remove('seleccion-activa');
           arrastrando = false;
           pintar();
         }
         pendiente = false;
+        ultimoPunto = null;
         ajustarAltura();
       }
 
@@ -462,9 +524,9 @@
         var fila = celda.closest('tr[data-id]');
         if (!fila || !cuerpo.contains(fila)) return;
 
-        var r = filas.indexOf(fila);
+        var r = indiceFila.get(fila);
         var c = celda.cellIndex;
-        if (r < 0) return;
+        if (r === undefined || r < 0) return;
 
         activar(controlador);
 
@@ -568,7 +630,7 @@
           : ['Columna', 'Promedio', 'Recuento', 'Suma']];
 
         for (var c = rango.c1; c <= rango.c2; c++) {
-          var columna = activo.columnaDe(primeraFila, c);
+          var columna = activo.columnaDe(rango.r1, c);
           if (!columna) continue;
 
           var resumen = activo.resumirColumna(c, rango.r1, rango.r2);
@@ -579,14 +641,14 @@
               fechaInicio,
               fechaFin,
               etiquetaColumna(columna),
-              formatearEntero(resumen.promedio),
+              formatearPromedio(resumen.promedio),
               String(resumen.cuenta),
               activo.formatear(resumen.suma)
             ]);
           } else {
             filasTexto.push([
               etiquetaColumna(columna),
-              formatearEntero(resumen.promedio),
+              formatearPromedio(resumen.promedio),
               String(resumen.cuenta),
               activo.formatear(resumen.suma)
             ]);

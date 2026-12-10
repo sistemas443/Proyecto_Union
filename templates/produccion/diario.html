@@ -919,6 +919,17 @@
     let pendiente = false; // esperando a ver si el usuario arrastra
     let arrastrando = false;
     let celdasMarcadas = [];
+    let marcadasSet = new Set();
+    let framePendiente = false;
+    let ultimoPunto = null;
+
+    // Referencias cacheadas para no consultar el DOM celda por celda al
+    // calcular promedios ni al repintar la selección.
+    const cacheInputs = filas.map(fila =>
+      Array.from(fila.cells, celda => celda.querySelector('input'))
+    );
+    const indiceFila = new Map();
+    filas.forEach((fila, indice) => indiceFila.set(fila, indice));
 
     /* ---------------- utilidades ---------------- */
 
@@ -929,14 +940,13 @@
       };
     }
 
-    function inputDe(fila, columna) {
-      if (!fila) return null;
-      const celda = fila.cells[columna];
-      return celda ? celda.querySelector('input') : null;
+    function inputDe(r, columna) {
+      const filaInputs = cacheInputs[r];
+      return filaInputs ? (filaInputs[columna] || null) : null;
     }
 
-    function columnaDe(fila, columna) {
-      const input = inputDe(fila, columna);
+    function columnaDe(r, columna) {
+      const input = inputDe(r, columna);
       return input ? (input.dataset.col || '') : '';
     }
 
@@ -953,12 +963,13 @@
     }
 
     function formatear(numero) {
-      return numero.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      return numero.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
     }
 
-    // Los promedios se muestran como números enteros.
-    function formatearEntero(numero) {
-      return Math.round(numero).toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    // El promedio conserva hasta dos decimales (antes se redondeaba a entero
+    // y mostraba 43 para un promedio real de 42,78).
+    function formatearPromedio(numero) {
+      return numero.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
     }
 
     function fechaDeFila(fila) {
@@ -990,8 +1001,10 @@
         celda.classList.remove('celda-seleccionada');
         celda.classList.remove('celda-fecha-seleccionada');
         celda.style.boxShadow = '';
+        celda._selSombra = '';
       });
       celdasMarcadas = [];
+      marcadasSet = new Set();
     }
 
     function esRangoMultiple() {
@@ -1000,18 +1013,31 @@
 
     // Sin selección (o con una sola celda) la línea de información queda como estaba
     function ocultarResultados() {
+      if (datos.style.display === 'none') return;
       datos.style.display = 'none';
       resultados.innerHTML = '';
       aplicarAlturaTabla();
     }
 
-    function pintar() {
-      limpiarMarcas();
+    function sombraBorde(r, c) {
+      const sombras = [];
+      if (r === rango.r1) sombras.push('inset 0 1px 0 0 var(--action-primary)');
+      if (r === rango.r2) sombras.push('inset 0 -1px 0 0 var(--action-primary)');
+      if (c === rango.c1) sombras.push('inset 1px 0 0 0 var(--action-primary)');
+      if (c === rango.c2) sombras.push('inset -1px 0 0 0 var(--action-primary)');
+      return sombras.join(', ');
+    }
 
+    function pintar() {
       if (!rango) {
+        limpiarMarcas();
         ocultarResultados();
         return;
       }
+
+      // Solo se modifica lo que cambió: repintar todas las celdas en cada
+      // mousemove hacía que la selección se sintiera pegajosa.
+      const nuevas = new Set();
 
       for (let r = rango.r1; r <= rango.r2; r++) {
         const fila = filas[r];
@@ -1020,25 +1046,35 @@
         for (let c = rango.c1; c <= rango.c2; c++) {
           const celda = fila.cells[c];
           if (!celda) continue;
-          celda.classList.add('celda-seleccionada');
+          nuevas.add(celda);
 
-          // Borde del rectángulo: solo las celdas del contorno
-          const sombras = [];
-          if (r === rango.r1) sombras.push('inset 0 1px 0 0 var(--action-primary)');
-          if (r === rango.r2) sombras.push('inset 0 -1px 0 0 var(--action-primary)');
-          if (c === rango.c1) sombras.push('inset 1px 0 0 0 var(--action-primary)');
-          if (c === rango.c2) sombras.push('inset -1px 0 0 0 var(--action-primary)');
-          celda.style.boxShadow = sombras.join(', ');
+          if (!marcadasSet.has(celda)) celda.classList.add('celda-seleccionada');
 
-          celdasMarcadas.push(celda);
+          const sombra = sombraBorde(r, c);
+          if (sombra !== (celda._selSombra || '')) {
+            celda.style.boxShadow = sombra;
+            celda._selSombra = sombra;
+          }
         }
 
         // La fecha de cada día incluido, para ver de un vistazo qué días entran
         if (rango.c1 > 0 && fila.cells[0]) {
-          fila.cells[0].classList.add('celda-fecha-seleccionada');
-          celdasMarcadas.push(fila.cells[0]);
+          const celdaFecha = fila.cells[0];
+          nuevas.add(celdaFecha);
+          if (!marcadasSet.has(celdaFecha)) celdaFecha.classList.add('celda-fecha-seleccionada');
         }
       }
+
+      celdasMarcadas.forEach(celda => {
+        if (nuevas.has(celda)) return;
+        celda.classList.remove('celda-seleccionada');
+        celda.classList.remove('celda-fecha-seleccionada');
+        celda.style.boxShadow = '';
+        celda._selSombra = '';
+      });
+
+      celdasMarcadas = Array.from(nuevas);
+      marcadasSet = nuevas;
 
       // La línea solo se actualiza cuando el gesto terminó: si no, la tabla
       // se movería debajo del cursor mientras el usuario está arrastrando.
@@ -1052,7 +1088,7 @@
       let suma = 0;
       let cuenta = 0;
       for (let r = desde; r <= hasta; r++) {
-        const input = inputDe(filas[r], columna);
+        const input = inputDe(r, columna);
         const valor = input ? parseNumero(input.value) : null;
         if (valor !== null) {
           suma += valor;
@@ -1085,7 +1121,7 @@
 
       let gruposHtml = '';
       for (let c = rango.c1; c <= rango.c2; c++) {
-        const columna = columnaDe(primeraFila, c);
+        const columna = columnaDe(rango.r1, c);
         if (!columna) continue;
 
         const resumen = resumirColumna(c, rango.r1, rango.r2);
@@ -1093,7 +1129,7 @@
 
         gruposHtml += `<span class="ps-seleccion-grupo">
             <span class="ps-seleccion-columna">${etiquetas[columna] || columna}</span>
-            ${datoHtml('Promedio', formatearEntero(resumen.promedio))}
+            ${datoHtml('Promedio', formatearPromedio(resumen.promedio))}
             ${datoHtml('Recuento', resumen.cuenta)}
             ${datoHtml('Suma', formatear(resumen.suma))}
           </span>`;
@@ -1111,6 +1147,8 @@
     function limpiarSeleccion() {
       rango = null;
       ancla = null;
+      ultimoPunto = null;
+      framePendiente = false;
       pintar();
     }
 
@@ -1123,7 +1161,8 @@
       if (!celda) return null;
       const fila = celda.closest('tr[data-id]');
       if (!fila || !cuerpo.contains(fila)) return null;
-      return { fila: filas.indexOf(fila), celda };
+      const indice = indiceFila.get(fila);
+      return { fila: indice === undefined ? -1 : indice, celda };
     }
 
     function desplazarPorBorde(y) {
@@ -1140,9 +1179,9 @@
       const fila = celda.closest('tr[data-id]');
       if (!fila || !cuerpo.contains(fila)) return;
 
-      const r = filas.indexOf(fila);
+      const r = indiceFila.get(fila);
       const c = celda.cellIndex;
-      if (r < 0) return;
+      if (r === undefined || r < 0) return;
 
       // Shift + click extiende la selección desde el ancla
       if (e.shiftKey && ancla) {
@@ -1160,6 +1199,22 @@
       rango = { r1: r, c1: c, r2: r, c2: c };
       pintar();
     });
+
+    function procesarMovimiento(x, y) {
+      if (!arrastrando) return;
+      desplazarPorBorde(y);
+
+      const destino = celdaBajo(x, y);
+      if (!destino || destino.fila < 0 || !ancla) return;
+
+      const siguiente = rectangulo(ancla, { r: destino.fila, c: destino.celda.cellIndex });
+      const cambio = !rango || siguiente.r1 !== rango.r1 || siguiente.r2 !== rango.r2 ||
+                     siguiente.c1 !== rango.c1 || siguiente.c2 !== rango.c2;
+      if (cambio) {
+        rango = siguiente;
+        pintar();
+      }
+    }
 
     document.addEventListener('mousemove', function (e) {
       if (!pendiente && !arrastrando) return;
@@ -1180,27 +1235,27 @@
       }
 
       e.preventDefault();
-      desplazarPorBorde(e.clientY);
 
-      const destino = celdaBajo(e.clientX, e.clientY);
-      if (destino && destino.fila >= 0 && ancla) {
-        const siguiente = rectangulo(ancla, { r: destino.fila, c: destino.celda.cellIndex });
-        const cambio = !rango || siguiente.r1 !== rango.r1 || siguiente.r2 !== rango.r2 ||
-                       siguiente.c1 !== rango.c1 || siguiente.c2 !== rango.c2;
-        if (cambio) {
-          rango = siguiente;
-          pintar();
-        }
-      }
+      // Un solo repintado por frame: antes se recalculaba en cada mousemove
+      // y la selección se sentía pegajosa en tablas largas.
+      ultimoPunto = { x: e.clientX, y: e.clientY };
+      if (framePendiente) return;
+      framePendiente = true;
+      requestAnimationFrame(function () {
+        framePendiente = false;
+        if (ultimoPunto) procesarMovimiento(ultimoPunto.x, ultimoPunto.y);
+      });
     });
 
     function terminarArrastre() {
       if (arrastrando) {
+        if (ultimoPunto) procesarMovimiento(ultimoPunto.x, ultimoPunto.y);
         contenedor.classList.remove('seleccion-activa');
         arrastrando = false;
         pintar();
       }
       pendiente = false;
+      ultimoPunto = null;
       aplicarAlturaTabla();
     }
 
@@ -1267,7 +1322,7 @@
 
       // Una fila por columna: el rango de fechas seleccionado y su resultado
       for (let c = rango.c1; c <= rango.c2; c++) {
-        const columna = columnaDe(primeraFila, c);
+        const columna = columnaDe(rango.r1, c);
         if (!columna) continue;
 
         const resumen = resumirColumna(c, rango.r1, rango.r2);
@@ -1277,7 +1332,7 @@
           fechaInicio,
           fechaFin,
           etiquetas[columna] || columna,
-          formatearEntero(resumen.promedio),
+          formatearPromedio(resumen.promedio),
           String(resumen.cuenta),
           formatear(resumen.suma)
         ]);
