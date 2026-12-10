@@ -54,7 +54,31 @@
             '.ev-editar { border:0; background:transparent; color:#2c3e50; padding:0 .15rem; line-height:1; margin-right:.25rem; }',
             '.ev-item.activo { border-color:#2c3e50; box-shadow:0 0 0 2px rgba(44,62,80,.12); }',
             '.ev-vacio { font-size:.8rem; color:#6c757d; font-style:italic; padding:.3rem 0; }',
-            '.ev-ayuda { font-size:.72rem; color:#6c757d; margin-top:.35rem; }'
+            '.ev-ayuda { font-size:.72rem; color:#6c757d; margin-top:.35rem; }',
+            '.ev-resumen { margin-top:.75rem; border:1px solid #dee2e6; border-radius:.5rem;',
+            '  background:#fff; overflow:hidden; }',
+            '.ev-resumen-head { display:flex; align-items:center; gap:.45rem; padding:.5rem .7rem;',
+            '  font-size:.8rem; font-weight:700; color:#2c3e50; background:#f8f9fa;',
+            '  border-bottom:1px solid #dee2e6; }',
+            '.ev-resumen-head .ev-cuenta { font-weight:600; color:#6c757d; font-size:.72rem; }',
+            '.ev-resumen-scroll { max-height:220px; overflow:auto; }',
+            '.ev-tabla { width:100%; border-collapse:collapse; font-size:.76rem; }',
+            '.ev-tabla th { position:sticky; top:0; z-index:1; text-align:left;',
+            '  padding:.45rem .6rem; background:#f1f3f5; color:#495057;',
+            '  font-size:.66rem; text-transform:uppercase; letter-spacing:.04em; }',
+            '.ev-tabla td { padding:.4rem .6rem; border-top:1px solid #eef0f3;',
+            '  vertical-align:top; color:#495057; }',
+            '.ev-tabla td.ev-semana { width:72px; white-space:nowrap; font-weight:700; color:#2c3e50; }',
+            '.ev-tabla .ev-evento { font-weight:600; color:#212529; }',
+            '.ev-tabla .ev-tipo { display:inline-block; margin-left:.3rem; padding:0 .35rem;',
+            '  border-radius:999px; background:#eef0f3; color:#6c757d; font-size:.64rem; font-weight:600; }',
+            '.ev-resumen-vacio { text-align:center; color:#6c757d; font-style:italic; padding:.7rem; }',
+            'html[data-bs-theme="dark"] .ev-resumen { background:#1e242b; border-color:#3c4650; }',
+            'html[data-bs-theme="dark"] .ev-resumen-head { background:#232b34; color:#e8edf3; border-color:#3c4650; }',
+            'html[data-bs-theme="dark"] .ev-tabla th { background:#232b34; color:#c7d0d9; }',
+            'html[data-bs-theme="dark"] .ev-tabla td { color:#c7d0d9; border-color:#2f3943; }',
+            'html[data-bs-theme="dark"] .ev-tabla td.ev-semana,',
+            'html[data-bs-theme="dark"] .ev-tabla .ev-evento { color:#f1f4f7; }'
         ].join('\n');
         document.head.appendChild(estilo);
     }
@@ -173,6 +197,73 @@
         ].join('\n');
     }
 
+    function etiquetaPeriodo() {
+        return config.ambito === 'PRIMERA_SEMANA' ? 'Día' : 'Semana';
+    }
+
+    function crearResumen() {
+        if (document.getElementById('evResumen')) return;
+        var gd = document.getElementById(config.plotId);
+        if (!gd || !gd.parentNode) return;
+
+        var bloque = document.createElement('div');
+        bloque.id = 'evResumen';
+        bloque.className = 'ev-resumen';
+        bloque.innerHTML = [
+            '<div class="ev-resumen-head">',
+            ' <i class="fas fa-list-ul"></i>',
+            ' <span>Eventualidades del lote</span>',
+            ' <span class="ev-cuenta" id="evResumenCuenta"></span>',
+            '</div>',
+            '<div class="ev-resumen-scroll">',
+            ' <table class="ev-tabla">',
+            '  <thead><tr><th id="evResumenPeriodo"></th><th>Evento</th><th>Observación</th></tr></thead>',
+            '  <tbody id="evResumenBody"></tbody>',
+            ' </table>',
+            '</div>'
+        ].join('\n');
+
+        var ayuda = gd.parentNode.querySelector('.ev-ayuda');
+        var referencia = ayuda || gd;
+        referencia.parentNode.insertBefore(bloque, referencia.nextSibling);
+
+        var th = document.getElementById('evResumenPeriodo');
+        if (th) th.textContent = etiquetaPeriodo();
+    }
+
+    function pintarResumen() {
+        var cuerpo = document.getElementById('evResumenBody');
+        if (!cuerpo) return;
+
+        var cuenta = document.getElementById('evResumenCuenta');
+        if (!eventos.length) {
+            cuerpo.innerHTML = '<tr><td colspan="3" class="ev-resumen-vacio">' +
+                'Sin eventualidades registradas en este lote.</td></tr>';
+            if (cuenta) cuenta.textContent = '';
+            return;
+        }
+
+        var ordenados = eventos.slice().sort(function (a, b) {
+            return Number(a.semana) - Number(b.semana) || Number(a.id) - Number(b.id);
+        });
+
+        if (cuenta) cuenta.textContent = '(' + ordenados.length + ')';
+
+        cuerpo.innerHTML = ordenados.map(function (evento) {
+            var tipo = evento.tipo
+                ? '<span class="ev-tipo">' + esc(evento.tipo) + '</span>'
+                : '';
+            var observacion = evento.detalle
+                ? esc(evento.detalle)
+                : '<span class="ev-vacio">&mdash;</span>';
+            return '<tr>' +
+                '<td class="ev-semana">' + esc(evento.semana) + '</td>' +
+                '<td><span class="ev-evento">' + esc(evento.titulo) + '</span>' + tipo + '</td>' +
+                '<td>' + observacion + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
     function pintarListas() {
         var deSemana = eventos.filter(function (e) { return Number(e.semana) === Number(semanaActual); });
         var listaSemana = document.getElementById('evListaSemana');
@@ -201,6 +292,8 @@
                 if (encontrado) abrir(Number(encontrado.semana));
             });
         });
+
+        pintarResumen();
     }
 
     function prepararPantallaCompleta() {
@@ -482,6 +575,9 @@
         ayuda.className = 'ev-ayuda';
         ayuda.innerHTML = '<i class="fas fa-mouse-pointer me-1"></i>Haz clic en un punto del gráfico para anotar una eventualidad.';
         if (gd.parentNode) gd.parentNode.insertBefore(ayuda, gd.nextSibling);
+
+        crearResumen();
+        pintarResumen();
     }
 
     window.Eventualidades = {
