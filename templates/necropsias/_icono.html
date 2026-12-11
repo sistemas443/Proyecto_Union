@@ -7,7 +7,7 @@
      data-icono-default="{{ icono }}"
      data-url-edit="{{ url_for('produccion_iconos.guardar', clave=clave) }}"
      data-url-quitar="{{ url_for('produccion_iconos.quitar', clave=clave) }}"{% endif %}>
-  {% if src %}<img src="{{ src }}" alt="">{% else %}<i class="bx {{ icono }}"></i>{% endif %}
+  {% if src %}<img src="{{ src }}" alt="">{% else %}<i class="{% if icono.startswith('fa') %}{{ icono }}{% else %}bx {{ icono }}{% endif %}"></i>{% endif %}
   {% if editable %}
   <button type="button" class="page-icon-edit" title="Cambiar icono"
           aria-label="Cambiar icono{% if etiqueta %} de {{ etiqueta }}{% endif %}">

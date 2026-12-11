@@ -30,6 +30,12 @@ CLAVES = {
     'necropsias_catalogos',
     'necropsias_resumen',
     'necropsias_indicadores',
+    # Tarjetas de Procedimientos Lotes
+    'procedimientos_mortalidad',
+    'procedimientos_digestivo_s6',
+    'procedimientos_digestivo_s12',
+    'procedimientos_luxometria',
+    'procedimientos_histopatologias',
 }
 
 PERMITIDOS = {
