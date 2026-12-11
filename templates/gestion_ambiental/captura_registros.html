@@ -218,6 +218,15 @@
             <input type="date" class="cap-input" data-col="{{ col }}"
                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
                    {% if requerido %}required{% endif %}>
+            {% elif tipo == 'opciones' %}
+            <select class="cap-input" data-col="{{ col }}"
+                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                    {% if requerido %}required{% endif %}>
+              <option value="">Seleccione…</option>
+              <option value="SIN TRATAR">SIN TRATAR</option>
+              <option value="TRATADA">TRATADA</option>
+              <option value="ACUEDUCTO">ACUEDUCTO</option>
+            </select>
             {% elif tipo == 'simbolo' %}
             <select class="cap-input" data-col="{{ col }}"
                     data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
@@ -327,5 +336,5 @@
     componentes: {{ componentes|tojson }}
   };
 </script>
-<script src="{{ url_for('static', filename='js/ga_captura_registros.js', v='20261212') }}"></script>
+<script src="{{ url_for('static', filename='js/ga_captura_registros.js', v='20261213') }}"></script>
 {% endblock %}

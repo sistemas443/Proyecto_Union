@@ -588,6 +588,8 @@ def _reorganizar_lab(conf):
     for col in generales_cols:
         if col in info:
             etiqueta, tipo, requerido = info[col]
+            if col == 'tipo_agua':
+                tipo = 'opciones'
             generales.append((col, etiqueta, tipo, requerido))
 
     # Cada símbolo se empareja con su valor numérico, sin importar en qué
@@ -668,7 +670,7 @@ def _convertir(valor, tipo):
         return _entero(valor)
     if tipo == 'num':
         return _num(valor)
-    if tipo in ('texto', 'hora', 'fecha', 'simbolo'):
+    if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones'):
         texto = ('' if valor is None else str(valor)).strip()
         return texto or None
     return valor
@@ -731,7 +733,7 @@ def obtener(clave, fecha):
     campos = {c: t for c, _, t, _ in _campos(conf)}
     for columna in _columnas_lectura(conf):
         tipo = campos.get(columna, 'num')
-        if tipo in ('texto', 'hora', 'fecha', 'simbolo'):
+        if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones'):
             valores[columna] = _serializar(reg[columna])
         else:
             valores[columna] = (float(reg[columna])

@@ -109,7 +109,14 @@
       etiqueta.appendChild(texto);
 
       var input;
-      if (campo.tipo === 'simbolo') {
+      if (campo.tipo === 'opciones') {
+        input = document.createElement('select');
+        input.className = 'cap-input';
+        input.innerHTML = '<option value="">Seleccione…</option>' +
+          '<option value="SIN TRATAR">SIN TRATAR</option>' +
+          '<option value="TRATADA">TRATADA</option>' +
+          '<option value="ACUEDUCTO">ACUEDUCTO</option>';
+      } else if (campo.tipo === 'simbolo') {
         input = document.createElement('select');
         input.className = 'cap-input';
         input.innerHTML = '<option value="">—</option>' +
@@ -285,7 +292,27 @@
 
     todosLosInputs().forEach(function (inp) {
       var valor = datos.valores ? datos.valores[inp.dataset.col] : null;
-      inp.value = (valor === null || valor === undefined) ? '' : valor;
+      var texto = (valor === null || valor === undefined) ? '' : String(valor);
+
+      if (inp.tagName === 'SELECT' && texto !== '') {
+        var encontrado = '';
+        Array.prototype.some.call(inp.options, function (o) {
+          if (o.value.toUpperCase() === texto.toUpperCase()) {
+            encontrado = o.value;
+            return true;
+          }
+        });
+        if (!encontrado) {
+          var opt = document.createElement('option');
+          opt.value = texto;
+          opt.textContent = texto;
+          inp.appendChild(opt);
+          encontrado = texto;
+        }
+        inp.value = encontrado;
+      } else {
+        inp.value = texto;
+      }
       inp.classList.remove('invalido');
     });
     if (observacion) observacion.value = datos.observacion || '';

@@ -37,6 +37,22 @@
   function inputPara(campo, valor) {
     var texto = (valor === null || valor === undefined) ? '' : String(valor);
     var req = campo.requerido ? ' required' : '';
+    if (campo.tipo === 'opciones') {
+      var lista = ['SIN TRATAR', 'TRATADA', 'ACUEDUCTO'];
+      var actual = texto.toUpperCase();
+      var opcionesHtml = '<option value="">Seleccione…</option>';
+      var encontrado = false;
+      lista.forEach(function (opcion) {
+        if (opcion === actual) encontrado = true;
+        opcionesHtml += '<option value="' + opcion + '"' +
+          (opcion === actual ? ' selected' : '') + '>' + opcion + '</option>';
+      });
+      if (!encontrado && texto) {
+        opcionesHtml += '<option value="' + esc(texto) + '" selected>' + esc(texto) + '</option>';
+      }
+      return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
+        opcionesHtml + '</select>';
+    }
     if (campo.tipo === 'simbolo') {
       return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
         '<option value="">—</option>' +
