@@ -7,6 +7,17 @@ from models.consolidados import guias
 from models.lotes import clasificacion as lotes_clasificacion
 
 
+# Lotes que pertenecen a otra empresa y nunca estuvieron en produccion en
+# San Martin. No deben aparecer en las tablas de Consolidados.
+LOTES_EXCLUIDOS = {'67-2', '71-2'}
+
+
+def _lote_excluido(nombre) -> bool:
+    """True si el lote debe omitirse de las vistas de Consolidados."""
+    normalizado = str(nombre or '').strip().replace(' ', '').upper()
+    return normalizado in LOTES_EXCLUIDOS
+
+
 def _clase_variedad(variedad) -> str:
     """Clase CSS segun la variedad del lote (para pintar el encabezado).
 
@@ -108,6 +119,8 @@ def _meta_todos_los_lotes() -> dict:
     estados = lotes_clasificacion.fetch_clasificacion_lotes()
     meta = {}
     for f in model.fetch_todos_los_lotes():
+        if _lote_excluido(f['lote']):
+            continue
         info = estados.get(f['lote'], {})
         empresa = (info.get('empresa') or '').strip().upper()
         if empresa != 'SAN MARTIN' and not info.get('levante_externo'):
@@ -277,6 +290,8 @@ def get_distribucion_primer_huevo() -> dict:
     edades = []
     excluidos = []
     for f in filas:
+        if _lote_excluido(f['lote']):
+            continue
         fecha_huevo = _a_fecha(f['fecha_primer_huevo'])
         fecha_base = _a_fecha(f['fecha_recepcion'])
         if fecha_huevo is None or fecha_base is None:
@@ -315,7 +330,11 @@ def get_matriz_primer_huevo() -> dict:
     Incluye los 4 indicadores por lote (ultimo dato valido).
     """
     primeros = model.fetch_primer_dia_por_lote()
-    dia_primer = {p['lote']: p['dia_primer'] for p in primeros if p['dia_primer'] is not None}
+    dia_primer = {
+        p['lote']: p['dia_primer']
+        for p in primeros
+        if p['dia_primer'] is not None and not _lote_excluido(p['lote'])
+    }
     if not dia_primer:
         return {'lotes': [], 'indicadores': [], 'filas': [], 'rango': None}
 
@@ -465,7 +484,7 @@ def get_huevos_semanal() -> dict:
     """
     filas = model.fetch_huevos_semanal()
 
-    lotes = sorted({f['lote'] for f in filas if f['lote']})
+    lotes = sorted({f['lote'] for f in filas if f['lote'] and not _lote_excluido(f['lote'])})
     semanas = sorted({f['sem_prod'] for f in filas if f['sem_prod'] is not None})
     matriz = {s: {} for s in semanas}
     for f in filas:
