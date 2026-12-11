@@ -8,7 +8,7 @@ import base64
 import os
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from models.base import get_ga_connection
@@ -484,35 +484,75 @@ def promedios_mensuales(sede, desde=None, hasta=None):
         else:
             medianas[clave] = None
 
+    # Todos los meses, sin filtro de fechas: sirve para las referencias
+    # historicas (promedio, maximo y minimo) de cada contador.
     grupos = {}
     for fila in filas:
         f = fila[0]
-        if desde and f < desde:
-            continue
-        if hasta and f > hasta:
-            continue
         mes = f.strftime('%Y-%m') if hasattr(f, 'strftime') else str(f)[:7]
         grupos.setdefault(mes, []).append(fila)
 
-    series = {clave: {'clave': clave, 'titulo': titulo, 'm3': [], 'l': []}
+    def promedio_mes(filas_mes, indice, tope):
+        validos = []
+        for fila in filas_mes:
+            valor = fila[1 + indice]
+            if valor is None:
+                continue
+            valor = float(valor)
+            if valor <= 0:
+                continue
+            if tope and valor > tope * 10:
+                continue
+            validos.append(valor)
+        return round(sum(validos) / len(validos), 3) if validos else None
+
+    valores_por_contador = {}
+    for i, (clave, _titulo, _sufijo) in enumerate(contadores):
+        valores_por_contador[clave] = [
+            promedio_mes(grupos[mes], i, medianas[clave])
+            for mes in sorted(grupos)
+        ]
+
+    refs = {}
+    for clave, _titulo, _sufijo in contadores:
+        validos = [v for v in valores_por_contador[clave] if v is not None]
+        if validos:
+            promedio = round(sum(validos) / len(validos), 3)
+            maximo = round(max(validos), 3)
+            minimo = round(min(validos), 3)
+        else:
+            promedio = maximo = minimo = None
+        refs[clave] = {
+            'm3': {'promedio': promedio, 'maximo': maximo, 'minimo': minimo},
+            'l': {
+                'promedio': round(promedio * 1000, 2) if promedio is not None else None,
+                'maximo': round(maximo * 1000, 2) if maximo is not None else None,
+                'minimo': round(minimo * 1000, 2) if minimo is not None else None,
+            },
+        }
+
+    def mes_en_rango(mes):
+        anio, numero = mes.split('-')
+        inicio_mes = date(int(anio), int(numero), 1)
+        siguiente = (date(int(anio) + 1, 1, 1) if numero == '12'
+                     else date(int(anio), int(numero) + 1, 1))
+        fin_mes = siguiente - timedelta(days=1)
+        if desde and fin_mes < desde:
+            return False
+        if hasta and inicio_mes > hasta:
+            return False
+        return True
+
+    series = {clave: {'clave': clave, 'titulo': titulo, 'm3': [], 'l': [],
+                      'refs': refs[clave]}
               for clave, titulo, _sufijo in contadores}
     meses = []
     for mes in sorted(grupos):
+        if not mes_en_rango(mes):
+            continue
         meses.append({'clave': mes, 'etiqueta': _mes_etiqueta(mes)})
         for i, (clave, _titulo, _sufijo) in enumerate(contadores):
-            tope = medianas[clave]
-            validos = []
-            for fila in grupos[mes]:
-                valor = fila[1 + i]
-                if valor is None:
-                    continue
-                valor = float(valor)
-                if valor <= 0:
-                    continue
-                if tope and valor > tope * 10:
-                    continue
-                validos.append(valor)
-            m3 = round(sum(validos) / len(validos), 3) if validos else None
+            m3 = promedio_mes(grupos[mes], i, medianas[clave])
             series[clave]['m3'].append(m3)
             series[clave]['l'].append(round(m3 * 1000, 2) if m3 is not None else None)
 

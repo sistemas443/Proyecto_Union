@@ -195,6 +195,22 @@
     color: var(--ga-ink-3); font-size: .86rem; font-weight: 600;
   }
 
+  .hist-grafica-refs {
+    display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px;
+    font-size: .74rem; font-weight: 700; color: var(--ga-ink-3);
+  }
+  .hist-grafica-refs span { display: inline-flex; align-items: center; gap: 7px; }
+  .hist-grafica-refs i {
+    display: inline-block; width: 18px; height: 0;
+    border-top: 2px dashed currentColor; opacity: .85;
+  }
+  .hist-grafica-refs .ref-max { color: #b3261e; }
+  .hist-grafica-refs .ref-prom { color: #96650b; }
+  .hist-grafica-refs .ref-min { color: #1c7a4d; }
+  [data-bs-theme="dark"] .hist-grafica-refs .ref-max { color: #e07a70; }
+  [data-bs-theme="dark"] .hist-grafica-refs .ref-prom { color: #e0b055; }
+  [data-bs-theme="dark"] .hist-grafica-refs .ref-min { color: #52b98a; }
+
   .hist-grafica.is-full {
     position: fixed; inset: 12px; z-index: 2050; margin: 0;
     display: flex; flex-direction: column;
@@ -648,6 +664,7 @@
       <canvas id="graficaConsumoMensual" aria-label="Consumo promedio mensual"
               role="img"></canvas>
     </div>
+    <div class="hist-grafica-refs" id="graficaRefs" aria-live="polite"></div>
     {% else %}
     <div class="hist-grafica-vacio">
       <i class='bx bx-info-circle'></i> Sin datos para el periodo seleccionado.
@@ -709,6 +726,51 @@
   var datos = JSON.parse(datosEl.textContent);
   var estado = { contador: datos.contadores[0].clave, unidad: 'l' };
   var grafico = null;
+  var refsActuales = null;
+
+  // Líneas de referencia (promedio histórico, máximo y mínimo) dibujadas
+  // sobre las barras, sin depender de plugins externos.
+  var pluginRefs = {
+    id: 'refsHistoricas',
+    afterDatasetsDraw: function (chart) {
+      if (!refsActuales) return;
+      var eje = chart.scales.y;
+      var area = chart.chartArea;
+      var ctx = chart.ctx;
+      if (!eje || !area) return;
+      var lineas = [
+        { valor: refsActuales.maximo, color: '#b3261e', etiqueta: 'Máx' },
+        { valor: refsActuales.promedio, color: '#96650b', etiqueta: 'Prom.' },
+        { valor: refsActuales.minimo, color: '#1c7a4d', etiqueta: 'Mín' }
+      ];
+      ctx.save();
+      lineas.forEach(function (ref) {
+        if (ref.valor === null || ref.valor === undefined) return;
+        var py = eje.getPixelForValue(ref.valor);
+        if (py < area.top - 1 || py > area.bottom + 1) return;
+        ctx.beginPath();
+        ctx.setLineDash([7, 5]);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = ref.color;
+        ctx.moveTo(area.left, py);
+        ctx.lineTo(area.right, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+        var texto = ref.etiqueta + ' ' + formato(ref.valor);
+        var ancho = ctx.measureText(texto).width + 10;
+        var x = area.right - ancho - 4;
+        var y0 = Math.max(area.top + 1, Math.min(py - 18, area.bottom - 16));
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.fillRect(x, y0, ancho, 15);
+        ctx.fillStyle = ref.color;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(texto, x + 5, y0 + 8);
+      });
+      ctx.restore();
+    }
+  };
+  Chart.register(pluginRefs);
 
   function actual() {
     for (var i = 0; i < datos.contadores.length; i++) {
@@ -730,9 +792,32 @@
     });
   }
 
+  function pintarReferencias() {
+    var caja = document.getElementById('graficaRefs');
+    if (!caja || !refsActuales) return;
+    var unidad = unidadTexto();
+    caja.innerHTML =
+      '<span class="ref-prom"><i></i>Promedio histórico: ' +
+        formato(refsActuales.promedio) + ' ' + unidad + '</span>' +
+      '<span class="ref-max"><i></i>Máximo: ' +
+        formato(refsActuales.maximo) + ' ' + unidad + '</span>' +
+      '<span class="ref-min"><i></i>Mínimo: ' +
+        formato(refsActuales.minimo) + ' ' + unidad + '</span>';
+  }
+
   function pintar() {
     var serie = actual();
     var valores = estado.unidad === 'l' ? serie.l : serie.m3;
+    refsActuales = estado.unidad === 'l' ? serie.refs.l : serie.refs.m3;
+    var validos = valores.filter(function (v) {
+      return v !== null && v !== undefined;
+    });
+    var tope = Math.max.apply(null, validos.concat([
+      refsActuales.maximo || 0,
+      refsActuales.promedio || 0,
+      refsActuales.minimo || 0
+    ]));
+    pintarReferencias();
     if (grafico) grafico.destroy();
     grafico = new Chart(canvas.getContext('2d'), {
       type: 'bar',
@@ -763,7 +848,11 @@
         },
         scales: {
           x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } },
-          y: { beginAtZero: true, ticks: { callback: function (v) { return formato(v); } } }
+          y: {
+            beginAtZero: true,
+            suggestedMax: tope > 0 ? tope * 1.05 : undefined,
+            ticks: { callback: function (v) { return formato(v); } }
+          }
         }
       }
     });
