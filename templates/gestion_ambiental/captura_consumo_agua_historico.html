@@ -165,6 +165,52 @@
   /* Acento tomado del nav: grafito + ámbar */
   .hist-unidades button.is-active { background: #212529; color: #ffd28a; }
 
+  .hist-grafica-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .hist-grafica-periodo {
+    display: flex; gap: 10px; align-items: center;
+    background: var(--ga-none-soft); border-radius: 999px; padding: 4px 12px;
+  }
+  .hist-grafica-periodo label {
+    display: flex; align-items: center; gap: 5px; margin: 0;
+    font-size: .64rem; font-weight: 800; letter-spacing: .05em;
+    text-transform: uppercase; color: var(--ga-ink-3);
+  }
+  .hist-grafica-periodo select {
+    border: 0; background: transparent; padding: 4px 2px; min-height: 28px;
+    font-size: .8rem; font-weight: 700; color: var(--ga-ink); cursor: pointer;
+  }
+  [data-bs-theme="dark"] .hist-grafica-periodo select { color: var(--ga-ink); }
+  .hist-full-btn {
+    width: 38px; height: 38px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--ga-line-strong);
+    background: var(--ga-surface, #fff); color: var(--ga-ink-2); font-size: 1.15rem;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .hist-full-btn:hover { border-color: #ce951a; color: #a9740f; }
+  [data-bs-theme="dark"] .hist-full-btn { background: #232b34; border-color: #3c4650; }
+
+  .hist-grafica-vacio {
+    padding: 34px 16px; text-align: center;
+    color: var(--ga-ink-3); font-size: .86rem; font-weight: 600;
+  }
+
+  .hist-grafica.is-full {
+    position: fixed; inset: 12px; z-index: 2050; margin: 0;
+    display: flex; flex-direction: column;
+    box-shadow: 0 34px 70px rgba(0, 0, 0, .38);
+  }
+  .hist-grafica.is-full .hist-grafica-lienzo { flex: 1 1 0; height: auto; min-height: 0; }
+  body.grafica-full { overflow: hidden; }
+  .hist-grafica:fullscreen {
+    width: 100%; height: 100%; margin: 0; padding: 18px 20px;
+    border-radius: 0; background: var(--ga-surface, #fff);
+    display: flex; flex-direction: column;
+  }
+  .hist-grafica:fullscreen .hist-grafica-lienzo {
+    flex: 1 1 0; height: auto; min-height: 0;
+  }
+
   .hist-contadores { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .hist-contadores button {
     border: 1px solid var(--ga-line-strong); background: var(--ga-surface, #fff);
@@ -423,11 +469,11 @@
     <input type="hidden" name="sede" value="{{ sede }}">
     <label>
       Desde
-      <input type="date" name="desde" value="{{ desde }}">
+      <input type="date" name="desde" value="{{ desde_form }}">
     </label>
     <label>
       Hasta
-      <input type="date" name="hasta" value="{{ hasta }}">
+      <input type="date" name="hasta" value="{{ hasta_form }}">
     </label>
     <label>
       Mostrar
@@ -453,6 +499,12 @@
       {% if desde %}Desde {{ desde.split('-')[2] }}/{{ desde.split('-')[1] }}/{{ desde.split('-')[0] }}{% endif %}
       {% if desde and hasta %} · {% endif %}
       {% if hasta %}Hasta {{ hasta.split('-')[2] }}/{{ hasta.split('-')[1] }}/{{ hasta.split('-')[0] }}{% endif %}
+    </span>
+    {% endif %}
+    {% if anio_sel or mes_sel %}
+    <span>
+      {% if mes_sel %}{{ meses[mes_sel - 1][1] }}{% if anio_sel %} de {{ anio_sel }}{% endif %}
+      {% elif anio_sel %}Año {{ anio_sel }}{% endif %}
     </span>
     {% endif %}
   </div>
@@ -525,18 +577,67 @@
   </nav>
   {% endif %}
 
-  {% if grafica and grafica.meses and grafica.contadores %}
-  <section class="hist-grafica" aria-label="Consumo promedio por mes">
+
+  {% else %}
+  <div class="hist-vacio-tabla">
+    <i class='bx bx-info-circle'></i>
+    No hay registros que coincidan con el filtro.
+  </div>
+  {% endif %}
+
+  {% if grafica %}
+  <section class="hist-grafica" id="cardGraficaConsumo" aria-label="Consumo promedio por mes">
     <div class="hist-grafica-head">
       <div>
         <h2>Consumo promedio por mes</h2>
-        <p>Promedio de cada registro del mes. Cambia de contador y de unidad.</p>
+        <p>
+          Promedio de cada registro del mes.
+          {% if mes_sel %}
+          Mostrando {{ meses[mes_sel - 1][1] }}{% if anio_sel %} de {{ anio_sel }}{% endif %}.
+          {% elif anio_sel %}
+          Mostrando el año {{ anio_sel }}.
+          {% endif %}
+          Cambia de contador, de unidad o de periodo.
+        </p>
       </div>
-      <div class="hist-unidades" role="group" aria-label="Unidad de medida">
-        <button type="button" data-unidad="l" class="is-active">Litros</button>
-        <button type="button" data-unidad="m3">m³</button>
+      <div class="hist-grafica-acciones">
+        <form class="hist-grafica-periodo" method="get"
+              action="{{ url_for('gestion_ambiental.historico_consumo_agua') }}"
+              aria-label="Filtrar la gráfica por año y mes">
+          <input type="hidden" name="sede" value="{{ sede }}">
+          <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+          <label>
+            <span>Año</span>
+            <select name="anio" onchange="this.form.submit()">
+              <option value="">Todos</option>
+              {% for anio in anios %}
+              <option value="{{ anio }}"{{ ' selected' if anio_sel == anio }}>{{ anio }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            <span>Mes</span>
+            <select name="mes" onchange="this.form.submit()">
+              <option value="">Todos</option>
+              {% for numero, nombre in meses %}
+              <option value="{{ numero }}"{{ ' selected' if mes_sel == numero }}>{{ nombre }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </form>
+        <div class="hist-unidades" role="group" aria-label="Unidad de medida">
+          <button type="button" data-unidad="l" class="is-active">Litros</button>
+          <button type="button" data-unidad="m3">m³</button>
+        </div>
+        {% if grafica.meses and grafica.contadores %}
+        <button type="button" class="hist-full-btn" id="btnGraficaCompleta"
+                title="Pantalla completa" aria-label="Ver la gráfica en pantalla completa">
+          <i class='bx bx-expand' aria-hidden="true"></i>
+        </button>
+        {% endif %}
       </div>
     </div>
+    {% if grafica.meses and grafica.contadores %}
     <div class="hist-contadores" role="group" aria-label="Contador">
       {% for contador in grafica.contadores %}
       <button type="button" data-contador="{{ contador.clave }}"
@@ -547,17 +648,16 @@
       <canvas id="graficaConsumoMensual" aria-label="Consumo promedio mensual"
               role="img"></canvas>
     </div>
+    {% else %}
+    <div class="hist-grafica-vacio">
+      <i class='bx bx-info-circle'></i> Sin datos para el periodo seleccionado.
+    </div>
+    {% endif %}
   </section>
+  {% if grafica.meses and grafica.contadores %}
   <script type="application/json" id="graficaConsumoJson">{{ grafica | tojson }}</script>
   {% endif %}
-
-  {% else %}
-  <div class="hist-vacio-tabla">
-    <i class='bx bx-info-circle'></i>
-    No hay registros que coincidan con el filtro.
-  </div>
   {% endif %}
-
 </div>
 {% endblock %}
 
@@ -692,6 +792,67 @@
       pintar();
     });
   });
+
+  // Pantalla completa de la tarjeta.
+  var seccion = document.getElementById('cardGraficaConsumo');
+  var btnFull = document.getElementById('btnGraficaCompleta');
+  var marcador = null;
+
+  function iconoFull(activo) {
+    btnFull.innerHTML = activo
+      ? '<i class="bx bx-collapse" aria-hidden="true"></i>'
+      : '<i class="bx bx-expand" aria-hidden="true"></i>';
+    btnFull.title = activo ? 'Salir de pantalla completa' : 'Pantalla completa';
+  }
+
+  function redimensionar() {
+    window.setTimeout(function () { if (grafico) grafico.resize(); }, 140);
+  }
+
+  // Alternativa cuando el navegador no permite la API de pantalla completa.
+  function entrarClase() {
+    if (!marcador) {
+      marcador = document.createComment('grafica');
+      seccion.parentNode.insertBefore(marcador, seccion);
+    }
+    document.body.appendChild(seccion);
+    seccion.classList.add('is-full');
+    document.body.classList.add('grafica-full');
+    iconoFull(true);
+    redimensionar();
+  }
+
+  function salirClase() {
+    seccion.classList.remove('is-full');
+    document.body.classList.remove('grafica-full');
+    if (marcador && marcador.parentNode) {
+      marcador.parentNode.replaceChild(seccion, marcador);
+      marcador = null;
+    }
+    iconoFull(false);
+    redimensionar();
+  }
+
+  function alternarFull() {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    if (seccion.classList.contains('is-full')) { salirClase(); return; }
+    if (seccion.requestFullscreen) {
+      seccion.requestFullscreen().catch(entrarClase);
+    } else {
+      entrarClase();
+    }
+  }
+
+  if (seccion && btnFull) {
+    btnFull.addEventListener('click', alternarFull);
+    document.addEventListener('fullscreenchange', function () {
+      iconoFull(document.fullscreenElement === seccion);
+      redimensionar();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && seccion.classList.contains('is-full')) salirClase();
+    });
+  }
 
   pintar();
 })();
