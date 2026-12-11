@@ -231,32 +231,45 @@
   .hist-grafico-full:focus-visible {
     border-color: var(--ga-brand); color: var(--ga-brand); outline: none;
   }
-  .hist-grafico:fullscreen {
+  .hist-grafico:fullscreen,
+  .hist-grafico.is-pantalla-completa {
     display: flex; flex-direction: column;
     width: 100vw; height: 100vh; padding: 24px 28px;
     background: var(--ga-surface, #fff);
   }
-  .hist-grafico:fullscreen .hist-grafico-canvas {
+  .hist-grafico.is-pantalla-completa {
+    position: fixed; inset: 0; z-index: 2000; overflow: auto;
+  }
+  .hist-grafico:fullscreen .hist-grafico-canvas,
+  .hist-grafico.is-pantalla-completa .hist-grafico-canvas {
     flex: 1; height: auto; min-height: 0;
   }
-  .hist-grafico:fullscreen .hist-grafico-vacio { flex: 1; height: auto; }
+  .hist-grafico:fullscreen .hist-grafico-vacio,
+  .hist-grafico.is-pantalla-completa .hist-grafico-vacio {
+    flex: 1; height: auto;
+  }
+  body.hist-sin-scroll { overflow: hidden; }
 
   .hist-graficos-filtros {
     display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
-    margin: 0 0 14px; padding: 10px 12px;
+    margin: 0; padding: 10px 12px;
     border: 1px solid var(--ga-line); border-radius: var(--ga-radius);
     background: var(--ga-surface, #fff);
   }
+  #histControles { margin: 0 0 14px; }
+  .hist-grafico:fullscreen #histControles { margin-bottom: 12px; }
   .hist-graficos-filtros label {
     display: flex; flex-direction: column; gap: 5px;
     font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
   }
-  .hist-graficos-filtros input[type="date"] {
+  .hist-graficos-filtros input[type="date"],
+  .hist-graficos-filtros select {
     min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
     color: var(--ga-ink); background: var(--ga-surface, #fff);
     border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
   }
-  .hist-graficos-filtros input[type="date"]:focus {
+  .hist-graficos-filtros input[type="date"]:focus,
+  .hist-graficos-filtros select:focus {
     border-color: var(--ga-brand);
     box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
@@ -441,46 +454,57 @@
         <h2>Indicadores</h2>
         <p>Series calculadas con las mismas reglas del tablero de agua.</p>
       </div>
-      {% if lab_indicadores %}
-      <form class="hist-grafico-select" method="get"
+    </div>
+
+    {% set limpiar_url = url_for('gestion_ambiental.historico_registro', clave=modulo_clave, indicador=lab_indicador_sel) if lab_indicador_sel else url_for('gestion_ambiental.historico_registro', clave=modulo_clave) %}
+    <div id="histControles">
+      <form class="hist-graficos-filtros" method="get"
             action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
-        <input type="hidden" name="desde" value="{{ desde }}">
-        <input type="hidden" name="hasta" value="{{ hasta }}">
         <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+        {% if lab_indicadores %}
         <label>
           Parámetro
-          <select name="indicador" onchange="this.form.submit()">
+          <select name="indicador">
             {% for ind in lab_indicadores %}
             <option value="{{ ind.id }}" {{ 'selected' if ind.id == lab_indicador_sel }}>{{ ind.nombre }}</option>
             {% endfor %}
           </select>
         </label>
+        {% endif %}
+        <label>
+          Año
+          <select name="anio">
+            <option value="">Todos</option>
+            {% for a in anios %}
+            <option value="{{ a }}" {{ 'selected' if a == anio_sel }}>{{ a }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Mes
+          <select name="mes">
+            <option value="">Todos</option>
+            {% for num, nombre in meses %}
+            <option value="{{ num }}" {{ 'selected' if num == mes_sel }}>{{ nombre }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Desde
+          <input type="date" name="desde" value="{{ desde }}">
+        </label>
+        <label>
+          Hasta
+          <input type="date" name="hasta" value="{{ hasta }}">
+        </label>
+        <button type="submit" class="ga-btn ga-btn-sm">
+          <i class='bx bx-filter-alt'></i> Filtrar
+        </button>
+        <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}">
+          <i class='bx bx-reset'></i> Limpiar
+        </a>
       </form>
-      {% endif %}
     </div>
-
-    {% set limpiar_url = url_for('gestion_ambiental.historico_registro', clave=modulo_clave, indicador=lab_indicador_sel) if lab_indicador_sel else url_for('gestion_ambiental.historico_registro', clave=modulo_clave) %}
-    <form class="hist-graficos-filtros" method="get"
-          action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
-      <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
-      {% if lab_indicador_sel %}
-      <input type="hidden" name="indicador" value="{{ lab_indicador_sel }}">
-      {% endif %}
-      <label>
-        Desde
-        <input type="date" name="desde" value="{{ desde }}">
-      </label>
-      <label>
-        Hasta
-        <input type="date" name="hasta" value="{{ hasta }}">
-      </label>
-      <button type="submit" class="ga-btn ga-btn-sm">
-        <i class='bx bx-filter-alt'></i> Filtrar
-      </button>
-      <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}">
-        <i class='bx bx-reset'></i> Limpiar
-      </a>
-    </form>
 
     <div class="hist-graficos-grid">
       {% for g in graficos_hist %}
@@ -591,39 +615,116 @@
     });
   });
 
-  document.querySelectorAll('.hist-grafico-full').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var card = btn.closest('.hist-grafico');
-      if (!card) return;
-      if (document.fullscreenElement === card) {
-        document.exitFullscreen();
-      } else if (card.requestFullscreen) {
-        card.requestFullscreen();
-      }
-    });
-  });
+  var controles = document.getElementById('histControles');
+  var controlesPadre = controles ? controles.parentNode : null;
+  var controlesSiguiente = controles ? controles.nextSibling : null;
 
-  document.addEventListener('fullscreenchange', function () {
-    var card = document.fullscreenElement;
-    document.querySelectorAll('.hist-grafico-full').forEach(function (btn) {
-      var icon = btn.querySelector('i');
-      if (icon) {
-        icon.className = card && card.contains(btn)
-          ? 'bx bx-exit-fullscreen' : 'bx bx-expand';
-      }
-    });
-
-    if (!card) {
-      Object.keys(charts).forEach(function (id) { charts[id].resize(); });
-      return;
+  function moverControlesAlCard(card) {
+    if (!controles || !card) return;
+    var referencia = card.querySelector('.hist-grafico-canvas') ||
+                     card.querySelector('.hist-grafico-vacio') ||
+                     card.querySelector('.hist-grafico-foot');
+    if (referencia) {
+      card.insertBefore(controles, referencia);
+    } else {
+      card.appendChild(controles);
     }
+  }
 
-    var canvas = card.querySelector('canvas');
+  function restaurarControles() {
+    if (!controles || !controlesPadre) return;
+    controlesPadre.insertBefore(controles, controlesSiguiente);
+  }
+
+  function actualizarIconos() {
+    document.querySelectorAll('.hist-grafico').forEach(function (card) {
+      var activo = document.fullscreenElement === card ||
+                   card.classList.contains('is-pantalla-completa');
+      var icon = card.querySelector('.hist-grafico-full i');
+      if (icon) {
+        icon.className = activo ? 'bx bx-exit-fullscreen' : 'bx bx-expand';
+      }
+    });
+  }
+
+  function redimensionar(card) {
+    var canvas = card ? card.querySelector('canvas') : null;
     if (!canvas) return;
     var id = canvas.id.replace('hist-chart-', '');
     setTimeout(function () {
       if (charts[id]) charts[id].resize();
     }, 150);
+  }
+
+  function activarFallback(card) {
+    card.classList.add('is-pantalla-completa');
+    document.body.classList.add('hist-sin-scroll');
+    moverControlesAlCard(card);
+    actualizarIconos();
+    redimensionar(card);
+  }
+
+  function desactivarFallback(card) {
+    card.classList.remove('is-pantalla-completa');
+    document.body.classList.remove('hist-sin-scroll');
+    restaurarControles();
+    actualizarIconos();
+    redimensionar(card);
+  }
+
+  function abrirPantalla(card) {
+    if (card.requestFullscreen) {
+      moverControlesAlCard(card);
+      var promesa = card.requestFullscreen();
+      if (promesa && promesa.catch) {
+        promesa.catch(function () { activarFallback(card); });
+      }
+    } else {
+      activarFallback(card);
+    }
+  }
+
+  function cerrarPantalla(card) {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    }
+    desactivarFallback(card);
+  }
+
+  document.querySelectorAll('.hist-grafico-full').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var card = btn.closest('.hist-grafico');
+      if (!card) return;
+      var activo = document.fullscreenElement === card ||
+                   card.classList.contains('is-pantalla-completa');
+      if (activo) {
+        cerrarPantalla(card);
+      } else {
+        abrirPantalla(card);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    var card = document.querySelector('.hist-grafico.is-pantalla-completa');
+    if (card) cerrarPantalla(card);
+  });
+
+  document.addEventListener('fullscreenchange', function () {
+    var card = document.fullscreenElement;
+    actualizarIconos();
+
+    if (!card || !card.classList.contains('hist-grafico')) {
+      restaurarControles();
+      Object.keys(charts).forEach(function (id) { charts[id].resize(); });
+      return;
+    }
+
+    if (controles && !card.contains(controles)) {
+      moverControlesAlCard(card);
+    }
+    redimensionar(card);
   });
 })();
 </script>

@@ -14,6 +14,7 @@ El modulo es de solo lectura: lee los indicadores migrados desde los
 aplicativos de AppSheet (base `master_ga`).
 """
 
+import calendar
 from datetime import date, timedelta
 from functools import wraps
 
@@ -1161,6 +1162,23 @@ def historico_registro(clave):
     solo = request.args.get('solo', '1') != '0'
     pagina = request.args.get('pagina', 1, type=int) or 1
 
+    # Filtro rápido por año y mes: si llega, manda sobre las fechas manuales.
+    anio_sel = request.args.get('anio', type=int)
+    mes_sel = request.args.get('mes', type=int)
+    if anio_sel and 2000 <= anio_sel <= 2100:
+        if mes_sel and 1 <= mes_sel <= 12:
+            desde = date(anio_sel, mes_sel, 1)
+            hasta = date(
+                anio_sel, mes_sel,
+                calendar.monthrange(anio_sel, mes_sel)[1])
+        else:
+            mes_sel = None
+            desde = date(anio_sel, 1, 1)
+            hasta = date(anio_sel, 12, 31)
+    else:
+        anio_sel = None
+        mes_sel = None
+
     datos = captura_registros.historico(clave, desde, hasta, solo, pagina)
 
     graficos_hist = []
@@ -1194,6 +1212,8 @@ def historico_registro(clave):
 
     contexto = _contexto_registro(conf, clave, 'gestion_ambiental.historico_registro')
     campos, grupos, calculos, componentes = _js_config(conf)
+    anios = list(range(date.today().year, 2013, -1))
+    meses = [(i, nombre) for i, nombre in enumerate(MESES_NOMBRES, start=1)]
     return render_template(
         'gestion_ambiental/historico_registros.html',
         datos=datos,
@@ -1204,6 +1224,10 @@ def historico_registro(clave):
         graficos_hist=graficos_hist,
         lab_indicadores=lab_indicadores,
         lab_indicador_sel=lab_indicador_sel,
+        anio_sel=anio_sel,
+        mes_sel=mes_sel,
+        anios=anios,
+        meses=meses,
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         solo=solo,
