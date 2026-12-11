@@ -21,7 +21,7 @@
     color: var(--ga-ink-2); text-decoration: none; min-height: 40px;
     display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
   }
-  .hist-seg a.is-active { background: var(--ga-brand); color: #fff; }
+  .hist-seg a.is-active { background: #212529; color: #ffd28a; }
   .hist-acciones { justify-content: flex-start; }
 
   .hist-filtros {
@@ -40,7 +40,7 @@
   }
   .hist-filtros input[type="date"]:focus, .hist-filtros select:focus {
     border-color: var(--ga-brand);
-    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
   .hist-resumen {
     display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
@@ -119,10 +119,12 @@
   }
   .reg-cabecera strong { color: var(--ga-ink); font-size: .92rem; }
   .reg-grupo th {
-    background: var(--ga-surface-2, #f7f4f0); color: var(--ga-ink-2);
-    font-size: .7rem; text-transform: uppercase; letter-spacing: .05em;
-    padding: 8px 14px; border-bottom: 1px solid var(--ga-line);
+    background: var(--ga-brand-soft); color: var(--ga-brand-dark);
+    font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+    padding: 9px 12px; border-bottom: 1px solid var(--ga-line);
+    border-left: 4px solid var(--ga-brand); border-radius: 0 6px 6px 0;
   }
+  [data-bs-theme="dark"] .reg-grupo th { color: #f3d4cf; }
   .reg-tabla { width: 100%; border-collapse: collapse; font-size: .84rem; }
   .reg-tabla th, .reg-tabla td {
     padding: 8px 14px; border-bottom: 1px solid var(--ga-line); vertical-align: middle;
@@ -136,7 +138,7 @@
     color: var(--ga-ink); background: var(--ga-surface, #fff);
     border: 1.5px solid var(--ga-line-strong); border-radius: 8px; outline: none;
   }
-  .reg-input:focus { border-color: var(--ga-brand); box-shadow: 0 0 0 3px rgba(151, 39, 28, .14); }
+  .reg-input:focus { border-color: var(--ga-brand); box-shadow: 0 0 0 3px rgba(150, 101, 11, .14); }
   .reg-textarea { resize: vertical; min-height: 64px; }
   .reg-firma {
     max-height: 80px; max-width: 200px; object-fit: contain;
@@ -339,7 +341,8 @@
     campos: {{ campos|tojson }},
     grupos: {{ grupos|tojson }},
     calculos: {{ calculos|tojson }},
-    componentes: {{ componentes|tojson }}
+    componentes: {{ componentes|tojson }},
+    opcionesGalpon: {{ opciones_galpon|tojson }}
   };
 </script>
 <script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261213') }}"></script>

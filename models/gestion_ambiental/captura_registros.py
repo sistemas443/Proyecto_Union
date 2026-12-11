@@ -94,6 +94,9 @@ def _preparar_glp(fecha, valores, cur):
 # ---------------------------------------------------------------------------
 # Definición de módulos
 # ---------------------------------------------------------------------------
+OPCIONES_GALPON = ['10', '11', '7', '12', '13', '14']
+
+
 MODULOS = {
     'residuos-produccion': {
         'nombre': 'Residuos sólidos',
@@ -149,11 +152,17 @@ MODULOS = {
             ('ind_mortalidad', 'Mortalidad (%)',
              lambda v: _div(v.get('aves_muertas'), v.get('num_aves_inicial'), 100)),
             ('kg_mortalidad', 'Kg mortalidad',
-             lambda v: (round(v['aves_muertas'] * 1.8, 6)
-                        if v.get('aves_muertas') is not None else None)),
+             lambda v: round((v.get('aves_muertas') or 0) * 1.8, 6)),
             ('cantidad_residuos_compostados', 'Residuos compostados (kg)',
              lambda v: _suma(v, 'kg_mortalidad', 'cant_residuos_organicos_comedor',
                              'cant_residuos_organicos_clasificadora')),
+        ],
+        'calculos_visibles': [
+            'total_residuos_generados',
+            'total_residuos_aprovechados',
+            'porcentaje_aprovechamiento_residuos',
+            'kg_mortalidad',
+            'cantidad_residuos_compostados',
         ],
         'historico': [
             ('num_aves_inicial', 'Aves iniciales', 'entero'),
@@ -211,8 +220,16 @@ MODULOS = {
             ('ind_mortalidad', 'Mortalidad (%)',
              lambda v: _div(v.get('aves_muertas'), v.get('num_aves_inicial'), 100)),
             ('kg_mortalidad', 'Kg mortalidad',
-             lambda v: (round(v['aves_muertas'] * 0.8, 6)
-                        if v.get('aves_muertas') is not None else None)),
+             lambda v: round((v.get('aves_muertas') or 0) * 0.8, 6)),
+            ('cantidad_residuos_compostados', 'Residuos compostados (kg)',
+             lambda v: _suma(v, 'kg_mortalidad', 'cant_residuos_organicos_comedor')),
+        ],
+        'calculos_visibles': [
+            'total_residuos_generados',
+            'total_residuos_aprovechados',
+            'porcentaje_aprovechamiento_residuos',
+            'kg_mortalidad',
+            'cantidad_residuos_compostados',
         ],
         'historico': [
             ('num_aves_inicial', 'Aves iniciales', 'entero'),
@@ -287,7 +304,7 @@ MODULOS = {
                 ('hierro_ptap', 'Hierro PTAP', 'num', False),
             ]},
             {'titulo': 'Galpón inicial', 'campos': [
-                ('galpon_inicial', 'Galpón inicial', 'texto', True),
+                ('galpon_inicial', 'Galpón inicial', 'galpon', True),
                 ('hora_inicial_am', 'Hora inicial AM', 'hora', False),
                 ('toma_1_ph_galpon_inicial_am', 'Toma 1 pH (AM)', 'num', False),
                 ('toma_2_ph_galpon_inicial_am', 'Toma 2 pH (AM)', 'num', False),
@@ -296,7 +313,7 @@ MODULOS = {
                 ('toma_2_ph_galpon_inicial_pm', 'Toma 2 pH (PM)', 'num', False),
             ]},
             {'titulo': 'Galpón intermedio', 'campos': [
-                ('galpon_intermedio', 'Galpón intermedio', 'texto', True),
+                ('galpon_intermedio', 'Galpón intermedio', 'galpon', True),
                 ('hora_medio_am', 'Hora medio AM', 'hora', False),
                 ('toma_1_ph_galpon_medio_am', 'Toma 1 pH (AM)', 'num', False),
                 ('toma_2_ph_galpon_medio_am', 'Toma 2 pH (AM)', 'num', False),
@@ -305,7 +322,7 @@ MODULOS = {
                 ('toma_2_ph_galpon_inicial_pm_1', 'Toma 2 pH (PM)', 'num', False),
             ]},
             {'titulo': 'Galpón final', 'campos': [
-                ('galpon_final', 'Galpón final', 'texto', True),
+                ('galpon_final', 'Galpón final', 'galpon', True),
                 ('hora_final_am', 'Hora final AM', 'hora', False),
                 ('toma_1_ph_galpon_final_am', 'Toma 1 pH (AM)', 'num', False),
                 ('toma_2_ph_galpon_final_am', 'Toma 2 pH (AM)', 'num', False),
@@ -571,15 +588,40 @@ def _titulo_parametro(etiqueta):
     return texto.replace('_', ' ').strip(' -:')
 
 
-def _reorganizar_lab(conf):
-    generales_cols = ('fecha_informe', 'tipo_agua', 'ph', 'temperatura')
+def _capitalizar(texto):
+    texto = (texto or '').strip()
+    if not texto:
+        return texto
+    return texto[:1].upper() + texto[1:]
+
+
+def _titulo_componente(col, titulo):
+    if col in ('ph', 'ph_ptap'):
+        return 'pH'
+    return _capitalizar(titulo)
+
+
+def _reorganizar_lab(conf, generales_cols=None, etiquetas=None,
+                     numericos=('ph', 'temperatura'), normalizar_componentes=False,
+                     pares_extra=None):
+    """Deja solo los datos generales fijos y mueve cada parámetro a componentes.
+
+    generales_cols: columnas que se quedan fijas arriba (además de la fecha).
+    etiquetas: títulos propios para las columnas generales.
+    numericos: columnas generales que se fuerzan a tipo numérico.
+    normalizar_componentes: títulos y etiquetas limpias por componente.
+    """
+    if generales_cols is None:
+        generales_cols = ('fecha_informe', 'tipo_agua', 'ph', 'temperatura')
     info = {}
     orden = []
     for grupo in conf['grupos']:
         for col, etiqueta, tipo, requerido in grupo['campos']:
             if col in info or col.startswith('indicador_'):
                 continue
-            if col in ('fecha_toma', 'fecha_registro', 'firma', 'observacion'):
+            if col in ('fecha_registro', 'firma', 'observacion'):
+                continue
+            if col == 'fecha_toma' and col not in generales_cols:
                 continue
             info[col] = (etiqueta, tipo, requerido)
             orden.append(col)
@@ -590,9 +632,11 @@ def _reorganizar_lab(conf):
             etiqueta, tipo, requerido = info[col]
             if col == 'tipo_agua':
                 tipo = 'opciones'
-            elif col in ('ph', 'temperatura'):
+            elif col in numericos:
                 tipo = 'num'
-            if col == 'ph':
+            if etiquetas and col in etiquetas:
+                etiqueta = etiquetas[col]
+            elif col == 'ph':
                 etiqueta = 'pH'
             elif col == 'temperatura':
                 etiqueta = 'Temperatura (°C)'
@@ -614,6 +658,11 @@ def _reorganizar_lab(conf):
                 pares[col] = cand
                 break
 
+    # Emparejamientos explícitos (columnas cuyo nombre no sigue el patrón).
+    for _simb, _num in (pares_extra or {}).items():
+        if _simb in info and _num in info:
+            pares[_simb] = _num
+
     componentes = []
     usados = set(c for c, _, _, _ in generales)
     for col in orden:
@@ -624,11 +673,18 @@ def _reorganizar_lab(conf):
             if num in usados:
                 continue
             titulo = _titulo_parametro(info[num][0]) or _titulo_parametro(info[col][0])
+            if normalizar_componentes:
+                titulo = _titulo_componente(num, titulo)
+                et_simbolo = titulo
+                et_valor = titulo + ' valor numérico'
+            else:
+                et_simbolo = info[col][0]
+                et_valor = info[num][0]
             componentes.append({
                 'titulo': titulo,
                 'campos': [
-                    (col, info[col][0], 'simbolo', False),
-                    (num, info[num][0], 'num', False),
+                    (col, et_simbolo, 'simbolo', False),
+                    (num, et_valor, 'num', False),
                 ],
             })
             usados.update((col, num))
@@ -638,9 +694,29 @@ def _reorganizar_lab(conf):
             continue
 
         etiqueta, tipo, _requerido = info[col]
-        if 'numerico' not in col and 'n_merico' not in col:
+        if tipo == 'presencia':
+            titulo = _titulo_componente(col, _titulo_parametro(etiqueta) or col)
+            componentes.append({
+                'titulo': titulo,
+                'campos': [(col, titulo, 'presencia', False)],
+            })
+            usados.add(col)
             continue
+        if tipo == 'texto' and normalizar_componentes:
+            titulo = _titulo_componente(col, _titulo_parametro(etiqueta) or col.replace('_', ' '))
+            componentes.append({
+                'titulo': titulo,
+                'campos': [(col, titulo, 'texto', False)],
+            })
+            usados.add(col)
+            continue
+        if 'numerico' not in col and 'n_merico' not in col:
+            if not (normalizar_componentes and tipo in ('num', 'entero')):
+                continue
         titulo = _titulo_parametro(etiqueta) or col.replace('_', ' ').title()
+        if normalizar_componentes:
+            titulo = _titulo_componente(col, titulo)
+            etiqueta = titulo
         componentes.append({
             'titulo': titulo,
             'campos': [(col, etiqueta, 'num', False)],
@@ -655,6 +731,56 @@ for _clave in ('agua-lab-produccion', 'agua-lab-levante'):
     _conf = MODULOS.get(_clave)
     if _conf:
         _reorganizar_lab(_conf)
+
+# Agua residual: mismo tratamiento que el laboratorio de agua (parámetro +
+# símbolo <> dentro de componentes, dejando fijos solo los datos generales).
+_ETIQUETAS_RESIDUAL = {
+    'fecha_toma': 'Fecha toma',
+    'resultado_fecha_laboratorio': 'Resultado fecha laboratorio',
+    'fecha_resultado_lab': 'Resultado fecha laboratorio',
+    'caudal': 'Caudal',
+}
+
+for _clave in ('agua-residual-produccion', 'agua-residual-levante'):
+    _conf = MODULOS.get(_clave)
+    if _conf:
+        _reorganizar_lab(
+            _conf,
+            generales_cols=('fecha_toma', 'resultado_fecha_laboratorio',
+                            'fecha_resultado_lab', 'caudal',
+                            'ph', 'temperatura'),
+            etiquetas=_ETIQUETAS_RESIDUAL,
+            numericos=('ph', 'temperatura', 'caudal'),
+            normalizar_componentes=True,
+        )
+
+# Abono (laboratorio): componentes con el mismo buscador. Solo los parámetros
+# que en AppSheet tienen símbolo (<, >) lo muestran (coliformes, E. coli y
+# hongo fitopatógeno); el resto queda solo con valor numérico.
+_abono = MODULOS.get('abono-lab-produccion')
+if _abono:
+    _campos_abono = {c for _g in _abono['grupos'] for c, _e, _t, _r in _g['campos']}
+    for _extra in (('coliformes_fecales', 'Coliformes fecales', 'num', False),
+                   ('hongo_fitopatogeno', 'Hongo fitopatógeno', 'num', False)):
+        if _extra[0] not in _campos_abono:
+            _abono['grupos'][0]['campos'].append(_extra)
+    _grupo_abono = _abono['grupos'][0]['campos']
+    for _i, (_c, _e, _t, _r) in enumerate(_grupo_abono):
+        if _c == 'nematodos':
+            _grupo_abono[_i] = (_c, _e, 'presencia', _r)
+    _reorganizar_lab(
+        _abono,
+        generales_cols=('fecha_informe',),
+        etiquetas={'fecha_informe': 'Fecha del informe'},
+        numericos=(),
+        normalizar_componentes=True,
+        pares_extra={
+            'coliformes_simbolo': 'coliformes_totales',
+            'coliformes_fecales_simbolo': 'coliformes_fecales',
+            'e_coli_simbolo': 'e_coli',
+            'hongo_fitopatogeno_simbolo': 'hongo_fitopatogeno',
+        },
+    )
 
 
 def modulo(clave):
@@ -676,7 +802,7 @@ def _convertir(valor, tipo):
         return _entero(valor)
     if tipo == 'num':
         return _num(valor)
-    if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones'):
+    if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones', 'galpon'):
         texto = ('' if valor is None else str(valor)).strip()
         return texto or None
     return valor
@@ -739,7 +865,7 @@ def obtener(clave, fecha):
     campos = {c: t for c, _, t, _ in _campos(conf)}
     for columna in _columnas_lectura(conf):
         tipo = campos.get(columna, 'num')
-        if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones'):
+        if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones', 'galpon', 'presencia'):
             valores[columna] = _serializar(reg[columna])
         else:
             valores[columna] = (float(reg[columna])
@@ -891,6 +1017,18 @@ def ultimos(clave, limite=6):
         conn.close()
 
 
+def previsualizar(clave, datos):
+    """Calcula los campos derivados sin guardar (vista previa del formulario)."""
+    conf = modulo(clave)
+    if not conf:
+        return {}
+    valores = {}
+    for columna, _etiqueta, tipo, _requerido in _campos(conf):
+        valores[columna] = _convertir(datos.get(columna), tipo)
+    _valores_calculados(conf, valores)
+    return {col: valores.get(col) for col, _e, _f in conf['calculos']}
+
+
 def guardar(clave, datos, usuario_id=None, usuario_nombre=None):
     """Inserta o actualiza el registro de una fecha. Devuelve (ok, msg, extra)."""
     conf = modulo(clave)
@@ -932,6 +1070,9 @@ def guardar(clave, datos, usuario_id=None, usuario_nombre=None):
 
     columnas = [c for c, _, _, _ in _campos(conf)]
     columnas += [c for c, _, _ in conf['calculos']]
+    # Algunas tablas usan la misma columna como fecha clave: no repetirla.
+    columnas = [c for c in dict.fromkeys(columnas)
+                if c not in (conf['id_col'], conf['fecha_col'])]
 
     conn = get_ga_connection()
     cur = conn.cursor()

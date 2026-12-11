@@ -1,14 +1,14 @@
 <form class="ga-periodo" method="get" action="{{ request.path }}"
-      aria-label="Filtrar por fecha y año">
+      aria-label="Filtrar por año, mes o fecha">
   <label class="ga-periodo-field">
     <span class="ga-periodo-label">Desde</span>
     <input type="date" name="d" value="{{ desde_form }}" max="{{ hoy_iso }}"
-           onchange="this.form.submit()">
+           onchange="this.form.mes.value=''; this.form.submit()">
   </label>
   <label class="ga-periodo-field">
     <span class="ga-periodo-label">Hasta</span>
     <input type="date" name="h" value="{{ hasta_form }}" max="{{ hoy_iso }}"
-           onchange="this.form.submit()">
+           onchange="this.form.mes.value=''; this.form.submit()">
   </label>
   <label class="ga-periodo-field ga-periodo-year">
     <span class="ga-periodo-label">Año</span>
@@ -16,6 +16,16 @@
       <option value="">Todos</option>
       {% for anio in anios %}
       <option value="{{ anio }}"{{ ' selected' if anio_sel == anio }}>{{ anio }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="ga-periodo-field ga-periodo-month">
+    <span class="ga-periodo-label">Mes</span>
+    <select name="mes"
+            onchange="this.form.d.value=''; this.form.h.value=''; this.form.submit()">
+      <option value="">Todos</option>
+      {% for numero, nombre in meses %}
+      <option value="{{ numero }}"{{ ' selected' if mes_sel == numero }}>{{ nombre }}</option>
       {% endfor %}
     </select>
   </label>

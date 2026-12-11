@@ -5,9 +5,15 @@
    ============================================================ */
 
 .ga-page {
-  --ga-brand: #97271C;
-  --ga-brand-dark: #7a1f16;
-  --ga-brand-soft: #f6e9e7;
+  --ga-brand: #96650b;
+  --ga-brand-dark: #7a5208;
+  --ga-brand-soft: #fdf4e3;
+
+  /* Acento del nav: grafito + ámbar */
+  --ga-nav: #212529;
+  --ga-nav-2: #171419;
+  --ga-gold: #ce951a;
+  --ga-gold-soft: #ffd28a;
 
   --ga-ink: #1b1f23;
   --ga-ink-2: #4f5a63;
@@ -36,9 +42,14 @@
 }
 
 [data-bs-theme="dark"] .ga-page {
-  --ga-brand: #d0574a;
-  --ga-brand-dark: #b3453a;
-  --ga-brand-soft: #2c1d1b;
+  --ga-brand: #e0b055;
+  --ga-brand-dark: #c99a3f;
+  --ga-brand-soft: #2e2617;
+
+  --ga-nav: #101214;
+  --ga-nav-2: #171419;
+  --ga-gold: #ffd28a;
+  --ga-gold-soft: #ffd28a;
 
   --ga-ink: #e8edf3;
   --ga-ink-2: #b6c0ca;
@@ -389,8 +400,8 @@
 
 .ga-periodo-field:focus-within {
   border-color: var(--ga-brand);
-  background: rgba(151, 39, 28, 0.05);
-  box-shadow: 0 0 0 3px rgba(151, 39, 28, 0.1);
+  background: rgba(150, 101, 11, 0.05);
+  box-shadow: 0 0 0 3px rgba(150, 101, 11, 0.1);
 }
 
 .ga-periodo-label {
@@ -423,6 +434,8 @@
   min-width: 70px;
 }
 
+.ga-periodo-month select { min-width: 96px; }
+
 .ga-periodo-clear {
   display: inline-grid;
   place-items: center;
@@ -436,7 +449,7 @@
 }
 
 .ga-periodo-clear:hover {
-  background: rgba(151, 39, 28, 0.1);
+  background: rgba(150, 101, 11, 0.1);
   color: var(--ga-brand);
 }
 
@@ -1501,9 +1514,10 @@ a.ga-crumb:active {
   height: 42px;
   flex: 0 0 auto;
   border-radius: 12px;
-  background: var(--ga-brand-soft);
-  color: var(--ga-brand);
+  background: linear-gradient(160deg, var(--ga-nav) 0%, var(--ga-nav-2) 100%);
+  color: var(--ga-gold-soft);
   font-size: 1.45rem;
+  box-shadow: 0 6px 14px rgba(23, 20, 25, .22);
 }
 
 /* ---------- Transición suave entre páginas ---------- */

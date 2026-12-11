@@ -22,7 +22,7 @@
     color: var(--ga-ink-2); text-decoration: none; min-height: 40px;
     display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
   }
-  .hist-seg a.is-active { background: var(--ga-brand); color: #fff; }
+  .hist-seg a.is-active { background: #212529; color: #ffd28a; }
 
   .hist-filtros {
     display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
@@ -41,7 +41,7 @@
   }
   .hist-filtros input[type="date"]:focus, .hist-filtros select:focus {
     border-color: var(--ga-brand);
-    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
   [data-bs-theme="dark"] .hist-filtros input[type="date"],
   [data-bs-theme="dark"] .hist-filtros select { background: #232b34; border-color: #3c4650; }
@@ -110,7 +110,7 @@
   }
   .hist-firma a:hover .hist-firma-img {
     border-color: var(--ga-brand);
-    box-shadow: 0 0 0 2px rgba(151, 39, 28, .18);
+    box-shadow: 0 0 0 2px rgba(150, 101, 11, .18);
   }
   [data-bs-theme="dark"] .hist-firma-img { background: #f4f1ec; }
   .hist-firma-appsheet {
@@ -139,6 +139,47 @@
   .hist-paginacion .ga-btn.disabled { opacity: .4; pointer-events: none; }
   .hist-pagina-info { font-size: .8rem; color: var(--ga-ink-3); font-weight: 700; }
 
+  /* Gráfica de consumo promedio por mes */
+  .hist-grafica {
+    margin-top: 18px; padding: 16px;
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-top: 3px solid #ce951a;
+    border-radius: var(--ga-radius);
+  }
+  [data-bs-theme="dark"] .hist-grafica { background: #1e242b; }
+  .hist-grafica-head {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start;
+    justify-content: space-between; margin-bottom: 12px;
+  }
+  .hist-grafica-head h2 {
+    margin: 0; font-size: .9rem; font-weight: 800;
+    letter-spacing: .05em; text-transform: uppercase; color: var(--ga-ink);
+  }
+  .hist-grafica-head p { margin: 3px 0 0; font-size: .76rem; color: var(--ga-ink-3); }
+  .hist-unidades { display: flex; padding: 4px; gap: 4px; background: var(--ga-none-soft); border-radius: 999px; }
+  .hist-unidades button {
+    border: 0; background: transparent; color: var(--ga-ink-2);
+    border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: .82rem;
+    min-height: 36px; cursor: pointer;
+  }
+  /* Acento tomado del nav: grafito + ámbar */
+  .hist-unidades button.is-active { background: #212529; color: #ffd28a; }
+
+  .hist-contadores { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .hist-contadores button {
+    border: 1px solid var(--ga-line-strong); background: var(--ga-surface, #fff);
+    color: var(--ga-ink-2); border-radius: 999px; padding: 7px 14px;
+    font-weight: 700; font-size: .8rem; min-height: 36px; cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .hist-contadores button:hover { border-color: #ce951a; color: #a9740f; }
+  .hist-contadores button.is-active {
+    background: #212529; border-color: #212529; color: #ffd28a;
+  }
+  [data-bs-theme="dark"] .hist-contadores button { background: #232b34; border-color: #3c4650; }
+  .hist-grafica-lienzo { position: relative; height: 340px; }
+  @media (max-width: 720px) { .hist-grafica-lienzo { height: 260px; } }
+
   /* Fila clicable: abre el registro completo */
   .hist-tabla tbody tr.hist-fila { cursor: pointer; }
   .hist-tabla tbody tr.hist-fila:focus-visible {
@@ -149,9 +190,9 @@
   /* Modal de detalle del registro. El modal vive fuera de .ga-page, así que
      necesita sus propios tokens de color. */
   #modalRegistroAgua {
-    --ga-brand: #97271C;
-    --ga-brand-dark: #7a1f16;
-    --ga-brand-soft: #f6e9e7;
+    --ga-brand: #96650b;
+    --ga-brand-dark: #7a5208;
+    --ga-brand-soft: #fdf4e3;
     --ga-ink: #1b1f23;
     --ga-ink-2: #4f5a63;
     --ga-ink-3: #6a737c;
@@ -167,9 +208,9 @@
     --ga-surface: #fff;
   }
   [data-bs-theme="dark"] #modalRegistroAgua {
-    --ga-brand: #d0574a;
-    --ga-brand-dark: #b3453a;
-    --ga-brand-soft: #2c1d1b;
+    --ga-brand: #e0b055;
+    --ga-brand-dark: #c99a3f;
+    --ga-brand-soft: #2e2617;
     --ga-ink: #e8edf3;
     --ga-ink-2: #b6c0ca;
     --ga-ink-3: #8d979f;
@@ -200,7 +241,7 @@
     width: 38px; height: 38px; border-radius: 11px; flex: 0 0 auto;
     display: inline-flex; align-items: center; justify-content: center;
     background: var(--ga-brand); color: #fff; font-size: 1.25rem;
-    box-shadow: 0 6px 14px rgba(151, 39, 28, .25);
+    box-shadow: 0 6px 14px rgba(150, 101, 11, .25);
   }
   #modalRegistroAgua .btn-close { opacity: .55; }
   #modalRegistroAgua .btn-close:hover { opacity: 1; }
@@ -264,7 +305,7 @@
   }
   .reg-input:focus {
     border-color: var(--ga-brand);
-    box-shadow: 0 0 0 3px rgba(151, 39, 28, .13);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .13);
   }
   .reg-input.reg-input-error {
     border-color: var(--ga-bad);
@@ -484,6 +525,32 @@
   </nav>
   {% endif %}
 
+  {% if grafica and grafica.meses and grafica.contadores %}
+  <section class="hist-grafica" aria-label="Consumo promedio por mes">
+    <div class="hist-grafica-head">
+      <div>
+        <h2>Consumo promedio por mes</h2>
+        <p>Promedio de cada registro del mes. Cambia de contador y de unidad.</p>
+      </div>
+      <div class="hist-unidades" role="group" aria-label="Unidad de medida">
+        <button type="button" data-unidad="l" class="is-active">Litros</button>
+        <button type="button" data-unidad="m3">m³</button>
+      </div>
+    </div>
+    <div class="hist-contadores" role="group" aria-label="Contador">
+      {% for contador in grafica.contadores %}
+      <button type="button" data-contador="{{ contador.clave }}"
+              class="{{ 'is-active' if loop.first }}">{{ contador.titulo }}</button>
+      {% endfor %}
+    </div>
+    <div class="hist-grafica-lienzo">
+      <canvas id="graficaConsumoMensual" aria-label="Consumo promedio mensual"
+              role="img"></canvas>
+    </div>
+  </section>
+  <script type="application/json" id="graficaConsumoJson">{{ grafica | tojson }}</script>
+  {% endif %}
+
   {% else %}
   <div class="hist-vacio-tabla">
     <i class='bx bx-info-circle'></i>
@@ -530,6 +597,107 @@
   </div>
 </div>
 {% endif %}
+{% if grafica and grafica.meses and grafica.contadores %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var datosEl = document.getElementById('graficaConsumoJson');
+  var canvas = document.getElementById('graficaConsumoMensual');
+  if (!datosEl || !canvas || !window.Chart) return;
+
+  var datos = JSON.parse(datosEl.textContent);
+  var estado = { contador: datos.contadores[0].clave, unidad: 'l' };
+  var grafico = null;
+
+  function actual() {
+    for (var i = 0; i < datos.contadores.length; i++) {
+      if (datos.contadores[i].clave === estado.contador) return datos.contadores[i];
+    }
+    return datos.contadores[0];
+  }
+
+  function unidadTexto() { return estado.unidad === 'l' ? 'litros' : 'm³'; }
+  function decimales() { return estado.unidad === 'l' ? 0 : 2; }
+
+  function formato(valor) {
+    if (valor === null || valor === undefined) return '\u2014';
+    var n = Number(valor);
+    if (!isFinite(n)) return '\u2014';
+    return n.toLocaleString('es-CO', {
+      minimumFractionDigits: decimales(),
+      maximumFractionDigits: decimales()
+    });
+  }
+
+  function pintar() {
+    var serie = actual();
+    var valores = estado.unidad === 'l' ? serie.l : serie.m3;
+    if (grafico) grafico.destroy();
+    grafico = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: datos.meses.map(function (m) { return m.etiqueta; }),
+        datasets: [{
+          label: serie.titulo + ' (' + unidadTexto() + ')',
+          data: valores,
+          backgroundColor: '#ce951a',
+          hoverBackgroundColor: '#a9740f',
+          borderRadius: 5,
+          maxBarThickness: 34
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 250 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return formato(ctx.parsed.y) + ' ' + unidadTexto();
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } },
+          y: { beginAtZero: true, ticks: { callback: function (v) { return formato(v); } } }
+        }
+      }
+    });
+  }
+
+  var botonesContador = document.querySelectorAll('.hist-contadores button[data-contador]');
+  Array.prototype.forEach.call(botonesContador, function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(botonesContador, function (x) {
+        x.classList.remove('is-active');
+      });
+      b.classList.add('is-active');
+      estado.contador = b.getAttribute('data-contador');
+      pintar();
+    });
+  });
+
+  var botonesUnidad = document.querySelectorAll('.hist-unidades button[data-unidad]');
+  Array.prototype.forEach.call(botonesUnidad, function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(botonesUnidad, function (x) {
+        x.classList.remove('is-active');
+      });
+      b.classList.add('is-active');
+      estado.unidad = b.getAttribute('data-unidad');
+      pintar();
+    });
+  });
+
+  pintar();
+})();
+</script>
+{% endif %}
+
 <script>
 (function () {
   'use strict';
@@ -849,7 +1017,7 @@
         showCancelButton: true,
         confirmButtonText: 'Sí, actualizar',
         cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#97271C'
+        confirmButtonColor: '#96650b'
       }).then(function (res) {
         if (res.isConfirmed) confirmar();
       });
