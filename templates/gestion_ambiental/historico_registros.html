@@ -543,7 +543,10 @@
   var dataEl = document.getElementById('histGraficosJson');
   if (!dataEl || typeof Chart === 'undefined') return;
   var graficos = JSON.parse(dataEl.textContent);
-  var paleta = ['#97271C', '#2f7d4f', '#d18b00'];
+  var oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  var paleta = oscuro
+    ? ['#d1d5db', '#9ca3af', '#6b7280', '#e5e7eb']
+    : ['#4b5563', '#6b7280', '#94a3b8', '#374151'];
   var charts = {};
 
   graficos.forEach(function (g, idx) {
