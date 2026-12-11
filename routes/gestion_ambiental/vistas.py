@@ -591,6 +591,31 @@ def historico_consumo_agua():
 
     desde = _fecha_compacta(request.args.get('desde'))
     hasta = _fecha_compacta(request.args.get('hasta'))
+    desde_param, hasta_param = desde, hasta
+
+    # Filtro rápido por año y mes: manda sobre las fechas sueltas.
+    hoy = date.today()
+    texto_anio = (request.args.get('anio') or '').strip()
+    anio_sel = (int(texto_anio)
+                if texto_anio.isdigit() and 2014 <= int(texto_anio) <= hoy.year
+                else None)
+    texto_mes = (request.args.get('mes') or '').strip()
+    mes_sel = (int(texto_mes)
+               if texto_mes.isdigit() and 1 <= int(texto_mes) <= 12
+               else None)
+    if mes_sel:
+        anio_base = anio_sel or hoy.year
+        anio_sel = anio_base
+        desde = date(anio_base, mes_sel, 1)
+        siguiente = (date(anio_base + 1, 1, 1) if mes_sel == 12
+                     else date(anio_base, mes_sel + 1, 1))
+        hasta = min(siguiente - timedelta(days=1), hoy)
+        desde_param = hasta_param = None
+    elif anio_sel:
+        desde = date(anio_sel, 1, 1)
+        hasta = min(date(anio_sel, 12, 31), hoy)
+        desde_param = hasta_param = None
+
     solo = request.args.get('solo', '1') != '0'
     try:
         pagina = int(request.args.get('pagina') or 1)
@@ -609,6 +634,14 @@ def historico_consumo_agua():
         grafica=captura.promedios_mensuales(sede, desde, hasta),
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
+        desde_form=desde_param.isoformat() if desde_param else '',
+        hasta_form=hasta_param.isoformat() if hasta_param else '',
+        anio_sel=anio_sel,
+        mes_sel=mes_sel,
+        anios=list(range(hoy.year, 2013, -1)),
+        meses=[(i, n) for i, n in enumerate(
+            ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
+             'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'), 1)],
         solo=solo,
         volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
         volver_texto='Capturación de datos',
