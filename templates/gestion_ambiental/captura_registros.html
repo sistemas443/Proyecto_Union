@@ -3,6 +3,9 @@
 {% block title %}{{ modulo.nombre }} — {{ linea.nombre }} — Gestión Ambiental{% endblock %}
 
 {% block head %}
+{% if modulo.componentes %}
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
 <style>
   .cap-page { max-width: 1120px; }
