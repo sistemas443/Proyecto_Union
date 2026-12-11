@@ -215,6 +215,14 @@
             <input type="date" class="cap-input" data-col="{{ col }}"
                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
                    {% if requerido %}required{% endif %}>
+            {% elif tipo == 'simbolo' %}
+            <select class="cap-input" data-col="{{ col }}"
+                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                    {% if requerido %}required{% endif %}>
+              <option value="">—</option>
+              <option value="<">&lt;</option>
+              <option value=">">&gt;</option>
+            </select>
             {% elif tipo == 'entero' %}
             <input type="number" step="1" min="0" inputmode="numeric"
                    class="cap-input" data-col="{{ col }}" data-etiqueta="{{ etiqueta }}"
@@ -313,5 +321,5 @@
     componentes: {{ componentes|tojson }}
   };
 </script>
-<script src="{{ url_for('static', filename='js/ga_captura_registros.js', v='20261209') }}"></script>
+<script src="{{ url_for('static', filename='js/ga_captura_registros.js', v='20261211') }}"></script>
 {% endblock %}

@@ -7,6 +7,7 @@ se ingresan y los cálculos que replica AppSheet (ver `docs/appsheet_ga`).
 Se reutilizan los helpers de `captura.py` (números, formatos y firmas) para que
 el histórico y las capturas se vean iguales en todos los módulos.
 """
+import re
 import uuid
 from datetime import date, time
 from decimal import Decimal
@@ -560,14 +561,92 @@ for _conf in MODULOS.values():
     ]
 
 # Laboratorio de agua: se diligencia por componentes (parámetro + símbolo/valor).
-# El formulario solo muestra los componentes que el usuario decide reportar.
+# Todos los campos "nombre + valor numérico" se mueven a componentes y el
+# formulario solo muestra los que el usuario decide reportar.
+def _titulo_parametro(etiqueta):
+    texto = (etiqueta or '').strip()
+    texto = re.sub(r'(?i)\s*-?\s*valor\s+n[uú]?m[eé]rico\s*$', '', texto)
+    texto = re.sub(r'(?i)\s*-?\s*n[uú]?m[eé]rico\s*$', '', texto)
+    texto = re.sub(r'(?i)\s*simbolo\s*<>\s*$', '', texto)
+    return texto.replace('_', ' ').strip(' -:')
+
+
+def _reorganizar_lab(conf):
+    generales_cols = ('fecha_informe', 'tipo_agua', 'ph', 'temperatura')
+    info = {}
+    orden = []
+    for grupo in conf['grupos']:
+        for col, etiqueta, tipo, requerido in grupo['campos']:
+            if col in info or col.startswith('indicador_'):
+                continue
+            if col in ('fecha_toma', 'fecha_registro', 'firma', 'observacion'):
+                continue
+            info[col] = (etiqueta, tipo, requerido)
+            orden.append(col)
+
+    generales = []
+    for col in generales_cols:
+        if col in info:
+            etiqueta, tipo, requerido = info[col]
+            generales.append((col, etiqueta, tipo, requerido))
+
+    # Cada símbolo se empareja con su valor numérico, sin importar en qué
+    # grupo haya quedado al generar la configuración.
+    pares = {}
+    for col in orden:
+        if col.endswith('_simbolo'):
+            base = col[:-len('_simbolo')]
+        elif col.startswith('simbolo_'):
+            base = col[len('simbolo_'):]
+        else:
+            continue
+        for cand in (base + '_valor_numerico', base + '_numerico',
+                     base + '_valor_n_merico'):
+            if cand in info:
+                pares[col] = cand
+                break
+
+    componentes = []
+    usados = set(c for c, _, _, _ in generales)
+    for col in orden:
+        if col in usados:
+            continue
+        if col in pares:
+            num = pares[col]
+            if num in usados:
+                continue
+            titulo = _titulo_parametro(info[num][0]) or _titulo_parametro(info[col][0])
+            componentes.append({
+                'titulo': titulo,
+                'campos': [
+                    (col, info[col][0], 'simbolo', False),
+                    (num, info[num][0], 'num', False),
+                ],
+            })
+            usados.update((col, num))
+            continue
+
+        if col in pares.values():
+            continue
+
+        etiqueta, tipo, _requerido = info[col]
+        if 'numerico' not in col and 'n_merico' not in col:
+            continue
+        titulo = _titulo_parametro(etiqueta) or col.replace('_', ' ').title()
+        componentes.append({
+            'titulo': titulo,
+            'campos': [(col, etiqueta, 'num', False)],
+        })
+        usados.add(col)
+
+    conf['grupos'] = [{'titulo': 'Datos generales', 'campos': generales}] + componentes
+    conf['componentes'] = True
+
+
 for _clave in ('agua-lab-produccion', 'agua-lab-levante'):
     _conf = MODULOS.get(_clave)
-    if not _conf:
-        continue
-    _conf['componentes'] = True
-    for _grupo in _conf['grupos'][1:]:
-        _grupo['campos'] = [(c, e, t, False) for c, e, t, _r in _grupo['campos']]
+    if _conf:
+        _reorganizar_lab(_conf)
 
 
 def modulo(clave):
@@ -589,7 +668,7 @@ def _convertir(valor, tipo):
         return _entero(valor)
     if tipo == 'num':
         return _num(valor)
-    if tipo in ('texto', 'hora', 'fecha'):
+    if tipo in ('texto', 'hora', 'fecha', 'simbolo'):
         texto = ('' if valor is None else str(valor)).strip()
         return texto or None
     return valor
@@ -652,7 +731,7 @@ def obtener(clave, fecha):
     campos = {c: t for c, _, t, _ in _campos(conf)}
     for columna in _columnas_lectura(conf):
         tipo = campos.get(columna, 'num')
-        if tipo in ('texto', 'hora', 'fecha'):
+        if tipo in ('texto', 'hora', 'fecha', 'simbolo'):
             valores[columna] = _serializar(reg[columna])
         else:
             valores[columna] = (float(reg[columna])
@@ -816,11 +895,29 @@ def guardar(clave, datos, usuario_id=None, usuario_nombre=None):
     if not fecha:
         return False, 'La fecha no es válida.', {}
 
+    tipos_bd = {}
+    try:
+        _conn_tipos = get_ga_connection()
+        try:
+            with _conn_tipos.cursor() as _cur:
+                _cur.execute(
+                    "SELECT column_name, data_type FROM information_schema.columns "
+                    "WHERE table_schema='public' AND table_name=%s",
+                    (conf['tabla'],))
+                tipos_bd = dict(_cur.fetchall())
+        finally:
+            _conn_tipos.close()
+    except Exception:
+        tipos_bd = {}
+
     valores = {}
     for columna, etiqueta, tipo, requerido in _campos(conf):
         valor = _convertir(datos.get(columna), tipo)
         if requerido and valor is None:
             return False, f'Falta completar {etiqueta}.', {}
+        if (valor is not None and tipo in ('num', 'entero')
+                and 'char' in (tipos_bd.get(columna) or '')):
+            valor = str(valor)
         valores[columna] = valor
 
     actualizar = bool(datos.get('actualizar'))

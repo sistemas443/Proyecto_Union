@@ -108,15 +108,23 @@
       texto.textContent = campo.etiqueta;
       etiqueta.appendChild(texto);
 
-      var input = document.createElement('input');
-      input.className = 'cap-input';
-      if (campo.tipo === 'texto') {
-        input.type = 'text';
+      var input;
+      if (campo.tipo === 'simbolo') {
+        input = document.createElement('select');
+        input.className = 'cap-input';
+        input.innerHTML = '<option value="">—</option>' +
+          '<option value="<">&lt;</option><option value=">">&gt;</option>';
       } else {
-        input.type = 'number';
-        input.step = campo.tipo === 'entero' ? '1' : '0.01';
-        input.min = '0';
-        input.inputMode = campo.tipo === 'entero' ? 'numeric' : 'decimal';
+        input = document.createElement('input');
+        input.className = 'cap-input';
+        if (campo.tipo === 'texto') {
+          input.type = 'text';
+        } else {
+          input.type = 'number';
+          input.step = campo.tipo === 'entero' ? '1' : '0.01';
+          input.min = '0';
+          input.inputMode = campo.tipo === 'entero' ? 'numeric' : 'decimal';
+        }
       }
       input.dataset.col = campo.col;
       input.dataset.etiqueta = campo.etiqueta;
