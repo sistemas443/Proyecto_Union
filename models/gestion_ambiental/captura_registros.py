@@ -590,6 +590,12 @@ def _reorganizar_lab(conf):
             etiqueta, tipo, requerido = info[col]
             if col == 'tipo_agua':
                 tipo = 'opciones'
+            elif col in ('ph', 'temperatura'):
+                tipo = 'num'
+            if col == 'ph':
+                etiqueta = 'pH'
+            elif col == 'temperatura':
+                etiqueta = 'Temperatura (°C)'
             generales.append((col, etiqueta, tipo, requerido))
 
     # Cada símbolo se empareja con su valor numérico, sin importar en qué
