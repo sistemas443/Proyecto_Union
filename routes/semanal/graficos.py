@@ -6,7 +6,6 @@ from models.cabecera.services import get_cabecera_info
 from models.lotes.services import get_lotes_distintos
 from models.catalogos import services as catalogos_services
 from models.comparador_lotes import construir_paneles, datos_lotes
-from models.eventualidades import services as eventualidades_services
 
 
 def _respuesta_comparador(request, titulo):
@@ -47,25 +46,17 @@ def grafico_general():
 
     datos_grafico = None
     info_lote = None
-    eventualidades = []
     if lote_seleccionado and lote_seleccionado != 'VACIO':
         datos_grafico = get_data_grafico_general(lote_seleccionado)
         cab = get_cabecera_info(lote_seleccionado) or {}
         info_lote = catalogos_services.info_lote_para_grafico(cab, 'nutricionista_prod', 'Nutricionista Producción')
-        try:
-            datos_eventualidades = eventualidades_services.listar(
-                lote_seleccionado, 'PRODUCCION')
-            eventualidades = datos_eventualidades.get('eventualidades', [])
-        except Exception:
-            eventualidades = []
 
     return render_template(
         'graficas/grafico_general.html',
         lotes=get_lotes_distintos(),
         lote_seleccionado=lote_seleccionado,
         datos_grafico=datos_grafico,
-        info_lote=info_lote,
-        eventualidades=eventualidades
+        info_lote=info_lote
     )
 
 

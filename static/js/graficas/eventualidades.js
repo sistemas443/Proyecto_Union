@@ -72,6 +72,7 @@
             '.ev-tabla .ev-evento { font-weight:600; color:#212529; }',
             '.ev-tabla .ev-tipo { display:inline-block; margin-left:.3rem; padding:0 .35rem;',
             '  border-radius:999px; background:#eef0f3; color:#6c757d; font-size:.64rem; font-weight:600; }',
+            '.ev-tabla td.ev-impacto { font-weight:600; white-space:pre-line; }',
             '.ev-resumen-vacio { text-align:center; color:#6c757d; font-style:italic; padding:.7rem; }',
             'html[data-bs-theme="dark"] .ev-resumen { background:#1e242b; border-color:#3c4650; }',
             'html[data-bs-theme="dark"] .ev-resumen-head { background:#232b34; color:#e8edf3; border-color:#3c4650; }',
@@ -217,7 +218,7 @@
             '</div>',
             '<div class="ev-resumen-scroll">',
             ' <table class="ev-tabla">',
-            '  <thead><tr><th id="evResumenPeriodo"></th><th>Evento</th><th>Observación</th></tr></thead>',
+            '  <thead><tr><th id="evResumenPeriodo"></th><th>Motivo de lo presentado</th><th>Caída / problema</th></tr></thead>',
             '  <tbody id="evResumenBody"></tbody>',
             ' </table>',
             '</div>'
@@ -253,13 +254,17 @@
             var tipo = evento.tipo
                 ? '<span class="ev-tipo">' + esc(evento.tipo) + '</span>'
                 : '';
-            var observacion = evento.detalle
-                ? esc(evento.detalle)
+            var detalle = evento.detalle
+                ? '<div class="ev-detalle">' + esc(evento.detalle) + '</div>'
+                : '';
+            var impacto = evento.impacto
+                ? esc(evento.impacto)
                 : '<span class="ev-vacio">&mdash;</span>';
             return '<tr>' +
                 '<td class="ev-semana">' + esc(evento.semana) + '</td>' +
-                '<td><span class="ev-evento">' + esc(evento.titulo) + '</span>' + tipo + '</td>' +
-                '<td>' + observacion + '</td>' +
+                '<td><span class="ev-evento">' + esc(evento.titulo) + '</span>' +
+                tipo + detalle + '</td>' +
+                '<td class="ev-impacto">' + impacto + '</td>' +
                 '</tr>';
         }).join('');
     }
