@@ -67,6 +67,11 @@ RANGOS = {
 }
 RANGO_POR_DEFECTO = 'h'
 
+# Nombres de mes para el filtro de indicadores (1 = enero).
+MESES_NOMBRES = ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+                 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre',
+                 'Diciembre')
+
 
 def gestion_ambiental_requerido(f):
     """Permite el acceso solo al rol Gestion Ambiental y a Superadmin."""
@@ -121,15 +126,16 @@ def _texto_rango(desde, hasta):
 
 def _filtro_fechas(args):
     """
-    Lee los filtros de fecha (``d``, ``h``, ``anio``) y devuelve el rango.
+    Lee los filtros de fecha (``d``, ``h``, ``anio``, ``mes``) y devuelve el rango.
 
     Se conserva el parametro antiguo ``r`` para que los enlaces anteriores
-    sigan funcionando. Si se elige un año y las fechas caben dentro de él, el
-    año actua como limite amplio y las fechas lo recortan; si las fechas
-    quedan fuera, mandan las fechas y se descarta el año. Sin ningun filtro se
-    usa el preset de ``r``.
+    sigan funcionando. Si se elige un mes, ese mes manda (con el año elegido o
+    el actual) y descarta las fechas sueltas. Si se elige un año y las fechas
+    caben dentro de él, el año actua como limite amplio y las fechas lo
+    recortan; si las fechas quedan fuera, mandan las fechas y se descarta el
+    año. Sin ningun filtro se usa el preset de ``r``.
 
-    Devuelve (desde, hasta, anio, desde_param, hasta_param, codigo_rango).
+    Devuelve (desde, hasta, anio, mes, desde_param, hasta_param, codigo_rango).
     """
     hoy = date.today()
     desde_param = _fecha_compacta(args.get('d'))
@@ -148,9 +154,31 @@ def _filtro_fechas(args):
         if 1900 <= valor <= hoy.year:
             anio = valor
 
+    mes = None
+    texto_mes = (args.get('mes') or '').strip()
+    if texto_mes.isdigit():
+        valor_mes = int(texto_mes)
+        if 1 <= valor_mes <= 12:
+            mes = valor_mes
+
     codigo = args.get('r', RANGO_POR_DEFECTO)
     if codigo not in RANGOS:
         codigo = RANGO_POR_DEFECTO
+
+    # Un mes concreto manda sobre las fechas sueltas.
+    if mes:
+        anio_mes = anio or hoy.year
+        inicio_mes = date(anio_mes, mes, 1)
+        if mes == 12:
+            fin_mes = date(anio_mes, 12, 31)
+        else:
+            fin_mes = date(anio_mes, mes + 1, 1) - timedelta(days=1)
+        if inicio_mes > hoy:
+            # Mes futuro: se ignora y se sigue con el resto de filtros.
+            mes = None
+        else:
+            return (inicio_mes, min(fin_mes, hoy), anio_mes, mes, None, None,
+                    codigo)
 
     desde, hasta = desde_param, hasta_param
     if anio:
@@ -173,11 +201,14 @@ def _filtro_fechas(args):
     if hasta and hasta > hoy:
         hasta = hoy
 
-    return desde, hasta, anio, desde_param, hasta_param, codigo
+    return desde, hasta, anio, mes, desde_param, hasta_param, codigo
 
 
-def _texto_filtro(desde, hasta, anio, desde_param, hasta_param):
-    """Resumen legible del filtro: 'Año 2026', 'Año 2026 · 1 mar a 30 abr'..."""
+def _texto_filtro(desde, hasta, anio, mes, desde_param, hasta_param):
+    """Resumen legible del filtro: 'Año 2026', 'Marzo de 2026'..."""
+    if mes:
+        nombre = MESES_NOMBRES[mes - 1]
+        return ('%s de %d' % (nombre, anio)) if anio else nombre
     if anio and not desde_param and not hasta_param:
         return 'Año %d' % anio
     if anio:
@@ -575,6 +606,7 @@ def historico_consumo_agua():
         sedes=captura.SEDES,
         linea=info,
         datos=datos,
+        grafica=captura.promedios_mensuales(sede, desde, hasta),
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         solo=solo,
@@ -806,7 +838,7 @@ def linea_tablero(linea, tema, resto=''):
         if not ind_foco or ind_foco['id'] not in disponibles:
             return redirect(url_pagina(prefijo), code=302)
 
-    desde, hasta, anio_sel, desde_param, hasta_param, codigo_rango = _filtro_fechas(
+    desde, hasta, anio_sel, mes_sel, desde_param, hasta_param, codigo_rango = _filtro_fechas(
         request.args)
 
     def url_general(indicador_=None):
@@ -822,11 +854,13 @@ def linea_tablero(linea, tema, resto=''):
             argumentos['resto'] = '/'.join(ruta)
         if anio_sel:
             argumentos['anio'] = anio_sel
+        if mes_sel:
+            argumentos['mes'] = mes_sel
         if desde_param:
             argumentos['d'] = desde_param.isoformat()
         if hasta_param:
             argumentos['h'] = hasta_param.isoformat()
-        if (not anio_sel and not desde_param and not hasta_param
+        if (not anio_sel and not mes_sel and not desde_param and not hasta_param
                 and codigo_rango != RANGO_POR_DEFECTO):
             argumentos['r'] = codigo_rango
         return url_for('gestion_ambiental.linea_tablero', **argumentos)
@@ -883,11 +917,13 @@ def linea_tablero(linea, tema, resto=''):
         'desde_form': desde_param.isoformat() if desde_param else '',
         'hasta_form': hasta_param.isoformat() if hasta_param else '',
         'anio_sel': anio_sel,
+        'mes_sel': mes_sel,
+        'meses': [(i, nombre) for i, nombre in enumerate(MESES_NOMBRES, start=1)],
         'anios': [],
         'hoy_iso': date.today().isoformat(),
-        'filtros_activos': bool(anio_sel or desde_param or hasta_param),
+        'filtros_activos': bool(anio_sel or mes_sel or desde_param or hasta_param),
         'rango_texto': _texto_filtro(
-            desde, hasta, anio_sel, desde_param, hasta_param),
+            desde, hasta, anio_sel, mes_sel, desde_param, hasta_param),
         'url_general': url_general,
         'url_actual': url_general(ind_foco['id'] if ind_foco else None),
         'error': None,
@@ -979,6 +1015,7 @@ def _contexto_registro(conf, clave, endpoint):
         'modulo_clave': clave,
         'linea': info,
         'lineas_modulo': lineas_modulo,
+        'opciones_galpon': captura_registros.OPCIONES_GALPON,
         'volver_url': url_for('gestion_ambiental.linea_capturacion',
                               linea=conf['linea']),
         'volver_texto': 'Capturación de datos',
@@ -1030,6 +1067,7 @@ def captura_registro(clave):
     fecha_sel = _fecha_compacta(request.args.get('fecha'))
     contexto = _contexto_registro(conf, clave, 'gestion_ambiental.captura_registro')
     campos, grupos, calculos, componentes = _js_config(conf)
+    visibles = [c for c in calculos if c['col'] in conf.get('calculos_visibles', [])]
     return render_template(
         'gestion_ambiental/captura_registros.html',
         hoy=hoy.isoformat(),
@@ -1039,6 +1077,7 @@ def captura_registro(clave):
         campos=campos,
         grupos=grupos,
         calculos=calculos,
+        calculos_visibles=visibles,
         **contexto
     )
 
@@ -1085,6 +1124,19 @@ def api_registro_existente(clave):
         return jsonify({'status': 'error', 'msg': 'Datos no válidos.'}), 400
     datos = captura_registros.obtener(clave, fecha)
     return jsonify(dict({'status': 'ok'}, **datos))
+
+
+@gestion_ambiental_bp.route('/ga/api/registros/<clave>/preview', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_registro_preview(clave):
+    """Calcula los campos derivados sin guardar (vista previa en vivo)."""
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return jsonify({'status': 'error', 'msg': 'Módulo no válido.'}), 404
+    datos = request.get_json(silent=True) or {}
+    return jsonify({'status': 'ok',
+                    'calculos': captura_registros.previsualizar(clave, datos)})
 
 
 @gestion_ambiental_bp.route('/ga/api/registros/<clave>', methods=['POST'])

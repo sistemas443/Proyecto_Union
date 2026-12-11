@@ -35,6 +35,60 @@
     alertaEl.classList.remove('visible');
   }
 
+  /* ---------------- Calculados en vivo ---------------- */
+  var CALCULOS = CAP.calculos || [];
+  var temporizadorCalc = null;
+
+  function formatearCalculo(valor) {
+    if (valor === null || valor === undefined || valor === '') return '—';
+    var n = Number(valor);
+    if (!isFinite(n)) return String(valor);
+    return n.toLocaleString('es-CO', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function pintarCalculos(valores) {
+    CALCULOS.forEach(function (calc) {
+      var el = document.querySelector('[data-calc="' + calc.col + '"]');
+      if (!el) return;
+      el.textContent = formatearCalculo(valores ? valores[calc.col] : null);
+    });
+  }
+
+  function datosParaCalculo() {
+    var datos = { fecha: fechaInput ? fechaInput.value : '' };
+    todosLosInputs().forEach(function (inp) {
+      if (inp.type === 'number') {
+        datos[inp.dataset.col] = inp.value === '' ? '' : numero(inp.value);
+      } else {
+        datos[inp.dataset.col] = (inp.value || '').trim();
+      }
+    });
+    return datos;
+  }
+
+  function refrescarCalculos() {
+    if (!CALCULOS.length || !CAP.previewUrl) return;
+    fetch(CAP.previewUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(datosParaCalculo())
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data && data.status === 'ok') pintarCalculos(data.calculos);
+      })
+      .catch(function () { });
+  }
+
+  function programarCalculos() {
+    if (!CALCULOS.length || !CAP.previewUrl) return;
+    clearTimeout(temporizadorCalc);
+    temporizadorCalc = setTimeout(refrescarCalculos, 350);
+  }
+
   /* ---------------- Componentes del análisis (laboratorio) ---------------- */
   function componenteAgregado(titulo) {
     var tarjetas = document.querySelectorAll('.cap-componente');
@@ -116,6 +170,12 @@
           '<option value="SIN TRATAR">SIN TRATAR</option>' +
           '<option value="TRATADA">TRATADA</option>' +
           '<option value="ACUEDUCTO">ACUEDUCTO</option>';
+      } else if (campo.tipo === 'presencia') {
+        input = document.createElement('select');
+        input.className = 'cap-input';
+        input.innerHTML = '<option value="">Seleccione…</option>' +
+          '<option value="PRESENCIA">PRESENCIA</option>' +
+          '<option value="AUSENCIA">AUSENCIA</option>';
       } else if (campo.tipo === 'simbolo') {
         input = document.createElement('select');
         input.className = 'cap-input';
@@ -273,6 +333,7 @@
     if (avisoExistente) avisoExistente.hidden = true;
     if (firmaAyuda) firmaAyuda.textContent = 'Firma con el dedo o el mouse.';
     ocultarAlerta();
+    programarCalculos();
   }
 
   function prellenar(datos) {
@@ -449,7 +510,7 @@
           showCancelButton: true,
           confirmButtonText: 'Sí, actualizar',
           cancelButtonText: 'Cancelar',
-          confirmButtonColor: '#97271C'
+          confirmButtonColor: '#96650b'
         }).then(function (res) {
           if (res.isConfirmed) enviar(r.datos);
         });
@@ -464,5 +525,10 @@
 
   iniciarComponentes();
   if (fechaInput) fechaInput.addEventListener('change', verificarFecha);
+  if (CALCULOS.length) {
+    form.addEventListener('input', programarCalculos);
+    form.addEventListener('change', programarCalculos);
+  }
   verificarFecha();
+  refrescarCalculos();
 })();

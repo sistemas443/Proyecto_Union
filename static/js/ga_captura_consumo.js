@@ -389,7 +389,7 @@
           showCancelButton: true,
           confirmButtonText: 'Sí, actualizar',
           cancelButtonText: 'Cancelar',
-          confirmButtonColor: '#97271C'
+          confirmButtonColor: '#96650b'
         }).then(function (res) {
           if (res.isConfirmed) enviar();
         });

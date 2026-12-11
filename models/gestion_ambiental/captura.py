@@ -382,6 +382,146 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
         conn.close()
 
 
+def _mes_etiqueta(clave):
+    """'2026-03' -> 'mar 2026'."""
+    meses = ('ene', 'feb', 'mar', 'abr', 'may', 'jun',
+             'jul', 'ago', 'sep', 'oct', 'nov', 'dic')
+    try:
+        anio, mes = str(clave).split('-')
+        return '%s %s' % (meses[int(mes) - 1], anio)
+    except (ValueError, IndexError):
+        return str(clave)
+
+
+def _numero(valor, decimales=2):
+    if valor is None:
+        return None
+    try:
+        return round(float(valor), decimales)
+    except (TypeError, ValueError):
+        return None
+
+
+def promedios_mensuales(sede, desde=None, hasta=None):
+    """Consumo promedio por mes de cada contador, en m³ y en litros.
+
+    Se usa la misma diferencia entre lecturas que la tabla histórica, de modo
+    que las cifras de la gráfica coinciden con las de las filas.
+    """
+    conf = SEDES.get(sede)
+    if not conf:
+        return None
+    columnas = COLUMNAS_HISTORICO[sede]
+    fecha = conf['fecha']
+    ventana = f'OVER (ORDER BY {fecha}, {conf["id"]})'
+
+    campos = [fecha]
+    for col in columnas:
+        calc = col.get('calc')
+        if not calc:
+            continue
+        base, factor = calc
+        if col.get('dir') == 'siguiente':
+            expr = f'(LEAD({base}) {ventana} - {base})'
+        else:
+            expr = f'({base} - LAG({base}) {ventana})'
+        if factor != 1:
+            expr = f'(({expr}) * {factor})'
+        campos.append(f'{expr} AS {col["clave"]}')
+
+    cte = (f'WITH base AS (SELECT {", ".join(campos)} '
+           f'FROM {conf["tabla"]} WHERE {fecha} IS NOT NULL)')
+
+    filtros = []
+    parametros = []
+    if desde:
+        filtros.append(f'{fecha} >= %s')
+        parametros.append(desde)
+    if hasta:
+        filtros.append(f'{fecha} <= %s')
+        parametros.append(hasta)
+    donde = ' AND '.join(filtros) if filtros else 'TRUE'
+
+    # Nombre de las columnas de consumo: consumo_m3_<sufijo>. El sufijo no
+    # siempre coincide con la clave del contador (p. ej. contador_aves -> aves).
+    sufijo_por_columna = {}
+    for col in columnas:
+        calc = col.get('calc')
+        if calc and col['clave'].startswith('consumo_m3_'):
+            sufijo_por_columna[calc[0]] = col['clave'][len('consumo_m3_'):]
+
+    contadores = []
+    for clave, columna, titulo, _r in conf['contadores']:
+        contadores.append((clave, titulo, sufijo_por_columna.get(columna, clave)))
+
+    # Se trae la serie completa (m³) y se agrupa en Python para poder
+    # descartar lecturas atípicas antes de promediar.
+    seleccion = [fecha]
+    for _clave, _titulo, sufijo in contadores:
+        seleccion.append(f'consumo_m3_{sufijo}')
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f'{cte} SELECT {", ".join(seleccion)} FROM base '
+            f'ORDER BY {fecha}')
+        filas = cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+    # Mediana de cada contador (solo diferencias positivas): sirve de tope
+    # para descartar picos absurdos de captura sin tocar los meses normales.
+    medianas = {}
+    for i, (clave, _titulo, _sufijo) in enumerate(contadores):
+        valores = sorted(float(f[1 + i]) for f in filas
+                         if f[1 + i] is not None and float(f[1 + i]) > 0)
+        if valores:
+            medio = len(valores) // 2
+            medianas[clave] = (valores[medio] if len(valores) % 2
+                               else (valores[medio - 1] + valores[medio]) / 2)
+        else:
+            medianas[clave] = None
+
+    grupos = {}
+    for fila in filas:
+        f = fila[0]
+        if desde and f < desde:
+            continue
+        if hasta and f > hasta:
+            continue
+        mes = f.strftime('%Y-%m') if hasattr(f, 'strftime') else str(f)[:7]
+        grupos.setdefault(mes, []).append(fila)
+
+    series = {clave: {'clave': clave, 'titulo': titulo, 'm3': [], 'l': []}
+              for clave, titulo, _sufijo in contadores}
+    meses = []
+    for mes in sorted(grupos):
+        meses.append({'clave': mes, 'etiqueta': _mes_etiqueta(mes)})
+        for i, (clave, _titulo, _sufijo) in enumerate(contadores):
+            tope = medianas[clave]
+            validos = []
+            for fila in grupos[mes]:
+                valor = fila[1 + i]
+                if valor is None:
+                    continue
+                valor = float(valor)
+                if valor <= 0:
+                    continue
+                if tope and valor > tope * 10:
+                    continue
+                validos.append(valor)
+            m3 = round(sum(validos) / len(validos), 3) if validos else None
+            series[clave]['m3'].append(m3)
+            series[clave]['l'].append(round(m3 * 1000, 2) if m3 is not None else None)
+
+    return {
+        'meses': meses,
+        'contadores': [series[clave] for clave, _titulo, _sufijo in contadores],
+    }
+
+
 def obtener(sede, fecha):
     """Datos del registro existente para una fecha y la lectura anterior.
 

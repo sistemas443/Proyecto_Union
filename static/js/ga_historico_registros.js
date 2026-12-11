@@ -37,6 +37,22 @@
   function inputPara(campo, valor) {
     var texto = (valor === null || valor === undefined) ? '' : String(valor);
     var req = campo.requerido ? ' required' : '';
+    if (campo.tipo === 'galpon') {
+      var galpones = CONFIG.opcionesGalpon || ['10', '11', '7', '12', '13', '14'];
+      var actualG = texto;
+      var htmlG = '<option value="">Seleccione…</option>';
+      var encontradoG = false;
+      galpones.forEach(function (opcion) {
+        if (opcion === actualG) encontradoG = true;
+        htmlG += '<option value="' + opcion + '"' +
+          (opcion === actualG ? ' selected' : '') + '>' + opcion + '</option>';
+      });
+      if (!encontradoG && texto) {
+        htmlG += '<option value="' + esc(texto) + '" selected>' + esc(texto) + '</option>';
+      }
+      return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
+        htmlG + '</select>';
+    }
     if (campo.tipo === 'opciones') {
       var lista = ['SIN TRATAR', 'TRATADA', 'ACUEDUCTO'];
       var actual = texto.toUpperCase();
@@ -52,6 +68,22 @@
       }
       return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
         opcionesHtml + '</select>';
+    }
+    if (campo.tipo === 'presencia') {
+      var valoresP = ['PRESENCIA', 'AUSENCIA'];
+      var actualP = texto.toUpperCase();
+      var htmlP = '<option value="">Seleccione…</option>';
+      var halladoP = false;
+      valoresP.forEach(function (opcion) {
+        if (opcion === actualP) halladoP = true;
+        htmlP += '<option value="' + opcion + '"' +
+          (opcion === actualP ? ' selected' : '') + '>' + opcion + '</option>';
+      });
+      if (!halladoP && texto) {
+        htmlP += '<option value="' + esc(texto) + '" selected>' + esc(texto) + '</option>';
+      }
+      return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
+        htmlP + '</select>';
     }
     if (campo.tipo === 'simbolo') {
       return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +

@@ -577,7 +577,7 @@ def _lab(id_, nombre, corto, base, unidad, decimales, fisico, criterio,
 
 
 def _residual(id_, nombre, corto, base, unidad, decimales,
-              col_tipo='tipo_agua'):
+              col_tipo=None):
     """Indicador de aguas residuales: vista `general_<base>_prod`."""
     return _gind(
         id_, nombre, corto, 'residual', unidad, decimales, (0, 1000000),
@@ -590,7 +590,7 @@ def _residual(id_, nombre, corto, base, unidad, decimales,
 
 
 def _residual_lev(id_, nombre, corto, base, unidad, decimales,
-                  col_tipo='tipo_agua'):
+                  col_tipo=None):
     """Indicador de aguas residuales de Levante: vista `<base>_residual_lev`."""
     return _gind(
         id_, nombre, corto, 'residual', unidad, decimales, (0, 1000000),

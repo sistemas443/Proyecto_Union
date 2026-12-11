@@ -19,7 +19,7 @@
     color: var(--ga-ink-2); text-decoration: none; min-height: 36px;
     display: inline-flex; align-items: center;
   }
-  .cap-sede a.is-active { background: var(--ga-brand); color: #fff; }
+  .cap-sede a.is-active { background: #212529; color: #ffd28a; }
 
   .cap-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
   @media (max-width: 980px) { .cap-layout { grid-template-columns: 1fr; } }
@@ -36,7 +36,35 @@
   }
   .cap-card h2:first-of-type { margin-top: 0; }
 
+  /* Títulos de subdivisión (Planta/PTAP, Galpón inicial, intermedio, final...) */
+  .cap-card h2.cap-grupo {
+    display: flex; align-items: center; gap: 10px;
+    margin: 22px 0 10px; padding: 9px 12px;
+    font-size: .88rem; font-weight: 800;
+    letter-spacing: .06em; text-transform: uppercase;
+    color: var(--ga-brand-dark);
+    background: var(--ga-brand-soft);
+    border-left: 4px solid var(--ga-brand);
+    border-radius: 8px;
+  }
+  .cap-card h2.cap-grupo::before {
+    content: attr(data-paso);
+    flex: 0 0 auto;
+    width: 23px; height: 23px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--ga-brand); color: #fff;
+    font-size: .72rem; font-weight: 800; letter-spacing: 0;
+  }
+  [data-bs-theme="dark"] .cap-card h2.cap-grupo { color: #f3d4cf; }
+
   .cap-help { font-size: .76rem; color: var(--ga-ink-3); margin: 0 0 8px; }
+
+  .cap-calc {
+    display: flex; align-items: center; justify-content: flex-end;
+    background: var(--ga-none-soft); border-style: dashed;
+    color: var(--ga-ink); font-variant-numeric: tabular-nums;
+    cursor: default;
+  }
 
   .cap-campos {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
@@ -56,7 +84,7 @@
   .cap-textarea { min-height: 64px; font-weight: 400; font-size: .92rem; resize: vertical; }
   .cap-input:focus, .cap-textarea:focus {
     border-color: var(--ga-brand);
-    box-shadow: 0 0 0 3px rgba(151, 39, 28, .14);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
   .cap-input.invalido { border-color: var(--ga-bad); box-shadow: 0 0 0 3px rgba(179, 38, 30, .12); }
   [data-bs-theme="dark"] .cap-input,
@@ -201,7 +229,7 @@
 
         {% for grupo in modulo.grupos %}
         {% if not modulo.componentes or loop.first %}
-        <h2>{{ grupo.titulo }}</h2>
+        <h2 class="cap-grupo" data-paso="{{ loop.index }}">{{ grupo.titulo }}</h2>
         <div class="cap-campos">
           {% for col, etiqueta, tipo, requerido in grupo.campos %}
           <label class="cap-campo">
@@ -218,6 +246,15 @@
             <input type="date" class="cap-input" data-col="{{ col }}"
                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
                    {% if requerido %}required{% endif %}>
+            {% elif tipo == 'galpon' %}
+            <select class="cap-input" data-col="{{ col }}"
+                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                    {% if requerido %}required{% endif %}>
+              <option value="">Seleccione…</option>
+              {% for opcion in opciones_galpon %}
+              <option value="{{ opcion }}">{{ opcion }}</option>
+              {% endfor %}
+            </select>
             {% elif tipo == 'opciones' %}
             <select class="cap-input" data-col="{{ col }}"
                     data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
@@ -226,6 +263,14 @@
               <option value="SIN TRATAR">SIN TRATAR</option>
               <option value="TRATADA">TRATADA</option>
               <option value="ACUEDUCTO">ACUEDUCTO</option>
+            </select>
+            {% elif tipo == 'presencia' %}
+            <select class="cap-input" data-col="{{ col }}"
+                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                    {% if requerido %}required{% endif %}>
+              <option value="">Seleccione…</option>
+              <option value="PRESENCIA">PRESENCIA</option>
+              <option value="AUSENCIA">AUSENCIA</option>
             </select>
             {% elif tipo == 'simbolo' %}
             <select class="cap-input" data-col="{{ col }}"
@@ -261,6 +306,20 @@
             </button>
           </div>
           <div id="componentesLista" class="cap-componentes-lista"></div>
+        </div>
+        {% endif %}
+
+        {% if calculos_visibles %}
+        <h2>Calculados</h2>
+        <p class="cap-help">Se actualizan automáticamente con los datos que ingreses.</p>
+        <div class="cap-campos">
+          {% for calc in calculos_visibles %}
+          <div class="cap-campo">
+            <span>{{ calc.etiqueta }}</span>
+            <output class="cap-input cap-calc" data-calc="{{ calc.col }}"
+                    id="calc_{{ calc.col }}" aria-live="polite">—</output>
+          </div>
+          {% endfor %}
         </div>
         {% endif %}
 
@@ -333,7 +392,10 @@
     existenteUrl: {{ url_for('gestion_ambiental.api_registro_existente', clave=modulo_clave)|tojson }},
     guardarUrl: {{ url_for('gestion_ambiental.api_registro_guardar', clave=modulo_clave)|tojson }},
     campos: {{ campos|tojson }},
-    componentes: {{ componentes|tojson }}
+    componentes: {{ componentes|tojson }},
+    calculos: {{ calculos_visibles|tojson }},
+    previewUrl: {{ url_for('gestion_ambiental.api_registro_preview', clave=modulo_clave)|tojson }},
+    opcionesGalpon: {{ opciones_galpon|tojson }}
   };
 </script>
 <script src="{{ url_for('static', filename='js/ga_captura_registros.js', v='20261213') }}"></script>
