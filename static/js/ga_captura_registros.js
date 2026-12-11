@@ -156,7 +156,10 @@
     if (window.TomSelect && select) {
       tsComponentes = new TomSelect(select, {
         maxOptions: 300,
+        openOnFocus: true,
+        closeAfterSelect: true,
         placeholder: 'Buscar componente…',
+        searchField: ['text'],
         sortField: { field: 'text', direction: 'asc' }
       });
     }
