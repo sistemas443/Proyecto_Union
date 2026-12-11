@@ -137,42 +137,6 @@ SECCIONES_GENERAL = {
 SUBMODULOS_POR_TEMA = {
     ('produccion', 'agua'): [
         {
-            'clave': 'laboratorio',
-            'nombre': 'Análisis de laboratorio',
-            'descripcion': 'Parámetros fisicoquímicos y microbiológicos del agua.',
-            'icono': 'bx-test-tube',
-            'grupo': 'laboratorio',
-        },
-        {
-            'clave': 'in-situ',
-            'nombre': 'Mediciones in situ',
-            'descripcion': 'pH, cloro y hierro medidos en planta y galpones.',
-            'icono': 'bx-water',
-            'hijos': [
-                {
-                    'clave': 'ph',
-                    'nombre': 'pH Vargas',
-                    'descripcion': 'pH en PTAP y galpones intermedio y final.',
-                    'icono': 'bx-test-tube',
-                    'indicadores': ['prom_ph_diario'],
-                },
-                {
-                    'clave': 'cloro',
-                    'nombre': 'Cloro Vargas',
-                    'descripcion': 'Cloro en PTAP, galpón intermedio y galpón final.',
-                    'icono': 'bx-water',
-                    'indicadores': ['prom_cloro_diario'],
-                },
-                {
-                    'clave': 'hierro',
-                    'nombre': 'Hierro Vargas',
-                    'descripcion': 'Hierro medido en la planta de tratamiento.',
-                    'icono': 'bx-droplet',
-                    'indicadores': ['hierro_ptap'],
-                },
-            ],
-        },
-        {
             'clave': 'residuales',
             'nombre': 'Análisis de aguas residuales Vargas',
             'descripcion': 'DQO, DBO, grasas, caudal, metales y otros.',

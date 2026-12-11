@@ -1115,6 +1115,38 @@ def captura_registro(clave):
     )
 
 
+def _graficos_historial(indicadores, desde, hasta,
+                        linea='produccion', sede='vargas'):
+    """Series de indicadores para el bloque inferior del histórico."""
+    if not indicadores:
+        return []
+    try:
+        tablero = construir_tablero_general(
+            linea=linea, tema='agua', desde=desde, hasta=hasta,
+            indicador_id=indicadores[0]['id'], indicadores=indicadores,
+        )
+    except Exception as error:
+        print('[GESTION AMBIENTAL] Error en graficos del historico: %s' % error)
+        return []
+
+    salida = []
+    for ind in indicadores:
+        kpi = tablero['kpis'].get(ind['id'])
+        if not kpi:
+            continue
+        grafico = serie_para_grafico_general(kpi, sede)
+        grafico.update({
+            'ultimo_txt': kpi['ultimo_txt'],
+            'promedio_txt': kpi['promedio_txt'],
+            'fecha_txt': kpi['fecha_txt'],
+            'n': kpi['n'],
+            'limite_texto': kpi['limite'],
+            'estado': kpi['estado'],
+        })
+        salida.append(grafico)
+    return salida
+
+
 @gestion_ambiental_bp.route('/ga/registros/<clave>/historico')
 @login_requerido
 @gestion_ambiental_requerido
@@ -1130,6 +1162,36 @@ def historico_registro(clave):
     pagina = request.args.get('pagina', 1, type=int) or 1
 
     datos = captura_registros.historico(clave, desde, hasta, solo, pagina)
+
+    graficos_hist = []
+    lab_indicadores = []
+    lab_indicador_sel = None
+
+    if clave == 'agua-insitu-produccion':
+        ids = ('prom_ph_diario', 'prom_cloro_diario', 'hierro_ptap')
+        base = [i for i in indicadores_general('produccion', 'agua')
+                if i.get('id') in ids]
+        base.sort(key=lambda i: ids.index(i['id']))
+        graficos_hist = _graficos_historial(
+            base, desde, hasta, conf['linea'], conf['sede'])
+    elif clave == 'agua-lab-produccion':
+        base = [i for i in indicadores_general('produccion', 'agua')
+                if i.get('grupo') == 'laboratorio']
+        lab_indicadores = [
+            {'id': i['id'], 'nombre': i['nombre'],
+             'unidad': i.get('unidad') or ''}
+            for i in base
+        ]
+        solicitado = (request.args.get('indicador') or '').strip().lower()
+        seleccionado = next((i for i in base if i['id'] == solicitado), None)
+        if seleccionado is None and base:
+            seleccionado = next(
+                (i for i in base if i['id'] == 'turbiedad'), base[0])
+        if seleccionado:
+            lab_indicador_sel = seleccionado['id']
+            graficos_hist = _graficos_historial(
+                [seleccionado], desde, hasta, conf['linea'], conf['sede'])
+
     contexto = _contexto_registro(conf, clave, 'gestion_ambiental.historico_registro')
     campos, grupos, calculos, componentes = _js_config(conf)
     return render_template(
@@ -1139,6 +1201,9 @@ def historico_registro(clave):
         campos=campos,
         grupos=grupos,
         calculos=calculos,
+        graficos_hist=graficos_hist,
+        lab_indicadores=lab_indicadores,
+        lab_indicador_sel=lab_indicador_sel,
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         solo=solo,

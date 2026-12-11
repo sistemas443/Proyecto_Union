@@ -157,6 +157,66 @@
     .hist-tabla th, .hist-tabla td { padding: 7px 8px; }
     .hist-tabla-wrap { max-height: none; }
   }
+
+  /* --- Indicadores debajo de la tabla --- */
+  .hist-graficos { margin-top: 24px; }
+  .hist-graficos-head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .hist-graficos-head h2 {
+    margin: 0; font-size: 1rem; font-weight: 800; color: var(--ga-ink);
+  }
+  .hist-graficos-head p {
+    margin: 2px 0 0; font-size: .76rem; color: var(--ga-ink-3);
+  }
+  .hist-grafico-select {
+    display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
+  }
+  .hist-grafico-select label {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  .hist-grafico-select select {
+    min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
+  }
+  .hist-grafico-select select:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
+  }
+  .hist-graficos-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+  }
+  .hist-grafico {
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius); padding: 14px 16px;
+  }
+  .hist-grafico-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 10px; margin-bottom: 8px;
+  }
+  .hist-grafico-head h3 {
+    margin: 0; font-size: .86rem; font-weight: 800; color: var(--ga-ink);
+  }
+  .hist-grafico-meta { font-size: .72rem; color: var(--ga-ink-3); }
+  .hist-grafico-kpi { text-align: right; line-height: 1.15; }
+  .hist-grafico-kpi strong {
+    display: block; font-size: 1.2rem; color: var(--ga-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hist-grafico-kpi span { font-size: .7rem; color: var(--ga-ink-3); }
+  .hist-grafico-canvas { position: relative; height: 220px; }
+  .hist-grafico-vacio {
+    display: flex; align-items: center; justify-content: center;
+    height: 220px; color: var(--ga-ink-3); font-size: .82rem;
+  }
+  .hist-grafico-foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    margin-top: 8px; font-size: .7rem; color: var(--ga-ink-3); flex-wrap: wrap;
+  }
 </style>
 {% endblock %}
 
@@ -331,6 +391,61 @@
   </div>
   {% endif %}
 
+  {% if graficos_hist %}
+  <section class="hist-graficos" aria-label="Indicadores del módulo">
+    <div class="hist-graficos-head">
+      <div>
+        <h2>Indicadores</h2>
+        <p>Series calculadas con las mismas reglas del tablero de agua.</p>
+      </div>
+      {% if lab_indicadores %}
+      <form class="hist-grafico-select" method="get"
+            action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
+        <input type="hidden" name="desde" value="{{ desde }}">
+        <input type="hidden" name="hasta" value="{{ hasta }}">
+        <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+        <label>
+          Parámetro
+          <select name="indicador" onchange="this.form.submit()">
+            {% for ind in lab_indicadores %}
+            <option value="{{ ind.id }}" {{ 'selected' if ind.id == lab_indicador_sel }}>{{ ind.nombre }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </form>
+      {% endif %}
+    </div>
+    <div class="hist-graficos-grid">
+      {% for g in graficos_hist %}
+      <article class="hist-grafico">
+        <header class="hist-grafico-head">
+          <div>
+            <h3>{{ g.nombre }}</h3>
+            <span class="hist-grafico-meta">{{ g.eje_y }}{% if g.unidad %} · {{ g.unidad }}{% endif %}</span>
+          </div>
+          <div class="hist-grafico-kpi">
+            <strong>{{ g.ultimo_txt }}</strong>
+            <span>{{ g.fecha_txt }}</span>
+          </div>
+        </header>
+        {% if g.n %}
+        <div class="hist-grafico-canvas">
+          <canvas id="hist-chart-{{ g.id }}" role="img" aria-label="{{ g.nombre }}"></canvas>
+        </div>
+        {% else %}
+        <div class="hist-grafico-vacio">Sin registros en el rango seleccionado.</div>
+        {% endif %}
+        <footer class="hist-grafico-foot">
+          <span>Límite: {{ g.limite_texto }}</span>
+          <span>{{ g.n }} registros</span>
+        </footer>
+      </article>
+      {% endfor %}
+    </div>
+    <script type="application/json" id="histGraficosJson">{{ graficos_hist|tojson }}</script>
+  </section>
+  {% endif %}
+
 </div>
 {% endblock %}
 
@@ -346,5 +461,57 @@
   };
 </script>
 <script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261213') }}"></script>
+{% endif %}
+{% if graficos_hist %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var dataEl = document.getElementById('histGraficosJson');
+  if (!dataEl || typeof Chart === 'undefined') return;
+  var graficos = JSON.parse(dataEl.textContent);
+  var paleta = ['#97271C', '#2f7d4f', '#d18b00'];
+
+  graficos.forEach(function (g, idx) {
+    var canvas = document.getElementById('hist-chart-' + g.id);
+    if (!canvas) return;
+
+    var datasets = (g.series || []).map(function (s, i) {
+      var color = paleta[(idx + i) % paleta.length];
+      return {
+        label: s.nombre,
+        data: s.valores,
+        borderColor: color,
+        backgroundColor: color + '22',
+        borderWidth: 2,
+        pointRadius: g.granularidad === 'dia' ? 2 : 3,
+        pointHoverRadius: 5,
+        tension: 0.25,
+        fill: false,
+        spanGaps: g.granularidad === 'dia'
+      };
+    });
+
+    new Chart(canvas.getContext('2d'), {
+      type: g.tipo_grafico === 'bar' ? 'bar' : 'line',
+      data: { labels: g.etiquetas, datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: datasets.length > 1 },
+          tooltip: { enabled: true }
+        },
+        scales: {
+          x: {
+            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 }
+          },
+          y: { beginAtZero: false }
+        }
+      }
+    });
+  });
+})();
+</script>
 {% endif %}
 {% endblock %}
