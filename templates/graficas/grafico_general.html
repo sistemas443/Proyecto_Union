@@ -153,6 +153,52 @@
     color: var(--border);
     margin-bottom: 0.5rem;
   }
+
+  /* Tabla de eventualidades debajo del gráfico */
+  .ps-tabla-eventualidades { margin: 0; }
+  .ps-tabla-eventualidades thead th {
+    padding: 0.55rem 0.9rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+  }
+  .ps-tabla-eventualidades td {
+    padding: 0.6rem 0.9rem;
+    font-size: 0.82rem;
+    vertical-align: middle;
+    border-color: var(--border);
+  }
+  .ps-tabla-eventualidades tbody tr:hover { background: rgba(0, 0, 0, 0.025); }
+  html[data-bs-theme="dark"] .ps-tabla-eventualidades tbody tr:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .ps-ev-semana { font-weight: 700; white-space: nowrap; }
+  .ps-ev-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    display: inline-block; flex: 0 0 auto;
+  }
+  .ps-ev-tipo {
+    font-size: 0.7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.03em;
+    color: var(--text-secondary);
+  }
+  .ps-ev-detalle {
+    margin-top: 0.15rem; font-size: 0.76rem;
+    color: var(--text-secondary); white-space: pre-line;
+  }
+  .ps-ev-impacto { font-weight: 600; white-space: pre-line; }
+  .ps-col-semana { width: 92px; }
+  .ps-col-impacto { width: 30%; }
+  @media (max-width: 767.98px) {
+    .ps-col-semana { width: 72px; }
+    .ps-col-impacto { width: auto; }
+    .ps-tabla-eventualidades thead th,
+    .ps-tabla-eventualidades td { padding: 0.5rem 0.6rem; }
+  }
 </style>
 
 <div class="container-fluid px-4 py-3 h-100 d-flex flex-column">
@@ -242,6 +288,55 @@
         </div>
     {% endif %}
 </div>
+
+{% if lote_seleccionado %}
+<div class="container-fluid px-4 pb-4">
+    <div class="card card-clean">
+        <div class="ps-grafico-titulo">
+            <i class="fas fa-clipboard-list"></i> Eventualidades del lote
+            <span class="badge-estado badge-neutro ms-2">{{ eventualidades|length }}</span>
+        </div>
+        <div class="card-body p-0">
+            {% if eventualidades %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle ps-tabla-eventualidades">
+                    <thead>
+                        <tr>
+                            <th class="ps-col-semana">Semana</th>
+                            <th>Motivo de lo presentado</th>
+                            <th class="ps-col-impacto">Caída / problema</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in eventualidades %}
+                        <tr>
+                            <td class="ps-ev-semana">Sem {{ e.semana }}</td>
+                            <td>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="ps-ev-dot" style="background: {{ e.tipo_color or '#adb5bd' }};"></span>
+                                    {% if e.tipo %}<span class="ps-ev-tipo">{{ e.tipo }}</span>{% endif %}
+                                    <strong>{{ e.titulo }}</strong>
+                                </div>
+                                {% if e.detalle %}<div class="ps-ev-detalle">{{ e.detalle }}</div>{% endif %}
+                            </td>
+                            <td class="ps-ev-impacto">
+                                {% if e.impacto %}{{ e.impacto }}{% else %}<span class="text-muted">—</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="ps-vacio py-4">
+                <i class="fas fa-clipboard-check d-block"></i>
+                <p class="mb-0" style="font-size: 0.85rem;">No hay eventualidades registradas para este lote.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
