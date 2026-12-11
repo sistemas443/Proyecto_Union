@@ -187,16 +187,19 @@
     box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
   .hist-graficos-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 14px;
+    display: flex; flex-direction: column; gap: 16px;
   }
   .hist-grafico {
+    width: 100%;
     background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
     border-radius: var(--ga-radius); padding: 14px 16px;
   }
   .hist-grafico-head {
     display: flex; justify-content: space-between; align-items: flex-start;
     gap: 10px; margin-bottom: 8px;
+  }
+  .hist-grafico-head-acciones {
+    display: flex; align-items: center; gap: 10px;
   }
   .hist-grafico-head h3 {
     margin: 0; font-size: .86rem; font-weight: 800; color: var(--ga-ink);
@@ -208,14 +211,54 @@
     font-variant-numeric: tabular-nums;
   }
   .hist-grafico-kpi span { font-size: .7rem; color: var(--ga-ink-3); }
-  .hist-grafico-canvas { position: relative; height: 220px; }
+  .hist-grafico-canvas { position: relative; height: 360px; }
   .hist-grafico-vacio {
     display: flex; align-items: center; justify-content: center;
-    height: 220px; color: var(--ga-ink-3); font-size: .82rem;
+    height: 360px; color: var(--ga-ink-3); font-size: .82rem;
   }
   .hist-grafico-foot {
     display: flex; justify-content: space-between; gap: 10px;
     margin-top: 8px; font-size: .7rem; color: var(--ga-ink-3); flex-wrap: wrap;
+  }
+  .hist-grafico-full {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; flex: 0 0 auto;
+    border: 1px solid var(--ga-line); border-radius: 8px;
+    background: var(--ga-surface, #fff); color: var(--ga-ink-2);
+    font-size: 1rem; cursor: pointer;
+  }
+  .hist-grafico-full:hover,
+  .hist-grafico-full:focus-visible {
+    border-color: var(--ga-brand); color: var(--ga-brand); outline: none;
+  }
+  .hist-grafico:fullscreen {
+    display: flex; flex-direction: column;
+    width: 100vw; height: 100vh; padding: 24px 28px;
+    background: var(--ga-surface, #fff);
+  }
+  .hist-grafico:fullscreen .hist-grafico-canvas {
+    flex: 1; height: auto; min-height: 0;
+  }
+  .hist-grafico:fullscreen .hist-grafico-vacio { flex: 1; height: auto; }
+
+  .hist-graficos-filtros {
+    display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
+    margin: 0 0 14px; padding: 10px 12px;
+    border: 1px solid var(--ga-line); border-radius: var(--ga-radius);
+    background: var(--ga-surface, #fff);
+  }
+  .hist-graficos-filtros label {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  .hist-graficos-filtros input[type="date"] {
+    min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
+  }
+  .hist-graficos-filtros input[type="date"]:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
 </style>
 {% endblock %}
@@ -415,6 +458,30 @@
       </form>
       {% endif %}
     </div>
+
+    {% set limpiar_url = url_for('gestion_ambiental.historico_registro', clave=modulo_clave, indicador=lab_indicador_sel) if lab_indicador_sel else url_for('gestion_ambiental.historico_registro', clave=modulo_clave) %}
+    <form class="hist-graficos-filtros" method="get"
+          action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
+      <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+      {% if lab_indicador_sel %}
+      <input type="hidden" name="indicador" value="{{ lab_indicador_sel }}">
+      {% endif %}
+      <label>
+        Desde
+        <input type="date" name="desde" value="{{ desde }}">
+      </label>
+      <label>
+        Hasta
+        <input type="date" name="hasta" value="{{ hasta }}">
+      </label>
+      <button type="submit" class="ga-btn ga-btn-sm">
+        <i class='bx bx-filter-alt'></i> Filtrar
+      </button>
+      <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}">
+        <i class='bx bx-reset'></i> Limpiar
+      </a>
+    </form>
+
     <div class="hist-graficos-grid">
       {% for g in graficos_hist %}
       <article class="hist-grafico">
@@ -423,9 +490,16 @@
             <h3>{{ g.nombre }}</h3>
             <span class="hist-grafico-meta">{{ g.eje_y }}{% if g.unidad %} · {{ g.unidad }}{% endif %}</span>
           </div>
-          <div class="hist-grafico-kpi">
-            <strong>{{ g.ultimo_txt }}</strong>
-            <span>{{ g.fecha_txt }}</span>
+          <div class="hist-grafico-head-acciones">
+            <div class="hist-grafico-kpi">
+              <strong>{{ g.ultimo_txt }}</strong>
+              <span>{{ g.fecha_txt }}</span>
+            </div>
+            <button type="button" class="hist-grafico-full"
+                    data-fullscreen="{{ g.id }}" title="Pantalla completa"
+                    aria-label="Pantalla completa de {{ g.nombre }}">
+              <i class='bx bx-expand' aria-hidden="true"></i>
+            </button>
           </div>
         </header>
         {% if g.n %}
@@ -470,6 +544,7 @@
   if (!dataEl || typeof Chart === 'undefined') return;
   var graficos = JSON.parse(dataEl.textContent);
   var paleta = ['#97271C', '#2f7d4f', '#d18b00'];
+  var charts = {};
 
   graficos.forEach(function (g, idx) {
     var canvas = document.getElementById('hist-chart-' + g.id);
@@ -491,7 +566,7 @@
       };
     });
 
-    new Chart(canvas.getContext('2d'), {
+    charts[g.id] = new Chart(canvas.getContext('2d'), {
       type: g.tipo_grafico === 'bar' ? 'bar' : 'line',
       data: { labels: g.etiquetas, datasets: datasets },
       options: {
@@ -510,6 +585,41 @@
         }
       }
     });
+  });
+
+  document.querySelectorAll('.hist-grafico-full').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var card = btn.closest('.hist-grafico');
+      if (!card) return;
+      if (document.fullscreenElement === card) {
+        document.exitFullscreen();
+      } else if (card.requestFullscreen) {
+        card.requestFullscreen();
+      }
+    });
+  });
+
+  document.addEventListener('fullscreenchange', function () {
+    var card = document.fullscreenElement;
+    document.querySelectorAll('.hist-grafico-full').forEach(function (btn) {
+      var icon = btn.querySelector('i');
+      if (icon) {
+        icon.className = card && card.contains(btn)
+          ? 'bx bx-exit-fullscreen' : 'bx bx-expand';
+      }
+    });
+
+    if (!card) {
+      Object.keys(charts).forEach(function (id) { charts[id].resize(); });
+      return;
+    }
+
+    var canvas = card.querySelector('canvas');
+    if (!canvas) return;
+    var id = canvas.id.replace('hist-chart-', '');
+    setTimeout(function () {
+      if (charts[id]) charts[id].resize();
+    }, 150);
   });
 })();
 </script>
