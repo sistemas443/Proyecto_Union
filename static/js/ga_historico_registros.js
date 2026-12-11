@@ -37,6 +37,13 @@
   function inputPara(campo, valor) {
     var texto = (valor === null || valor === undefined) ? '' : String(valor);
     var req = campo.requerido ? ' required' : '';
+    if (campo.tipo === 'simbolo') {
+      return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
+        '<option value="">—</option>' +
+        '<option value="<"' + (texto === '<' ? ' selected' : '') + '>&lt;</option>' +
+        '<option value=">"' + (texto === '>' ? ' selected' : '') + '>&gt;</option>' +
+        '</select>';
+    }
     if (campo.tipo === 'texto') {
       return '<input type="text" class="reg-input" data-campo="' + esc(campo.col) + '"' +
         ' value="' + esc(texto) + '"' + req + '>';
