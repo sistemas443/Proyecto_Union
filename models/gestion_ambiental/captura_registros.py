@@ -17,6 +17,7 @@ from models.gestion_ambiental.captura import (
     _entero,
     _formato_numero,
     _guardar_firma,
+    _guardar_foto,
     _num,
     _url_firma,
 )
@@ -278,6 +279,12 @@ MODULOS = {
              lambda v: (round(v['galones_consumidos_en_gasolina'] * 33.6, 6)
                         if v.get('galones_consumidos_en_gasolina') is not None else None)),
         ],
+        'calculos_visibles': [
+            'galones_consumidos_en_gasolina',
+            'galones_consumidos_acpm',
+            'consu_acpm_kw',
+            'consu_gasolina_kw',
+        ],
         'historico': [
             ('galones_consumidos_en_gasolina', 'Galones gasolina', 'num'),
             ('galones_consumidos_acpm', 'Galones ACPM', 'num'),
@@ -515,17 +522,22 @@ MODULOS = {
                 ('mes', 'Mes', 'texto', False),
             ]},
             {'titulo': 'Estación inicial', 'campos': [
-                ('temperatura_estacion_inicial', 'Temperatura (°C)', 'num', False),
-                ('peso_final_estacion_inicial', 'Peso final (kg)', 'num', False),
+                ('temperatura_estacion_inicial', 'Temperatura estación inicial (°C)', 'num', False),
+                ('peso_inicial_estacion_inicial', 'Peso inicial estación inicial (kg)', 'num', False),
+                ('peso_final_estacion_inicial', 'Peso final estación inicial (kg)', 'num', False),
+                ('foto_estacion_inicial', 'Foto estación inicial', 'foto', False),
             ]},
             {'titulo': 'Estación final', 'campos': [
-                ('temperatura_estacion_final', 'Temperatura (°C)', 'num', False),
-                ('peso_final_estacion_final', 'Peso final (kg)', 'num', False),
+                ('temperatura_estacion_final', 'Temperatura estación final (°C)', 'num', False),
+                ('peso_inicial_estacion_final', 'Peso inicial estación final (kg)', 'num', False),
+                ('peso_final_estacion_final', 'Peso final estación final (kg)', 'num', False),
+                ('foto_estacion_final', 'Foto estación final', 'foto', False),
             ]},
             {'titulo': 'Calidad del aire', 'campos': [
                 ('nh3_ppm', 'NH3 (ppm)', 'num', False),
                 ('ppm_permisible', 'PPM permisible', 'num', False),
                 ('temperatura_c', 'Temperatura (°C)', 'num', False),
+                ('humedad', 'Humedad (%)', 'num', False),
             ]},
             {'titulo': 'Promedios de exposición', 'campos': [
                 ('promedio_exp_mensual', 'Promedio mensual', 'num', False),
@@ -533,16 +545,20 @@ MODULOS = {
             ]},
         ],
         'calculos': [
-            ('peso_inicial_estacion_inicial', 'Peso inicial estación inicial',
-             lambda v: 3),
-            ('peso_inicial_estacion_final', 'Peso inicial estación final',
-             lambda v: 3),
             ('humedad_gallinaza_estacion_inicial', 'Humedad estación inicial (%)',
-             lambda v: (_div(3 - v['peso_final_estacion_inicial'], 3, 100)
-                        if v.get('peso_final_estacion_inicial') is not None else None)),
+             lambda v: (_div(v.get('peso_inicial_estacion_inicial') - v['peso_final_estacion_inicial'],
+                              v.get('peso_inicial_estacion_inicial'), 100)
+                        if v.get('peso_final_estacion_inicial') is not None
+                        and v.get('peso_inicial_estacion_inicial') else None)),
             ('humedad_gallinaza_estacion_final', 'Humedad estación final (%)',
-             lambda v: (_div(3 - v['peso_final_estacion_final'], 3, 100)
-                        if v.get('peso_final_estacion_final') is not None else None)),
+             lambda v: (_div(v.get('peso_inicial_estacion_final') - v['peso_final_estacion_final'],
+                              v.get('peso_inicial_estacion_final'), 100)
+                        if v.get('peso_final_estacion_final') is not None
+                        and v.get('peso_inicial_estacion_final') else None)),
+        ],
+        'calculos_visibles': [
+            'humedad_gallinaza_estacion_inicial',
+            'humedad_gallinaza_estacion_final',
         ],
         'historico': [
             ('temperatura_estacion_inicial', 'Temp. inicial (°C)', 'num'),
@@ -694,11 +710,11 @@ def _reorganizar_lab(conf, generales_cols=None, etiquetas=None,
             continue
 
         etiqueta, tipo, _requerido = info[col]
-        if tipo == 'presencia':
+        if tipo in ('presencia', 'positivo_negativo'):
             titulo = _titulo_componente(col, _titulo_parametro(etiqueta) or col)
             componentes.append({
                 'titulo': titulo,
-                'campos': [(col, titulo, 'presencia', False)],
+                'campos': [(col, titulo, tipo, False)],
             })
             usados.add(col)
             continue
@@ -802,7 +818,8 @@ def _convertir(valor, tipo):
         return _entero(valor)
     if tipo == 'num':
         return _num(valor)
-    if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones', 'galpon'):
+    if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones', 'galpon',
+                'positivo_negativo', 'foto'):
         texto = ('' if valor is None else str(valor)).strip()
         return texto or None
     return valor
@@ -830,7 +847,7 @@ def _formatear(valor, tipo):
     if tipo == 'hora':
         serializado = _serializar(valor)
         return serializado or '\u2014'
-    if tipo == 'texto':
+    if tipo in ('texto', 'positivo_negativo', 'foto'):
         texto = '' if valor is None else str(valor).strip()
         return texto or '\u2014'
     if tipo == 'entero':
@@ -865,7 +882,8 @@ def obtener(clave, fecha):
     campos = {c: t for c, _, t, _ in _campos(conf)}
     for columna in _columnas_lectura(conf):
         tipo = campos.get(columna, 'num')
-        if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones', 'galpon', 'presencia'):
+        if tipo in ('texto', 'hora', 'fecha', 'simbolo', 'opciones', 'galpon',
+                    'presencia', 'positivo_negativo', 'foto'):
             valores[columna] = _serializar(reg[columna])
         else:
             valores[columna] = (float(reg[columna])
@@ -1091,6 +1109,7 @@ def guardar(clave, datos, usuario_id=None, usuario_nombre=None):
         existente = None
         firma_anterior = None
         tiene_datos = False
+        reg = {}
         if fila:
             nombres = [d[0] for d in cur.description]
             reg = dict(zip(nombres, fila))
@@ -1102,6 +1121,17 @@ def guardar(clave, datos, usuario_id=None, usuario_nombre=None):
             conn.rollback()
             return False, ('Ya existe un registro para esa fecha. '
                            'Confirma que deseas actualizarlo.'), {}
+
+        for _col, _et, _tipo, _req in _campos(conf):
+            if _tipo != 'foto':
+                continue
+            _valor = valores.get(_col)
+            if isinstance(_valor, str) and _valor.startswith('data:image/'):
+                _ruta = _guardar_foto(_valor, conf['sede'], str(uuid.uuid4()))
+                if _ruta:
+                    valores[_col] = _ruta
+            elif not _valor and reg.get(_col):
+                valores[_col] = reg.get(_col)
 
         firma = _guardar_firma(datos.get('firma'), str(uuid.uuid4()))
         if not firma and not firma_anterior:

@@ -548,7 +548,7 @@ MODULOS_LAB = {
                 ('mohos', 'Mohos', 'num', False),
                 ('levaduras', 'Levaduras', 'num', False),
                 ('enterobacterias', 'Enterobacterias', 'num', False),
-                ('salmonella', 'Salmonella', 'texto', False),
+                ('salmonella', 'Salmonella', 'positivo_negativo', False),
                 ('silicio', 'Silicio', 'num', False),
                 ('boro', 'Boro', 'num', False),
                 ('hierro', 'Hierro', 'num', False),

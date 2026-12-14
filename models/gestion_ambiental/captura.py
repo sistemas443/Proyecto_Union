@@ -645,6 +645,26 @@ def _guardar_firma(data_url, uid):
     return f'uploads/ga/firmas/{nombre}'
 
 
+def _guardar_foto(data_url, sede, uid):
+    """Guarda una foto (data URL) en static/uploads/ga/fotos/<sede>/."""
+    if not data_url or not isinstance(data_url, str):
+        return None
+    m = re.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', data_url, re.S)
+    if not m:
+        return None
+    try:
+        crudo = base64.b64decode(m.group(2))
+    except Exception:
+        return None
+    ruta_abs = os.path.join(RUTA_ESTATICA, 'uploads', 'ga', 'fotos', sede)
+    os.makedirs(ruta_abs, exist_ok=True)
+    ext = 'jpg' if m.group(1) in ('jpeg', 'jpg') else m.group(1)
+    nombre = f'{uid}.{ext}'
+    with open(os.path.join(ruta_abs, nombre), 'wb') as fh:
+        fh.write(crudo)
+    return f'uploads/ga/fotos/{sede}/{nombre}'
+
+
 def guardar(sede, datos, usuario_id=None, usuario_nombre=None):
     """Valida, calcula diferencias e inserta o actualiza el registro.
 

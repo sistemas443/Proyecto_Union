@@ -85,6 +85,20 @@
       return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
         htmlP + '</select>';
     }
+    if (campo.tipo === 'positivo_negativo') {
+      var actualPN = texto.trim().toUpperCase();
+      if (actualPN === '0' || actualPN === 'NEGATIVE' || actualPN === 'AUSENCIA') actualPN = 'NEGATIVO';
+      if (actualPN === '1' || actualPN === 'POSITIVE' || actualPN === 'PRESENCIA') actualPN = 'POSITIVO';
+      var htmlPN = '<option value="">Seleccione…</option>' +
+        '<option value="POSITIVO"' + (actualPN === 'POSITIVO' ? ' selected' : '') + '>Positivo</option>' +
+        '<option value="NEGATIVO"' + (actualPN === 'NEGATIVO' ? ' selected' : '') + '>Negativo</option>';
+      return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
+        htmlPN + '</select>';
+    }
+    if (campo.tipo === 'foto') {
+      return '<input type="text" class="reg-input" data-campo="' + esc(campo.col) + '"' +
+        ' value="' + esc(texto) + '" readonly placeholder="Foto (se cambia en la captura)">';
+    }
     if (campo.tipo === 'simbolo') {
       return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
         '<option value="">—</option>' +
