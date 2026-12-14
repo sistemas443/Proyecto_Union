@@ -458,7 +458,8 @@
 
     {% set limpiar_url = url_for('gestion_ambiental.historico_registro', clave=modulo_clave, indicador=lab_indicador_sel) if lab_indicador_sel else url_for('gestion_ambiental.historico_registro', clave=modulo_clave) %}
     <div id="histControles">
-      <form class="hist-graficos-filtros" method="get"
+      <form class="hist-graficos-filtros" method="get" id="histFiltrosForm"
+            data-graficos-url="{{ url_for('gestion_ambiental.graficos_historial', clave=modulo_clave) }}"
             action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
         <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
         {% if lab_indicadores %}
@@ -500,7 +501,7 @@
         <button type="submit" class="ga-btn ga-btn-sm">
           <i class='bx bx-filter-alt'></i> Filtrar
         </button>
-        <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}">
+        <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}" id="histLimpiarFiltros">
           <i class='bx bx-reset'></i> Limpiar
         </a>
       </form>
@@ -508,7 +509,7 @@
 
     <div class="hist-graficos-grid">
       {% for g in graficos_hist %}
-      <article class="hist-grafico">
+      <article class="hist-grafico" data-grafico-id="{{ g.id }}">
         <header class="hist-grafico-head">
           <div>
             <h3>{{ g.nombre }}</h3>
@@ -526,13 +527,12 @@
             </button>
           </div>
         </header>
-        {% if g.n %}
-        <div class="hist-grafico-canvas">
+        <div class="hist-grafico-canvas{% if not g.n %} d-none{% endif %}">
           <canvas id="hist-chart-{{ g.id }}" role="img" aria-label="{{ g.nombre }}"></canvas>
         </div>
-        {% else %}
-        <div class="hist-grafico-vacio">Sin registros en el rango seleccionado.</div>
-        {% endif %}
+        <div class="hist-grafico-vacio{% if g.n %} d-none{% endif %}">
+          Sin registros en el rango seleccionado.
+        </div>
         <footer class="hist-grafico-foot">
           <span>Límite: {{ g.limite_texto }}</span>
           <span>{{ g.n }} registros</span>
@@ -566,18 +566,16 @@
 (function () {
   var dataEl = document.getElementById('histGraficosJson');
   if (!dataEl || typeof Chart === 'undefined') return;
-  var graficos = JSON.parse(dataEl.textContent);
+  var graficosIniciales = JSON.parse(dataEl.textContent);
   var oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
   var paleta = oscuro
     ? ['#d1d5db', '#9ca3af', '#6b7280', '#e5e7eb']
     : ['#4b5563', '#6b7280', '#94a3b8', '#374151'];
-  var charts = {};
+  var charts = [];
+  var peticion = null;
 
-  graficos.forEach(function (g, idx) {
-    var canvas = document.getElementById('hist-chart-' + g.id);
-    if (!canvas) return;
-
-    var datasets = (g.series || []).map(function (s, i) {
+  function buildDatasets(g, idx) {
+    return (g.series || []).map(function (s, i) {
       var color = paleta[(idx + i) % paleta.length];
       return {
         label: s.nombre,
@@ -593,8 +591,11 @@
         spanGaps: g.granularidad === 'dia'
       };
     });
+  }
 
-    charts[g.id] = new Chart(canvas.getContext('2d'), {
+  function crearChart(canvas, g, idx) {
+    var datasets = buildDatasets(g, idx);
+    return new Chart(canvas.getContext('2d'), {
       type: g.tipo_grafico === 'bar' ? 'bar' : 'line',
       data: { labels: g.etiquetas, datasets: datasets },
       options: {
@@ -613,7 +614,92 @@
         }
       }
     });
-  });
+  }
+
+  function crearGraficos(lista) {
+    charts.forEach(function (chart) { if (chart) chart.destroy(); });
+    charts = [];
+    lista.forEach(function (g, idx) {
+      var canvas = document.getElementById('hist-chart-' + g.id);
+      if (!canvas || !g.n) {
+        charts.push(null);
+        return;
+      }
+      charts.push(crearChart(canvas, g, idx));
+    });
+  }
+
+  function textoMeta(g) {
+    return g.eje_y + (g.unidad ? ' · ' + g.unidad : '');
+  }
+
+  function aplicarGraficos(lista) {
+    var cards = document.querySelectorAll('.hist-grafico');
+    lista.forEach(function (g, idx) {
+      var card = cards[idx];
+      if (!card) return;
+      card.dataset.graficoId = g.id;
+
+      var titulo = card.querySelector('h3');
+      if (titulo) titulo.textContent = g.nombre;
+      var meta = card.querySelector('.hist-grafico-meta');
+      if (meta) meta.textContent = textoMeta(g);
+      var kpi = card.querySelector('.hist-grafico-kpi strong');
+      if (kpi) kpi.textContent = g.ultimo_txt;
+      var fecha = card.querySelector('.hist-grafico-kpi span');
+      if (fecha) fecha.textContent = g.fecha_txt;
+      var foot = card.querySelectorAll('.hist-grafico-foot span');
+      if (foot.length > 0) foot[0].textContent = 'Límite: ' + g.limite_texto;
+      if (foot.length > 1) foot[1].textContent = g.n + ' registros';
+
+      var canvasWrap = card.querySelector('.hist-grafico-canvas');
+      var vacio = card.querySelector('.hist-grafico-vacio');
+      if (canvasWrap) canvasWrap.classList.toggle('d-none', !g.n);
+      if (vacio) vacio.classList.toggle('d-none', !!g.n);
+
+      if (g.n) {
+        var canvas = card.querySelector('canvas');
+        if (!charts[idx] && canvas) {
+          charts[idx] = crearChart(canvas, g, idx);
+        } else if (charts[idx]) {
+          charts[idx].data.labels = g.etiquetas;
+          charts[idx].data.datasets = buildDatasets(g, idx);
+          charts[idx].update();
+        }
+      }
+    });
+
+    actualizarIconos();
+    var cardFull = document.fullscreenElement ||
+                   document.querySelector('.hist-grafico.is-pantalla-completa');
+    if (cardFull) redimensionar(cardFull);
+  }
+
+  function actualizarGraficos() {
+    var form = document.getElementById('histFiltrosForm');
+    if (!form) return;
+    var url = form.getAttribute('data-graficos-url');
+    var params = new URLSearchParams(new FormData(form));
+    if (peticion) peticion.abort();
+    peticion = new AbortController();
+    fetch(url + '?' + params.toString(), {
+      signal: peticion.signal,
+      headers: { 'Accept': 'application/json' }
+    })
+      .then(function (respuesta) {
+        if (!respuesta.ok) throw new Error('No se pudo consultar');
+        return respuesta.json();
+      })
+      .then(function (data) {
+        if (data.status !== 'ok' || !data.graficos) {
+          throw new Error('Sin datos');
+        }
+        aplicarGraficos(data.graficos);
+      })
+      .catch(function (error) {
+        if (error.name !== 'AbortError') console.error(error);
+      });
+  }
 
   var controles = document.getElementById('histControles');
   var controlesPadre = controles ? controles.parentNode : null;
@@ -648,11 +734,12 @@
   }
 
   function redimensionar(card) {
-    var canvas = card ? card.querySelector('canvas') : null;
-    if (!canvas) return;
-    var id = canvas.id.replace('hist-chart-', '');
+    if (!card) return;
+    var cards = document.querySelectorAll('.hist-grafico');
+    var idx = Array.prototype.indexOf.call(cards, card);
+    if (idx < 0) return;
     setTimeout(function () {
-      if (charts[id]) charts[id].resize();
+      if (charts[idx]) charts[idx].resize();
     }, 150);
   }
 
@@ -717,7 +804,7 @@
 
     if (!card || !card.classList.contains('hist-grafico')) {
       restaurarControles();
-      Object.keys(charts).forEach(function (id) { charts[id].resize(); });
+      charts.forEach(function (chart) { if (chart) chart.resize(); });
       return;
     }
 
@@ -726,6 +813,32 @@
     }
     redimensionar(card);
   });
+
+  crearGraficos(graficosIniciales);
+
+  var form = document.getElementById('histFiltrosForm');
+  if (form) {
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      actualizarGraficos();
+    });
+    form.querySelectorAll('select, input[type="date"]').forEach(function (el) {
+      el.addEventListener('change', function () { actualizarGraficos(); });
+    });
+  }
+
+  var limpiar = document.getElementById('histLimpiarFiltros');
+  if (limpiar) {
+    limpiar.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      if (!form) return;
+      ['anio', 'mes', 'desde', 'hasta'].forEach(function (name) {
+        var campo = form.querySelector('[name="' + name + '"]');
+        if (campo) campo.value = '';
+      });
+      actualizarGraficos();
+    });
+  }
 })();
 </script>
 {% endif %}

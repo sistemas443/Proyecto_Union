@@ -1148,23 +1148,13 @@ def _graficos_historial(indicadores, desde, hasta,
     return salida
 
 
-@gestion_ambiental_bp.route('/ga/registros/<clave>/historico')
-@login_requerido
-@gestion_ambiental_requerido
-def historico_registro(clave):
-    """Histórico paginado de un módulo genérico."""
-    conf = captura_registros.modulo(clave)
-    if not conf:
-        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+def _rango_historial(args):
+    """Fecha desde/hasta y año/mes seleccionados para el histórico."""
+    desde = _fecha_compacta(args.get('desde'))
+    hasta = _fecha_compacta(args.get('hasta'))
+    anio_sel = args.get('anio', type=int)
+    mes_sel = args.get('mes', type=int)
 
-    desde = _fecha_compacta(request.args.get('desde'))
-    hasta = _fecha_compacta(request.args.get('hasta'))
-    solo = request.args.get('solo', '1') != '0'
-    pagina = request.args.get('pagina', 1, type=int) or 1
-
-    # Filtro rápido por año y mes: si llega, manda sobre las fechas manuales.
-    anio_sel = request.args.get('anio', type=int)
-    mes_sel = request.args.get('mes', type=int)
     if anio_sel and 2000 <= anio_sel <= 2100:
         if mes_sel and 1 <= mes_sel <= 12:
             desde = date(anio_sel, mes_sel, 1)
@@ -1179,28 +1169,32 @@ def historico_registro(clave):
         anio_sel = None
         mes_sel = None
 
-    datos = captura_registros.historico(clave, desde, hasta, solo, pagina)
+    return desde, hasta, anio_sel, mes_sel
 
+
+def _graficos_historial_por_clave(clave, conf, desde, hasta,
+                                  indicador_id=None):
+    """Indicadores y series que se muestran debajo de la tabla."""
     graficos_hist = []
     lab_indicadores = []
     lab_indicador_sel = None
 
     if clave == 'agua-insitu-produccion':
         ids = ('prom_ph_diario', 'prom_cloro_diario', 'hierro_ptap')
-        base = [i for i in indicadores_general('produccion', 'agua')
+        base = [i for i in indicadores_general(conf['linea'], 'agua')
                 if i.get('id') in ids]
         base.sort(key=lambda i: ids.index(i['id']))
         graficos_hist = _graficos_historial(
             base, desde, hasta, conf['linea'], conf['sede'])
     elif clave == 'agua-lab-produccion':
-        base = [i for i in indicadores_general('produccion', 'agua')
+        base = [i for i in indicadores_general(conf['linea'], 'agua')
                 if i.get('grupo') == 'laboratorio']
         lab_indicadores = [
             {'id': i['id'], 'nombre': i['nombre'],
              'unidad': i.get('unidad') or ''}
             for i in base
         ]
-        solicitado = (request.args.get('indicador') or '').strip().lower()
+        solicitado = (indicador_id or '').strip().lower()
         seleccionado = next((i for i in base if i['id'] == solicitado), None)
         if seleccionado is None and base:
             seleccionado = next(
@@ -1209,6 +1203,27 @@ def historico_registro(clave):
             lab_indicador_sel = seleccionado['id']
             graficos_hist = _graficos_historial(
                 [seleccionado], desde, hasta, conf['linea'], conf['sede'])
+
+    return graficos_hist, lab_indicadores, lab_indicador_sel
+
+
+@gestion_ambiental_bp.route('/ga/registros/<clave>/historico')
+@login_requerido
+@gestion_ambiental_requerido
+def historico_registro(clave):
+    """Histórico paginado de un módulo genérico."""
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+
+    desde, hasta, anio_sel, mes_sel = _rango_historial(request.args)
+    solo = request.args.get('solo', '1') != '0'
+    pagina = request.args.get('pagina', 1, type=int) or 1
+
+    datos = captura_registros.historico(clave, desde, hasta, solo, pagina)
+    graficos_hist, lab_indicadores, lab_indicador_sel = (
+        _graficos_historial_por_clave(
+            clave, conf, desde, hasta, request.args.get('indicador')))
 
     contexto = _contexto_registro(conf, clave, 'gestion_ambiental.historico_registro')
     campos, grupos, calculos, componentes = _js_config(conf)
@@ -1233,6 +1248,30 @@ def historico_registro(clave):
         solo=solo,
         **contexto
     )
+
+
+@gestion_ambiental_bp.route('/ga/registros/<clave>/historico/graficos')
+@login_requerido
+@gestion_ambiental_requerido
+def graficos_historial(clave):
+    """Series de los indicadores del histórico, sin recargar la página."""
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return jsonify({'status': 'error', 'msg': 'Módulo no válido.'}), 404
+
+    desde, hasta, anio_sel, mes_sel = _rango_historial(request.args)
+    graficos, lab_indicadores, lab_sel = _graficos_historial_por_clave(
+        clave, conf, desde, hasta, request.args.get('indicador'))
+    return jsonify({
+        'status': 'ok',
+        'graficos': graficos,
+        'lab_indicadores': lab_indicadores,
+        'lab_indicador_sel': lab_sel,
+        'anio_sel': anio_sel,
+        'mes_sel': mes_sel,
+        'desde': desde.isoformat() if desde else '',
+        'hasta': hasta.isoformat() if hasta else '',
+    })
 
 
 @gestion_ambiental_bp.route('/ga/api/registros/<clave>/existente')
