@@ -591,18 +591,22 @@
   function buildDatasets(g, idx) {
     return (g.series || []).map(function (s, i) {
       var color = paleta[(idx + i) % paleta.length];
+      var validos = (s.valores || []).filter(function (v) {
+        return v !== null && v !== undefined;
+      }).length;
+      var puntoUnico = validos === 1;
       return {
         label: s.nombre,
         data: s.valores,
         borderColor: color,
         backgroundColor: color + '22',
         borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 4,
+        pointRadius: puntoUnico ? 4 : 0,
+        pointHoverRadius: puntoUnico ? 5 : 4,
         pointHitRadius: 8,
         tension: 0.25,
         fill: false,
-        spanGaps: g.granularidad === 'dia'
+        spanGaps: true
       };
     });
   }

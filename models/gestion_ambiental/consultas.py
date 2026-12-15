@@ -297,10 +297,11 @@ def _cargar_series_sin_cache(sede, indicadores, desde=None, hasta=None):
             _cargar_desde_vistas(cur, conn, sede, con_vista, resultado, desde, hasta)
 
         # Filtro pedido: no mostrar registros en cero. Se exceptuan los
-        # indicadores cuyo valor conforme es precisamente 0 (microbiologicos),
-        # porque ahi el cero es un dato valido.
+        # indicadores cuyo valor conforme es precisamente 0 (microbiologicos)
+        # y los de laboratorio, donde un resultado 0 es una medicion valida
+        # (por ejemplo, un parametro por debajo del limite de deteccion).
         for ind in indicadores:
-            if ind.get('criterio') == 'cero':
+            if ind.get('criterio') == 'cero' or ind.get('grupo') == 'laboratorio':
                 continue
             resultado[ind['id']] = [
                 punto for punto in resultado[ind['id']] if punto['valor'] != 0
