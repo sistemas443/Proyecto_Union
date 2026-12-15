@@ -98,6 +98,18 @@
     box-shadow: inset -1px 0 0 rgba(224, 176, 85, 0.12);
   }
   [data-bs-theme="dark"] .hist-tabla tbody tr.hist-fila:hover td.hist-fecha { background: #2e281e; }
+
+  /* Tipo de agua: solo la palabra lleva color */
+  .tipo-agua { font-weight: 800; letter-spacing: .02em; }
+  .tipo-agua-sin-tratar { color: #9a7b4f; }
+  .tipo-agua-tratada { color: #3f7f5c; }
+  .tipo-agua-acueducto { color: #3f6f8f; }
+  .tipo-agua-cruda { color: #8a5a2b; }
+  .tipo-agua-sin-clasificar { color: var(--ga-ink-3); }
+  [data-bs-theme="dark"] .tipo-agua-sin-tratar { color: #d6b36b; }
+  [data-bs-theme="dark"] .tipo-agua-tratada { color: #6fd39b; }
+  [data-bs-theme="dark"] .tipo-agua-acueducto { color: #7fb8e6; }
+  [data-bs-theme="dark"] .tipo-agua-cruda { color: #d6a36b; }
   .hist-tabla tbody tr.hist-fila:focus-visible {
     outline: 2px solid var(--ga-brand); outline-offset: -2px;
   }
@@ -387,7 +399,11 @@
             aria-label="Ver el registro del {{ fila.fecha_txt }}">
           {% for col, titulo, tipo in datos.columnas %}
           {% set clase = 'num' if tipo in ('num', 'num4') else tipo %}
+          {% if col == 'tipo_agua' %}
+          <td class="hist-texto"><span class="tipo-agua tipo-agua-{{ (fila[col] or '')|trim|lower|replace(' ', '-')|replace('/', '-') }}">{{ fila[col ~ '_txt'] }}</span></td>
+          {% else %}
           <td class="hist-{{ clase }}">{{ fila[col ~ '_txt'] }}</td>
+          {% endif %}
           {% endfor %}
           <td class="hist-firma">
             {% if fila.firma_url %}
