@@ -559,7 +559,7 @@ def _residual_lev(id_, nombre, corto, base, unidad, decimales,
     return _gind(
         id_, nombre, corto, 'residual', unidad, decimales, (0, 1000000),
         'informativo',
-        vistas={'lourdes': ('general_%s_residual_lev' % base, 'valor_real', 'fecha')},
+        vistas={'lourdes': ('general_%s_lev' % base, 'valor_real', 'fecha')},
         col_tipo=col_tipo, sedes=('lourdes',),
         nota='Monitoreo de aguas residuales de levante.',
     )
