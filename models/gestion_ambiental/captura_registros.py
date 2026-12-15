@@ -950,6 +950,7 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
             f"LIMIT %s OFFSET %s",
             parametros + [por_pagina, desplazamiento])
 
+        simbolos = conf.get('historico_simbolos') or {}
         filas = []
         for registro in cur.fetchall():
             reg = dict(zip([d[0] for d in cur.description], registro))
@@ -966,7 +967,14 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
             for col, _, tipo in columnas:
                 raw = reg[conf['fecha_col']] if col == 'fecha' else reg.get(col)
                 fila[col] = raw
-                fila[col + '_txt'] = _formatear(raw, tipo)
+                texto = _formatear(raw, tipo)
+                simbolo_col = simbolos.get(col)
+                if simbolo_col:
+                    simbolo = reg.get(simbolo_col)
+                    simbolo = '' if simbolo is None else str(simbolo).strip()
+                    if simbolo and texto not in ('', '\u2014'):
+                        texto = '%s %s' % (simbolo, texto)
+                fila[col + '_txt'] = texto
 
             for col, _, _ in conf['calculos']:
                 fila[col + '_txt'] = _formatear(fila['valores'].get(col), 'num')
