@@ -981,6 +981,12 @@
   var cabecera = document.getElementById('modalRegCabecera');
   var subtitulo = document.getElementById('modalRegSubtitulo');
   var btnGuardar = document.getElementById('modalRegGuardar');
+
+  // Fuera del contenedor de la pagina para quedar por encima del backdrop.
+  if (modalEl.parentElement !== document.body) {
+    document.body.appendChild(modalEl);
+  }
+
   var modal = new bootstrap.Modal(modalEl);
   var idxActual = null;
 

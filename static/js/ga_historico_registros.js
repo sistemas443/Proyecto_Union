@@ -16,6 +16,13 @@
   var cabecera = document.getElementById('modalRegCabecera');
   var subtitulo = document.getElementById('modalRegSubtitulo');
   var btnGuardar = document.getElementById('modalRegGuardar');
+
+  // El modal debe vivir directo en <body>: si queda dentro de un contenedor
+  // con contexto de apilamiento, el backdrop desenfocado lo tapa.
+  if (modalEl.parentElement !== document.body) {
+    document.body.appendChild(modalEl);
+  }
+
   var modal = new bootstrap.Modal(modalEl);
   var actual = null;
 
