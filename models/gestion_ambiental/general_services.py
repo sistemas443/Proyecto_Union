@@ -10,6 +10,7 @@ anade lo propio de General:
 """
 
 from datetime import date
+from decimal import Decimal
 import time
 
 import psycopg2.extras
@@ -34,6 +35,7 @@ from models.gestion_ambiental.services import (
     recuento_por_periodo,
     registros_detalle as registros_detalle_sede,
     series_mensuales,
+    texto_limite,
     _texto_referencia,
 )
 
@@ -47,6 +49,156 @@ def _etiqueta_sede(clave):
     if clave in SEDES_GENERAL:
         return SEDES_GENERAL[clave]['nombre']
     return 'General'
+
+
+# Columnas exactas de la tabla base de laboratorio de Vargas. La vista que usa
+# General redondea los valores; aqui se lee la tabla base para conservar el
+# dato tal como se capturo.
+LAB_COLUMNAS = {
+    'color_aparente': 'color_valor_numerico',
+    'turbiedad': 'turbiedad_valor_numerico',
+    'alcalinidad': 'alcalinidad_valor_numerico',
+    'aluminio': 'aluminio_numerico',
+    'arsenico': 'arsenico_valor_numerico',
+    'calcio': 'calcio_numerico',
+    'carbono_organico_total': 'carbono_organico_total_valor_numerico',
+    'cloro_residual': 'cloro_residual_valor_numerico',
+    'cloruros': 'cloruros_valor_numerico',
+    'coliformes_totales': 'coliformes_totales_valor_numerico',
+    'conductividad': 'conductividad_valor_numerico',
+    'cryptosporidium': 'cryptosporidium_valor_numerico',
+    'dureza': 'dureza_valor_numerico',
+    'escherichia_coli': 'escherichia_coli_valor_numerico',
+    'fluoruros': 'fluoruros_valor_numerico',
+    'fosfatos': 'fosfatos_valor_numerico',
+    'fosforo': 'fosforo_valor_numerico',
+    'heterotrofos': 'heterotrofos_valor_numerico',
+    'hierro': 'hierro_total_valor_numerico',
+    'magnesio': 'magnesio_total_valor_numerico',
+    'manganeso': 'manganeso_numerico',
+    'mercurio': 'mercurio_valor_numerico',
+    'mesofilos': 'mesofilos_valor_numerico',
+    'nitratos': 'nitratos_valor_numerico',
+    'nitritos': 'nitritos_valor_numerico',
+    'pseudomona': 'pseudomona_valor_numerico',
+    'selenio': 'selenio_total_valor_numerico',
+    'sulfatos': 'sulfatos_valor_numerico',
+}
+
+
+def _texto_exacto(valor):
+    """Numero sin redondear y sin ceros decimales sobrantes."""
+    if valor is None:
+        return '\u2014'
+    try:
+        numero = Decimal(str(valor)).normalize()
+        texto = format(numero, 'f')
+    except Exception:
+        return str(valor)
+    return '0' if texto in ('-0', '') else texto
+
+
+def grafico_lab_exacto(indicador, desde=None, hasta=None):
+    """Grafico de laboratorio con un punto por registro capturado.
+
+    Lee la tabla base de Vargas (no la vista que redondea) y conserva el valor
+    exacto de cada analisis, sin agrupar por mes ni promediar.
+    """
+    columna = LAB_COLUMNAS.get(indicador.get('id'))
+    if not columna:
+        return None
+
+    condiciones = [
+        'fecha_toma IS NOT NULL',
+        'fecha_toma <= CURRENT_DATE',
+        'NULLIF(TRIM("%s"::text), \'\') IS NOT NULL' % columna,
+    ]
+    parametros = []
+    if desde:
+        condiciones.append('fecha_toma >= %s')
+        parametros.append(desde)
+    if hasta:
+        condiciones.append('fecha_toma <= %s')
+        parametros.append(hasta)
+
+    sql = (
+        'SELECT fecha_toma, "%s"::text AS valor, tipo_agua '
+        'FROM vargas_analisis_agua_laboratorio '
+        'WHERE %s '
+        'ORDER BY fecha_toma, analisis_agua_id'
+        % (columna, ' AND '.join(condiciones))
+    )
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(sql, tuple(parametros))
+        filas = cur.fetchall()
+    except Exception as error:
+        print('[GESTION AMBIENTAL] Error en grafico de laboratorio %s: %s'
+              % (indicador.get('id'), error))
+        return None
+    finally:
+        cur.close()
+        conn.close()
+
+    puntos = []
+    for fecha, valor, tipo in filas:
+        try:
+            numero = Decimal(str(valor).strip())
+        except Exception:
+            continue
+        puntos.append({'fecha': fecha, 'valor': numero, 'tipo': tipo})
+
+    tipos = []
+    for punto in puntos:
+        tipo = normalizar_tipo(punto.get('tipo'))
+        if tipo not in tipos:
+            tipos.append(tipo)
+
+    vistos = {}
+    etiquetas = []
+    for punto in puntos:
+        base = punto['fecha'].strftime('%d/%m/%Y')
+        vistos[base] = vistos.get(base, 0) + 1
+        etiqueta = base if vistos[base] == 1 else '%s (%d)' % (base, vistos[base])
+        etiquetas.append(etiqueta)
+
+    series = []
+    for tipo in tipos:
+        valores = []
+        for punto in puntos:
+            if normalizar_tipo(punto.get('tipo')) == tipo:
+                valores.append(float(punto['valor']))
+            else:
+                valores.append(None)
+        series.append({
+            'nombre': tipo,
+            'valores': valores,
+            'promedio': None,
+            'ultimo': None,
+        })
+
+    ultimo = puntos[-1] if puntos else None
+    return {
+        'id': indicador['id'],
+        'nombre': indicador['nombre'],
+        'unidad': indicador.get('unidad', ''),
+        'decimales': indicador.get('decimales', 2),
+        'eje_y': indicador.get('etiqueta_y', 'Valor real'),
+        'tipo_grafico': 'line',
+        'granularidad': 'registro',
+        'etiquetas': etiquetas,
+        'fechas': [p['fecha'].isoformat() for p in puntos],
+        'series': series,
+        'n': len(puntos),
+        'ultimo_txt': _texto_exacto(ultimo['valor']) if ultimo else '\u2014',
+        'fecha_txt': (formatear_fecha_corta(ultimo['fecha'])
+                      if ultimo else 'Sin registros'),
+        'promedio_txt': '\u2014',
+        'limite_texto': texto_limite(indicador),
+        'estado': 'sin-datos' if not puntos else 'ok',
+    }
 
 
 def _cargar_fuente_unica(indicador, desde=None, hasta=None):

@@ -49,6 +49,7 @@ from models.gestion_ambiental.general import (
 from models.gestion_ambiental.general_services import (
     construir_tablero_general,
     datos_exportacion_general,
+    grafico_lab_exacto,
     registros_detalle_general,
     serie_para_grafico_general,
 )
@@ -1201,8 +1202,12 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
                 (i for i in base if i['id'] == 'turbiedad'), base[0])
         if seleccionado:
             lab_indicador_sel = seleccionado['id']
-            graficos_hist = _graficos_historial(
-                [seleccionado], desde, hasta, conf['linea'], conf['sede'])
+            grafico = grafico_lab_exacto(seleccionado, desde, hasta)
+            if grafico:
+                graficos_hist = [grafico]
+            else:
+                graficos_hist = _graficos_historial(
+                    [seleccionado], desde, hasta, conf['linea'], conf['sede'])
 
     return graficos_hist, lab_indicadores, lab_indicador_sel
 
