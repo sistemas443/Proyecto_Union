@@ -752,6 +752,7 @@ for _clave in ('agua-lab-produccion', 'agua-lab-levante'):
 # símbolo <> dentro de componentes, dejando fijos solo los datos generales).
 _ETIQUETAS_RESIDUAL = {
     'fecha_toma': 'Fecha toma',
+    'fecha_informe': 'Fecha informe',
     'resultado_fecha_laboratorio': 'Resultado fecha laboratorio',
     'fecha_resultado_lab': 'Resultado fecha laboratorio',
     'caudal': 'Caudal',
@@ -762,7 +763,8 @@ for _clave in ('agua-residual-produccion', 'agua-residual-levante'):
     if _conf:
         _reorganizar_lab(
             _conf,
-            generales_cols=('fecha_toma', 'resultado_fecha_laboratorio',
+            generales_cols=('fecha_toma', 'fecha_informe',
+                            'resultado_fecha_laboratorio',
                             'fecha_resultado_lab', 'caudal',
                             'ph', 'temperatura'),
             etiquetas=_ETIQUETAS_RESIDUAL,
