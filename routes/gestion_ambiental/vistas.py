@@ -40,6 +40,7 @@ from models.gestion_ambiental.estructura import (
     modulo_general,
 )
 from models.gestion_ambiental.general import (
+    INDICADORES_GENERAL,
     LINEAS_GENERAL,
     SEDES_GENERAL,
     capturas_de,
@@ -1219,8 +1220,12 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
             base, desde, hasta, conf['linea'], conf['sede'])
     elif clave in ('agua-residual-produccion', 'agua-residual-levante'):
         # Indicadores de agua residual: mismo selector que el laboratorio.
-        base = [i for i in indicadores_general(conf['linea'], 'agua')
-                if i.get('grupo') == 'residual']
+        # Se leen del catalogo de General porque ya no se listan en el
+        # apartado de indicadores (allí quedaron unificados en captura).
+        sede_conf = conf.get('sede')
+        base = [i for i in INDICADORES_GENERAL
+                if i.get('tema') == 'agua' and i.get('grupo') == 'residual'
+                and sede_conf in i.get('sedes', ())]
         lab_indicadores = [
             {'id': i['id'], 'nombre': i['nombre'],
              'unidad': i.get('unidad') or ''}

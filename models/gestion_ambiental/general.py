@@ -137,13 +137,6 @@ SECCIONES_GENERAL = {
 SUBMODULOS_POR_TEMA = {
     ('produccion', 'agua'): [
         {
-            'clave': 'residuales',
-            'nombre': 'Análisis de aguas residuales Vargas',
-            'descripcion': 'DQO, DBO, grasas, caudal, metales y otros.',
-            'icono': 'bx-test-tube',
-            'grupo': 'residual',
-        },
-        {
             'clave': 'consumo',
             'nombre': 'Consumo agua',
             'descripcion': 'Consumo promedio de agua por ave.',
@@ -299,13 +292,6 @@ SUBMODULOS_POR_TEMA = {
                     'indicadores': ['prom_cloro_diario'],
                 },
             ],
-        },
-        {
-            'clave': 'residuales',
-            'nombre': 'Análisis de aguas residuales Lourdes',
-            'descripcion': 'DQO, DBO, grasas, caudal, metales y otros.',
-            'icono': 'bx-test-tube',
-            'grupo': 'residual',
         },
         {
             'clave': 'consumo',
@@ -1058,10 +1044,12 @@ def indicadores_general(linea, tema, sede=None):
     if tema == 'agua':
         # Los indicadores de agua se heredan tal cual del modulo de la sede:
         # mismos limites, unidades, CTD, series opcionales y columnas de tabla.
+        # Residual se captura y consulta en su modulo unificado
+        # (/ga/registros/agua-residual-*); aqui solo queda consumo.
         extra = [
             i for i in INDICADORES_GENERAL
             if i['tema'] == 'agua'
-            and i['grupo'] in ('residual', 'consumo')
+            and i['grupo'] == 'consumo'
             and sede in i.get('sedes', ())
         ]
         return list(indicadores_de_sede(sede)) + extra
