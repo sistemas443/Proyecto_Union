@@ -355,7 +355,10 @@
   }
 
   function enTablaEditable(nodo) {
-    return nodo && nodo.closest && nodo.closest('.tabla-scroll') && esEditable(nodo);
+    // Solo celdas de la tabla: en pantalla completa el buscador también vive
+    // dentro de .tabla-scroll, pero no debe tratarse como celda editable.
+    return !!(nodo && nodo.closest && nodo.closest('.tabla-scroll')
+      && nodo.closest('td') && esEditable(nodo));
   }
 
   // ------------------------------------------------------------------
