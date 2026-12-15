@@ -598,12 +598,15 @@
   if (!dataEl || typeof Chart === 'undefined') return;
   var graficosIniciales = JSON.parse(dataEl.textContent);
   var oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  // Series con matices distintos entre si, dentro de la linea visual
+  // grafito + ambar del modulo.
   var paleta = oscuro
-    ? ['#d1d5db', '#9ca3af', '#6b7280', '#e5e7eb']
-    : ['#4b5563', '#6b7280', '#94a3b8', '#374151'];
+    ? ['#e0b055', '#6fbfc9', '#93a8d8', '#c9a27a', '#a8c47a', '#d3a0b4']
+    : ['#a9740f', '#2f6f7b', '#4b5f8a', '#7a4b2a', '#5d7a3f', '#8a5a72'];
+  var patrones = [[], [7, 4], [2, 3], [10, 4, 2, 4], [4, 4], [12, 3]];
   var charts = [];
   var peticion = null;
-  var colorLimite = oscuro ? '#e0a24a' : '#a3600a';
+  var colorLimite = oscuro ? '#e2998c' : '#8c3b2e';
 
   function aNumero(valor) {
     if (valor === null || valor === undefined || valor === '') return null;
@@ -700,6 +703,7 @@
         pointHoverRadius: 5,
         pointHitRadius: 8,
         tension: g.granularidad === 'registro' ? 0 : 0.25,
+        borderDash: patrones[i % patrones.length],
         fill: false,
         spanGaps: true
       };
