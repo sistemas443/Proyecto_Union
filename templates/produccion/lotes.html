@@ -293,6 +293,29 @@
         border-color: var(--border) !important;
     }
 
+    /* Botones primarios con el dorado del nav (Nuevo lote, Guardar catálogo) */
+    .btn-primary {
+        background-color: #e5bc60;
+        background-image: linear-gradient(180deg, #f4d68d 0%, #e5bc60 100%);
+        border-color: #d9b35b;
+        color: #3f2d07;
+        font-weight: 650;
+        box-shadow: 0 4px 12px rgba(138, 90, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .45);
+    }
+    .btn-primary:hover,
+    .btn-primary:focus,
+    .btn-primary:active {
+        background-color: #e5bc60 !important;
+        background-image: linear-gradient(180deg, #f4d68d 0%, #e5bc60 100%) !important;
+        border-color: #cfa548 !important;
+        color: #3f2d07 !important;
+        box-shadow: 0 5px 14px rgba(138, 90, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .5) !important;
+    }
+    .btn-primary:focus-visible {
+        outline: 2px solid #b5761a;
+        outline-offset: 2px;
+    }
+
     /* Secciones dentro del modal de lote */
     .modal-section-title {
         font-size: 0.72rem;
