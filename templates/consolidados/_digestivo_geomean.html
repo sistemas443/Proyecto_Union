@@ -1,0 +1,36 @@
+<section class="dg-geomean dg-geomean-tabla" id="digestivoGeomean">
+  <table class="dg-geomean-table">
+    <thead>
+      <tr>
+        <th colspan="2">Promedios Geométricos &middot; Semana {{ datos.semana }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for v in datos.variables %}
+      {% set valor = datos.geomean.get(v.clave) %}
+      <tr>
+        <td class="dg-geomean-dato">
+          {{ v.titulo }}{% if v.unidad %} ({{ v.unidad }}){% endif %}
+        </td>
+        <td class="dg-geomean-valor" data-clave="{{ v.clave }}">
+          {% if valor is not none %}
+            {% set texto = ('%.' ~ datos.decimales_geomean ~ 'f')|format(valor) %}
+            {% if v.clave == 'porc_molleja' %}
+              {% set color = datos.geomean.color_molleja %}
+            {% elif v.clave == 'ratio_intestino' %}
+              {% set color = datos.geomean.color_intestino %}
+            {% else %}
+              {% set color = none %}
+            {% endif %}
+            {% if color %}<span class="dg-val dg-val-{{ color }}">{{ texto }}</span>{% else %}{{ texto }}{% endif %}
+          {% else %}&mdash;{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="dg-geomean-pie">
+    {{ datos.geomean.evaluaciones_incluidas or 0 }} incluidas &middot;
+    {{ datos.geomean.evaluaciones_excluidas or 0 }} excluidas
+  </div>
+</section>

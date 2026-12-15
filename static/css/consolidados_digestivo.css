@@ -1,0 +1,1029 @@
+/* Vista Consolidados - Evaluacion del Sistema Digestivo (Semana 6 y 12) */
+
+.dg-dig-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: #212529;
+  color: #fff;
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.8rem;
+}
+.dg-dig-back {
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 7px;
+  padding: 0.35rem 0.6rem;
+  white-space: nowrap;
+}
+.dg-dig-back:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.dg-dig-title {
+  flex: 1 1 240px;
+  min-width: 200px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.55rem;
+}
+.dg-dig-title h4 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dg-dig-semana {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: #fff;
+  color: #212529;
+  border-radius: 7px;
+  padding: 0.18rem 0.5rem;
+}
+.dg-dig-weeks { display: flex; gap: 0.35rem; }
+.dg-dig-week {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #fff;
+  border-radius: 7px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.dg-dig-week.activo { background: #fff; color: #212529; }
+.dg-dig-week:not(.activo):hover { background: rgba(255, 255, 255, 0.12); }
+
+.dg-geomean {
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 10px;
+  padding: 0.45rem 0.55rem;
+  margin-bottom: 0.55rem;
+}
+.dg-geomean-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.3rem;
+}
+.dg-geomean-head h6 {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #41505f;
+  letter-spacing: 0.03em;
+}
+.dg-geomean-head span { font-size: 0.64rem; color: #6c757d; }
+.dg-geomean-grid {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 0.28rem;
+}
+.dg-kpi {
+  border: 1px solid #e2e6ea;
+  background: #f8fafc;
+  border-radius: 5px;
+  padding: 0.3rem 0.36rem;
+  min-width: 0;
+}
+.dg-kpi-label {
+  display: block;
+  font-size: 0.54rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #6c757d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-kpi-valor {
+  display: block;
+  margin-top: 0.03rem;
+  font-size: 0.8rem;
+  color: #212529;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1199.98px) {
+  .dg-geomean-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 767.98px) {
+  .dg-geomean-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+  .dg-geomean-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+#clLotes { margin-bottom: 0.2rem; }
+
+/* Pildoras de columnas: mismas clases/valores que _tabla_clasificacion.html */
+.clasif-columnas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.55rem 0 0.2rem;
+}
+.clasif-etiqueta {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #41505f;
+  margin-right: 0.25rem;
+}
+.clasif-sep { width: 1px; height: 22px; background: #dee2e6; margin: 0 0.2rem; }
+.clasif-cat {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
+}
+.clasif-cat:hover { opacity: 0.8; }
+.clasif-cat.activo { opacity: 1; box-shadow: 0 3px 8px rgba(16, 24, 40, 0.22); }
+.clasif-cat-neutro { background: #fff; color: #41505f; border-color: #c9d2dd; }
+.clasif-cat-neutro.activo { background: #212529; border-color: #212529; color: #fff; }
+.clasif-estado { font-size: 0.72rem; color: #6c757d; margin: 0.25rem 0 0.4rem; }
+
+.dg-dig-subtitulo {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #41505f;
+}
+#digestivoTablaWrap { max-height: 71vh; }
+#tablaDigestivo { width: max-content; table-layout: fixed; }
+#tablaDigestivo th,
+#tablaDigestivo td {
+  width: 81px;
+  min-width: 81px;
+  max-width: 81px;
+  padding: 4.6px 6.9px;
+  font-size: 0.759rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+#tablaDigestivo thead th {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: #212529;
+  color: #fff;
+  font-size: 0.667rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 6.9px 5.75px;
+}
+#tablaDigestivo thead th .dg-th-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  vertical-align: middle;
+  line-height: 1.2;
+}
+#tablaDigestivo thead th .dg-col-dot {
+  display: inline-block;
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+#tablaDigestivo thead th .dg-th-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tablaDigestivo .dg-col-lote {
+  width: 67px;
+  min-width: 67px;
+  max-width: 67px;
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  background: #f8f9fa;
+}
+#tablaDigestivo thead .dg-col-lote {
+  background: #212529;
+  color: #fff;
+  z-index: 30;
+}
+#tablaDigestivo .dg-col-fecha { width: 81px; min-width: 81px; max-width: 81px; }
+#tablaDigestivo .dg-col-aves { width: 52px; min-width: 52px; max-width: 52px; }
+#tablaDigestivo tbody tr:hover td { background: #f8fafc; }
+.dg-lote-name { font-weight: 700; }
+.dg-val {
+  display: inline-block;
+  min-width: 44px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dg-empty {
+  padding: 1.15rem;
+  text-align: center;
+  color: #6c757d;
+  font-size: 0.87rem;
+}
+
+.dg-graficos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 1rem 0 0.5rem;
+}
+.dg-graficos-head h6 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #41505f;
+  letter-spacing: 0.03em;
+}
+.dg-modo {
+  display: inline-flex;
+  border: 1px solid #d9dee6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.dg-modo button {
+  border: 0;
+  background: #fff;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #41505f;
+}
+.dg-modo button.activo { background: #212529; color: #fff; }
+.dg-chart-card {
+  height: 100%;
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 10px;
+}
+.dg-chart-card .card-body { padding: 0.5rem 0.55rem 0.4rem; }
+.dg-chart-title {
+  margin: 0 0 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #41505f;
+  letter-spacing: 0.02em;
+}
+.dg-chart { height: 200px; }
+.dg-chart-ref {
+  font-size: 0.6rem;
+  color: #6c757d;
+  margin-top: 0.15rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dg-chart-ref .dg-ref-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.dg-chart-ref .dg-ref-chip {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.dg-chart-ref .dg-ref-geom {
+  font-weight: 800;
+  color: #6a1b9a;
+}
+.dg-chart-ref .dg-ref-geom .dg-ref-chip {
+  width: 12px;
+  height: 4px;
+  border-radius: 1px;
+}
+html[data-bs-theme="dark"] .dg-chart-ref .dg-ref-geom { color: #ce93d8; }
+.dg-chart-empty {
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8b96a2;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 575.98px) {
+  .dg-dig-title h4 { font-size: 0.85rem; }
+  .dg-kpi-valor { font-size: 0.85rem; }
+  .dg-chart { height: 180px; }
+}
+.dg-val-red { background: #ff0000; color: #111; }
+.dg-val-yellow { background: #ffff00; color: #111; }
+.dg-val-green { background: #70ad47; color: #111; }
+.dg-val-neutral { background: #eef2f7; color: #243041; }
+
+/* Atenuacion solo en la tabla consolidada del sistema digestivo */
+#tablaDigestivo .dg-val-red {
+  background: #f8d7da;
+  color: #842029;
+  border: 1px solid #f1aeb5;
+}
+#tablaDigestivo .dg-val-yellow {
+  background: #fff3cd;
+  color: #664d03;
+  border: 1px solid #ffe69c;
+}
+#tablaDigestivo .dg-val-green {
+  background: #d1e7dd;
+  color: #0f5132;
+  border: 1px solid #a3cfbb;
+}
+
+/* Genetica por color en cualquier lugar */
+/* Selector: nombres neutros y solo el punto de genetica */
+#clLotes .cl-filtro { color: #fff; }
+#clLotes .cl-filtro.activo { color: #1d232a; }
+
+/* Pantalla completa de la vista y de cada grafico */
+.dg-dig-fs {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #fff;
+  border-radius: 7px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.dg-dig-fs:hover { background: rgba(255, 255, 255, 0.12); }
+#digestivoApp:fullscreen { background: #f2f4f7; overflow: auto; padding: 1rem; }
+.dg-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.dg-chart-fs {
+  border: 0;
+  background: transparent;
+  color: #6c757d;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.dg-chart-fs:hover { background: #eef2f7; color: #212529; }
+.dg-chart-card:fullscreen,
+.dg-chart-card.pantalla-completa-activa {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  padding: 0.6rem;
+  display: flex;
+  flex-direction: column;
+}
+.dg-chart-card:fullscreen .card-body,
+.dg-chart-card.pantalla-completa-activa .card-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0.25rem;
+}
+.dg-chart-card:fullscreen .dg-chart,
+.dg-chart-card.pantalla-completa-activa .dg-chart {
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 0;
+}
+
+/* Fondo completo de la celda del lote segun genetica */
+#tablaDigestivo .dg-fondo-hyline { background: #4472C4 !important; color: #fff !important; }
+#tablaDigestivo .dg-fondo-lohmann { background: #ED7D31 !important; color: #fff !important; }
+#tablaDigestivo .dg-fondo-otro { background: #ADB5BD !important; color: #111 !important; }
+#tablaDigestivo .dg-fondo-hyline .dg-lote-name { color: #fff !important; }
+#tablaDigestivo .dg-fondo-lohmann .dg-lote-name { color: #fff !important; }
+#tablaDigestivo .dg-fondo-otro .dg-lote-name { color: #111 !important; }
+
+/* Barra superior de la tabla */
+.dg-tabla-barra { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.dg-resumen-filtro {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid #d9dee6;
+  background: #eef3f9;
+  color: #212529;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.dg-fs-tabla { color: #212529; border-color: #c9d2dd; background: #fff; }
+.dg-fs-tabla:hover { background: #eef2f7; }
+
+/* Punto de color por item de la fila COLUMNA */
+.clasif-cat[data-col]:not([data-col="TODAS"]) {
+  border: 1px solid #dee2e6;
+  color: #41505f;
+}
+.clasif-cat[data-col]:not([data-col="TODAS"]).activo {
+  border-color: #212529;
+  color: #fff;
+}
+html[data-bs-theme="dark"] .clasif-cat[data-col]:not([data-col="TODAS"]) {
+  border-color: #dee2e6;
+  color: #c3cad2;
+}
+html[data-bs-theme="dark"] .clasif-cat[data-col]:not([data-col="TODAS"]).activo {
+  border-color: #212529;
+  color: #fff;
+}
+.clasif-cat[data-col]:not([data-col="TODAS"])::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dg-col-color, #c9d2dd);
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+/* Subdivision de acceso con las mismas tarjetas de /consolidados */
+.dg-inicio-cons {
+  min-height: calc(100vh - 112px);
+  min-height: calc(100dvh - 112px);
+  padding: 0.75rem 1rem;
+}
+.dg-inicio-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.dg-inicio-cons .cons-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: #212529;
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.7rem;
+}
+.dg-inicio-cons .cons-header h5 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dg-inicio-cons .cons-header h5 i { font-size: 1.15rem; color: #f2b8b0; }
+.dg-inicio-cons .cons-header p {
+  margin: 0.15rem 0 0 1.65rem;
+  font-size: 0.75rem;
+  color: #9aa4af;
+}
+.dg-inicio-cons .cons-header-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #e9edf2;
+  background: #2b333d;
+  border: 1px solid #3a444f;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dg-inicio-cons .consolidados-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  max-width: 600px;
+  margin-top: 0.1rem;
+}
+.dg-inicio-cons .cons-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.7rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
+  color: #212529;
+  text-decoration: none;
+  min-height: 120px;
+  min-width: 0;
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.dg-inicio-cons .cons-card:hover,
+.dg-inicio-cons .cons-card:focus-visible {
+  border-color: rgba(151, 39, 28, 0.35);
+  box-shadow: 0 14px 28px -22px rgba(16, 24, 40, 0.55);
+  transform: translateY(-2px);
+  color: #212529;
+}
+.dg-inicio-cons .cons-card:focus-visible {
+  outline: 2px solid #97271c;
+  outline-offset: 2px;
+}
+.dg-inicio-cons .cons-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dg-inicio-cons .cons-card-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #fbeae8;
+  color: #97271c;
+  font-size: clamp(1.1rem, 2.4vw, 2rem);
+  line-height: 1;
+  flex: 0 0 auto;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.dg-inicio-cons .cons-card:hover .cons-card-icon { background: #f6ded9; }
+.dg-inicio-cons .cons-card-arrow {
+  font-size: 1rem;
+  color: #c3cad2;
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+.dg-inicio-cons .cons-card:hover .cons-card-arrow {
+  color: #97271c;
+  transform: translateX(2px);
+}
+.dg-inicio-cons .cons-card-title {
+  margin-top: auto;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+html[data-bs-theme="dark"] .dg-inicio-cons .cons-card {
+  background: var(--bs-card-bg);
+  border-color: var(--border);
+  color: var(--bs-body-color);
+}
+html[data-bs-theme="dark"] .dg-inicio-cons .cons-card:hover,
+html[data-bs-theme="dark"] .dg-inicio-cons .cons-card:focus-visible {
+  border-color: rgba(242, 184, 176, 0.5);
+  box-shadow: 0 14px 28px -22px rgba(0, 0, 0, 0.9);
+  color: var(--bs-body-color);
+}
+html[data-bs-theme="dark"] .dg-inicio-cons .cons-card-icon {
+  background: rgba(151, 39, 28, 0.22);
+  color: #ffb4a8;
+}
+html[data-bs-theme="dark"] .dg-inicio-cons .cons-card:hover .cons-card-icon {
+  background: rgba(151, 39, 28, 0.34);
+}
+html[data-bs-theme="dark"] .dg-inicio-cons .cons-card-arrow { color: #5c6874; }
+html[data-bs-theme="dark"] .dg-inicio-cons .cons-card:hover .cons-card-arrow { color: #ffb4a8; }
+@media (max-width: 767.98px) {
+  .dg-inicio-cons {
+    min-height: auto;
+    padding: 0.6rem;
+  }
+  .dg-inicio-cons .consolidados-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dg-inicio-cons .cons-card { min-height: 108px; }
+  .dg-inicio-cons .cons-header p { margin-left: 0; }
+}
+
+/* Tabla horizontal de evaluaciones por ave */
+.dg-tabla-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.dg-tabla-principal {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dg-geomean-lateral {
+  flex: 0 0 232px;
+  max-width: 240px;
+  min-width: 204px;
+}
+#tablaDigestivo.dg-tabla-aves {
+  width: max-content;
+  table-layout: auto;
+}
+#tablaDigestivo.dg-tabla-aves th,
+#tablaDigestivo.dg-tabla-aves td {
+  width: auto;
+  min-width: 70px;
+  max-width: none;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+#tablaDigestivo.dg-tabla-aves thead tr:first-child th {
+  top: 0;
+}
+#tablaDigestivo.dg-tabla-aves thead tr:nth-child(2) th {
+  top: 38px;
+}
+#tablaDigestivo.dg-tabla-aves thead .dg-ave-head {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 45;
+  width: 66px;
+  min-width: 66px;
+  background: #212529;
+  color: #fff;
+  text-align: center;
+  vertical-align: middle;
+  border-right: 2px solid #495057;
+}
+#tablaDigestivo.dg-tabla-aves tbody .dg-ave-col {
+  position: sticky;
+  left: 0;
+  z-index: 12;
+  width: 66px;
+  min-width: 66px;
+  background: #f8f9fa;
+  color: #212529;
+  font-weight: 800;
+  text-align: center;
+  border-right: 2px solid #ced4da;
+  padding: 2.5px 4px;
+  font-size: 0.66rem;
+  line-height: 1.1;
+}
+#tablaDigestivo.dg-tabla-aves .dg-lote-head {
+  text-align: center;
+  vertical-align: middle;
+  padding: 0.16rem 0.3rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 0.64rem;
+  line-height: 1.05;
+}
+#tablaDigestivo.dg-tabla-aves .dg-lote-head-name {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 900;
+  line-height: 1.05;
+}
+#tablaDigestivo.dg-tabla-aves .dg-lote-head-fecha,
+#tablaDigestivo.dg-tabla-aves .dg-lote-head-aves {
+  display: inline;
+  font-size: 0.52rem;
+  font-weight: 600;
+  opacity: 0.9;
+  line-height: 1.1;
+}
+#tablaDigestivo.dg-tabla-aves .dg-lote-head-aves::before { content: " · "; }
+#tablaDigestivo.dg-tabla-aves .dg-var-head {
+  background: #212529;
+  color: #fff;
+  text-align: center;
+  vertical-align: bottom;
+  padding: 3px 5px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-left: 1px solid #495057;
+  line-height: 1.1;
+}
+#tablaDigestivo.dg-tabla-aves .dg-val-celda,
+#tablaDigestivo.dg-tabla-aves .dg-prom-celda {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 5px;
+  font-size: 0.66rem;
+  line-height: 1.1;
+  vertical-align: middle;
+}
+#tablaDigestivo.dg-tabla-aves .dg-prom-row td {
+  background: #eef2f7 !important;
+  border-top: 2px solid #adb5bd;
+  font-weight: 800;
+  color: #212529;
+}
+#tablaDigestivo.dg-tabla-aves .dg-prom-row .dg-ave-col {
+  background: #e2e8f0 !important;
+  z-index: 14;
+}
+#digestivoTablaWrap {
+  max-height: 64vh;
+}
+
+/* Promedios geometricos como tabla vertical */
+.dg-geomean-tabla {
+  margin: 0;
+  padding: 0.4rem 0.3rem;
+}
+.dg-geomean-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.66rem;
+  table-layout: auto;
+}
+.dg-geomean-table thead th {
+  background: #212529;
+  color: #fff;
+  text-align: center;
+  padding: 5px 3px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  border-radius: 6px 6px 0 0;
+}
+.dg-geomean-table td {
+  padding: 3.5px 3px;
+  border-bottom: 1px solid #e9ecef;
+}
+.dg-geomean-dato {
+  color: #41505f;
+  font-weight: 600;
+  padding-right: 2px;
+  line-height: 1.15;
+}
+.dg-geomean-valor {
+  width: 1%;
+  text-align: right;
+  color: #212529;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 8px;
+}
+.dg-geomean-pie {
+  margin-top: 0.35rem;
+  text-align: center;
+  color: #6c757d;
+  font-size: 0.6rem;
+}
+
+/* Pantalla completa con filtros */
+#digestivoFsScope:fullscreen {
+  background: #f2f4f7;
+  overflow: auto;
+  padding: 1rem;
+}
+#digestivoFsScope.dg-fs-grafico:fullscreen .dg-tabla-layout {
+  display: none;
+}
+#digestivoFsScope:fullscreen .dg-chart {
+  height: 46vh;
+}
+
+/* Pantalla completa individual de un grafico con filtros */
+.dg-fs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2040;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: #f2f4f7;
+  padding: 0.7rem 1rem 0.9rem;
+  overflow: hidden;
+}
+.dg-fs-overlay[hidden] { display: none; }
+.dg-fs-overlay:fullscreen,
+.dg-fs-overlay:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  background: #f2f4f7;
+}
+html[data-bs-theme="dark"] .dg-fs-overlay:fullscreen,
+html[data-bs-theme="dark"] .dg-fs-overlay:-webkit-full-screen {
+  background: #11161c;
+}
+body.dg-fs-abierto { overflow: hidden; }
+.dg-fs-head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.dg-fs-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dg-fs-titulo {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #212529;
+}
+.dg-fs-salir {
+  border: 0;
+  background: #97271c;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dg-fs-salir:hover { background: #7a1f16; }
+.dg-fs-filtros {
+  display: flex;
+  flex-direction: column;
+}
+.dg-fs-filtros #clLotes {
+  margin-top: 0;
+  margin-bottom: 0.15rem;
+}
+.dg-fs-filtros .cl-panel {
+  z-index: 90;
+  max-height: calc(100vh - 220px);
+}
+.dg-fs-filtros .clasif-columnas { margin: 0.3rem 0 0.1rem; }
+.dg-fs-filtros .clasif-estado { margin: 0.1rem 0 0; }
+.dg-fs-cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #dfe4ea;
+  border-radius: 12px;
+  padding: 0.5rem 0.6rem 0.35rem;
+  box-shadow: 0 16px 32px -24px rgba(16, 24, 40, 0.5);
+}
+.dg-fs-cuerpo .dg-chart-ref {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  margin-top: 0.25rem;
+  text-align: right;
+}
+.dg-chart-grande {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  width: 100%;
+}
+html[data-bs-theme="dark"] .dg-fs-overlay { background: #11161c; }
+html[data-bs-theme="dark"] .dg-fs-titulo { color: #e9edf2; }
+
+@media (max-width: 1100px) {
+  .dg-tabla-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dg-tabla-principal {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  #digestivoTablaWrap {
+    width: 100%;
+    max-width: 100%;
+  }
+  .dg-geomean-lateral {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .dg-geomean-tabla {
+    max-width: 340px;
+    margin: 0 auto;
+  }
+}
+
+/* Promedios geomean con semaforo tambien en la tabla lateral */
+.dg-geomean .dg-val-red { background: #f8d7da; color: #842029; border: 1px solid #f1aeb5; }
+.dg-geomean .dg-val-yellow { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; }
+.dg-geomean .dg-val-green { background: #d1e7dd; color: #0f5132; border: 1px solid #a3cfbb; }
+
+/* Modo oscuro de la vista consolidada */
+html[data-bs-theme="dark"] .dg-geomean {
+  background: var(--bs-card-bg, #1e242b);
+  border-color: var(--bs-border-color, #38424d);
+}
+html[data-bs-theme="dark"] .dg-geomean-table thead th {
+  background: #10151b;
+  color: #f1f3f5;
+}
+html[data-bs-theme="dark"] .dg-geomean-table td {
+  border-bottom-color: var(--bs-border-color, #38424d);
+}
+html[data-bs-theme="dark"] .dg-geomean-dato { color: var(--bs-body-color, #dbe3ea); }
+html[data-bs-theme="dark"] .dg-geomean-valor { color: var(--bs-body-color, #dbe3ea); }
+html[data-bs-theme="dark"] .dg-geomean-pie { color: var(--bs-secondary-color, #b8c3cf); }
+html[data-bs-theme="dark"] .dg-geomean .dg-val-red,
+html[data-bs-theme="dark"] #tablaDigestivo .dg-val-red {
+  background: #4a1a15; color: #fca5a5; border-color: #7f3b45;
+}
+html[data-bs-theme="dark"] .dg-geomean .dg-val-yellow,
+html[data-bs-theme="dark"] #tablaDigestivo .dg-val-yellow {
+  background: #3d3113; color: #fde68a; border-color: #6b5a24;
+}
+html[data-bs-theme="dark"] .dg-geomean .dg-val-green,
+html[data-bs-theme="dark"] #tablaDigestivo .dg-val-green {
+  background: #1e3220; color: #a7e3a1; border-color: #3d6b49;
+}
+html[data-bs-theme="dark"] .dg-chart-card {
+  background: var(--bs-card-bg, #1e242b);
+  border-color: var(--bs-border-color, #38424d);
+}
+html[data-bs-theme="dark"] .dg-resumen-filtro {
+  background: var(--bs-secondary-bg, #242b34);
+  border-color: var(--bs-border-color, #38424d);
+  color: var(--bs-body-color, #dbe3ea);
+}
+html[data-bs-theme="dark"] .dg-chart-title { color: var(--bs-body-color, #dbe3ea); }
+html[data-bs-theme="dark"] .dg-chart-ref { color: var(--bs-secondary-color, #b8c3cf); }
+html[data-bs-theme="dark"] .dg-chart-empty { color: var(--bs-secondary-color, #8b97a5); }
+html[data-bs-theme="dark"] .dg-fs-cuerpo {
+  background: var(--bs-card-bg, #1e242b);
+  border-color: var(--bs-border-color, #38424d);
+}
+html[data-bs-theme="dark"] #tablaDigestivo .dg-col-lote {
+  background: var(--bs-card-bg, #1e242b);
+  color: var(--bs-body-color, #dbe3ea);
+}
+html[data-bs-theme="dark"] #tablaDigestivo.dg-tabla-aves tbody .dg-ave-col {
+  background: var(--bs-card-bg, #1e242b);
+  color: var(--bs-body-color, #dbe3ea);
+  border-right-color: var(--bs-border-color, #38424d);
+}
+html[data-bs-theme="dark"] #tablaDigestivo tbody tr:hover td {
+  background: var(--bs-tertiary-bg, #2b333d);
+}
+html[data-bs-theme="dark"] #tablaDigestivo.dg-tabla-aves .dg-prom-row td {
+  background: var(--bs-secondary-bg, #242b34) !important;
+  color: var(--bs-body-color, #dbe3ea);
+}
+html[data-bs-theme="dark"] #tablaDigestivo.dg-tabla-aves .dg-prom-row .dg-ave-col {
+  background: var(--bs-tertiary-bg, #2b333d) !important;
+}
+

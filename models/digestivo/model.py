@@ -36,6 +36,11 @@ def listar_lotes(semana):
             WHERE semana = %s AND eliminado_en IS NULL
         """, (semana,))
         evaluaciones = {int(id_lote): id_eval for id_lote, id_eval in cur.fetchall()}
+        cur.execute("""
+            SELECT DISTINCT id_lote FROM digestivo_evaluaciones
+            WHERE semana = %s AND eliminado_en IS NOT NULL
+        """, (semana,))
+        anuladas = {int(id_lote) for (id_lote,) in cur.fetchall()}
     finally:
         cur.close()
         conn.close()
@@ -59,6 +64,7 @@ def listar_lotes(semana):
             'tiene_sem82': bool(datos.get('fecha_sem82')),
             'empresa_nombre': datos.get('empresa'),
             'id_evaluacion': evaluaciones.get(int(lote['id'])),
+            'tiene_evaluacion_anulada': int(lote['id']) in anuladas,
         }
         salida.append(fila)
     return salida
@@ -133,6 +139,22 @@ def buscar_evaluacion_activa(id_lote, semana, excluir_id=None):
         cur.execute(sql, params)
         fila = cur.fetchone()
         return fila[0] if fila else None
+    finally:
+        cur.close()
+        conn.close()
+
+
+def tiene_evaluacion_anulada(id_lote, semana):
+    """Indica si el lote tiene al menos una evaluacion anulada en la semana."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT 1 FROM digestivo_evaluaciones
+            WHERE id_lote = %s AND semana = %s AND eliminado_en IS NOT NULL
+            LIMIT 1
+        """, (id_lote, semana))
+        return cur.fetchone() is not None
     finally:
         cur.close()
         conn.close()

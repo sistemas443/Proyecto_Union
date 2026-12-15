@@ -1,0 +1,18 @@
+<div class="cons-tabla-barra dg-tabla-barra">
+  <span class="dg-dig-subtitulo">Evaluaciones por ave y por lote</span>
+  <span class="dg-resumen-filtro" id="dgResumenFiltro" aria-live="polite">
+    {{ resumen.lotes }} {% if resumen.lotes == 1 %}lote{% else %}lotes{% endif %} &middot; {{ resumen.aves }} {% if resumen.aves == 1 %}ave evaluada{% else %}aves evaluadas{% endif %}
+  </span>
+  <button type="button" class="dg-dig-fs dg-fs-tabla" id="digestivoFullscreen"
+          title="Pantalla completa">
+    <i class="fas fa-expand" aria-hidden="true"></i> Pantalla completa
+  </button>
+</div>
+<div class="contenedor-matriz shadow-sm border rounded mt-1" id="digestivoTablaWrap">
+  <table class="table table-sm table-bordered mb-0 tabla-compacta dg-tabla-aves" id="tablaDigestivo">
+    <thead id="digestivoThead"></thead>
+    <tbody id="digestivoTbody">
+      <tr><td class="dg-empty">Cargando evaluaciones…</td></tr>
+    </tbody>
+  </table>
+</div>

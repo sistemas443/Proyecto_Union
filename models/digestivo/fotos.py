@@ -5,7 +5,7 @@ import os
 import uuid
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 from werkzeug.utils import secure_filename
 
 from models.digestivo.schemas import (
@@ -17,6 +17,8 @@ CARPETA_SUBIDAS = RAIZ_PROYECTO / 'static' / 'uploads'
 CARPETA_DIGESTIVO = CARPETA_SUBIDAS / 'digestivo'
 LADO_MAXIMO = 1600
 CALIDAD_JPEG = 85
+MAX_PIXELES_ENTRADA = 25_000_000
+MAX_LADO_ENTRADA = 10000
 
 
 def _extension(mime):
@@ -32,7 +34,7 @@ def guardar_foto(archivo, id_evaluacion):
     if mime not in MIMES_PERMITIDOS:
         raise ErrorValidacion('Solo se permiten imágenes JPG, PNG, WebP, GIF o BMP.')
 
-    contenido = archivo.read()
+    contenido = archivo.read(MAX_FOTO_BYTES + 1)
     if not contenido:
         raise ErrorValidacion('La imagen está vacía.')
     if len(contenido) > MAX_FOTO_BYTES:
@@ -40,9 +42,24 @@ def guardar_foto(archivo, id_evaluacion):
 
     try:
         imagen = Image.open(io.BytesIO(contenido))
+        ancho, alto = imagen.size
+        if ancho <= 0 or alto <= 0:
+            raise ErrorValidacion('La imagen no tiene dimensiones válidas.')
+        if ancho * alto > MAX_PIXELES_ENTRADA or max(ancho, alto) > MAX_LADO_ENTRADA:
+            raise ErrorValidacion(
+                'La imagen tiene una resolución demasiado alta. Usa una foto más liviana.')
         imagen.load()
+    except ErrorValidacion:
+        raise
+    except Image.DecompressionBombError:
+        raise ErrorValidacion('La imagen tiene una resolución demasiado alta.')
     except Exception:
         raise ErrorValidacion('El archivo no es una imagen válida.')
+
+    try:
+        imagen = ImageOps.exif_transpose(imagen)
+    except Exception:
+        pass
 
     if imagen.mode not in ('RGB', 'L'):
         imagen = imagen.convert('RGB')

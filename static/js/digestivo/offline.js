@@ -4,6 +4,29 @@
   const DB_NOMBRE = 'digestivo_offline';
   const DB_VERSION = 1;
   const API = '/api/digestivo';
+  const CAMPOS_NUMERICOS = [
+    'peso_ave_g', 'longitud_ave_cm', 'longitud_patas_cm', 'peso_bolsa_g',
+    'tamano_bolsa', 'peso_bazo_g', 'longitud_intestino_cm', 'peso_molleja_g',
+  ];
+  const CAMPOS_MILES = { peso_ave_g: true };
+
+  // Los campos de miles pueden venir como "1.250" o "1.250,50": se limpian los
+  // puntos de miles antes de encolar o enviar al backend (1500, no 1.5).
+  function limpiarNumero(valor, miles) {
+    if (valor === '' || valor == null) return valor;
+    let t = String(valor).trim();
+    if (!t) return '';
+    if (miles) {
+      if (t.indexOf(',') !== -1) {
+        t = t.replace(/\./g, '').replace(/,/g, '.');
+      } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) {
+        t = t.replace(/\./g, '');
+      }
+    } else {
+      t = t.replace(/,/g, '.');
+    }
+    return t;
+  }
 
   let promesaDb = null;
 
@@ -99,10 +122,13 @@
       peso_bazo_g: ave.peso_bazo_g,
       longitud_intestino_cm: ave.longitud_intestino_cm,
       peso_molleja_g: ave.peso_molleja_g,
-      observacion: ave.observacion || '',
+      observacion: String(ave.observacion || '').slice(0, 400),
       id_cliente: ave.id_cliente || uuid(),
       fotos: fotosDeAve(ave),
     };
+    CAMPOS_NUMERICOS.forEach(function (campo) {
+      copia[campo] = limpiarNumero(copia[campo], !!CAMPOS_MILES[campo]);
+    });
     return copia;
   }
 
@@ -115,7 +141,7 @@
         lote: datos.lote || datos.id_lote,
         variedad: datos.variedad || '',
         fecha: datos.fecha,
-        observaciones: datos.observaciones || '',
+        observaciones: String(datos.observaciones || '').slice(0, 400),
       },
       aves: (aves || []).map(normalizarAve),
       creado_en: new Date().toISOString(),
@@ -189,6 +215,9 @@
       aves: item.aves.map(function (ave) {
         const copia = Object.assign({}, ave);
         delete copia.fotos;
+        CAMPOS_NUMERICOS.forEach(function (campo) {
+          copia[campo] = limpiarNumero(copia[campo], !!CAMPOS_MILES[campo]);
+        });
         return copia;
       }),
     });

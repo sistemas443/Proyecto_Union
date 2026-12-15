@@ -38,9 +38,20 @@ def registrar_errores_globales(app):
     Guarda en el historial de auditoría cualquier excepción no atrapada por las rutas.
     Se registra con tabla 'sistema' y con la ruta que se estaba atendiendo como contexto.
     """
-    from flask import request, session
+    from flask import jsonify, request, session
     from werkzeug.exceptions import HTTPException
     from models.auditoria.services import registrar_error
+
+    @app.errorhandler(413)
+    def peticion_demasiado_grande(error):
+        if request.path.startswith(
+            ('/api/digestivo/', '/api/consolidados/sistema-digestivo')
+        ):
+            return jsonify({
+                'status': 'error',
+                'msg': 'El archivo o la petición supera el tamaño máximo permitido.',
+            }), 413
+        return error
 
     @app.errorhandler(Exception)
     def error_no_controlado(error):

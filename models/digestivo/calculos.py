@@ -12,6 +12,8 @@ Replica las formulas de la hoja SEMANA 6 del formato LE-F 22:
 """
 from decimal import Decimal, ROUND_HALF_UP
 
+from models.digestivo.schemas import RANGOS_AVE
+
 DECIMAL_CERO = Decimal('0')
 
 
@@ -76,15 +78,15 @@ CAMPOS_GEOMEAN = (
     'peso_molleja_g', 'porc_molleja', 'ratio_intestino',
 )
 RANGOS_PROMEDIO = {
-    'peso_ave_g': (Decimal('1'), Decimal('6000')),
-    'longitud_ave_cm': (Decimal('1'), Decimal('500')),
-    'longitud_patas_cm': (Decimal('1'), Decimal('500')),
-    'peso_bolsa_g': (Decimal('0.01'), Decimal('200')),
+    'peso_ave_g': RANGOS_AVE['peso_ave_g'],
+    'longitud_ave_cm': RANGOS_AVE['longitud_ave_cm'],
+    'longitud_patas_cm': RANGOS_AVE['longitud_patas_cm'],
+    'peso_bolsa_g': RANGOS_AVE['peso_bolsa_g'],
     'indice_bursal': (Decimal('0.01'), Decimal('30')),
     'tamano_bolsa': (Decimal('1'), Decimal('8')),
-    'peso_bazo_g': (Decimal('0.01'), Decimal('200')),
-    'longitud_intestino_cm': (Decimal('1'), Decimal('500')),
-    'peso_molleja_g': (Decimal('0.01'), Decimal('300')),
+    'peso_bazo_g': RANGOS_AVE['peso_bazo_g'],
+    'longitud_intestino_cm': RANGOS_AVE['longitud_intestino_cm'],
+    'peso_molleja_g': RANGOS_AVE['peso_molleja_g'],
     'porc_molleja': (Decimal('2.00'), Decimal('5.50')),
     'ratio_intestino': (Decimal('2.00'), Decimal('5.50')),
 }
@@ -226,7 +228,7 @@ def historico_geometrico(promedios_por_evaluacion):
         rango = RANGOS_PROMEDIO.get(clave)
         valores = [p.get(clave) for p in promedios_por_evaluacion]
         resultado[clave] = (
-            redondear(media_geometrica(valores, rango), 4) if valores else None
+            media_geometrica(valores, rango) if valores else None
         )
     resultado['n_evaluaciones'] = len(promedios_por_evaluacion)
     return resultado

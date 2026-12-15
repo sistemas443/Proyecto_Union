@@ -2,7 +2,7 @@
 {% block title %}Resultado Semana {{ semana }} · {{ datos.lote }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=22">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=23">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}">
 {% endblock %}
 
@@ -185,9 +185,9 @@
           </tr>
           <tr>
             <td>Promedios geométricos <span>{{ h.evaluaciones_incluidas }} evaluación(es){% if h.incluye_actual %} · incluye este registro{% endif %}</span></td>
-            <td>{{ promedio_valor(h.peso_ave_g, 1) }}</td>
+            <td>{{ promedio_valor(h.peso_ave_g, 2) }}</td>
             <td>{{ promedio_valor(h.indice_bursal, 2) }}</td>
-            <td>{{ promedio_valor(h.tamano_bolsa, 1) }}</td>
+            <td>{{ promedio_valor(h.tamano_bolsa, 2) }}</td>
             <td>{{ promedio_valor(h.peso_bazo_g, 2) }}</td>
             <td>{{ promedio_color(h.porc_molleja, 2, h.color_molleja, ' %') }}</td>
             <td>{{ promedio_color(h.ratio_intestino, 2, h.color_intestino) }}</td>

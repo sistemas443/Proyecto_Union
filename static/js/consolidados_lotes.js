@@ -26,10 +26,25 @@ document.addEventListener('DOMContentLoaded', function () {
   let categoria = 'ACTIVO';
   let filtro = 'TODAS';
 
+  const escapar = function (texto) {
+    return String(texto === null || texto === undefined ? '' : texto)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  const checkPanelDe = function (nombre) {
+    if (!lista) return null;
+    const checks = lista.querySelectorAll('.cl-chk');
+    for (let i = 0; i < checks.length; i++) {
+      if (checks[i].value === nombre) return checks[i];
+    }
+    return null;
+  };
+
   const checksDe = function (nombre) {
-    return Array.prototype.slice.call(
-      document.querySelectorAll('.chk-incluir[data-lote="' + nombre + '"]')
-    );
+    return Array.prototype.slice.call(document.querySelectorAll('.chk-incluir'))
+      .filter(function (chk) { return chk.dataset.lote === nombre; });
   };
 
   const estaIncluido = function (nombre) {
@@ -43,7 +58,7 @@ document.addEventListener('DOMContentLoaded', function () {
       chk.checked = valor;
       chk.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    const panelChk = lista.querySelector('.cl-chk[value="' + nombre + '"]');
+    const panelChk = checkPanelDe(nombre);
     if (panelChk) panelChk.checked = valor;
   };
 
@@ -52,7 +67,11 @@ document.addEventListener('DOMContentLoaded', function () {
   const celdasDeLote = function (nombre) {
     const celdas = [];
     document.querySelectorAll('table.tabla-compacta').forEach(function (tabla) {
-      const chk = tabla.querySelector('thead .chk-incluir[data-lote="' + nombre + '"]');
+      let chk = null;
+      const checks = tabla.querySelectorAll('thead .chk-incluir');
+      for (let i = 0; i < checks.length; i++) {
+        if (checks[i].dataset.lote === nombre) { chk = checks[i]; break; }
+      }
       if (!chk) return;
       const th = chk.closest('th');
       const indice = Array.prototype.indexOf.call(th.parentElement.children, th);
@@ -143,22 +162,22 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let html = '';
     grupos.forEach(function (grupo) {
-      html += '<div class="cl-grupo" data-grupo="' + grupo.nombre + '">';
+      html += '<div class="cl-grupo" data-grupo="' + escapar(grupo.nombre) + '">';
       html += '<div class="cl-grupo-head">' +
         '<button type="button" class="cl-grupo-toggle" aria-expanded="' + (abierto ? 'true' : 'false') + '">' +
-        '<span class="cl-grupo-nombre">' + grupo.nombre + '</span>' +
+        '<span class="cl-grupo-nombre">' + escapar(grupo.nombre) + '</span>' +
         '<span class="cl-grupo-cuenta">' + grupo.lotes.length + '</span>' +
         '<i class="bx bx-chevron-down cl-grupo-flecha" aria-hidden="true"></i>' +
         '</button></div>';
       html += '<div class="cl-grupo-body' + (abierto ? '' : ' colapsado') + '">';
       grupo.lotes.forEach(function (l) {
         html += '<label class="cl-item">' +
-          '<input type="checkbox" class="cl-chk" value="' + l.nombre + '"' +
+          '<input type="checkbox" class="cl-chk" value="' + escapar(l.nombre) + '"' +
           (estaIncluido(l.nombre) ? ' checked' : '') + '>' +
-          '<span class="cl-item-nombre">' + l.nombre + '</span>' +
-          '<span class="cl-item-fecha">' + formatearFecha(l.fecha) + '</span>' +
+          '<span class="cl-item-nombre">' + escapar(l.nombre) + '</span>' +
+          '<span class="cl-item-fecha">' + escapar(formatearFecha(l.fecha)) + '</span>' +
           '<span class="cl-dot ' + claseVariedad(l.variedad) + '" title="' +
-          (l.variedad || 'Sin variedad') + '"></span>' +
+          escapar(l.variedad || 'Sin variedad') + '"></span>' +
           '</label>';
       });
       html += '</div></div>';
@@ -290,7 +309,7 @@ document.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('change', function (e) {
     if (!e.target.classList || !e.target.classList.contains('chk-incluir')) return;
     const nombre = e.target.dataset.lote;
-    const panelChk = lista.querySelector('.cl-chk[value="' + nombre + '"]');
+    const panelChk = checkPanelDe(nombre);
     if (panelChk) panelChk.checked = e.target.checked;
     actualizarContadores();
   });

@@ -7,6 +7,8 @@ load_dotenv()
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
     APP_VERSION = '1.0.0'
+    # Limite global de peticion HTTP (16 MB) para proteger memoria en cargas.
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024
 
     # Entorno de ejecucion. En 'local' la aplicacion solo arranca si la conexion
     # apunta a una base de pruebas local terminada en _test. Asi se evita que una

@@ -3,8 +3,11 @@ todos los botones se muestran como Próximamente."""
 import base64
 import hashlib
 import io
+from traceback import format_exc
+from uuid import uuid4
 
-from flask import Blueprint, Response, abort, jsonify, render_template, request, session, url_for
+from flask import (Blueprint, Response, abort, jsonify, redirect,
+                   render_template, request, session, url_for)
 from routes.routes import login_requerido
 from models.base import get_db_connection
 from models.consolidados.tarjetas import (
@@ -47,6 +50,7 @@ BOTONES = [
     {'titulo': '% MORTALIDAD GENERAL', 'icono': '📊', 'hoja': 'PORCENTAJE MORTALIDAD GENERAL', 'endpoint': 'consolidados.mort_general'},
     {'titulo': '% SEMANAL ROTURA DE HUEVO', 'icono': '🥚', 'hoja': '% SEMANAL ROTURA DE HUEVO', 'endpoint': 'consolidados.rotura_huevo'},
     {'titulo': '% ACUMULADOS CLASIFICACIÓN', 'icono': '🍳', 'hoja': '% ACOMULADOS CLASIFICACIÓN', 'endpoint': 'consolidados.acumulados_clasificadora'},
+    {'titulo': 'EVALUACIÓN SISTEMA DIGESTIVO', 'icono': '🧬', 'hoja': 'SISTEMA DIGESTIVO', 'endpoint': 'consolidados.sistema_digestivo'},
 ]
 
 
@@ -138,7 +142,12 @@ def vista_consolidados():
         if custom.get('titulo'):
             item['titulo'] = custom['titulo']
 
-        inline, fallback = _icono_item(clave, iconos.get(clave))
+        if clave == 'sistema_digestivo':
+            # Icono fijo solicitado para el modulo digestivo.
+            inline, fallback = '', url_for(
+                'static', filename='img/digestivo/gallina_digestivo.png')
+        else:
+            inline, fallback = _icono_item(clave, iconos.get(clave))
         item['icono_inline'] = inline
         item['icono_url'] = fallback
         botones.append(item)
@@ -469,6 +478,58 @@ def acumulados_clasificadora():
     datos = consolidados_services.get_acumulados_clasificadora_detalle()
     datos['grafico'] = consolidados_services.matriz_grafico_clasificacion(datos)
     return render_template('consolidados/acumulados_clasificadora.html', datos=datos)
+
+
+@consolidados_bp.route('/consolidados/sistema-digestivo')
+@login_requerido
+def sistema_digestivo():
+    """Subdivision de acceso a las vistas independientes de Semana 6 y 12."""
+    semana = request.args.get('semana', type=int)
+    if semana == 12:
+        return redirect(url_for('consolidados.sistema_digestivo_semana12'))
+    if semana == 6:
+        return redirect(url_for('consolidados.sistema_digestivo_semana6'))
+    return render_template('consolidados/sistema_digestivo_inicio.html')
+
+
+def _render_sistema_digestivo(semana):
+    from models.consolidados import digestivo
+    datos = digestivo.get_digestivo_semana(semana)
+    return render_template('consolidados/sistema_digestivo.html', datos=datos)
+
+
+@consolidados_bp.route('/consolidados/sistema-digestivo/semana-6')
+@login_requerido
+def sistema_digestivo_semana6():
+    """Vista independiente de Evaluacion del Sistema Digestivo, Semana 6."""
+    return _render_sistema_digestivo(6)
+
+
+@consolidados_bp.route('/consolidados/sistema-digestivo/semana-12')
+@login_requerido
+def sistema_digestivo_semana12():
+    """Vista independiente de Evaluacion del Sistema Digestivo, Semana 12."""
+    return _render_sistema_digestivo(12)
+
+
+@consolidados_bp.route('/api/consolidados/sistema-digestivo')
+@login_requerido
+def api_sistema_digestivo():
+    """Datos de una semana para la vista consolidada de sistema digestivo."""
+    from models.consolidados import digestivo
+    semana = request.args.get('semana', type=int) or 6
+    if semana not in digestivo.SEMANAS:
+        return jsonify({'status': 'error', 'msg': 'Semana no valida.'}), 400
+    try:
+        datos = digestivo.get_digestivo_semana(semana)
+    except Exception:
+        ref = uuid4().hex[:8]
+        print(f'[CONSOLIDADOS DIGESTIVO API] ref={ref} {format_exc()}')
+        return jsonify({
+            'status': 'error',
+            'msg': f'Error interno al procesar la solicitud (ref: {ref})',
+        }), 500
+    return jsonify({'status': 'ok', **datos})
 
 
 @consolidados_bp.route('/consolidados/conv-semanal')

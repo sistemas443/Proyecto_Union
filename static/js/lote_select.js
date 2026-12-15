@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', function () {
           variedad: opt.dataset.variedad || '',
           evaluado: opt.dataset.yaEvaluado === '1',
           pendienteOffline: opt.dataset.pendienteOffline === '1',
+          puedeRegistrar: opt.dataset.puedeRegistrar !== '0',
           opcion: opt
         });
       });
@@ -234,11 +235,12 @@ document.addEventListener('DOMContentLoaded', function () {
         html += '<div class="lp-grupo-body' + (abiertoGrupo ? '' : ' oculto') + '">';
         grupo.items.forEach(function (o) {
           const seleccionada = multiple ? o.opcion.selected : (o.valor === select.value);
-          const bloqueada = o.evaluado || o.pendienteOffline;
+          const bloqueada = o.evaluado || o.pendienteOffline || !o.puedeRegistrar;
           const etiquetaEstado = o.pendienteOffline
             ? 'Pendiente offline'
-            : (!mostrarIndicador ? '' : (o.evaluado ? 'Con evaluación' : 'Sin evaluación'));
-          const claseEstado = (o.evaluado || o.pendienteOffline)
+            : (!o.puedeRegistrar ? 'No elegible'
+              : (!mostrarIndicador ? '' : (o.evaluado ? 'Con evaluación' : 'Sin evaluación')));
+          const claseEstado = (o.evaluado || o.pendienteOffline || !o.puedeRegistrar)
             ? ' lp-estado-con'
             : ' lp-estado-sin';
           html += '<button type="button" class="lp-opcion' +

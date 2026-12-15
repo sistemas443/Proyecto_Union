@@ -1,0 +1,12 @@
+<div class="clasif-columnas" id="digestivoColumnas">
+  <span class="clasif-etiqueta">Columna</span>
+  <button type="button" class="clasif-cat clasif-cat-neutro activo" data-col="TODAS">TODAS</button>
+  <span class="clasif-sep" aria-hidden="true"></span>
+  {% for v in datos.variables %}
+  <button type="button" class="clasif-cat clasif-cat-neutro"
+          data-col="{{ v.clave }}" style="--dg-col-color: {{ v.color }};">{{ v.titulo }}</button>
+  {% endfor %}
+</div>
+<div class="clasif-estado" id="clasifEstado">
+  Mostrando {{ resumen.lotes }} de {{ datos.filas|length }} lotes &middot; {{ resumen.aves }} aves evaluadas &middot; todas las columnas.
+</div>

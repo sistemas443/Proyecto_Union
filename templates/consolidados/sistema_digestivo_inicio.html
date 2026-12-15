@@ -1,0 +1,43 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Evaluación del Sistema Digestivo · Consolidados{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/consolidados.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/consolidados_digestivo.css') }}">
+
+<div class="dg-inicio-cons" id="digestivoInicio">
+  <header class="cons-header">
+    <div class="dg-inicio-head">
+      <a class="dg-dig-back" href="{{ url_for('consolidados.vista_consolidados') }}">
+        <i class="bx bx-arrow-back" aria-hidden="true"></i> Volver
+      </a>
+      <div>
+        <h5><i class='bx bx-grid-alt' aria-hidden="true"></i> Evaluación Sistema Digestivo</h5>
+        <p>Selecciona la semana de evaluación</p>
+      </div>
+    </div>
+    <span class="cons-header-badge">2 semanas</span>
+  </header>
+
+  <div class="consolidados-grid dg-inicio-grid">
+    <a href="{{ url_for('consolidados.sistema_digestivo_semana6') }}" class="cons-card">
+      <span class="cons-card-top">
+        <span class="cons-card-icon" aria-hidden="true">
+          <i class='bx bx-calendar' aria-hidden="true"></i>
+        </span>
+        <i class='bx bx-right-arrow-alt cons-card-arrow' aria-hidden="true"></i>
+      </span>
+      <span class="cons-card-title">Evaluación Sistema Digestivo Semana&nbsp;6</span>
+    </a>
+
+    <a href="{{ url_for('consolidados.sistema_digestivo_semana12') }}" class="cons-card">
+      <span class="cons-card-top">
+        <span class="cons-card-icon" aria-hidden="true">
+          <i class='bx bx-calendar-check' aria-hidden="true"></i>
+        </span>
+        <i class='bx bx-right-arrow-alt cons-card-arrow' aria-hidden="true"></i>
+      </span>
+      <span class="cons-card-title">Evaluación Sistema Digestivo Semana&nbsp;12</span>
+    </a>
+  </div>
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@
 {% block title %}{{ 'Editar' if evaluacion else 'Registrar' }} evaluación · Semana {{ semana }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=22">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=23">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}">
 {% include 'digestivo/_pwa_head.html' %}
 {% endblock %}
@@ -64,6 +64,7 @@
                       data-peso-origen="{{ lote.peso_origen or '' }}"
                       data-peso-fecha="{{ lote.peso_fecha or '' }}"
                       data-ya-evaluado="{{ '1' if lote.ya_evaluado else '0' }}"
+                      data-puede-registrar="{{ '1' if lote.puede_registrar else '0' }}"
                       data-pendiente-offline="0">
                 {{ lote.lote }}{% if lote.variedad %} · {{ lote.variedad }}{% endif %}
               </option>
@@ -73,7 +74,7 @@
           {% if not lotes_registro %}
           <div class="dg-note">No hay lotes registrados para esta semana.</div>
           {% else %}
-          <div class="dg-note">Se muestran lotes activos y concluidos. Los que ya tienen evaluación aparecen marcados y no se pueden seleccionar para evitar duplicados.</div>
+          <div class="dg-note">Se muestran lotes activos y concluidos. Los que ya tienen evaluación o no cumplen la regla de levante aparecen marcados y no se pueden seleccionar.</div>
           {% endif %}
         </div>
         <div class="dg-form-field">
@@ -113,13 +114,14 @@
         </div>
         <div class="dg-bird-list" id="avesBody"></div>
       </div>
-      <div class="dg-note">Selecciona la cantidad de aves y diligencia todos los datos. El índice bursal, el % de molleja y la relación de intestino se calculan automáticamente. Solo se guarda si todos los campos están completos y los valores están dentro de rango.</div>
+      <div class="dg-note">Selecciona la cantidad de aves y diligencia todos los datos. Solo se aceptan números dentro del rango permitido. En Peso ave (g) los miles se separan con punto y los decimales con coma (ej. 1.250 o 1.250,50); en los demás campos se usa el formato decimal normal. El índice bursal, el % de molleja y la relación de intestino se calculan automáticamente. Solo se guarda si todos los campos están completos y los valores están dentro de rango.</div>
     </div>
 
     <div class="dg-card">
       <div class="modal-section-title">Observaciones generales</div>
-      <textarea class="form-control form-control-sm" id="observacionesRegistro" rows="2" maxlength="4000"
+      <textarea class="form-control form-control-sm" id="observacionesRegistro" rows="2" maxlength="400"
                 placeholder="Observaciones de la evaluación (opcional)"></textarea>
+      <div class="dg-obs-contador-general"><span id="contadorObservaciones">0/400</span></div>
 
       <div class="dg-legend-rules">
         <div class="dg-legend-title">Reglas de color (molleja e intestino 4 y 5x)</div>
@@ -163,7 +165,7 @@
               <strong>Agregar foto existente</strong>
               <span>Elige una imagen de la galería o del equipo</span>
             </div>
-            <input type="file" id="fotoGaleria" accept="image/*" hidden>
+            <input type="file" id="fotoGaleria" accept="image/jpeg,image/png,image/webp" hidden>
           </label>
           <label class="dg-upload" for="fotoCamara">
             <i class="fas fa-camera"></i>
@@ -171,14 +173,14 @@
               <strong>Tomar foto</strong>
               <span>Usa la cámara del dispositivo</span>
             </div>
-            <input type="file" id="fotoCamara" accept="image/*" capture="environment" hidden>
+            <input type="file" id="fotoCamara" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
           </label>
         </div>
         <div class="dg-foto-procesando" id="fotoProcesando" hidden>
           <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
           <span id="fotoProcesandoTexto">Comprimiendo imagen…</span>
         </div>
-        <div class="dg-note">JPG, PNG, WebP, GIF o BMP · máximo 5 MB · hasta 3 por ítem.</div>
+        <div class="dg-note">JPG, PNG o WebP · máximo 5 MB · hasta 3 por ítem.</div>
         <div class="dg-thumbs" id="fotosLista"></div>
         <div class="dg-note" id="fotosNota"></div>
       </div>
@@ -227,5 +229,5 @@
     loteInicial: {% if lote_inicial %}{{ lote_inicial.id }}{% else %}null{% endif %}
   };
 </script>
-<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=21"></script>
+<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=23"></script>
 {% endblock %}
