@@ -597,6 +597,7 @@ INDICADORES_GENERAL = [
         'diario', 'mg/L', 2, (0, 100), 'maximo', None, 0.3,
         vistas={'vargas': ('indicador_hierro_prod', 'hierro_ptap', 'fecha')},
         granularidad='dia', etiqueta_y='Hierro PTAP',
+        etiqueta_limite_max='MAX (0,3)',
         nota='Hierro medido en la planta de tratamiento (solo Vargas).',
     ),
 
