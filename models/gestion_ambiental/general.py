@@ -576,7 +576,7 @@ INDICADORES_GENERAL = [
             'lourdes': ('indicador_cloro_lev', 'prom_ponderado_cloro', 'fecha_registro'),
             'vargas': ('indicador_cloro_prod', 'promedio_ponderado_cloro', 'fecha'),
         },
-        tipo_grafico='bar', granularidad='dia',
+        tipo_grafico='line', granularidad='dia',
         etiqueta_y='Promedio ponderado cloro',
         etiqueta_limite_min='MIN (1)', etiqueta_limite_max='MAX (2,5)',
         nota='Rango de control de la planta: mínimo 1,0 y máximo 2,5 mg/L.',

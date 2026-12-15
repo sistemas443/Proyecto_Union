@@ -185,7 +185,7 @@ INDICADORES = [
                          + COALESCE(toma_2_cloro_galpon_final, toma_1_cloro_galpon_final)) / 2.0
                 END""",
         etiqueta_y='Promedio ponderado cloro',
-        tipo_grafico='bar',
+        tipo_grafico='line',
         granularidad='dia',
         etiqueta_limite_min='MIN (1)',
         etiqueta_limite_max='MAX (2,5)',
