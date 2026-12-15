@@ -1,7 +1,8 @@
 {% set ga_module = request.blueprint == 'gestion_ambiental' %}
 {% set ga_rol_simple = ga_module and session.get('user_rol') == 'Gestion Ambiental' %}
 <!DOCTYPE html>
-<html lang="es">
+{# PRUEBA Propuesta C: quitar data-cabeceras="nav" para volver a los encabezados anteriores #}
+<html lang="es" data-cabeceras="nav">
 
 <head>
   <meta charset="UTF-8">
@@ -722,6 +723,8 @@
   <main class="container-fluid py-3">
     {% block content %}{% endblock %}
   </main>
+  {# PRUEBA Propuesta C: encabezados de tablas con la paleta del nav. Quitar este link para revertir. #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/encabezados_nav.css', v='20261215') }}">
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
     integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
