@@ -113,9 +113,21 @@
 }
 
 .table-fixed input:hover  { border-color: #adb5bd; background: #f9f9f9; }
-/* Columnas TAB/TB bloqueadas para roles distintos de Superadmin y celdas calculadas */
-table input[readonly][title*="Solo Superadmin"],
-table input[readonly][title*="Valor calculado automáticamente"] { cursor: not-allowed; }
+/* Celdas bloqueadas (solo lectura o deshabilitadas): cursor de prohibido */
+table input[readonly],
+table input[disabled],
+table select[disabled],
+table textarea[readonly],
+table textarea[disabled] {
+  cursor: not-allowed;
+}
+table td:has(input[readonly]),
+table td:has(input[disabled]),
+table td:has(select[disabled]),
+table td:has(textarea[readonly]),
+table td:has(textarea[disabled]) {
+  cursor: not-allowed;
+}
 
 /* Resalte al escribir: Fondo amarillito con borde vinotinto corporativo */
 .table-fixed input:focus  { 
