@@ -66,9 +66,10 @@
   }
 
   var PALETA = {
-    claro: ['#6E747A', '#8E949A', '#4C5359', '#7A8086', '#5A6168', '#A0A6AC'],
-    oscuro: ['#A8AEB4', '#8C9298', '#C6CBD0', '#9AA0A6', '#7A8086', '#B4B9BE']
+    claro: ['#a9740f', '#2f6f7b', '#4b5f8a', '#7a4b2a', '#5d7a3f', '#8a5a72'],
+    oscuro: ['#e0b055', '#6fbfc9', '#93a8d8', '#c9a27a', '#a8c47a', '#d3a0b4']
   };
+  var PATRONES_LINEA = [[], [7, 4], [2, 3], [10, 4, 2, 4], [4, 4], [12, 3]];
 
   function colorSerie(indice) {
     var paleta = esOscuro() ? PALETA.oscuro : PALETA.claro;
@@ -90,7 +91,7 @@
   function colorUtil(nombre) {
     var oscuro = esOscuro();
     var paleta = {
-      limite: oscuro ? '#e0a24a' : '#a3600a',
+      limite: oscuro ? '#e2998c' : '#8c3b2e',
       texto: oscuro ? '#b6c0ca' : '#4f5a63',
       rejilla: oscuro ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'
     };
@@ -195,6 +196,7 @@
         borderColor: color,
         backgroundColor: esBarra ? conAlfa(color, 0.85) : color,
         borderWidth: esBarra ? 0 : 2,
+        borderDash: esBarra ? [] : PATRONES_LINEA[indice % PATRONES_LINEA.length],
         borderRadius: esBarra ? 2 : 0,
         pointRadius: esBarra ? 0 : (datos.etiquetas.length > 150 ? 0 : 2.4),
         pointHoverRadius: esBarra ? 0 : 5,

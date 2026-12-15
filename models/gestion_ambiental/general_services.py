@@ -197,6 +197,11 @@ def grafico_lab_exacto(indicador, desde=None, hasta=None):
                       if ultimo else 'Sin registros'),
         'promedio_txt': '\u2014',
         'limite_texto': texto_limite(indicador),
+        'limite_min': indicador.get('limite_min'),
+        'limite_max': indicador.get('limite_max'),
+        'etiqueta_limite_min': indicador.get('etiqueta_limite_min'),
+        'etiqueta_limite_max': indicador.get('etiqueta_limite_max'),
+        'criterio': indicador.get('criterio'),
         'estado': 'sin-datos' if not puntos else 'ok',
     }
 
