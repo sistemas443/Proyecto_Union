@@ -176,6 +176,38 @@ def _fuente(indicador, sede):
     }
 
 
+def anios_con_datos(sede, indicador):
+    """Anios (de mas reciente a mas antiguo) con registros del indicador."""
+    try:
+        if indicador.get('fuente_unica'):
+            relacion = indicador['fuente_unica']
+            col_fecha = indicador.get('col_fecha') or 'fecha'
+        else:
+            fuente = _fuente(indicador, sede)
+            relacion = fuente['relacion']
+            col_fecha = fuente['col_fecha']
+    except Exception:
+        return []
+
+    conn = None
+    cur = None
+    try:
+        conn = get_ga_connection()
+        cur = conn.cursor()
+        cur.execute(
+            'SELECT DISTINCT EXTRACT(YEAR FROM "%s")::int AS anio FROM %s '
+            'WHERE "%s" IS NOT NULL AND "%s" <= CURRENT_DATE '
+            'ORDER BY 1 DESC' % (col_fecha, relacion, col_fecha, col_fecha))
+        return [int(fila[0]) for fila in cur.fetchall() if fila[0]]
+    except Exception:
+        return []
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+
 def cargar_series(sede, indicadores, desde=None, hasta=None):
     """
     Devuelve las series con cache en memoria para no repetir consultas.

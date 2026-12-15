@@ -29,7 +29,9 @@ from flask import (
     url_for,
 )
 
+from models.base import get_ga_connection
 from models.gestion_ambiental import services
+from models.gestion_ambiental.consultas import anios_con_datos
 from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
 from models.gestion_ambiental.estructura import (
@@ -216,6 +218,27 @@ def _texto_filtro(desde, hasta, anio, mes, desde_param, hasta_param):
     if anio:
         return 'Año %d · %s' % (anio, _texto_rango(desde, hasta))
     return _texto_rango(desde, hasta)
+
+
+def _anios_de_tabla(tabla, col_fecha):
+    """Anios con registros en la tabla del modulo (filtro de anio)."""
+    conn = None
+    cur = None
+    try:
+        conn = get_ga_connection()
+        cur = conn.cursor()
+        cur.execute(
+            'SELECT DISTINCT EXTRACT(YEAR FROM "%s")::int AS anio FROM %s '
+            'WHERE "%s" IS NOT NULL AND "%s" <= CURRENT_DATE '
+            'ORDER BY 1 DESC' % (col_fecha, tabla, col_fecha, col_fecha))
+        return [int(fila[0]) for fila in cur.fetchall() if fila[0]]
+    except Exception:
+        return []
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
 
 def _anios_filtro(primera, ultima):
@@ -640,7 +663,7 @@ def historico_consumo_agua():
         hasta_form=hasta_param.isoformat() if hasta_param else '',
         anio_sel=anio_sel,
         mes_sel=mes_sel,
-        anios=list(range(hoy.year, 2013, -1)),
+        anios=_anios_de_tabla(conf['tabla'], conf['fecha']) or [hoy.year],
         meses=[(i, n) for i, n in enumerate(
             ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
              'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'), 1)],
@@ -1008,7 +1031,12 @@ def linea_tablero(linea, tema, resto=''):
         return jsonify(export_data)
 
     # Histórico completo también en General, para poder cambiar de año.
-    contexto['anios'] = _anios_filtro(None, None)
+    ind_anios = ind_foco
+    if not ind_anios:
+        kpi_foco = tablero_datos.get('kpi_foco') or {}
+        ind_anios = kpi_foco.get('indicador')
+    anios_ind = anios_con_datos(sede_filtro, ind_anios) if ind_anios else []
+    contexto['anios'] = anios_ind or [date.today().year]
 
     grafico = serie_para_grafico_general(tablero_datos['kpi_foco'], sede_filtro)
     grafico['opcionales'] = services.opcionales_para_grafico(
@@ -1251,7 +1279,7 @@ def historico_registro(clave):
 
     contexto = _contexto_registro(conf, clave, 'gestion_ambiental.historico_registro')
     campos, grupos, calculos, componentes = _js_config(conf)
-    anios = list(range(date.today().year, 2013, -1))
+    anios = _anios_de_tabla(conf['tabla'], conf['fecha_col']) or [date.today().year]
     meses = [(i, nombre) for i, nombre in enumerate(MESES_NOMBRES, start=1)]
     return render_template(
         'gestion_ambiental/historico_registros.html',
