@@ -4,7 +4,12 @@ from routes.routes import login_requerido, editor_requerido
 from models.base import traducir_error
 from models.primera_semana.services import update_primera_semana_field
 from models.primera_semana.activa import set_tabla_activa
-from routes.permisos_columnas import MENSAJE_TAB_TB_SUPERADMIN, puede_editar_columna_tab_tb
+from routes.permisos_columnas import (
+    MENSAJE_COLUMNA_CALCULADA,
+    MENSAJE_TAB_TB_SUPERADMIN,
+    es_columna_calculada,
+    puede_editar_columna_tab_tb,
+)
 from models.primera_semana.dia2_services import (
     generar_estructura_dia2,
     get_dia2_by_lote,
@@ -28,6 +33,8 @@ def actualizar_primera_semana():
         return jsonify({'status': 'error', 'msg': 'Parámetros incompletos'}), 400
     if not puede_editar_columna_tab_tb(columna):
         return jsonify({'status': 'error', 'msg': MENSAJE_TAB_TB_SUPERADMIN}), 403
+    if es_columna_calculada('primera_semana', columna):
+        return jsonify({'status': 'error', 'msg': MENSAJE_COLUMNA_CALCULADA}), 400
     try:
         success, campos_actualizados, msg = update_primera_semana_field(
             int(id_reg), columna, valor,
@@ -140,6 +147,8 @@ def actualizar_dia2():
         return jsonify({'status': 'error', 'msg': 'Parámetros incompletos'}), 400
     if not puede_editar_columna_tab_tb(columna):
         return jsonify({'status': 'error', 'msg': MENSAJE_TAB_TB_SUPERADMIN}), 403
+    if es_columna_calculada('primera_semana_dia2', columna):
+        return jsonify({'status': 'error', 'msg': MENSAJE_COLUMNA_CALCULADA}), 400
 
     try:
         success, campos_actualizados, msg = update_dia2_field(

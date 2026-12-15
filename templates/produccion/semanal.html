@@ -683,7 +683,7 @@
           title="Relación vs Tabla: {{ (f['prod_huevo_real']|float - f['prod_huevo_tab']|float)|round(1) if f['prod_huevo_real'] != None and f['prod_huevo_tab'] != None else '---' }}">
           <input type="number" step="0.1" data-col="prod_huevo_real" 
             value="{{ '%.1f'|format(f['prod_huevo_real']|float) if f['prod_huevo_real'] is not none and f['prod_huevo_real']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold" readonly title="Valor calculado automáticamente">
         </td>
 
         <!-- Formateo a 1 decimal y sombreado gris para H.AV.ALOJ TB -->
@@ -716,12 +716,12 @@
         <td>
           <input type="number" step="0.1" data-col="consumo_alim_real" 
             value="{{ '%.1f'|format(f['consumo_alim_real']|float) if f['consumo_alim_real'] is not none and f['consumo_alim_real']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold" readonly title="Valor calculado automáticamente">
         </td>
         <!-- K.A.A formateado a 3 decimales -->
         <td><input type="number" step="0.001" data-col="consumo_alim_k_a_a"
             value="{{ '%.3f'|format(f['consumo_alim_k_a_a']|float) if f['consumo_alim_k_a_a'] is not none and f['consumo_alim_k_a_a']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
 
         <!-- CONVERSIÓN T. SEM (Fórmula =J*100/E*12) -->
         <td class="celda-tabla">
@@ -739,9 +739,9 @@
 
         <!-- CONVERSIÓN REAL (Sem y Acum) -->
         <td><input type="number" step="0.001" data-col="conv_sem_real" value="{{ f['conv_sem_real']|formato_decimal(3) }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
         <td><input type="number" step="0.001" data-col="conv_acum_real" value="{{ f['conv_acum_real']|formato_decimal(3) }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
 
         <td><input type="number" data-col="mort_sem" value="{{ f['mort_sem'] or '' }}"
             class="form-control form-control-sm border-0 bg-transparent text-center fw-bold"></td>
@@ -750,14 +750,14 @@
         <td><input type="number" data-col="mort_venta" value="{{ f['mort_venta'] or '' }}"
             class="form-control form-control-sm border-0 bg-transparent text-center"></td>
         <td><input type="number" data-col="percent_mort_sem" value="{{ f['percent_mort_sem']|formato_decimal(2) }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
         <td><input type="number" data-col="percent_mort_acum" value="{{ f['percent_mort_acum']|formato_decimal(2) }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
         <td><input type="number" data-col="percent_select_sem" value="{{ f['percent_select_sem'] or '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
         <td><input type="number" data-col="percent_mort_and_select_acum"
             value="{{ f['percent_mort_and_select_acum']|formato_decimal(2) }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
 
         <!-- Formateo a 2 decimales y sombreado gris para M.TAB (Mortalidad Acumulada Tabla) -->
         <td class="celda-tabla">
@@ -792,7 +792,7 @@
         </td>
 
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="saldo_ave" value="{{ f['saldo_ave']|miles(0) if f['saldo_ave'] is not none else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold" readonly title="Valor calculado automáticamente"></td>
 
         <!-- Modal de texto interactivo para captura de observaciones -->
         <td class="position-relative">
@@ -876,11 +876,11 @@
         </td>
 
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="salidas_acum" value="{{ f['salidas_acum']|miles(0) if f['salidas_acum'] is not none else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
 
         <td><input type="number" step="any" data-col="sem_graf"
             value="{{ f['sem_graf'] if f['sem_graf'] != None else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center"></td>
+            class="form-control form-control-sm border-0 bg-transparent text-center" readonly title="Valor calculado automáticamente"></td>
         <td><input type="number" step="0.1" data-col="porcentaje_prod_tb"
             value="{{ '%.1f'|format(f['porcentaje_prod_tb']|float) if f['porcentaje_prod_tb'] is not none and f['porcentaje_prod_tb']|string != '' else '' }}"
             class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly
@@ -1231,13 +1231,11 @@
         btnRecalcular.disabled = true;
 
         const idSemanal = primeraFila.dataset.id;
-        const inputMath = primeraFila.querySelector('input[data-col="prod_huevo_real"]');
-        const valorActual = inputMath ? inputMath.value : '';
 
-        fetch(API_URL_SEM, {
+        fetch("{{ url_for('semanal.recalcular_semanal') }}", {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: idSemanal, columna: 'prod_huevo_real', valor: valorActual })
+          body: JSON.stringify({ id: idSemanal })
         })
           .then(r => r.json())
           .then(data => {

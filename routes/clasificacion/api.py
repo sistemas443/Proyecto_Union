@@ -3,7 +3,12 @@ from routes.clasificacion.vistas import clasificacion_bp
 from routes.routes import login_requerido, editor_requerido, superadmin_requerido
 from models.clasificacion.services import update_clasificacion_field, recalcular_lote_completo_clasificacion
 from models.cabecera.services import get_cabecera_info
-from routes.permisos_columnas import MENSAJE_TAB_TB_SUPERADMIN, puede_editar_columna_tab_tb
+from routes.permisos_columnas import (
+    MENSAJE_COLUMNA_CALCULADA,
+    MENSAJE_TAB_TB_SUPERADMIN,
+    es_columna_calculada,
+    puede_editar_columna_tab_tb,
+)
 from models.auditoria.services import registrar_error
 
 
@@ -17,6 +22,8 @@ def actualizar_clasificacion():
         return jsonify({'status': 'error', 'msg': 'Parámetros incompletos'}), 400
     if not puede_editar_columna_tab_tb(columna):
         return jsonify({'status': 'error', 'msg': MENSAJE_TAB_TB_SUPERADMIN}), 403
+    if es_columna_calculada('clasificacion', columna):
+        return jsonify({'status': 'error', 'msg': MENSAJE_COLUMNA_CALCULADA}), 400
     try:
         ok = update_clasificacion_field(int(id_reg), columna, valor)
         if ok:

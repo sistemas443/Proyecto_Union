@@ -104,7 +104,7 @@
       </td>
 
       <td><input type="text" data-col="consumo_gr_a_d" value="{{ f['consumo_gr_a_d']|miles(2) }}"
-          class="form-control form-control-sm border-0 bg-transparent text-center celda-consumo_gr_a_d" {{ ro_calculado_dia2 }}></td>
+          class="form-control form-control-sm border-0 bg-transparent text-center celda-consumo_gr_a_d" readonly title="Valor calculado automáticamente"></td>
       <td><input type="text" inputmode="numeric" data-miles="0" data-col="consumo_kg" value="{{ f['consumo_kg']|miles(0) }}"
           class="form-control form-control-sm border-0 bg-transparent text-center" {{ ro_calculado_dia2 }}></td>
       <td><input type="text" value="{{ f['cons_k_acum']|miles(0) }}"
