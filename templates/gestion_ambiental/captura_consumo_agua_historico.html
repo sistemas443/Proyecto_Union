@@ -98,6 +98,20 @@
   [data-bs-theme="dark"] .hist-tabla td:first-child { background: #1e242b; }
   .hist-tabla tbody tr:hover td:first-child { background: var(--ga-brand-soft); }
 
+  /* Columna Fecha registro: color diferencial sobrio */
+  .hist-tabla th.hist-fecha { background: #2d2a24; color: #f4e3c4; }
+  .hist-tabla td.hist-fecha {
+    background: #f7f1e6; color: var(--ga-brand-dark); font-weight: 700;
+    box-shadow: inset -1px 0 0 rgba(150, 101, 11, 0.12);
+  }
+  .hist-tabla tbody tr:hover td.hist-fecha { background: #efe2cc; }
+  [data-bs-theme="dark"] .hist-tabla th.hist-fecha { background: #24201a; color: var(--ga-brand); }
+  [data-bs-theme="dark"] .hist-tabla td.hist-fecha {
+    background: #25221c; color: var(--ga-brand);
+    box-shadow: inset -1px 0 0 rgba(224, 176, 85, 0.12);
+  }
+  [data-bs-theme="dark"] .hist-tabla tbody tr:hover td.hist-fecha { background: #2e281e; }
+
   .hist-firma a {
     display: inline-block; line-height: 0; text-decoration: none;
     border-bottom: 0;
