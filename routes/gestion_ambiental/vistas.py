@@ -1189,6 +1189,23 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
         base.sort(key=lambda i: ids.index(i['id']))
         graficos_hist = _graficos_historial(
             base, desde, hasta, conf['linea'], conf['sede'])
+    elif clave in ('agua-residual-produccion', 'agua-residual-levante'):
+        # Indicadores de agua residual: mismo selector que el laboratorio.
+        base = [i for i in indicadores_general(conf['linea'], 'agua')
+                if i.get('grupo') == 'residual']
+        lab_indicadores = [
+            {'id': i['id'], 'nombre': i['nombre'],
+             'unidad': i.get('unidad') or ''}
+            for i in base
+        ]
+        solicitado = (indicador_id or '').strip().lower()
+        seleccionado = next((i for i in base if i['id'] == solicitado), None)
+        if seleccionado is None and base:
+            seleccionado = base[0]
+        if seleccionado:
+            lab_indicador_sel = seleccionado['id']
+            graficos_hist = _graficos_historial(
+                [seleccionado], desde, hasta, conf['linea'], conf['sede'])
     elif clave == 'agua-lab-produccion':
         base = [i for i in indicadores_general(conf['linea'], 'agua')
                 if i.get('grupo') == 'laboratorio']
