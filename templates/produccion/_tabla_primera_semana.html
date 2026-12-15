@@ -3,6 +3,7 @@
 {% set es_dia2 = dia2 if dia2 is defined else False %}
 {% set esta_activa = activa if activa is defined else False %}
 {% set ro_calculado_dia2 = 'readonly' if (solo_lectura or es_dia2) else '' %}
+{% set ro_tab = 'readonly' if (solo_lectura or es_dia2 or session.get('user_rol') != 'Superadmin') else '' %}
 <div class="tabla-scroll shadow-sm border rounded{% if es_dia2 %} tabla-dia2{% endif %}{% if esta_activa %} tabla-activa{% endif %}"
   {% if contenedor_id is defined and contenedor_id %}id="{{ contenedor_id }}"{% endif %}
   {% if es_dia2 %}data-tabla="dia2"{% endif %}>
@@ -99,7 +100,7 @@
       <td class="celda-tabla">
         <input type="text" inputmode="numeric" data-miles="0" data-col="consumo_gr_a_tab" value="{{ f['consumo_gr_a_tab']|miles(1) }}"
           class="form-control form-control-sm border-0 text-center"
-           {{ ro_calculado_dia2 }}>
+           {{ ro_tab }}{% if session.get('user_rol') != 'Superadmin' %} title="Solo Superadmin puede modificar este valor"{% endif %}>
       </td>
 
       <td><input type="text" data-col="consumo_gr_a_d" value="{{ f['consumo_gr_a_d']|miles(2) }}"
@@ -135,7 +136,7 @@
       <td class="celda-tabla">
         <input type="text" inputmode="numeric" data-miles="0" data-col="peso_tabla" value="{{ f['peso_tabla']|miles(0) }}"
           class="form-control form-control-sm border-0 text-center"
-           {{ ro_calculado_dia2 }}>
+           {{ ro_tab }}{% if session.get('user_rol') != 'Superadmin' %} title="Solo Superadmin puede modificar este valor"{% endif %}>
       </td>
 
       <td><input type="text" inputmode="numeric" data-miles="2" data-col="peso_real" value="{{ f['peso_real']|miles(2) }}"

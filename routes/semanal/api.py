@@ -4,6 +4,7 @@ from routes.routes import login_requerido, editor_requerido
 from models.base import traducir_error
 from models.semanal.services import update_semanal_field as update_produccion_field
 from models.semanal_levante.services import update_semanal_field as update_levante_field
+from routes.permisos_columnas import MENSAJE_TAB_TB_SUPERADMIN, puede_editar_columna_tab_tb
 
 
 @semanal_bp.route('/api/semanal/actualizar', methods=['POST'])
@@ -20,6 +21,8 @@ def actualizar_semanal():
 
     if not id_reg or not columna:
         return jsonify({'status': 'error', 'msg': 'Parámetros incompletos'}), 400
+    if not puede_editar_columna_tab_tb(columna):
+        return jsonify({'status': 'error', 'msg': MENSAJE_TAB_TB_SUPERADMIN}), 403
 
     tabla_auditoria = 'semanal_levante' if pantalla == 'levante' else 'bd_vargas'
 

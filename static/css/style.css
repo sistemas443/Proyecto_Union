@@ -113,6 +113,9 @@
 }
 
 .table-fixed input:hover  { border-color: #adb5bd; background: #f9f9f9; }
+/* Columnas TAB/TB bloqueadas para roles distintos de Superadmin */
+table input[readonly][title*="Solo Superadmin"] { cursor: not-allowed; }
+
 /* Resalte al escribir: Fondo amarillito con borde vinotinto corporativo */
 .table-fixed input:focus  { 
   outline: none; 

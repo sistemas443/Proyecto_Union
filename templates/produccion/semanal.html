@@ -675,7 +675,7 @@
         <td class="celda-tabla">
           <input type="number" step="0.1" data-col="prod_huevo_tab"
             value="{{ '%.1f'|format(f['prod_huevo_tab']|float) if f['prod_huevo_tab'] is not none and f['prod_huevo_tab']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
         <!-- PRODUCCIÓN REAL (Formateado a 1 decimal) -->
@@ -690,7 +690,7 @@
         <td class="celda-tabla">
           <input type="number" step="0.1" data-col="h_av_aloj_tab"
             value="{{ '%.1f'|format(f['h_av_aloj_tab']|float) if f['h_av_aloj_tab'] is not none and f['h_av_aloj_tab']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
         <!-- H.AV.ALOJ REAL (Bloqueado porque se calcula en el backend) -->
         <td class="indicador-excel"
@@ -709,7 +709,7 @@
         <td class="celda-tabla">
           <input type="number" step="0.1" data-col="consumo_alim_tab"
             value="{{ '%.1f'|format(f['consumo_alim_tab']|float) if f['consumo_alim_tab'] is not none and f['consumo_alim_tab']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
         <!-- CONSUMO DE ALIMENTO REAL (Formateado a 1 decimal) -->
@@ -763,7 +763,7 @@
         <td class="celda-tabla">
           <input type="number" step="0.01" data-col="mort_tab"
             value="{{ '%.2f'|format(f['mort_tab']|float) if f['mort_tab'] is not none and f['mort_tab']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="peso_ave_real" value="{{ f['peso_ave_real']|miles(0) }}"
@@ -773,7 +773,7 @@
         <td class="celda-tabla">
           <input type="text" inputmode="numeric" data-miles="0" data-col="peso_ave_tab"
             value="{{ f['peso_ave_tab']|miles(0) if f['peso_ave_tab'] is not none and f['peso_ave_tab']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
         <td><input type="number" data-col="unif" value="{{ f['unif']|formato_decimal(1) }}"
@@ -788,7 +788,7 @@
         <td class="celda-tabla">
           <input type="number" step="0.01" data-col="peso_huevo_tab"
             value="{{ '%.2f'|format(f['peso_huevo_tab']|float) if f['peso_huevo_tab'] is not none and f['peso_huevo_tab']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="saldo_ave" value="{{ f['saldo_ave']|miles(0) if f['saldo_ave'] is not none else '' }}"
@@ -818,7 +818,7 @@
         <td class="celda-tabla">
           <input type="text" inputmode="numeric" data-miles="0" data-col="masa_huevo_tab_sem"
             value="{{ f['masa_huevo_tab_sem']|miles(0) if f['masa_huevo_tab_sem'] is not none and f['masa_huevo_tab_sem']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
        <!-- MASA HUEVO REAL ACUM (Cálculo matemático bloqueado) -->
@@ -832,7 +832,7 @@
         <td class="celda-tabla">
           <input type="number" step="0.1" data-col="masa_huevo_tab_acum"
             value="{{ '%.1f'|format(f['masa_huevo_tab_acum']|float) if f['masa_huevo_tab_acum'] is not none and f['masa_huevo_tab_acum']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
         <!-- CONSUMO AGUA REAL (Número Entero) -->
@@ -845,7 +845,7 @@
         <td class="celda-tabla">
           <input type="number" data-col="cons_agua_tab"
             value="{{ f['cons_agua_tab'] | int if f['cons_agua_tab'] is not none and f['cons_agua_tab']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
 
         <!-- H. ACUM (Calculado en el backend) -->
@@ -1108,7 +1108,7 @@
 
   // Envolvemos el guardado: Si ES Lector, esta parte del código simplemente no existe para él
   if (userRol !== 'Lector') {
-    document.querySelectorAll('.table-fixed input[data-col]').forEach(function (input) {
+    document.querySelectorAll('.table-fixed input[data-col]:not([readonly])').forEach(function (input) {
       input.addEventListener('change', function () {
         const id = this.closest('tr').dataset.id;
         const columna = this.dataset.col;

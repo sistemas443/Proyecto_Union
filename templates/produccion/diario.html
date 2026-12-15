@@ -646,7 +646,7 @@
             class="form-control form-control-sm border-0 bg-transparent text-center celda-consumo_gr_a_d" readonly></td>
             
         <td class="celda-tabla"><input type="text" inputmode="numeric" data-miles="0" data-col="consumo_gr_a_tab" value="{{ f['consumo_gr_a_tab']|miles(0) if f['consumo_gr_a_tab'] and f['consumo_gr_a_tab']|float != 0 else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark celda-consumo_gr_a_tab">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark celda-consumo_gr_a_tab"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
         
         <td><input type="text" data-col="percent_diario_prod" value="{{ '%.1f'|format(f['percent_diario_prod']|float) if f['percent_diario_prod'] and f['percent_diario_prod']|float != 0 else '' }}"

@@ -3,6 +3,7 @@ from routes.diario.vistas import diario_bp
 from routes.routes import login_requerido, editor_requerido
 from models.base import traducir_error
 from models.diario.services import update_registro_diario_field
+from routes.permisos_columnas import MENSAJE_TAB_TB_SUPERADMIN, puede_editar_columna_tab_tb
 
 
 @diario_bp.route('/api/diario/actualizar', methods=['POST'])
@@ -15,6 +16,8 @@ def actualizar_diario():
     valor = data.get('valor', '')
     if not id_reg or not columna:
         return jsonify({'status': 'error', 'msg': 'Parámetros incompletos'}), 400
+    if not puede_editar_columna_tab_tb(columna):
+        return jsonify({'status': 'error', 'msg': MENSAJE_TAB_TB_SUPERADMIN}), 403
     try:
         resultado = update_registro_diario_field(int(id_reg), columna, valor)
         if isinstance(resultado, tuple) and len(resultado) == 3:
