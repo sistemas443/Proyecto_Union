@@ -852,6 +852,8 @@ def _formatear(valor, tipo):
         return texto or '\u2014'
     if tipo == 'entero':
         return _formato_numero(valor, 0)
+    if tipo == 'num4':
+        return _formato_numero(valor, 4)
     return _formato_numero(valor, 2)
 
 
