@@ -853,7 +853,12 @@ def _formatear(valor, tipo):
     if tipo == 'entero':
         return _formato_numero(valor, 0)
     if tipo == 'num4':
-        return _formato_numero(valor, 4)
+        texto = _formato_numero(valor, 4)
+        if texto and ',' in texto:
+            entero, decimales = texto.rsplit(',', 1)
+            decimales = decimales.rstrip('0')
+            texto = entero + ((',' + decimales) if decimales else '')
+        return texto
     return _formato_numero(valor, 2)
 
 
