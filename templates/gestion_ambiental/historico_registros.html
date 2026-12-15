@@ -137,43 +137,209 @@
   .hist-paginacion .ga-btn.disabled { opacity: .4; pointer-events: none; }
   .hist-pagina-info { font-size: .8rem; color: var(--ga-ink-3); font-weight: 700; }
 
-  /* Modal de detalle / edición */
-  .reg-cabecera {
-    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
-    font-size: .82rem; color: var(--ga-ink-3); font-weight: 600;
-    padding: 10px 14px; border-bottom: 1px solid var(--ga-line);
+  /* Modal de detalle / edición (vive en <body>, con tokens propios) */
+  #modalRegistro {
+    --ga-brand: #96650b;
+    --ga-brand-dark: #7a5208;
+    --ga-brand-soft: #fdf4e3;
+    --ga-ink: #1b1f23;
+    --ga-ink-2: #4f5a63;
+    --ga-ink-3: #6a737c;
+    --ga-line: #e2e5e3;
+    --ga-line-strong: #cdd3cf;
+    --ga-surface: #ffffff;
+    --ga-card: #f7f5f0;
+    --ga-none-soft: #eef0f1;
+    color: var(--ga-ink);
   }
-  .reg-cabecera strong { color: var(--ga-ink); font-size: .92rem; }
-  .reg-grupo th {
+  [data-bs-theme="dark"] #modalRegistro {
+    --ga-brand: #e0b055;
+    --ga-brand-dark: #c99a3f;
+    --ga-brand-soft: #2e2617;
+    --ga-ink: #e8edf3;
+    --ga-ink-2: #b6c0ca;
+    --ga-ink-3: #8d979f;
+    --ga-line: #313a44;
+    --ga-line-strong: #414c57;
+    --ga-surface: #1e242b;
+    --ga-card: #232a32;
+    --ga-none-soft: #232a31;
+  }
+  #modalRegistro .modal-content {
+    border: 1px solid var(--ga-line);
+    border-radius: 18px;
+    background: var(--ga-surface);
+    color: var(--ga-ink);
+    overflow: hidden;
+    box-shadow: 0 26px 70px rgba(12, 18, 26, .28);
+  }
+  #modalRegistro .reg-modal-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    padding: 18px 20px 16px;
+    background: linear-gradient(135deg, var(--ga-brand-soft), var(--ga-surface) 72%);
+    border-bottom: 1px solid var(--ga-line);
+  }
+  #modalRegistro .reg-modal-id {
+    display: flex; align-items: flex-start; gap: 12px; min-width: 0;
+  }
+  #modalRegistro .reg-modal-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; flex: 0 0 auto; border-radius: 14px;
+    background: #212529; color: #ffd28a; font-size: 1.4rem;
+    box-shadow: 0 8px 18px rgba(33, 37, 41, .22);
+  }
+  #modalRegistro .reg-modal-titles { min-width: 0; }
+  #modalRegistro .reg-modal-eyebrow {
+    display: block; font-size: .64rem; font-weight: 800;
+    letter-spacing: .11em; text-transform: uppercase;
+    color: var(--ga-brand); margin: 1px 0 2px;
+  }
+  #modalRegistro .modal-title {
+    font-size: 1.26rem; font-weight: 800; line-height: 1.22;
+    color: var(--ga-ink); letter-spacing: -.01em;
+  }
+  #modalRegistro .reg-modal-sub {
+    display: block; margin-top: 3px; font-size: .78rem; color: var(--ga-ink-3);
+  }
+  #modalRegistro .btn-close { margin: 4px 0 0 4px; opacity: .55; }
+  #modalRegistro .btn-close:hover { opacity: 1; }
+  #modalRegistro .reg-cabecera {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 9px 20px; background: var(--ga-none-soft);
+    border-bottom: 1px solid var(--ga-line);
+  }
+  #modalRegistro .reg-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 999px;
     background: var(--ga-brand-soft); color: var(--ga-brand-dark);
-    font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
-    padding: 9px 12px; border-bottom: 1px solid var(--ga-line);
-    border-left: 4px solid var(--ga-brand); border-radius: 0 6px 6px 0;
+    border: 1px solid rgba(150, 101, 11, .22);
+    font-size: .76rem; font-weight: 700;
   }
-  [data-bs-theme="dark"] .reg-grupo th { color: #f3d4cf; }
-  .reg-tabla { width: 100%; border-collapse: collapse; font-size: .84rem; }
-  .reg-tabla th, .reg-tabla td {
-    padding: 8px 14px; border-bottom: 1px solid var(--ga-line); vertical-align: middle;
+  #modalRegistro .reg-chip strong { color: inherit; font-size: .8rem; }
+  #modalRegistro .modal-body { background: var(--ga-surface); }
+  #modalRegistro .reg-contenido {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px; padding: 16px 20px 18px; align-items: start;
   }
-  .reg-tabla th {
-    width: 46%; text-align: left; color: var(--ga-ink-3); font-weight: 600;
+  #modalRegistro .reg-card {
+    background: var(--ga-card);
+    border: 1px solid var(--ga-line);
+    border-radius: 12px;
+    padding: 11px 12px 12px;
+    min-width: 0;
   }
-  .reg-tabla td { color: var(--ga-ink); font-weight: 700; }
-  .reg-input {
-    width: 100%; min-height: 38px; padding: 6px 10px; font-size: .86rem; font-weight: 600;
-    color: var(--ga-ink); background: var(--ga-surface, #fff);
-    border: 1.5px solid var(--ga-line-strong); border-radius: 8px; outline: none;
+  #modalRegistro .reg-card-full { grid-column: 1 / -1; }
+  #modalRegistro .reg-card-head {
+    display: flex; align-items: center; gap: 7px;
+    margin: 0 0 9px; padding: 0 0 7px;
+    border-bottom: 1px dashed var(--ga-line-strong);
+    font-size: .7rem; font-weight: 800; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--ga-brand-dark);
   }
-  .reg-input:focus { border-color: var(--ga-brand); box-shadow: 0 0 0 3px rgba(150, 101, 11, .14); }
-  .reg-textarea { resize: vertical; min-height: 64px; }
-  .reg-firma {
-    max-height: 80px; max-width: 200px; object-fit: contain;
-    border: 1px solid var(--ga-line); border-radius: 6px; background: #fff; padding: 2px 4px;
+  #modalRegistro .reg-card-head::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ga-brand); flex: 0 0 auto;
   }
-  .reg-link-firma { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-size: .76rem; font-weight: 700; color: var(--ga-brand); text-decoration: none; }
-  .reg-link-firma:hover { text-decoration: underline; }
-  .reg-sin-firma { color: var(--ga-ink-3); font-size: .78rem; font-weight: 600; background: var(--ga-none-soft); }
-  .reg-sin-componentes { color: var(--ga-ink-3); font-size: .78rem; font-weight: 600; background: var(--ga-none-soft); }
+  #modalRegistro .reg-campos {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px 12px;
+  }
+  #modalRegistro .reg-field {
+    display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0;
+  }
+  #modalRegistro .reg-field-label {
+    font-size: .7rem; font-weight: 700; color: var(--ga-ink-2);
+    letter-spacing: .02em; line-height: 1.25;
+  }
+  #modalRegistro .reg-field-label em { color: #b3261e; font-style: normal; }
+  #modalRegistro .reg-mini {
+    display: block; font-size: .6rem; font-weight: 800;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--ga-ink-3);
+  }
+  #modalRegistro .reg-input {
+    width: 100%; min-height: 38px; padding: 7px 10px;
+    font-size: .85rem; font-weight: 600; color: var(--ga-ink);
+    background: #fff; border: 1.5px solid var(--ga-line-strong);
+    border-radius: 9px; outline: none;
+    box-shadow: inset 0 1px 2px rgba(16, 24, 40, .05);
+    transition: border-color .15s, box-shadow .15s, background-color .15s;
+  }
+  [data-bs-theme="dark"] #modalRegistro .reg-input { background: #1a2027; }
+  #modalRegistro .reg-input:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .16);
+  }
+  #modalRegistro .reg-input.invalido {
+    border-color: #b3261e; box-shadow: 0 0 0 3px rgba(179, 38, 30, .14);
+  }
+  #modalRegistro .reg-textarea { resize: vertical; min-height: 68px; }
+  #modalRegistro .reg-medida {
+    display: grid; grid-template-columns: 88px minmax(0, 1fr);
+    gap: 8px; align-items: end;
+  }
+  #modalRegistro .reg-medida-item {
+    display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0;
+  }
+  #modalRegistro .reg-medida-sim .reg-input {
+    background: var(--ga-brand-soft);
+    border-color: rgba(150, 101, 11, .38);
+    color: var(--ga-brand-dark);
+    font-weight: 800; padding-left: 7px; padding-right: 7px;
+    text-align: center;
+  }
+  #modalRegistro .reg-medida-num .reg-input {
+    font-size: .92rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  #modalRegistro .reg-calculos {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 8px 12px;
+  }
+  #modalRegistro .reg-calc-item {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 10px; padding: 8px 10px; border-radius: 9px;
+    background: var(--ga-surface); border: 1px solid var(--ga-line);
+  }
+  #modalRegistro .reg-calc-item span {
+    font-size: .72rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  #modalRegistro .reg-calc-item strong {
+    font-size: .84rem; color: var(--ga-ink); font-variant-numeric: tabular-nums;
+  }
+  #modalRegistro .reg-firma-wrap {
+    display: flex; flex-direction: column; gap: 4px; margin-top: 10px;
+  }
+  #modalRegistro .reg-firma-valor {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  #modalRegistro .reg-firma {
+    max-height: 84px; max-width: 210px; object-fit: contain;
+    border: 1px solid var(--ga-line-strong); border-radius: 8px;
+    background: #fff; padding: 3px 6px;
+  }
+  #modalRegistro .reg-link-firma {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-brand);
+    text-decoration: none;
+  }
+  #modalRegistro .reg-link-firma:hover { text-decoration: underline; }
+  #modalRegistro .reg-sin-firma, #modalRegistro .reg-aviso {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 10px; padding: 8px 10px; border-radius: 9px;
+    background: var(--ga-brand-soft); color: var(--ga-ink-2);
+    font-size: .76rem; font-weight: 600;
+  }
+  #modalRegistro .reg-aviso { margin-top: 0; grid-column: 1 / -1; }
+  #modalRegistro .modal-footer {
+    padding: 12px 20px; gap: 8px;
+    background: var(--ga-card); border-top: 1px solid var(--ga-line);
+  }
+  @media (max-width: 720px) {
+    #modalRegistro .reg-contenido { grid-template-columns: 1fr; padding: 14px; }
+    #modalRegistro .reg-modal-head { padding: 15px 14px 13px; }
+    #modalRegistro .reg-cabecera { padding: 8px 14px; }
+    #modalRegistro .modal-footer { padding: 10px 14px; }
+    #modalRegistro .reg-campos { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  }
 
   @media (max-width: 720px) {
     .hist-page { padding-left: 14px; padding-right: 14px; }
@@ -446,14 +612,15 @@
        data-captura-url="{{ url_for('gestion_ambiental.captura_registro', clave=modulo_clave) }}"
        data-guardar-url="{{ url_for('gestion_ambiental.api_registro_guardar', clave=modulo_clave) }}"
        data-static-url="{{ url_for('static', filename='') }}">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
-        <div class="modal-header">
-          <div class="d-flex align-items-center gap-2">
-            <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-detail'></i></span>
-            <div>
+        <div class="modal-header reg-modal-head">
+          <div class="reg-modal-id">
+            <span class="reg-modal-icon" aria-hidden="true"><i class='bx bx-edit-alt'></i></span>
+            <div class="reg-modal-titles">
+              <span class="reg-modal-eyebrow">Edición de registro</span>
               <h5 class="modal-title mb-0">{{ modulo.nombre }}</h5>
-              <small class="text-muted" id="modalRegSubtitulo"></small>
+              <small class="reg-modal-sub" id="modalRegSubtitulo"></small>
             </div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -588,7 +755,7 @@
     opcionesGalpon: {{ opciones_galpon|tojson }}
   };
 </script>
-<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261215') }}"></script>
+<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261215b') }}"></script>
 {% endif %}
 {% if graficos_hist %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
