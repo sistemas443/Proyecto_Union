@@ -1180,8 +1180,10 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
     lab_indicadores = []
     lab_indicador_sel = None
 
-    if clave == 'agua-insitu-produccion':
-        ids = ('prom_ph_diario', 'prom_cloro_diario', 'hierro_ptap')
+    if clave in ('agua-insitu-produccion', 'agua-insitu-levante'):
+        ids = (('prom_ph_diario', 'prom_cloro_diario', 'hierro_ptap')
+               if clave == 'agua-insitu-produccion'
+               else ('prom_ph_diario', 'prom_cloro_diario'))
         base = [i for i in indicadores_general(conf['linea'], 'agua')
                 if i.get('id') in ids]
         base.sort(key=lambda i: ids.index(i['id']))

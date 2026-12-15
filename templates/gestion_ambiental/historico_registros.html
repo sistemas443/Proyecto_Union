@@ -587,6 +587,89 @@
     : ['#4b5563', '#6b7280', '#94a3b8', '#374151'];
   var charts = [];
   var peticion = null;
+  var colorLimite = oscuro ? '#e0a24a' : '#a3600a';
+
+  function aNumero(valor) {
+    if (valor === null || valor === undefined || valor === '') return null;
+    var n = Number(valor);
+    return isFinite(n) ? n : null;
+  }
+
+  function datosLimites(g) {
+    var min = aNumero(g.limite_min);
+    var max = aNumero(g.limite_max);
+    var dec = (typeof g.decimales === 'number') ? Math.min(g.decimales, 2) : 2;
+    function fmt(v) {
+      return Number(v).toLocaleString('es-CO', {
+        minimumFractionDigits: dec, maximumFractionDigits: dec
+      });
+    }
+    return {
+      min: min,
+      max: max,
+      textoMin: g.etiqueta_limite_min || (min !== null ? ('MÍN ' + fmt(min)) : ''),
+      textoMax: g.etiqueta_limite_max || (max !== null ? ('MÁX ' + fmt(max)) : '')
+    };
+  }
+
+  function rangoConLimites(g) {
+    var vals = [];
+    (g.series || []).forEach(function (s) {
+      (s.valores || []).forEach(function (v) {
+        var n = aNumero(v);
+        if (n !== null) vals.push(n);
+      });
+    });
+    var lim = datosLimites(g);
+    if (lim.min !== null) vals.push(lim.min);
+    if (lim.max !== null) vals.push(lim.max);
+    if (!vals.length) return null;
+    var min = Math.min.apply(null, vals);
+    var max = Math.max.apply(null, vals);
+    var pad = (max - min) * 0.05 || Math.abs(max) * 0.05 || 1;
+    return { min: min - pad, max: max + pad };
+  }
+
+  // Líneas de máximo y mínimo (estándar del indicador) sobre la serie.
+  var pluginLimites = {
+    id: 'limitesHistoricos',
+    afterDatasetsDraw: function (chart) {
+      var cfg = chart.$limitesHist;
+      if (!cfg) return;
+      var eje = chart.scales ? chart.scales.y : null;
+      var area = chart.chartArea;
+      var ctx = chart.ctx;
+      if (!eje || !area) return;
+      var lineas = [];
+      if (cfg.min !== null) lineas.push({ valor: cfg.min, texto: cfg.textoMin });
+      if (cfg.max !== null) lineas.push({ valor: cfg.max, texto: cfg.textoMax });
+      ctx.save();
+      lineas.forEach(function (l) {
+        var py = eje.getPixelForValue(l.valor);
+        if (py < area.top - 1 || py > area.bottom + 1) return;
+        ctx.beginPath();
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = colorLimite;
+        ctx.moveTo(area.left, py);
+        ctx.lineTo(area.right, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (!l.texto) return;
+        ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+        var ancho = ctx.measureText(l.texto).width + 10;
+        var x = area.right - ancho - 4;
+        var y0 = Math.max(area.top + 1, Math.min(py - 18, area.bottom - 15));
+        ctx.fillStyle = oscuro ? 'rgba(16,18,20,0.88)' : 'rgba(255,255,255,0.9)';
+        ctx.fillRect(x, y0, ancho, 15);
+        ctx.fillStyle = colorLimite;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(l.texto, x + 5, y0 + 8);
+      });
+      ctx.restore();
+    }
+  };
+  if (typeof Chart.register === 'function') Chart.register(pluginLimites);
 
   function buildDatasets(g, idx) {
     return (g.series || []).map(function (s, i) {
@@ -609,7 +692,8 @@
 
   function crearChart(canvas, g, idx) {
     var datasets = buildDatasets(g, idx);
-    return new Chart(canvas.getContext('2d'), {
+    var rango = rangoConLimites(g);
+    var chart = new Chart(canvas.getContext('2d'), {
       type: g.tipo_grafico === 'bar' ? 'bar' : 'line',
       data: { labels: g.etiquetas, datasets: datasets },
       options: {
@@ -624,10 +708,16 @@
           x: {
             ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 }
           },
-          y: { beginAtZero: false }
+          y: {
+            beginAtZero: false,
+            suggestedMin: rango ? rango.min : undefined,
+            suggestedMax: rango ? rango.max : undefined
+          }
         }
       }
     });
+    chart.$limitesHist = datosLimites(g);
+    return chart;
   }
 
   function crearGraficos(lista) {
@@ -678,6 +768,10 @@
         } else if (charts[idx]) {
           charts[idx].data.labels = g.etiquetas;
           charts[idx].data.datasets = buildDatasets(g, idx);
+          charts[idx].$limitesHist = datosLimites(g);
+          var rango = rangoConLimites(g);
+          charts[idx].options.scales.y.suggestedMin = rango ? rango.min : undefined;
+          charts[idx].options.scales.y.suggestedMax = rango ? rango.max : undefined;
           charts[idx].update();
         }
       }
