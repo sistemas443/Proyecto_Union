@@ -110,6 +110,21 @@
   [data-bs-theme="dark"] .tipo-agua-tratada { color: #6fd39b; }
   [data-bs-theme="dark"] .tipo-agua-acueducto { color: #7fb8e6; }
   [data-bs-theme="dark"] .tipo-agua-cruda { color: #d6a36b; }
+
+  /* Tipo de agua centrado y sin ancho extra */
+  .hist-tabla th.hist-centro { text-align: center; }
+  .hist-tabla td.hist-centro { text-align: center; }
+  .hist-tabla td.hist-tipo-agua {
+    min-width: 0; max-width: none; white-space: nowrap;
+    line-height: 1.35; font-weight: 700;
+  }
+  /* Columna pH mas angosta */
+  .hist-tabla th.hist-angosta,
+  .hist-tabla td.hist-angosta {
+    width: 1%; min-width: 54px; max-width: 74px;
+    padding-left: 6px; padding-right: 6px;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
   .hist-tabla tbody tr.hist-fila:focus-visible {
     outline: 2px solid var(--ga-brand); outline-offset: -2px;
   }
@@ -554,7 +569,7 @@
         <tr>
           {% for col, titulo, tipo in datos.columnas %}
           {% set clase = 'num' if tipo in ('num', 'num4') else tipo %}
-          <th scope="col" class="hist-{{ clase }}">{{ titulo }}</th>
+          <th scope="col" class="hist-{{ clase }}{% if col == 'tipo_agua' %} hist-centro{% endif %}{% if col == 'ph' %} hist-angosta{% endif %}">{{ titulo }}</th>
           {% endfor %}
           <th scope="col" class="hist-firma">Firma</th>
         </tr>
@@ -566,7 +581,9 @@
           {% for col, titulo, tipo in datos.columnas %}
           {% set clase = 'num' if tipo in ('num', 'num4') else tipo %}
           {% if col == 'tipo_agua' %}
-          <td class="hist-texto"><span class="tipo-agua tipo-agua-{{ (fila[col] or '')|trim|lower|replace(' ', '-')|replace('/', '-') }}">{{ fila[col ~ '_txt'] }}</span></td>
+          <td class="hist-texto hist-centro hist-tipo-agua"><span class="tipo-agua tipo-agua-{{ (fila[col] or '')|trim|lower|replace(' ', '-')|replace('/', '-') }}">{{ fila[col ~ '_txt'] }}</span></td>
+          {% elif col == 'ph' %}
+          <td class="hist-{{ clase }} hist-angosta">{{ fila[col ~ '_txt'] }}</td>
           {% else %}
           <td class="hist-{{ clase }}">{{ fila[col ~ '_txt'] }}</td>
           {% endif %}
