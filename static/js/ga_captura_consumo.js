@@ -31,7 +31,16 @@
   }
 
   function numero(valor) {
-    var n = parseFloat(String(valor == null ? '' : valor).replace(',', '.'));
+    var texto = String(valor == null ? '' : valor).trim().replace(/\s+/g, '');
+    if (!texto) return null;
+    // Acepta coma o punto decimal; si vienen ambos, el punto es de miles.
+    if (texto.indexOf(',') !== -1 && texto.indexOf('.') !== -1) {
+      texto = texto.replace(/\./g, '').replace(',', '.');
+    } else {
+      texto = texto.replace(',', '.');
+    }
+    if (!/^-?(\d+(\.\d*)?|\.\d+)$/.test(texto)) return null;
+    var n = parseFloat(texto);
     return isFinite(n) ? n : null;
   }
 
@@ -311,11 +320,20 @@
 
     for (var i = 0; i < inputs.length; i++) {
       var inp = inputs[i];
-      var valor = numero(inp.value);
-      if (inp.required && valor === null) {
+      var texto = (inp.value || '').trim();
+      var valor = numero(texto);
+      if (texto === '' && inp.required) {
         inp.classList.add('invalido');
         inp.focus();
         return { error: 'Falta la lectura de ' + inp.dataset.etiqueta + '.' };
+      }
+      if (texto !== '' && (valor === null || valor < 0)) {
+        inp.classList.add('invalido');
+        inp.focus();
+        return {
+          error: 'Lectura inválida en ' + inp.dataset.etiqueta +
+            '. Escribe solo números y usa coma o punto para los decimales.'
+        };
       }
       inp.classList.remove('invalido');
       datos[inp.dataset.clave] = valor === null ? '' : valor;

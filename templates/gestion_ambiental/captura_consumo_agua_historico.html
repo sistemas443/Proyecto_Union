@@ -1080,6 +1080,20 @@
     return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
   }
 
+  function numeroManual(valor) {
+    var texto = String(valor == null ? '' : valor).trim().replace(/\s+/g, '');
+    if (!texto) return null;
+    // Acepta coma o punto decimal; si vienen ambos, el punto es de miles.
+    if (texto.indexOf(',') !== -1 && texto.indexOf('.') !== -1) {
+      texto = texto.replace(/\./g, '').replace(',', '.');
+    } else {
+      texto = texto.replace(',', '.');
+    }
+    if (!/^-?(\d+(\.\d*)?|\.\d+)$/.test(texto)) return null;
+    var n = parseFloat(texto);
+    return isFinite(n) ? n : null;
+  }
+
   function valorCelda(col, fila) {
     if (col.tipo === 'firma') {
       var htmlFirma = '';
@@ -1148,13 +1162,23 @@
 
     var esEntero = clave === 'aves' || clave === 'personas' ||
       clave === 'ganado';
-    var paso = esEntero ? '1' : '0.01';
-    var modo = esEntero ? 'numeric' : 'decimal';
+    if (esEntero) {
+      return {
+        requerido: requerido,
+        input: '<input type="number" class="reg-input" data-campo="' + clave + '" ' +
+          'data-etiqueta="' + esc(col.titulo) + '" step="1" ' +
+          'inputmode="numeric" min="0" value="' + esc(textoValor) + '"' +
+          (requerido ? ' required' : '') + '>'
+      };
+    }
+    // Lecturas de contadores: texto decimal para escribir coma o punto manual.
     return {
       requerido: requerido,
-      input: '<input type="number" class="reg-input" data-campo="' + clave + '" ' +
-        'data-etiqueta="' + esc(col.titulo) + '" step="' + paso + '" ' +
-        'inputmode="' + modo + '" min="0" value="' + esc(textoValor) + '"' +
+      input: '<input type="text" class="reg-input reg-input-lectura" data-campo="' +
+        clave + '" data-etiqueta="' + esc(col.titulo) + '" inputmode="decimal" ' +
+        'autocomplete="off" spellcheck="false" ' +
+        'title="Puedes escribir la lectura con coma (,) o punto (.) decimal" ' +
+        'placeholder="0,00 o 0.00" value="' + esc(textoValor) + '"' +
         (requerido ? ' required' : '') + '>'
     };
   }
@@ -1278,8 +1302,8 @@
 
     cuerpo.innerHTML = html;
     cabecera.innerHTML = cabeceraHtml(fila);
-    subtitulo.textContent = 'Edita los datos y guarda los cambios. ' +
-      'Los consumos se recalculan al guardar.';
+    subtitulo.textContent = 'Edita los datos y guarda los cambios. En las ' +
+      'lecturas puedes usar coma o punto decimal; los consumos se recalculan al guardar.';
     btnGuardar.disabled = false;
   }
 
@@ -1383,15 +1407,24 @@
       firma: ''
     };
     var faltan = [];
+    var invalidos = [];
+    var clavesNoLectura = ['aves', 'personas', 'ganado', 'observacion'];
+    var primerInvalido = null;
 
     Array.prototype.forEach.call(
       cuerpo.querySelectorAll('[data-campo]'),
       function (el) {
         var clave = el.getAttribute('data-campo');
         var valor = (el.value || '').trim();
+        var esLectura = clavesNoLectura.indexOf(clave) === -1;
         if (el.hasAttribute('required') && valor === '') {
           faltan.push(el.getAttribute('data-etiqueta') || clave);
           el.classList.add('reg-input-error');
+        } else if (esLectura && valor !== '' &&
+                   (numeroManual(valor) === null || numeroManual(valor) < 0)) {
+          invalidos.push(el.getAttribute('data-etiqueta') || clave);
+          el.classList.add('reg-input-error');
+          if (!primerInvalido) primerInvalido = el;
         } else {
           el.classList.remove('reg-input-error');
           payload[clave] = valor;
@@ -1401,6 +1434,12 @@
 
     if (faltan.length) {
       mostrarError('Falta completar: ' + faltan.join(', ') + '.');
+      return;
+    }
+    if (invalidos.length) {
+      if (primerInvalido) primerInvalido.focus();
+      mostrarError('Lectura inválida en: ' + invalidos.join(', ') +
+        '. Escribe solo números y usa coma o punto para los decimales.');
       return;
     }
 

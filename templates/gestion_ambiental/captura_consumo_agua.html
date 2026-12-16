@@ -229,16 +229,17 @@
         </div>
 
         <h2>Lecturas de contadores</h2>
-        <p class="cap-help">Escribe la lectura tal como aparece en el contador; la diferencia se calcula sola.</p>
+        <p class="cap-help">Escribe la lectura tal como aparece en el contador; puedes usar coma (,) o punto (.) para los decimales. La diferencia se calcula sola.</p>
         <div class="cap-campos">
           {% for clave, columna, etiqueta, obligatorio in conf.contadores %}
           <label class="cap-campo">
             <span>{{ etiqueta }}{% if obligatorio %} <b>*</b>{% endif %}</span>
-            <input type="number" step="0.01" inputmode="decimal" min="0"
+            <input type="text" inputmode="decimal" autocomplete="off"
+                   spellcheck="false"
                    class="cap-input" data-clave="{{ clave }}"
                    data-etiqueta="{{ etiqueta }}"
                    data-ultima="{{ (ultima.valores.get(clave) if ultima and ultima.valores else '') }}"
-                   placeholder="0,00" {% if obligatorio %}required{% endif %}>
+                   placeholder="0,00 o 0.00" {% if obligatorio %}required{% endif %}>
             <small>
               {% if ultima and ultima.valores.get(clave) is not none %}
                 Última: {{ '{:,.2f}'.format(ultima.valores.get(clave)).replace(',', 'X').replace('.', ',').replace('X', '.') }}
@@ -341,5 +342,5 @@
     ]
   };
 </script>
-<script src="{{ url_for('static', filename='js/ga_captura_consumo.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ga_captura_consumo.js', v='20261216') }}"></script>
 {% endblock %}
