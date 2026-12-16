@@ -849,8 +849,16 @@ def _formatear(valor, tipo):
     if tipo == 'hora':
         serializado = _serializar(valor)
         return serializado or '\u2014'
-    if tipo in ('texto', 'positivo_negativo', 'foto'):
+    if tipo in ('texto', 'foto', 'presencia'):
         texto = '' if valor is None else str(valor).strip()
+        return texto or '\u2014'
+    if tipo == 'positivo_negativo':
+        texto = '' if valor is None else str(valor).strip()
+        norm = texto.upper()
+        if norm in ('0', 'NEGATIVE', 'NEGATIVO', 'AUSENCIA'):
+            return 'NEGATIVO'
+        if norm in ('1', 'POSITIVE', 'POSITIVO', 'PRESENCIA'):
+            return 'POSITIVO'
         return texto or '\u2014'
     if tipo == 'entero':
         return _formato_numero(valor, 0)
