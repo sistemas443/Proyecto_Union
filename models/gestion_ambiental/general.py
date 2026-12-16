@@ -74,12 +74,6 @@ LINEAS_GENERAL = {
                 'icono': 'bx-water',
                 'activo': True,
             },
-            'combustibles': {
-                'nombre': 'Combustibles (GLP)',
-                'descripcion': 'Consumo de GLP de la operación.',
-                'icono': 'bx-gas-pump',
-                'activo': True,
-            },
             'mortalidad': {
                 'nombre': 'Mortalidad',
                 'descripcion': 'Aves muertas y porcentaje de mortalidad del ciclo.',

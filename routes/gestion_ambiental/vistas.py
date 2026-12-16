@@ -1218,8 +1218,8 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
         base.sort(key=lambda i: ids.index(i['id']))
         graficos_hist = _graficos_historial(
             base, desde, hasta, conf['linea'], conf['sede'])
-    elif clave == 'combustible-produccion':
-        # Indicadores de combustibles de producción, unificados aqui desde
+    elif clave in ('combustible-produccion', 'combustible-levante'):
+        # Indicadores de combustibles de la linea, unificados aqui desde
         # que se retiraron del apartado de Indicadores.
         base = [i for i in INDICADORES_GENERAL
                 if i.get('tema') == 'combustibles'
