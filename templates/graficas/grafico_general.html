@@ -266,48 +266,51 @@
         const datos = JSON.parse(datosRaw);
         
         if (datos && datos.semanas && datos.semanas.length > 0) {
-            const ejeX = (datos.semanas || []).map(x => x.toString().replace(/Sem(?:ana)?\s*\.?\s*/i, '').trim());
+            // Origen como en el gráfico nativo de Excel: la serie arranca desde 0
+            // en la categoría "SEM" y cruza el espacio en blanco hasta la primera semana.
+            const ejeX = ['SEM', '', ...(datos.semanas || []).map(x => x.toString().replace(/Sem(?:ana)?\s*\.?\s*/i, '').trim())];
+            const conOrigen = valores => [0, null, ...(valores || [])];
 
             const prodReal = { 
-                x: ejeX, y: datos.prod_real, name: '% Prod. Real', 
+                x: ejeX, y: conOrigen(datos.prod_real), name: '% Prod. Real', 
                 type: 'scatter', mode: 'lines', line: {color: 'blue', width: 3}, 
                 yaxis: 'y', connectgaps: true 
             };
             const prodTabla = { 
-                x: ejeX, y: datos.prod_tabla, name: '% Prod. TB', 
+                x: ejeX, y: conOrigen(datos.prod_tabla), name: '% Prod. TB', 
                 type: 'scatter', mode: 'lines', line: {color: 'grey', width: 2}, 
                 yaxis: 'y', connectgaps: true 
             };
             
             const consReal = { 
-                x: ejeX, y: datos.consumo_real, name: 'Gr. Ave Día', 
+                x: ejeX, y: conOrigen(datos.consumo_real), name: 'Gr. Ave Día', 
                 type: 'scatter', mode: 'lines', line: {color: 'green', width: 2}, 
                 yaxis: 'y', connectgaps: true 
             };
             const consTabla = { 
-                x: ejeX, y: datos.consumo_tabla, name: 'GR/TB', 
+                x: ejeX, y: conOrigen(datos.consumo_tabla), name: 'GR/TB', 
                 type: 'scatter', mode: 'lines+markers', line: {color: 'red', width: 1}, 
                 marker: {symbol: 'x', size: 4}, yaxis: 'y', connectgaps: true 
             };
             
             const pesoHuevoReal = { 
-                x: ejeX, y: datos.peso_huevo_real, name: 'Peso H Real', 
+                x: ejeX, y: conOrigen(datos.peso_huevo_real), name: 'Peso H Real', 
                 type: 'scatter', mode: 'lines+markers', line: {color: '#808000', width: 2}, 
                 marker: {size: 4}, yaxis: 'y', connectgaps: true 
             };
             const pesoHuevoTabla = { 
-                x: ejeX, y: datos.peso_huevo_tabla, name: 'Peso H. Tab', 
+                x: ejeX, y: conOrigen(datos.peso_huevo_tabla), name: 'Peso H. Tab', 
                 type: 'scatter', mode: 'lines', line: {color: 'cyan', width: 2}, 
                 yaxis: 'y', connectgaps: true 
             };
 
             const pesoAveReal = { 
-                x: ejeX, y: datos.peso_ave_real, name: 'Peso Ave Real', 
+                x: ejeX, y: conOrigen(datos.peso_ave_real), name: 'Peso Ave Real', 
                 type: 'scatter', mode: 'lines', line: {color: 'green', width: 4}, 
                 yaxis: 'y2', connectgaps: true 
             };
             const pesoAveTabla = { 
-                x: ejeX, y: datos.peso_ave_tabla, name: 'Peso Ave Tab', 
+                x: ejeX, y: conOrigen(datos.peso_ave_tabla), name: 'Peso Ave Tab', 
                 type: 'scatter', mode: 'lines', line: {color: 'red', width: 2, dash: 'dash'}, 
                 yaxis: 'y2', connectgaps: true 
             };
