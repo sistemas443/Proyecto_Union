@@ -318,6 +318,18 @@
     background: var(--surface, #161d24);
     border-bottom-color: var(--border, #2a323b);
   }
+
+  /* Comentario de indicadores calculados: resultado de la diferencia con color */
+  .tooltip-relacion .tooltip-inner {
+    max-width: 360px;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    text-align: left;
+  }
+  .tooltip-relacion .rel-dif { font-weight: 700; }
+  .tooltip-relacion .rel-dif-neg { color: #ff9f43; }
+  .tooltip-relacion .rel-dif-pos { color: #4ade80; }
+  .tooltip-relacion .rel-dif-cero { color: #e9ecef; }
 </style>
 
 <!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
@@ -679,11 +691,27 @@
         </td>
 
         <!-- PRODUCCIÓN REAL (Formateado a 1 decimal) -->
-        <td class="indicador-excel"
-          title="Relación vs Tabla: {{ (f['prod_huevo_real']|float - f['prod_huevo_tab']|float)|round(1) if f['prod_huevo_real'] != None and f['prod_huevo_tab'] != None else '---' }}">
+        {% set prod_real_vs = f['prod_huevo_real'] %}
+        {% set prod_tab_vs = f['prod_huevo_tab'] %}
+        {% if prod_real_vs is not none and prod_tab_vs is not none and prod_real_vs|string|trim != '' and prod_tab_vs|string|trim != '' %}
+          {% set prod_diff_vs = (prod_real_vs|float - prod_tab_vs|float)|round(1) %}
+          {% set prod_diff_txt = (prod_diff_vs|formato_decimal(1))|replace('.', ',') %}
+          {% if prod_diff_vs < 0 %}
+            {% set prod_diff_html = '<span class="rel-dif rel-dif-neg">' ~ prod_diff_txt ~ '</span>' %}
+          {% elif prod_diff_vs > 0 %}
+            {% set prod_diff_html = '<span class="rel-dif rel-dif-pos">+' ~ prod_diff_txt ~ '</span>' %}
+          {% else %}
+            {% set prod_diff_html = '<span class="rel-dif rel-dif-cero">' ~ prod_diff_txt ~ '</span>' %}
+          {% endif %}
+          {% set prod_vs_tabla_tip = 'Real vs Tabla: ' ~ ((prod_real_vs|formato_decimal(1))|replace('.', ',')) ~ ' vs ' ~ ((prod_tab_vs|formato_decimal(1))|replace('.', ',')) ~ ' (Relación: ' ~ prod_diff_html ~ ')' %}
+        {% else %}
+          {% set prod_vs_tabla_tip = 'Valor calculado automáticamente · Real vs Tabla: ---' %}
+        {% endif %}
+        <td class="indicador-excel">
           <input type="number" step="0.1" data-col="prod_huevo_real" 
             value="{{ '%.1f'|format(f['prod_huevo_real']|float) if f['prod_huevo_real'] is not none and f['prod_huevo_real']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold" readonly title="Valor calculado automáticamente">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold" readonly
+            data-bs-toggle="tooltip" data-bs-html="true" data-bs-title="{{ prod_vs_tabla_tip }}">
         </td>
 
         <!-- Formateo a 1 decimal y sombreado gris para H.AV.ALOJ TB -->
@@ -693,11 +721,27 @@
             class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
         <!-- H.AV.ALOJ REAL (Bloqueado porque se calcula en el backend) -->
-        <td class="indicador-excel"
-          title="Relación vs Tabla: {{ (f['h_av_aloj_real']|float - f['h_av_aloj_tab']|float)|round(1) if f['h_av_aloj_real'] != None and f['h_av_aloj_tab'] != None else '---' }}">
+        {% set haa_real_vs = f['h_av_aloj_real'] %}
+        {% set haa_tab_vs = f['h_av_aloj_tab'] %}
+        {% if haa_real_vs is not none and haa_tab_vs is not none and haa_real_vs|string|trim != '' and haa_tab_vs|string|trim != '' %}
+          {% set haa_diff_vs = (haa_real_vs|float - haa_tab_vs|float)|round(1) %}
+          {% set haa_diff_txt = (haa_diff_vs|formato_decimal(1))|replace('.', ',') %}
+          {% if haa_diff_vs < 0 %}
+            {% set haa_diff_html = '<span class="rel-dif rel-dif-neg">' ~ haa_diff_txt ~ '</span>' %}
+          {% elif haa_diff_vs > 0 %}
+            {% set haa_diff_html = '<span class="rel-dif rel-dif-pos">+' ~ haa_diff_txt ~ '</span>' %}
+          {% else %}
+            {% set haa_diff_html = '<span class="rel-dif rel-dif-cero">' ~ haa_diff_txt ~ '</span>' %}
+          {% endif %}
+          {% set haa_vs_tabla_tip = 'Real vs Tabla: ' ~ ((haa_real_vs|formato_decimal(1))|replace('.', ',')) ~ ' vs ' ~ ((haa_tab_vs|formato_decimal(1))|replace('.', ',')) ~ ' (Relación: ' ~ haa_diff_html ~ ')' %}
+        {% else %}
+          {% set haa_vs_tabla_tip = 'Valor calculado automáticamente · Real vs Tabla: ---' %}
+        {% endif %}
+        <td class="indicador-excel">
           <input type="text" data-col="h_av_aloj_real" 
             value="{{ '%.1f'|format(f['h_av_aloj_real']|float) if f['h_av_aloj_real'] is not none and f['h_av_aloj_real']|string != '' else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly>
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark" readonly
+            data-bs-toggle="tooltip" data-bs-html="true" data-bs-title="{{ haa_vs_tabla_tip }}">
         </td>
 
         <!-- KILOS: Formato con separador de miles y 1 decimal -->
@@ -1073,6 +1117,16 @@
     if (typeof bootstrap !== 'undefined') {
       const _modalObs = document.getElementById('modalObs');
       if (_modalObs) modalObservacion = new bootstrap.Modal(_modalObs);
+
+      // Comentarios de celdas calculadas (Real vs Tabla), con color en la diferencia
+      document.querySelectorAll('.indicador-excel [data-bs-toggle="tooltip"]').forEach(function (el) {
+        new bootstrap.Tooltip(el, {
+          container: 'body',
+          html: true,
+          trigger: 'hover focus',
+          customClass: 'tooltip-relacion'
+        });
+      });
     }
   });
 
