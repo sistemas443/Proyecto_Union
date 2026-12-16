@@ -27,6 +27,7 @@
 
   /* 4. La tabla (su altura será controlada milimétricamente por JavaScript) */
   .tabla-scroll {
+    position: relative;
     overflow-y: auto;
     overflow-x: auto;
     width: 100%;
@@ -275,8 +276,7 @@
      ============================================================ */
 
   /* Resaltado del rectángulo seleccionado en la tabla */
-  .tabla-scroll.seleccion-activa,
-  .tabla-scroll.seleccion-activa * {
+  .tabla-scroll.seleccion-activa {
     user-select: none !important;
     cursor: cell;
   }
@@ -291,6 +291,25 @@
   td.celda-fecha-seleccionada input {
     background-color: rgba(44, 62, 80, 0.08) !important;
     font-weight: 700 !important;
+  }
+
+  /* Rectángulo de selección en una sola capa superpuesta: evita repintar
+     miles de celdas al arrastrar o seleccionar rangos grandes. */
+  .sel-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: none;
+    pointer-events: none;
+    box-sizing: border-box;
+    z-index: 3;
+    background: rgba(44, 62, 80, 0.18);
+    box-shadow: inset 0 0 0 1px var(--action-primary, #97271C);
+  }
+  .sel-overlay.sel-overlay-fecha {
+    z-index: 2;
+    background: rgba(44, 62, 80, 0.08);
+    box-shadow: none;
   }
 
   /* Bloque de resultados al extremo derecho de la línea "Información del lote" */
@@ -395,6 +414,8 @@
   .tabla-scroll:fullscreen,
   .tabla-scroll:-webkit-full-screen,
   .tabla-scroll.tabla-fs-fallback {
+    position: fixed;
+    inset: 0;
     height: 100vh !important;
     max-height: 100vh !important;
   }
@@ -895,6 +916,17 @@
     contenedor.style.maxHeight = alturaPerfecta + "px";
   }
 
+  // Evita recalcular la altura (y forzar layout de toda la tabla) varias veces
+  // dentro del mismo frame al mostrar u ocultar los resultados de la selección.
+  let alturaFrameTabla = 0;
+  function programarAlturaTabla() {
+    if (alturaFrameTabla) return;
+    alturaFrameTabla = requestAnimationFrame(() => {
+      alturaFrameTabla = 0;
+      aplicarAlturaTabla();
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function() {
     const tabla = document.querySelector('.tabla-scroll');
     
@@ -905,7 +937,7 @@
 
       // Creamos un observador que vigila cualquier cambio en la pantalla
       const observer = new ResizeObserver(() => {
-        aplicarAlturaTabla();
+        programarAlturaTabla();
       });
 
       // Le decimos que vigile todo el cuerpo de la página (incluyendo el acordeón)
@@ -955,10 +987,19 @@
     let origen = null;     // posición donde se presionó el mouse
     let pendiente = false; // esperando a ver si el usuario arrastra
     let arrastrando = false;
-    let celdasMarcadas = [];
-    let marcadasSet = new Set();
     let framePendiente = false;
     let ultimoPunto = null;
+    let panelFrame = 0;
+
+    // Capa única para pintar la selección: evita repintar miles de celdas.
+    const overlay = document.createElement('div');
+    overlay.className = 'sel-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    const overlayFecha = document.createElement('div');
+    overlayFecha.className = 'sel-overlay sel-overlay-fecha';
+    overlayFecha.setAttribute('aria-hidden', 'true');
+    contenedor.appendChild(overlayFecha);
+    contenedor.appendChild(overlay);
 
     // Referencias cacheadas para no consultar el DOM celda por celda al
     // calcular promedios ni al repintar la selección.
@@ -967,6 +1008,50 @@
     );
     const indiceFila = new Map();
     filas.forEach((fila, indice) => indiceFila.set(fila, indice));
+    const cacheValores = new WeakMap();
+
+    // Geometría cacheada de la tabla para ubicar la celda bajo el mouse sin
+    // usar elementFromPoint (muy lento en tablas con cientos de filas).
+    let grilla = null;
+
+    function medirGrilla() {
+      if (!filas.length) return;
+      const primeraFila = filas[0];
+      const rectTabla = tabla.getBoundingClientRect();
+      const columnas = Array.from(primeraFila.cells, celda => {
+        const r = celda.getBoundingClientRect();
+        return { ini: r.left - rectTabla.left, fin: r.right - rectTabla.left };
+      });
+      const tops = new Array(filas.length);
+      const heights = new Array(filas.length);
+      for (let i = 0; i < filas.length; i++) {
+        tops[i] = filas[i].offsetTop;
+        heights[i] = filas[i].offsetHeight;
+      }
+      const thead = tabla.querySelector('thead');
+      grilla = {
+        tops: tops,
+        heights: heights,
+        columnas: columnas,
+        theadH: thead ? thead.offsetHeight : 0,
+        cabeceraH: 0
+      };
+    }
+
+    medirGrilla();
+    window.addEventListener('load', medirGrilla);
+    if (window.ResizeObserver) {
+      let anchoGrilla = contenedor.clientWidth;
+      const obsGrilla = new ResizeObserver(function () {
+        const ancho = contenedor.clientWidth;
+        if (ancho !== anchoGrilla) {
+          anchoGrilla = ancho;
+          medirGrilla();
+          if (rango) posicionarOverlays();
+        }
+      });
+      obsGrilla.observe(contenedor);
+    }
 
     /* ---------------- utilidades ---------------- */
 
@@ -991,34 +1076,60 @@
     // (7,200 o 7.200) y decimales con punto o coma (89.0 o 7,35).
     function parseNumero(valor, input) {
       if (valor === null || valor === undefined) return null;
-      let texto = String(valor).trim().replace(/\s/g, '');
+      let texto = String(valor).trim();
       if (texto === '') return null;
+      if (texto.indexOf(' ') !== -1 || texto.indexOf('\t') !== -1 || texto.indexOf('\n') !== -1) {
+        texto = texto.replace(/\s/g, '');
+      }
 
       const esMiles = !!(input && input.dataset && input.dataset.miles !== undefined);
-      const tieneComa = texto.includes(',');
-      const tienePunto = texto.includes('.');
+      const tieneComa = texto.indexOf(',') !== -1;
+      const tienePunto = texto.indexOf('.') !== -1;
 
-      if (tieneComa && tienePunto) {
+      // Ruta rápida para enteros y decimales simples (la mayoría de celdas)
+      if (!tieneComa) {
+        if (!tienePunto) {
+          if (!/^-?\d+$/.test(texto)) return null;
+          const entero = parseInt(texto, 10);
+          return isFinite(entero) ? entero : null;
+        }
+        if (esMiles && /^-?\d{1,3}(\.\d{3})+$/.test(texto)) {
+          const miles = parseFloat(texto.replace(/\./g, ''));
+          return isFinite(miles) ? miles : null;
+        }
+        if (!/^-?\d+\.\d+$/.test(texto)) return null;
+        const decimal = parseFloat(texto);
+        return isFinite(decimal) ? decimal : null;
+      }
+
+      if (tienePunto) {
         // El último separador es el decimal (7.200,50 o 7,200.50)
         if (texto.lastIndexOf(',') > texto.lastIndexOf('.')) {
           texto = texto.replace(/\./g, '').replace(',', '.');
         } else {
           texto = texto.replace(/,/g, '');
         }
-      } else if (tieneComa) {
-        if (esMiles || /^-?\d{1,3}(,\d{3})+$/.test(texto)) {
-          texto = texto.replace(/,/g, '');
-        } else {
-          texto = texto.replace(',', '.');
-        }
-      } else if (tienePunto && esMiles && /^-?\d{1,3}(\.\d{3})+$/.test(texto)) {
-        // Punto como separador de miles en una celda formateada como entera
-        texto = texto.replace(/\./g, '');
+      } else if (esMiles || /^-?\d{1,3}(,\d{3})+$/.test(texto)) {
+        texto = texto.replace(/,/g, '');
+      } else {
+        texto = texto.replace(',', '.');
       }
 
       if (!/^-?\d+(\.\d+)?$/.test(texto)) return null;
       const numero = parseFloat(texto);
       return isFinite(numero) ? numero : null;
+    }
+
+    // Cachea el último valor parseado de cada input; solo se recalcula si su
+    // texto cambió. Acelera promedios repetidos sobre rangos grandes.
+    function valorDeInput(input) {
+      if (!input) return null;
+      const crudo = input.value;
+      const previo = cacheValores.get(input);
+      if (previo && previo.crudo === crudo) return previo.valor;
+      const valor = parseNumero(crudo, input);
+      cacheValores.set(input, { crudo, valor });
+      return valor;
     }
 
     function formatear(numero) {
@@ -1055,15 +1166,9 @@
 
     /* ---------------- pintado de la selección ---------------- */
 
-    function limpiarMarcas() {
-      celdasMarcadas.forEach(celda => {
-        celda.classList.remove('celda-seleccionada');
-        celda.classList.remove('celda-fecha-seleccionada');
-        celda.style.boxShadow = '';
-        celda._selSombra = '';
-      });
-      celdasMarcadas = [];
-      marcadasSet = new Set();
+    function ocultarOverlays() {
+      if (overlay.style.display !== 'none') overlay.style.display = 'none';
+      if (overlayFecha.style.display !== 'none') overlayFecha.style.display = 'none';
     }
 
     function esRangoMultiple() {
@@ -1075,69 +1180,77 @@
       if (datos.style.display === 'none') return;
       datos.style.display = 'none';
       resultados.innerHTML = '';
-      aplicarAlturaTabla();
+      programarAlturaTabla();
+      requestAnimationFrame(function () {
+        if (rango) posicionarOverlays();
+      });
     }
 
-    function sombraBorde(r, c) {
-      const sombras = [];
-      if (r === rango.r1) sombras.push('inset 0 1px 0 0 var(--action-primary)');
-      if (r === rango.r2) sombras.push('inset 0 -1px 0 0 var(--action-primary)');
-      if (c === rango.c1) sombras.push('inset 1px 0 0 0 var(--action-primary)');
-      if (c === rango.c2) sombras.push('inset -1px 0 0 0 var(--action-primary)');
-      return sombras.join(', ');
+    function posicionarOverlays() {
+      if (!rango) {
+        ocultarOverlays();
+        return;
+      }
+      const primeraFila = filas[rango.r1];
+      const ultimaFila = filas[rango.r2];
+      const celdaIni = primeraFila && primeraFila.cells[rango.c1];
+      const celdaFin = ultimaFila && ultimaFila.cells[rango.c2];
+      if (!celdaIni || !celdaFin) {
+        ocultarOverlays();
+        return;
+      }
+
+      const contRect = contenedor.getBoundingClientRect();
+      const baseX = contRect.left + contenedor.clientLeft - contenedor.scrollLeft;
+      const baseY = contRect.top + contenedor.clientTop - contenedor.scrollTop;
+      const rIni = celdaIni.getBoundingClientRect();
+      const rFin = celdaFin.getBoundingClientRect();
+
+      overlay.style.display = 'block';
+      overlay.style.left = (rIni.left - baseX) + 'px';
+      overlay.style.top = (rIni.top - baseY) + 'px';
+      overlay.style.width = Math.max(0, rFin.right - rIni.left) + 'px';
+      overlay.style.height = Math.max(0, rFin.bottom - rIni.top) + 'px';
+
+      if (rango.c1 > 0) {
+        const fechaIni = primeraFila.cells[0];
+        const fechaFin = ultimaFila.cells[0];
+        if (fechaIni && fechaFin) {
+          const rfIni = fechaIni.getBoundingClientRect();
+          const rfFin = fechaFin.getBoundingClientRect();
+          overlayFecha.style.display = 'block';
+          overlayFecha.style.left = (rfIni.left - baseX) + 'px';
+          overlayFecha.style.top = (rfIni.top - baseY) + 'px';
+          overlayFecha.style.width = Math.max(0, rfIni.width) + 'px';
+          overlayFecha.style.height = Math.max(0, rfFin.bottom - rfIni.top) + 'px';
+        } else {
+          overlayFecha.style.display = 'none';
+        }
+      } else {
+        overlayFecha.style.display = 'none';
+      }
+    }
+
+    function programarActualizarPanel() {
+      if (panelFrame) return;
+      panelFrame = requestAnimationFrame(function () {
+        panelFrame = 0;
+        actualizarPanel();
+      });
     }
 
     function pintar() {
       if (!rango) {
-        limpiarMarcas();
-        ocultarResultados();
+        ocultarOverlays();
+        if (!arrastrando && !pendiente) programarActualizarPanel();
         return;
       }
 
-      // Solo se modifica lo que cambió: repintar todas las celdas en cada
-      // mousemove hacía que la selección se sintiera pegajosa.
-      const nuevas = new Set();
-
-      for (let r = rango.r1; r <= rango.r2; r++) {
-        const fila = filas[r];
-        if (!fila) continue;
-
-        for (let c = rango.c1; c <= rango.c2; c++) {
-          const celda = fila.cells[c];
-          if (!celda) continue;
-          nuevas.add(celda);
-
-          if (!marcadasSet.has(celda)) celda.classList.add('celda-seleccionada');
-
-          const sombra = sombraBorde(r, c);
-          if (sombra !== (celda._selSombra || '')) {
-            celda.style.boxShadow = sombra;
-            celda._selSombra = sombra;
-          }
-        }
-
-        // La fecha de cada día incluido, para ver de un vistazo qué días entran
-        if (rango.c1 > 0 && fila.cells[0]) {
-          const celdaFecha = fila.cells[0];
-          nuevas.add(celdaFecha);
-          if (!marcadasSet.has(celdaFecha)) celdaFecha.classList.add('celda-fecha-seleccionada');
-        }
-      }
-
-      celdasMarcadas.forEach(celda => {
-        if (nuevas.has(celda)) return;
-        celda.classList.remove('celda-seleccionada');
-        celda.classList.remove('celda-fecha-seleccionada');
-        celda.style.boxShadow = '';
-        celda._selSombra = '';
-      });
-
-      celdasMarcadas = Array.from(nuevas);
-      marcadasSet = nuevas;
+      posicionarOverlays();
 
       // La línea solo se actualiza cuando el gesto terminó: si no, la tabla
       // se movería debajo del cursor mientras el usuario está arrastrando.
-      if (!arrastrando && !pendiente) actualizarPanel();
+      if (!arrastrando && !pendiente) programarActualizarPanel();
     }
 
     /* ---------------- barra de resultados ---------------- */
@@ -1148,7 +1261,7 @@
       let cuenta = 0;
       for (let r = desde; r <= hasta; r++) {
         const input = inputDe(r, columna);
-        const valor = input ? parseNumero(input.value, input) : null;
+        const valor = valorDeInput(input);
         if (valor !== null) {
           suma += valor;
           cuenta += 1;
@@ -1200,28 +1313,58 @@
 
       resultados.innerHTML = gruposHtml;
       datos.style.display = 'flex';
-      aplicarAlturaTabla();
+      programarAlturaTabla();
+      requestAnimationFrame(function () {
+        if (rango) posicionarOverlays();
+      });
     }
 
     function limpiarSeleccion() {
       rango = null;
       ancla = null;
+      pendiente = false;
+      arrastrando = false;
       ultimoPunto = null;
       framePendiente = false;
-      pintar();
+      ocultarOverlays();
+      programarActualizarPanel();
     }
 
     /* ---------------- eventos del mouse ---------------- */
 
     function celdaBajo(x, y) {
-      const elemento = document.elementFromPoint(x, y);
-      if (!elemento) return null;
-      const celda = elemento.closest('td');
-      if (!celda) return null;
-      const fila = celda.closest('tr[data-id]');
-      if (!fila || !cuerpo.contains(fila)) return null;
-      const indice = indiceFila.get(fila);
-      return { fila: indice === undefined ? -1 : indice, celda };
+      if (!grilla) medirGrilla();
+      const contRect = contenedor.getBoundingClientRect();
+      if (x < contRect.left || x > contRect.right || y < contRect.top || y > contRect.bottom) return null;
+
+      // Zona ocupada por la barra de pantalla completa y la cabecera pegajosa
+      const cabeceraAlto = parseFloat(contenedor.style.getPropertyValue('--fs-cabecera-alto')) || 0;
+      const limiteCabecera = contRect.top + contenedor.clientTop + cabeceraAlto + grilla.theadH;
+      if (y < limiteCabecera) return null;
+
+      const rectTabla = tabla.getBoundingClientRect();
+      const xTabla = x - rectTabla.left;
+      const yTabla = y - rectTabla.top;
+
+      let columna = -1;
+      for (let c = 0; c < grilla.columnas.length; c++) {
+        const col = grilla.columnas[c];
+        if (xTabla >= col.ini && xTabla < col.fin) { columna = c; break; }
+      }
+      if (columna < 0) return null;
+
+      // Búsqueda binaria de la fila por su posición vertical
+      let lo = 0;
+      let hi = grilla.tops.length - 1;
+      let indice = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (grilla.tops[mid] <= yTabla) { indice = mid; lo = mid + 1; } else { hi = mid - 1; }
+      }
+      if (indice < 0 || yTabla > grilla.tops[indice] + grilla.heights[indice]) return null;
+      const fila = filas[indice];
+      if (!fila) return null;
+      return { fila: indice, celda: fila.cells[columna] || null };
     }
 
     function desplazarPorBorde(y) {
@@ -1285,7 +1428,6 @@
         // Arrastre confirmado: se pasa a modo selección
         arrastrando = true;
         pendiente = false;
-        contenedor.classList.add('seleccion-activa');
         const seleccion = window.getSelection();
         if (seleccion) seleccion.removeAllRanges();
         if (document.activeElement && tabla.contains(document.activeElement)) {
@@ -1309,17 +1451,33 @@
     function terminarArrastre() {
       if (arrastrando) {
         if (ultimoPunto) procesarMovimiento(ultimoPunto.x, ultimoPunto.y);
-        contenedor.classList.remove('seleccion-activa');
         arrastrando = false;
         pintar();
       }
       pendiente = false;
       ultimoPunto = null;
-      aplicarAlturaTabla();
+      programarActualizarPanel();
+      programarAlturaTabla();
     }
 
     document.addEventListener('mouseup', terminarArrastre);
     window.addEventListener('blur', terminarArrastre);
+    document.addEventListener('selectstart', function (e) {
+      if (arrastrando) e.preventDefault();
+    });
+
+    window.addEventListener('resize', function () {
+      medirGrilla();
+      if (rango) posicionarOverlays();
+    });
+    function reprogramarGrilla() {
+      requestAnimationFrame(function () {
+        medirGrilla();
+        if (rango) posicionarOverlays();
+      });
+    }
+    document.addEventListener('fullscreenchange', reprogramarGrilla);
+    document.addEventListener('webkitfullscreenchange', reprogramarGrilla);
 
     // Click fuera de la tabla: se cierra la selección
     document.addEventListener('mousedown', function (e) {

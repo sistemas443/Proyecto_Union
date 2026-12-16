@@ -129,14 +129,19 @@
     var controladores = [];
     var activo = null;
 
+    var alturaFrame = 0;
     function ajustarAltura() {
-      if (typeof window.ajustarAlturaPrimeraSemana === 'function') {
-        window.ajustarAlturaPrimeraSemana();
-      } else if (typeof window.aplicarAlturaTabla === 'function') {
-        window.aplicarAlturaTabla();
-      } else {
-        window.dispatchEvent(new Event('resize'));
-      }
+      if (alturaFrame) return;
+      alturaFrame = requestAnimationFrame(function () {
+        alturaFrame = 0;
+        if (typeof window.ajustarAlturaPrimeraSemana === 'function') {
+          window.ajustarAlturaPrimeraSemana();
+        } else if (typeof window.aplicarAlturaTabla === 'function') {
+          window.aplicarAlturaTabla();
+        } else {
+          window.dispatchEvent(new Event('resize'));
+        }
+      });
     }
 
     function ocultarResultados() {
@@ -194,6 +199,7 @@
       });
       var indiceFila = new Map();
       filas.forEach(function (fila, indice) { indiceFila.set(fila, indice); });
+      var cacheValores = new WeakMap();
 
       function rectangulo(a, b) {
         return {
@@ -227,6 +233,16 @@
         if (!/^-?\d+(\.\d+)?$/.test(texto)) return null;
         var numero = parseFloat(texto);
         return isFinite(numero) ? numero : null;
+      }
+
+      function valorDeInput(input) {
+        if (!input) return null;
+        var crudo = input.value;
+        var previo = cacheValores.get(input);
+        if (previo && previo.crudo === crudo) return previo.valor;
+        var valor = parseNumero(crudo);
+        cacheValores.set(input, { crudo: crudo, valor: valor });
+        return valor;
       }
 
       function formatear(numero) {
@@ -296,7 +312,7 @@
         var cuenta = 0;
         for (var r = desde; r <= hasta; r++) {
           var input = inputDe(r, columna);
-          var valor = input ? parseNumero(input.value) : null;
+          var valor = valorDeInput(input);
           if (valor !== null) {
             suma += valor;
             cuenta += 1;
@@ -359,7 +375,6 @@
         arrastrando = false;
         ultimoPunto = null;
         framePendiente = false;
-        contenedor.classList.remove('seleccion-activa');
         limpiarMarcas();
         if (activo === controlador) ocultarResultados();
       }
@@ -470,7 +485,6 @@
 
           arrastrando = true;
           pendiente = false;
-          contenedor.classList.add('seleccion-activa');
           var seleccion = window.getSelection();
           if (seleccion) seleccion.removeAllRanges();
           if (document.activeElement && tabla.contains(document.activeElement)) {
@@ -494,7 +508,6 @@
       function terminarArrastre() {
         if (arrastrando) {
           if (ultimoPunto) procesarMovimiento(ultimoPunto.x, ultimoPunto.y);
-          contenedor.classList.remove('seleccion-activa');
           arrastrando = false;
           pintar();
         }
