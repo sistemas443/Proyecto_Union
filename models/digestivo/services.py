@@ -10,8 +10,9 @@ from models.auditoria.services import registrar_cambio
 from models.base import get_db_connection
 from models.digestivo import calculos, fotos, model
 from models.digestivo.schemas import (
-    ITEMS_FOTO, MAX_FOTOS_POR_ITEM, RANGO_RATIO_INTESTINO, SEMANAS_HABILITADAS,
-    ErrorConflicto, ErrorValidacion, color_regla, normalizar_aves,
+    ITEMS_FOTO, MAX_FOTOS_POR_ITEM, MAX_OBSERVACION, RANGO_RATIO_INTESTINO,
+    SEMANAS_HABILITADAS, ErrorConflicto, ErrorValidacion, color_regla,
+    normalizar_aves, normalizar_uuid,
 )
 
 
@@ -50,8 +51,47 @@ def _fecha(valor):
         raise ErrorValidacion('La fecha no tiene un formato válido.', 'fecha')
 
 
-def _texto(valor, limite=4000):
-    return (valor or '').strip()[:limite] or None
+def _texto(valor, limite=4000, campo=None):
+    if valor is None:
+        return None
+    if not isinstance(valor, str):
+        if campo:
+            raise ErrorValidacion(f'El valor de {campo} no es válido.', campo)
+        raise ErrorValidacion('El texto enviado no es válido.')
+    return valor.strip()[:limite] or None
+
+
+def _id_lote_positivo(valor):
+    """Convierte y valida un id_lote entero positivo."""
+    if isinstance(valor, bool) or valor is None:
+        raise ErrorValidacion('El lote seleccionado no es válido.', 'id_lote')
+    if isinstance(valor, int):
+        numero = valor
+    elif isinstance(valor, float) and valor.is_integer():
+        numero = int(valor)
+    else:
+        texto = str(valor).strip()
+        if not re.fullmatch(r'[0-9]+', texto):
+            raise ErrorValidacion('El lote seleccionado no es válido.', 'id_lote')
+        numero = int(texto)
+    if numero <= 0:
+        raise ErrorValidacion('El lote seleccionado no es válido.', 'id_lote')
+    return numero
+
+
+def _observacion_general(valor):
+    """Valida y limpia las observaciones generales (maximo 400 caracteres)."""
+    if valor is None:
+        return None
+    if not isinstance(valor, str):
+        valor = str(valor)
+    texto = valor.replace('\r\n', '\n').replace('\r', '\n')
+    texto = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', texto).strip()
+    if len(texto) > MAX_OBSERVACION:
+        raise ErrorValidacion(
+            f'Las observaciones generales no pueden superar {MAX_OBSERVACION} caracteres.',
+            'observaciones')
+    return texto or None
 
 
 def _advertencias_intestino(aves):
@@ -169,6 +209,13 @@ def listar_lotes(semana, solo_evaluados=False, solo_activos=False,
     pesos = model.pesos_por_lote(semana) if incluir_peso else {}
     for lote in lotes:
         lote['ya_evaluado'] = bool(lote.get('id_evaluacion'))
+        lote['tiene_evaluacion_anulada'] = bool(lote.get('tiene_evaluacion_anulada'))
+        lote['puede_registrar'] = (
+            not lote['ya_evaluado']
+            and lote.get('estado') == 'ACTIVO'
+            and _es_lote_levante(lote.get('lote'))
+            and (_en_levante(lote) or lote['tiene_evaluacion_anulada'])
+        )
         if incluir_peso:
             peso = pesos.get(lote['id'])
             lote['peso'] = _float(peso['peso']) if peso else None
@@ -220,6 +267,9 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
     if semana not in SEMANAS_HABILITADAS:
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
 
+    id_cliente = normalizar_uuid(id_cliente, 'id_cliente')
+    id_lote = _id_lote_positivo(id_lote)
+
     if id_cliente:
         existente = model.obtener_evaluacion_por_cliente(id_cliente)
         if existente:
@@ -232,7 +282,7 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
         raise ErrorValidacion('Solo se pueden evaluar lotes activos.')
     if not _es_lote_levante(lote.get('lote')):
         raise ErrorValidacion('El lote seleccionado no corresponde a un lote de levante.')
-    if not _en_levante(lote):
+    if not _en_levante(lote) and not model.tiene_evaluacion_anulada(id_lote, semana):
         raise ErrorValidacion('El lote ya no está en etapa de levante.')
 
     existente = model.buscar_evaluacion_activa(id_lote, semana)
@@ -245,7 +295,7 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
     peso = _peso_del_lote(id_lote, semana)
     aves_normalizadas = [calculos.derivados(a) for a in normalizar_aves(aves)]
     fecha_eval = _fecha(fecha)
-    observaciones = _texto(observaciones)
+    observaciones = _observacion_general(observaciones)
 
     advertencias = []
     if len(aves_normalizadas) < 3:
@@ -323,9 +373,12 @@ def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
     if semana not in SEMANAS_HABILITADAS:
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
 
+    id_lote = _id_lote_positivo(id_lote)
     actual = model.obtener_evaluacion(id_evaluacion)
     if not actual or actual.get('eliminado_en'):
         raise ErrorValidacion('La evaluación no existe o fue anulada.')
+    if int(actual.get('semana') or 0) != int(semana):
+        raise ErrorValidacion('La evaluación no corresponde a la semana indicada.')
 
     lote = model.obtener_lote(id_lote)
     if not lote:
@@ -341,7 +394,7 @@ def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
 
     aves_normalizadas = [calculos.derivados(a) for a in normalizar_aves(aves)]
     fecha_eval = _fecha(fecha)
-    observaciones = _texto(observaciones)
+    observaciones = _observacion_general(observaciones)
 
     cambia_lote_semana = (
         int(actual['id_lote']) != int(id_lote) or int(actual['semana']) != int(semana)
@@ -440,7 +493,7 @@ def anular_evaluacion(id_evaluacion, usuario_id, usuario_nombre, motivo):
     if actual.get('eliminado_en'):
         raise ErrorValidacion('La evaluación ya estaba anulada.')
 
-    motivo = _texto(motivo, 500) or 'Anulación desde el módulo'
+    motivo = _texto(motivo, 500, 'motivo') or 'Anulación desde el módulo'
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -497,11 +550,12 @@ def _fecha_desfasada(evaluacion, referencias):
     return abs((referencia - fecha).days) > 21, referencia
 
 
-def _geomean(evaluaciones, aves_por_evaluacion):
+def _geomean(evaluaciones, aves_por_evaluacion, referencias=None):
     """Calcula los promedios geometricos con evaluaciones completas."""
-    referencias = (
-        model.fechas_semanales(evaluaciones[0]['semana']) if evaluaciones else {}
-    )
+    if referencias is None:
+        referencias = (
+            model.fechas_semanales(evaluaciones[0]['semana']) if evaluaciones else {}
+        )
     promedios = []
     ids_incluidos = set()
     excluidas = []
@@ -538,19 +592,25 @@ def _geomean(evaluaciones, aves_por_evaluacion):
     return salida, ids_incluidos
 
 
-def _historico(semana, evaluacion_actual_id, evaluaciones, aves_por_evaluacion):
+def _historico(semana, evaluacion_actual_id, evaluaciones, aves_por_evaluacion,
+               referencias=None):
     """Geomean por variable omitiendo datos faltantes o en cero."""
-    salida, ids_incluidos = _geomean(evaluaciones, aves_por_evaluacion)
+    salida, ids_incluidos = _geomean(
+        evaluaciones, aves_por_evaluacion, referencias)
     salida['incluye_actual'] = evaluacion_actual_id in ids_incluidos
     salida['evaluacion_actual_excluida'] = evaluacion_actual_id not in ids_incluidos
     return salida
 
 
-def historico_semana(semana):
+def historico_semana(semana, evaluaciones=None, aves_por_evaluacion=None,
+                     referencias=None):
     """Promedios geometricos de la semana para la vista general."""
-    evaluaciones = model.listar_evaluaciones(semana)
-    aves_por_evaluacion = model.aves_de_evaluaciones([e['id'] for e in evaluaciones])
-    salida, _ = _geomean(evaluaciones, aves_por_evaluacion)
+    if evaluaciones is None:
+        evaluaciones = model.listar_evaluaciones(semana)
+    if aves_por_evaluacion is None:
+        aves_por_evaluacion = model.aves_de_evaluaciones(
+            [e['id'] for e in evaluaciones])
+    salida, _ = _geomean(evaluaciones, aves_por_evaluacion, referencias)
     return salida
 
 
@@ -563,23 +623,28 @@ def detalle_evaluacion(id_evaluacion):
 
     evaluaciones = model.listar_evaluaciones(evaluacion['semana'])
     aves_por_evaluacion = model.aves_de_evaluaciones([e['id'] for e in evaluaciones])
-    historico = _historico(
-        evaluacion['semana'], id_evaluacion, evaluaciones, aves_por_evaluacion
-    )
-
     referencias = model.fechas_semanales(evaluacion['semana'])
+    historico = _historico(
+        evaluacion['semana'], id_evaluacion, evaluaciones, aves_por_evaluacion,
+        referencias,
+    )
     datos = _serializar(evaluacion, aves, historico, referencias)
     datos['eliminado_en'] = bool(evaluacion.get('eliminado_en'))
     return datos
 
 
-def listar_evaluaciones(semana):
+def listar_evaluaciones(semana, evaluaciones=None, aves_por_evaluacion=None,
+                        referencias=None):
     """Listado para la consulta y la tabla de historicos."""
     if semana not in SEMANAS_HABILITADAS:
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
-    evaluaciones = model.listar_evaluaciones(semana)
-    aves_por_evaluacion = model.aves_de_evaluaciones([e['id'] for e in evaluaciones])
-    referencias = model.fechas_semanales(semana)
+    if evaluaciones is None:
+        evaluaciones = model.listar_evaluaciones(semana)
+    if aves_por_evaluacion is None:
+        aves_por_evaluacion = model.aves_de_evaluaciones(
+            [e['id'] for e in evaluaciones])
+    if referencias is None:
+        referencias = model.fechas_semanales(semana)
     salida = []
     for evaluacion in evaluaciones:
         aves = aves_por_evaluacion.get(evaluacion['id'], [])

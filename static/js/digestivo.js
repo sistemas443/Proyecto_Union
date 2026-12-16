@@ -15,6 +15,7 @@
   const CALIDAD_FOTO = 0.78;
   const MAX_FOTO_ORIGINAL = 25 * 1024 * 1024;
   const MAX_FOTO_SERVIDOR = 5 * 1024 * 1024;
+  const TIPOS_FOTO_PERMITIDOS = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
   const $ = (sel, raiz = document) => raiz.querySelector(sel);
   const $$ = (sel, raiz = document) => Array.from(raiz.querySelectorAll(sel));
@@ -30,6 +31,181 @@
     tamano_bolsa: 'Tamaño de la bolsa', peso_bazo_g: 'Peso del bazo',
     longitud_intestino_cm: 'Longitud del intestino', peso_molleja_g: 'Peso de la molleja',
   };
+
+  const MAX_OBSERVACION = 400;
+
+  // Precision y rangos realistas por variable (espejo del backend).
+  // miles: true usa puntos para miles y coma para decimales en el campo.
+  const REGLAS_NUMERICAS = {
+    peso_ave_g: { decimales: 2, min: 1, max: 5000, miles: true },
+    longitud_ave_cm: { decimales: 2, min: 1, max: 100 },
+    longitud_patas_cm: { decimales: 2, min: 1, max: 100 },
+    peso_bolsa_g: { decimales: 2, min: 0.01, max: 100 },
+    tamano_bolsa: { decimales: 0, min: 1, max: 8, entero: true },
+    peso_bazo_g: { decimales: 2, min: 0.01, max: 100 },
+    longitud_intestino_cm: { decimales: 2, min: 1, max: 300 },
+    peso_molleja_g: { decimales: 2, min: 0.01, max: 500 },
+  };
+
+  function longitudMaximaCampo(regla) {
+    const digitos = String(Math.floor(regla.max)).length;
+    const puntosMiles = regla.miles ? Math.floor((digitos - 1) / 3) : 0;
+    const parteDecimal = regla.decimales > 0 ? 1 + regla.decimales : 0;
+    return digitos + puntosMiles + parteDecimal;
+  }
+
+  function canonicoMilesDesdeEntrada(texto, regla) {
+    let t = String(texto == null ? '' : texto).replace(/[^\d.,]/g, '');
+    // En campos de miles el punto separa miles y la coma es decimal.
+    t = t.replace(/\./g, '');
+    const indiceComa = t.indexOf(',');
+    if (indiceComa !== -1) {
+      t = t.slice(0, indiceComa + 1) + t.slice(indiceComa + 1).replace(/,/g, '');
+    }
+    let entero = indiceComa !== -1 ? t.slice(0, indiceComa) : t;
+    let decimales = indiceComa !== -1 ? t.slice(indiceComa + 1) : null;
+    entero = entero.replace(/^0+(?=\d)/, '');
+    const maxEnteros = String(Math.floor(regla.max)).length;
+    entero = entero.slice(0, maxEnteros);
+    if (decimales === null) return entero;
+    decimales = decimales.slice(0, regla.decimales);
+    return (entero || '0') + '.' + decimales;
+  }
+
+  function limpiarEntradaNumerica(texto, regla) {
+    if (regla && regla.miles) return canonicoMilesDesdeEntrada(texto, regla);
+    let t = String(texto == null ? '' : texto).replace(/,/g, '.');
+    t = t.replace(/[^0-9.]/g, '');
+    if (!t) return '';
+    const teniaPunto = t.indexOf('.') !== -1;
+    const trozos = t.split('.');
+    let entero = (trozos.shift() || '').replace(/^0+(?=\d)/, '');
+    if (regla && regla.max != null) {
+      const maxEnteros = String(Math.floor(regla.max)).length;
+      entero = entero.slice(0, maxEnteros);
+    }
+    if (!regla || !regla.decimales) return entero;
+    const dec = trozos.join('').slice(0, regla.decimales);
+    if (teniaPunto) return (entero || '0') + '.' + dec;
+    return entero;
+  }
+
+  function formatearMilesVisibleCanonico(canon, regla) {
+    if (!canon) return '';
+    const tieneSep = canon.indexOf('.') !== -1;
+    const partes = canon.split('.');
+    let entero = (partes.shift() || '').replace(/^0+(?=\d)/, '');
+    if (!entero) entero = '0';
+    const conMiles = entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (!tieneSep) return conMiles;
+    return conMiles + ',' + (partes.join('') || '');
+  }
+
+  function formatearMilesVisibleNumero(numero, regla) {
+    const decimales = regla.decimales || 0;
+    const fijo = Number(numero).toFixed(decimales);
+    const partes = fijo.split('.');
+    const entero = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (decimales > 0 && partes[1] && !/^0+$/.test(partes[1])) {
+      return entero + ',' + partes[1];
+    }
+    return entero;
+  }
+
+  function formatearPesoReferencia(peso) {
+    const n = num(peso);
+    if (n == null) return '—';
+    return formatearMilesVisibleNumero(n, { decimales: 0 }) + ' g';
+  }
+
+  function valorCampoNumerico(valor, regla) {
+    if (valor === '' || valor == null) return '';
+    const n = num(valor);
+    if (n == null) return '';
+    if (regla.miles) return formatearMilesVisibleNumero(n, regla);
+    return n.toFixed(regla.decimales);
+  }
+
+  function valorParaEnvio(valor, regla) {
+    if (valor === '' || valor == null) return '';
+    let t = String(valor).trim();
+    if (!t) return '';
+    if (regla && regla.miles) {
+      if (t.indexOf(',') !== -1) {
+        t = t.replace(/\./g, '').replace(/,/g, '.');
+      } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) {
+        t = t.replace(/\./g, '');
+      }
+    } else {
+      t = t.replace(/,/g, '.');
+    }
+    return t;
+  }
+
+  function bloquearTeclaNumerica(evento, regla) {
+    if (evento.ctrlKey || evento.metaKey || evento.altKey) return;
+    if (evento.key.length !== 1) return;
+    if (/[0-9]/.test(evento.key)) return;
+    const esSeparador = evento.key === '.' || evento.key === ',';
+    if (esSeparador && regla.decimales > 0) return;
+    evento.preventDefault();
+  }
+
+  function normalizarCampoNumerico(input, ave, campo) {
+    const regla = REGLAS_NUMERICAS[campo];
+    const limpio = limpiarEntradaNumerica(input.value, regla);
+    if (limpio === '') {
+      input.value = '';
+      ave[campo] = '';
+      input.classList.remove('dg-num-invalido');
+      input.removeAttribute('title');
+      return;
+    }
+    const numero = num(limpio);
+    if (numero == null) {
+      input.value = '';
+      ave[campo] = '';
+      input.classList.remove('dg-num-invalido');
+      input.removeAttribute('title');
+      return;
+    }
+    if (regla.miles) {
+      input.value = formatearMilesVisibleNumero(numero, regla);
+      // En estado y envio se guarda canonico, sin puntos de miles.
+      ave[campo] = String(numero);
+    } else {
+      input.value = numero.toFixed(regla.decimales);
+      ave[campo] = input.value;
+    }
+    const fuera = numero !== 0 && (numero < regla.min || numero > regla.max);
+    input.classList.toggle('dg-num-invalido', fuera);
+    if (fuera) {
+      input.title = `Valor fuera de rango (${regla.min} a ${regla.max}).`;
+    } else {
+      input.removeAttribute('title');
+    }
+  }
+
+  function recortarObservacion(texto) {
+    return String(texto == null ? '' : texto).slice(0, MAX_OBSERVACION);
+  }
+
+  function actualizarContadorObservacion(numero, texto) {
+    const contador = $(`[data-contador-observacion="${numero}"]`);
+    if (contador) contador.textContent = `${String(texto || '').length}/${MAX_OBSERVACION}`;
+  }
+
+  function actualizarContadorGeneral() {
+    const area = $('#observacionesRegistro');
+    const contador = $('#contadorObservaciones');
+    if (!area || !contador) return;
+    let valor = area.value || '';
+    if (valor.length > MAX_OBSERVACION) {
+      valor = valor.slice(0, MAX_OBSERVACION);
+      area.value = valor;
+    }
+    contador.textContent = `${valor.length}/${MAX_OBSERVACION}`;
+  }
 
   const ITEMS = {
     bolsa: 'Bolsa', bazo: 'Bazo', molleja: 'Molleja', intestino: 'Intestino',
@@ -279,7 +455,7 @@
 
   function aplicarPeso(peso, origen, fecha) {
     estado.peso = { peso: peso, origen: origen || 'tabla', fecha: fecha || '' };
-    $('#pesoRegistro').value = `${fmt(peso, 0)} g`;
+    $('#pesoRegistro').value = formatearPesoReferencia(peso);
     $('#pesoOrigen').textContent = `Fuente: semanal levante (${origen === 'real' ? 'peso real' : 'peso tabla'}${fecha ? ' · ' + fecha : ''}).`;
   }
 
@@ -301,9 +477,11 @@
       ? { peso: lote.peso, origen: lote.peso_origen || 'tabla', fecha: lote.peso_fecha || '' }
       : null;
 
-    if (!navigator.onLine && cachePeso) {
+    if (cachePeso) {
       aplicarPeso(cachePeso.peso, cachePeso.origen, cachePeso.fecha);
-      toast('Sin conexión: peso guardado en el dispositivo.', false);
+      if (!navigator.onLine) {
+        toast('Sin conexión: peso guardado en el dispositivo.', false);
+      }
       actualizarEstadoGuardar();
       return;
     }
@@ -337,11 +515,17 @@
   }
 
   function celdaNumerica(ave, campo, etiqueta, itemFoto) {
-    const rango = campo === 'longitud_intestino_cm'
-      ? ' min="0" max="500" step="0.1"'
-      : ' min="0"';
-    const input = `<input class="form-control form-control-sm" inputmode="decimal"${rango}
-      data-campo="${campo}" data-numero="${ave.numero_ave}" value="${esc(ave[campo] ?? '')}">`;
+    const regla = REGLAS_NUMERICAS[campo];
+    const valor = valorCampoNumerico(ave[campo], regla);
+    const atributos = `type="text" inputmode="${regla.decimales > 0 ? 'decimal' : 'numeric'}"` +
+      ' autocomplete="off"' +
+      ` maxlength="${longitudMaximaCampo(regla)}"` +
+      ` data-campo="${campo}" data-numero="${ave.numero_ave}"` +
+      ` data-decimales="${regla.decimales}" data-min="${regla.min}" data-max="${regla.max}"` +
+      ` data-miles="${regla.miles ? '1' : '0'}"` +
+      (regla.entero ? ' data-entero="1"' : '');
+    const input = `<input class="form-control form-control-sm dg-campo-numero" ${atributos}
+      value="${esc(valor)}">`;
     const botonFoto = itemFoto
       ? `<button type="button" class="dg-foto-btn" data-foto="${itemFoto}" title="Fotos de ${etiqueta}">
            <i class="fas fa-camera"></i><span class="dg-foto-count"></span></button>`
@@ -378,8 +562,10 @@
         <label class="dg-cell dg-cell-obs">
           <span class="dg-cell-label">Observación</span>
           <input class="form-control form-control-sm" data-observacion="${ave.numero_ave}"
-                 maxlength="2000" value="${esc(ave.observacion || '')}"
+                 maxlength="${MAX_OBSERVACION}" autocomplete="off"
+                 value="${esc(recortarObservacion(ave.observacion || ''))}"
                  placeholder="Observación (opcional)">
+          <span class="dg-obs-contador" data-contador-observacion="${ave.numero_ave}">${recortarObservacion(ave.observacion || '').length}/${MAX_OBSERVACION}</span>
         </label>
       </div>`;
     }).join('');
@@ -421,25 +607,43 @@
     return intestino / largo;
   }
 
+  function actualizarDerivadosFila(fila, ave) {
+    const bursal = calcularBursal(ave);
+    const molleja = calcularMolleja(ave);
+    const ratio = calcularRatio(ave);
+    $('[data-derivado="indice_bursal"]', fila).value = bursal == null ? '' : bursal.toFixed(2);
+
+    const inputMolleja = $('[data-derivado="porc_molleja"]', fila);
+    inputMolleja.value = molleja == null ? '' : molleja.toFixed(2);
+    inputMolleja.className = `form-control form-control-sm ${claseRegla(molleja)}`;
+
+    const inputRatio = $('[data-derivado="ratio_intestino"]', fila);
+    inputRatio.value = ratio == null ? '' : ratio.toFixed(2);
+    inputRatio.className = `form-control form-control-sm ${claseReglaInput(ratio)}`;
+  }
+
   function enlazarFilas() {
     $$('#avesBody .dg-bird-row').forEach(fila => {
       const numero = Number(fila.dataset.numero);
       const ave = estado.aves.find(a => a.numero_ave === numero);
       $$('input[data-campo]', fila).forEach(input => {
+        const campo = input.dataset.campo;
+        const regla = REGLAS_NUMERICAS[campo];
+        input.addEventListener('keydown', evento => bloquearTeclaNumerica(evento, regla));
         input.addEventListener('input', () => {
-          ave[input.dataset.campo] = input.value;
-          const bursal = calcularBursal(ave);
-          const molleja = calcularMolleja(ave);
-          const ratio = calcularRatio(ave);
-          $('[data-derivado="indice_bursal"]', fila).value = bursal == null ? '' : bursal.toFixed(2);
-
-          const inputMolleja = $('[data-derivado="porc_molleja"]', fila);
-          inputMolleja.value = molleja == null ? '' : molleja.toFixed(2);
-          inputMolleja.className = `form-control form-control-sm ${claseRegla(molleja)}`;
-
-          const inputRatio = $('[data-derivado="ratio_intestino"]', fila);
-          inputRatio.value = ratio == null ? '' : ratio.toFixed(2);
-          inputRatio.className = `form-control form-control-sm ${claseReglaInput(ratio)}`;
+          const canonico = limpiarEntradaNumerica(input.value, regla);
+          const visible = regla.miles
+            ? formatearMilesVisibleCanonico(canonico, regla)
+            : canonico;
+          if (input.value !== visible) input.value = visible;
+          ave[campo] = canonico;
+          input.classList.remove('dg-num-invalido');
+          actualizarDerivadosFila(fila, ave);
+          actualizarEstadoGuardar();
+        });
+        input.addEventListener('blur', () => {
+          normalizarCampoNumerico(input, ave, campo);
+          actualizarDerivadosFila(fila, ave);
           actualizarEstadoGuardar();
         });
       });
@@ -447,7 +651,11 @@
       const obsInput = $('[data-observacion]', fila);
       if (obsInput) {
         obsInput.addEventListener('input', () => {
+          if (obsInput.value.length > MAX_OBSERVACION) {
+            obsInput.value = obsInput.value.slice(0, MAX_OBSERVACION);
+          }
           ave.observacion = obsInput.value;
+          actualizarContadorObservacion(numero, obsInput.value);
         });
       }
       $$('[data-foto]', fila).forEach(boton => {
@@ -513,6 +721,7 @@
     $('#pesoRegistro').value = '';
     $('#pesoOrigen').textContent = 'Fuente: semanal levante.';
     $('#observacionesRegistro').value = '';
+    actualizarContadorGeneral();
     const filaEliminar = $('#filaEliminarRegistro');
     if (filaEliminar) filaEliminar.style.display = 'none';
     const etiqueta = $('#modalRegistroLabel');
@@ -587,9 +796,10 @@
     }
 
     $('#fechaRegistro').value = evaluacion.fecha;
-    $('#pesoRegistro').value = `${fmt(evaluacion.peso_prom_g, 0)} g`;
+    $('#pesoRegistro').value = formatearPesoReferencia(evaluacion.peso_prom_g);
     $('#pesoOrigen').textContent = `Fuente: semanal levante (${evaluacion.peso_prom_origen === 'real' ? 'peso real' : 'peso tabla'}${evaluacion.peso_prom_fecha ? ' · ' + evaluacion.peso_prom_fecha : ''}).`;
-    $('#observacionesRegistro').value = evaluacion.observaciones || '';
+    $('#observacionesRegistro').value = recortarObservacion(evaluacion.observaciones || '');
+    actualizarContadorGeneral();
 
     const etiqueta = $('#modalRegistroLabel');
     if (etiqueta) {
@@ -606,8 +816,13 @@
 
   function leerAves() {
     return estado.aves.slice(0, estado.numAves).map(ave => {
-      const fila = { numero_ave: ave.numero_ave, observacion: ave.observacion || '' };
-      for (const campo of CAMPOS_NUMERICOS) fila[campo] = ave[campo];
+      const fila = {
+        numero_ave: ave.numero_ave,
+        observacion: recortarObservacion(ave.observacion || ''),
+      };
+      for (const campo of CAMPOS_NUMERICOS) {
+        fila[campo] = valorParaEnvio(ave[campo], REGLAS_NUMERICAS[campo]);
+      }
       return fila;
     });
   }
@@ -636,10 +851,16 @@
           continue;
         }
         const numero = num(valor);
+        const regla = REGLAS_NUMERICAS[campo];
         if (numero == null) {
           errores.push(`${ETIQUETAS[campo]} no es un número válido en el ave ${ave.numero_ave}.`);
         } else if (numero < 0) {
           errores.push(`${ETIQUETAS[campo]} no puede ser negativo en el ave ${ave.numero_ave}.`);
+        } else if (regla && !regla.entero && numero !== 0 && (numero < regla.min || numero > regla.max)) {
+          errores.push(
+            `${ETIQUETAS[campo]} debe estar entre ${regla.min} y ${regla.max} `
+            + `en el ave ${ave.numero_ave} (o escribe 0 para omitirlo).`
+          );
         }
       }
       if (faltantes.length) {
@@ -663,13 +884,6 @@
             + 'o escribe 0 para omitirlo.'
           );
         }
-      }
-      const largoIntestino = num(ave.longitud_intestino_cm);
-      if (largoIntestino != null && largoIntestino !== 0 && !(largoIntestino >= 1 && largoIntestino <= 500)) {
-        errores.push(
-          `La longitud del intestino debe estar entre 1 y 500 cm en el ave ${ave.numero_ave}, `
-          + 'o escribe 0 para omitirla.'
-        );
       }
       const ratio = calcularRatio(ave);
       if (ratio != null && (ratio < 2.00 || ratio > 5.50)) {
@@ -709,20 +923,44 @@
     if (caja) caja.hidden = true;
   }
 
+  function normalizarCamposFormulario() {
+    $$('#avesBody .dg-bird-row').forEach(fila => {
+      const numero = Number(fila.dataset.numero);
+      const ave = estado.aves.find(a => a.numero_ave === numero);
+      if (!ave) return;
+      $$('input[data-campo]', fila).forEach(input => {
+        normalizarCampoNumerico(input, ave, input.dataset.campo);
+      });
+      actualizarDerivadosFila(fila, ave);
+      const obsInput = $('[data-observacion]', fila);
+      if (obsInput) {
+        obsInput.value = recortarObservacion(obsInput.value);
+        ave.observacion = obsInput.value;
+        actualizarContadorObservacion(numero, obsInput.value);
+      }
+    });
+    const obsGeneral = $('#observacionesRegistro');
+    if (obsGeneral) {
+      obsGeneral.value = recortarObservacion(obsGeneral.value);
+      actualizarContadorGeneral();
+    }
+  }
+
   function actualizarEstadoGuardar() {
-    // El botón Guardar permanece siempre habilitado. La validación se
-    // ejecuta al hacer clic y los mensajes se muestran en pantalla.
+    // El botón Guardar se deshabilita mientras hay un guardado en curso.
     const boton = $('#btnGuardar');
-    if (boton) boton.disabled = false;
+    if (boton) boton.disabled = !!estado.guardando;
   }
 
   async function guardar(evento) {
     if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
     if (estado.guardando) return;
 
-    // Validar siempre antes de activar cualquier estado de carga.
+    // Normalizar decimales y observaciones, y validar siempre antes de activar
+    // cualquier estado de carga.
     let errores = [];
     try {
+      normalizarCamposFormulario();
       errores = validarFormularioCompleto();
     } catch (fallo) {
       toast('No se pudo validar el formulario. Revisa los datos.', true);
@@ -739,12 +977,12 @@
     const titleOriginal = boton ? (boton.title || 'Guardar evaluación') : 'Guardar evaluación';
     estado.guardando = true;
     if (boton) {
-      // Se mantiene habilitado: el guardia estado.guardando evita duplicados.
-      boton.disabled = false;
+      boton.disabled = true;
+      boton.classList.add('dg-btn-guardando');
       boton.setAttribute('aria-busy', 'true');
       boton.setAttribute('aria-label', 'Guardando evaluación');
       boton.title = 'Guardando evaluación…';
-      boton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+      boton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Guardando...</span>';
     }
 
     const payload = {
@@ -752,13 +990,17 @@
       lote: estado.lote.lote,
       variedad: estado.lote.variedad || '',
       fecha: $('#fechaRegistro').value,
-      observaciones: $('#observacionesRegistro').value,
+      observaciones: recortarObservacion($('#observacionesRegistro').value),
       aves: leerAves(),
     };
     const avesOffline = estado.aves.slice(0, estado.numAves).map(function (ave) {
-      return Object.assign({}, ave, {
+      const copia = Object.assign({}, ave, {
         fotosPendientes: ave.fotosPendientes || [],
       });
+      CAMPOS_NUMERICOS.forEach(function (campo) {
+        copia[campo] = valorParaEnvio(ave[campo], REGLAS_NUMERICAS[campo]);
+      });
+      return copia;
     });
 
     try {
@@ -823,6 +1065,7 @@
       estado.guardando = false;
       if (boton) {
         boton.innerHTML = htmlOriginal;
+        boton.classList.remove('dg-btn-guardando');
         boton.removeAttribute('aria-busy');
         boton.setAttribute('aria-label', 'Guardar evaluación');
         boton.title = titleOriginal;
@@ -856,7 +1099,7 @@
   }
 
   async function mostrarGuardadoOffline() {
-    const resumen = 'Lote <b>' + estado.lote.lote + '</b> · Semana ' + SEMANA +
+    const resumen = 'Lote <b>' + esc(estado.lote.lote) + '</b> · Semana ' + SEMANA +
       ' · ' + estado.numAves + ' ave(s)';
     await Swal.fire({
       icon: 'success',
@@ -1262,9 +1505,6 @@
 
   async function comprimirImagen(archivo) {
     if (!archivo || !/^image\//i.test(archivo.type || '')) return archivo;
-    // Los GIF se dejan intactos para no perder la animación.
-    if (archivo.type === 'image/gif') return archivo;
-    if (archivo.size <= 350 * 1024) return archivo;
     if (archivo.size > MAX_FOTO_ORIGINAL) {
       throw new Error('La imagen original supera los 25 MB. Usa una foto más liviana.');
     }
@@ -1291,6 +1531,11 @@
     }
 
     const escala = Math.min(1, MAX_LADO_FOTO / Math.max(ancho, alto));
+    const necesitaEscala = escala < 1;
+    if (!necesitaEscala && archivo.size <= 350 * 1024) {
+      if (typeof fuente.close === 'function') fuente.close();
+      return archivo;
+    }
     const destinoAncho = Math.max(1, Math.round(ancho * escala));
     const destinoAlto = Math.max(1, Math.round(alto * escala));
     const canvas = document.createElement('canvas');
@@ -1298,6 +1543,7 @@
     canvas.height = destinoAlto;
     const contexto = canvas.getContext('2d');
     if (!contexto) {
+      if (typeof fuente.close === 'function') fuente.close();
       throw new Error('El navegador no pudo procesar la imagen.');
     }
     contexto.fillStyle = '#ffffff';
@@ -1311,7 +1557,7 @@
     if (!blob) {
       throw new Error('No se pudo comprimir la imagen.');
     }
-    if (blob.size >= archivo.size && archivo.size <= MAX_FOTO_SERVIDOR) {
+    if (!necesitaEscala && blob.size >= archivo.size && archivo.size <= MAX_FOTO_SERVIDOR) {
       return archivo;
     }
     const nombre = `${(archivo.name || 'foto').replace(/\.[^.]+$/, '')}.jpg`;
@@ -1322,6 +1568,16 @@
     const { numero, item } = estado.fotos;
     const ave = estado.aves.find(a => a.numero_ave === numero);
     if (!ave || !archivo) return;
+    const tipo = String(archivo.type || '').toLowerCase();
+    if (!TIPOS_FOTO_PERMITIDOS.includes(tipo)) {
+      const nombre = String(archivo.name || '');
+      const esHeic = tipo.indexOf('heic') !== -1 ||
+        tipo.indexOf('heif') !== -1 || /\.(heic|heif)$/i.test(nombre);
+      toast(esHeic
+        ? 'Las fotos HEIC/HEIF no son compatibles. Usa JPG, PNG o WebP.'
+        : 'Formato no soportado. Usa una foto JPG, PNG o WebP.', true);
+      return;
+    }
     const total = (ave.fotos || []).filter(f => f.item === item).length
       + (ave.fotosPendientes || []).filter(f => f.item === item).length;
     if (total >= 3) {
@@ -1480,6 +1736,7 @@
         variedad: op.dataset.variedad || '',
         estado: op.dataset.estado || 'ACTIVO',
         ya_evaluado: op.dataset.yaEvaluado === '1',
+        puede_registrar: op.dataset.puedeRegistrar !== '0',
         peso: op.dataset.peso ? Number(op.dataset.peso) : null,
         peso_origen: op.dataset.pesoOrigen || null,
         peso_fecha: op.dataset.pesoFecha || null,
@@ -1543,6 +1800,7 @@
     $('#numAves')?.addEventListener('change', evento => cambiarCantidadAves(evento.target.value));
     $('#fechaRegistro')?.addEventListener('input', actualizarEstadoGuardar);
     $('#fechaRegistro')?.addEventListener('change', actualizarEstadoGuardar);
+    $('#observacionesRegistro')?.addEventListener('input', actualizarContadorGeneral);
     $('#formRegistro')?.addEventListener('submit', evento => {
       evento.preventDefault();
       guardar(evento);

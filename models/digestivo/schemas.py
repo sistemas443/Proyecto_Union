@@ -1,6 +1,12 @@
 # models/digestivo/schemas.py
 """Constantes y validacion de la evaluacion de sistema digestivo."""
-from decimal import Decimal, InvalidOperation
+import re
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from uuid import UUID
+
+PATRON_NUMERO = re.compile(r'^\d+(?:[.,]\d+)?$')
+MAX_OBSERVACION = 400
+DECIMAL_BASE = Decimal('0.01')
 
 # Semanas habilitadas para registro y consulta.
 SEMANAS_HABILITADAS = {6, 12}
@@ -23,7 +29,7 @@ MIMES_PERMITIDOS = {'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image
 # Rangos del parametro Intestino (formato LE-F 22).
 # La longitud es una medida en cm; la relacion 4 y 5x es el parametro que
 # lleva color (2.00-3.49 rojo, 3.50-3.99 amarillo, 4.00-5.50 verde).
-RANGO_INTESTINO_CM = (Decimal('1'), Decimal('500'))
+RANGO_INTESTINO_CM = (Decimal('1'), Decimal('300'))
 RANGO_RATIO_INTESTINO = (Decimal('2.00'), Decimal('5.50'))
 
 # Porcentaje de molleja: misma regla de color del formato (2.00-5.50).
@@ -32,17 +38,21 @@ RANGO_PORC_MOLLEJA = (Decimal('2.00'), Decimal('5.50'))
 ROLES_EDICION = {'Superadmin', 'PRODUCCION', 'Director de Planta'}
 ROLES_ELIMINACION = {'Superadmin'}
 
-# Campos numericos obligatorios de cada ave y su limite superior razonable
-# (el limite evita errores de tipo en base de datos; no es una regla de negocio).
-CAMPOS_AVE = {
-    'peso_ave_g': Decimal('10000'),
-    'longitud_ave_cm': Decimal('1000'),
-    'longitud_patas_cm': Decimal('1000'),
-    'peso_bolsa_g': Decimal('10000'),
-    'peso_bazo_g': Decimal('10000'),
-    'longitud_intestino_cm': Decimal('10000'),
-    'peso_molleja_g': Decimal('10000'),
+# Rangos numericos realistas por variable. El cero se mantiene permitido como
+# "dato omitido" (igual que antes); cualquier valor positivo debe caer dentro
+# del rango. Los limites tambien se usan para validar en el frontend.
+RANGOS_AVE = {
+    'peso_ave_g': (Decimal('1'), Decimal('5000')),
+    'longitud_ave_cm': (Decimal('1'), Decimal('100')),
+    'longitud_patas_cm': (Decimal('1'), Decimal('100')),
+    'peso_bolsa_g': (Decimal('0.01'), Decimal('100')),
+    'peso_bazo_g': (Decimal('0.01'), Decimal('100')),
+    'longitud_intestino_cm': (Decimal('1'), Decimal('300')),
+    'peso_molleja_g': (Decimal('0.01'), Decimal('500')),
 }
+
+# Campos numericos obligatorios de cada ave y su limite superior razonable.
+CAMPOS_AVE = {campo: rango[1] for campo, rango in RANGOS_AVE.items()}
 
 ETIQUETAS_CAMPO = {
     'peso_ave_g': 'peso del ave',
@@ -73,6 +83,23 @@ class ErrorConflicto(ValueError):
         self.id_existente = id_existente
 
 
+def normalizar_uuid(valor, campo='id_cliente'):
+    """Valida y normaliza un UUID; devuelve None si viene vacio."""
+    if valor is None or valor == '':
+        return None
+    if isinstance(valor, UUID):
+        return str(valor)
+    if not isinstance(valor, str):
+        raise ErrorValidacion('El identificador de cliente no es válido.', campo)
+    texto = valor.strip()
+    if not texto:
+        return None
+    try:
+        return str(UUID(texto))
+    except (ValueError, AttributeError, TypeError):
+        raise ErrorValidacion('El identificador de cliente no es válido.', campo)
+
+
 def color_regla(valor):
     """Devuelve rojo/amarillo/verde aplicando rangos continuos."""
     if valor is None or valor == '':
@@ -89,18 +116,42 @@ def color_regla(valor):
     return None
 
 
+def _limite_texto(valor):
+    """Formatea un limite sin ceros decimales sobrantes (1, 0.01, 5000)."""
+    texto = format(valor, 'f')
+    if '.' in texto:
+        texto = texto.rstrip('0').rstrip('.')
+    return texto
+
+
+def _observacion_limpia(texto):
+    """Quita caracteres de control y recorta espacios externos."""
+    limpio = str(texto).replace('\r\n', '\n').replace('\r', '\n')
+    limpio = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', limpio)
+    return limpio.strip()
+
+
 def _numero(datos, campo, etiqueta_ave):
     if campo not in datos or datos[campo] in (None, ''):
         raise ErrorValidacion(f'Falta {ETIQUETAS_CAMPO[campo]} en {etiqueta_ave}.', campo)
+    etiqueta = ETIQUETAS_CAMPO[campo]
+    bruto = str(datos[campo]).strip()
+    if not PATRON_NUMERO.match(bruto):
+        raise ErrorValidacion(f'{etiqueta.capitalize()} no es un número válido en {etiqueta_ave}.', campo)
     try:
-        valor = Decimal(str(datos[campo]).replace(',', '.'))
+        valor = Decimal(bruto.replace(',', '.')).quantize(
+            DECIMAL_BASE, rounding=ROUND_HALF_UP)
     except (InvalidOperation, ValueError):
-        raise ErrorValidacion(f'{ETIQUETAS_CAMPO[campo].capitalize()} no es un número válido en {etiqueta_ave}.', campo)
-    if valor < 0:
-        raise ErrorValidacion(f'{ETIQUETAS_CAMPO[campo].capitalize()} no puede ser negativo en {etiqueta_ave}.', campo)
-    limite = CAMPOS_AVE[campo]
-    if valor > limite:
-        raise ErrorValidacion(f'{ETIQUETAS_CAMPO[campo].capitalize()} excede el máximo permitido en {etiqueta_ave}.', campo)
+        raise ErrorValidacion(f'{etiqueta.capitalize()} no es un número válido en {etiqueta_ave}.', campo)
+    minimo, maximo = RANGOS_AVE[campo]
+    if valor != 0 and valor < minimo:
+        raise ErrorValidacion(
+            f'{etiqueta.capitalize()} debe ser al menos {_limite_texto(minimo)} en '
+            f'{etiqueta_ave} (o 0 para omitirlo).', campo)
+    if valor > maximo:
+        raise ErrorValidacion(
+            f'{etiqueta.capitalize()} excede el máximo permitido de '
+            f'{_limite_texto(maximo)} en {etiqueta_ave}.', campo)
     return valor
 
 
@@ -163,8 +214,16 @@ def normalizar_aves(aves):
                     'peso_molleja_g',
                 )
 
+        tamano_bruto = ave.get('tamano_bolsa')
+        if tamano_bruto in (None, ''):
+            raise ErrorValidacion(f'Falta tamaño de la bolsa en {etiqueta}.', 'tamano_bolsa')
+        texto_tamano = str(tamano_bruto).strip()
+        if not PATRON_NUMERO.match(texto_tamano):
+            raise ErrorValidacion(
+                f'El tamaño de la bolsa debe ser un número entero entre 1 y 8 en {etiqueta} '
+                'o ser 0 para omitirlo.', 'tamano_bolsa')
         try:
-            tamano_decimal = Decimal(str(ave.get('tamano_bolsa')))
+            tamano_decimal = Decimal(texto_tamano.replace(',', '.'))
         except (InvalidOperation, TypeError, ValueError):
             raise ErrorValidacion(f'Falta tamaño de la bolsa en {etiqueta}.', 'tamano_bolsa')
         if tamano_decimal != tamano_decimal.to_integral_value():
@@ -184,10 +243,20 @@ def normalizar_aves(aves):
                 limpia[campo] = None
         limpia['tamano_bolsa'] = None if tamano == 0 else tamano
 
-        observacion = (ave.get('observacion') or '').strip()
-        limpia['observacion'] = observacion[:2000] or None
-        if ave.get('id_cliente'):
-            limpia['id_cliente'] = ave['id_cliente']
+        observacion_bruta = ave.get('observacion')
+        if observacion_bruta is None:
+            observacion_bruta = ''
+        elif not isinstance(observacion_bruta, str):
+            observacion_bruta = str(observacion_bruta)
+        observacion = _observacion_limpia(observacion_bruta)
+        if len(observacion) > MAX_OBSERVACION:
+            raise ErrorValidacion(
+                f'La observación del ave {numero} supera el máximo de '
+                f'{MAX_OBSERVACION} caracteres.', 'observacion')
+        limpia['observacion'] = observacion or None
+        id_cliente_ave = normalizar_uuid(ave.get('id_cliente'), 'id_cliente')
+        if id_cliente_ave:
+            limpia['id_cliente'] = id_cliente_ave
         normalizadas.append(limpia)
 
     normalizadas.sort(key=lambda a: a['numero_ave'])

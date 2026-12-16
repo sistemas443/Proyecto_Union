@@ -1,0 +1,63 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Evaluación del Sistema Digestivo · Consolidados{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/consolidados.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/consolidados_digestivo.css') }}">
+
+<div class="container-fluid px-4 py-3 dg-dig"
+     id="digestivoApp"
+     data-semana="{{ datos.semana }}">
+
+  <div class="dg-dig-header">
+    <a class="dg-dig-back" href="{{ url_for('consolidados.sistema_digestivo') }}">
+      <i class="bx bx-arrow-back" aria-hidden="true"></i> Volver a semanas
+    </a>
+    <div class="dg-dig-title">
+      <h4>Evaluación del Sistema Digestivo</h4>
+      <span class="dg-dig-semana">Semana {{ datos.semana }}</span>
+    </div>
+    <div class="dg-dig-weeks" role="group" aria-label="Seleccionar semana">
+      <a class="dg-dig-week{% if datos.semana == 6 %} activo{% endif %}"
+         href="{{ url_for('consolidados.sistema_digestivo_semana6') }}">Semana 6</a>
+      <a class="dg-dig-week{% if datos.semana == 12 %} activo{% endif %}"
+         href="{{ url_for('consolidados.sistema_digestivo_semana12') }}">Semana 12</a>
+    </div>
+  </div>
+
+  <div id="digestivoFsScope">
+    {% set resumen = namespace(lotes=0, aves=0) %}
+    {% for f in datos.filas %}
+      {% if f.ya_evaluado and f.aves %}
+        {% set resumen.lotes = resumen.lotes + 1 %}
+        {% set resumen.aves = resumen.aves + (f.aves|length) %}
+      {% endif %}
+    {% endfor %}
+    {% include 'consolidados/_panel_lotes.html' %}
+
+    <div class="d-none" id="digestivoChecks">
+      {% for l in datos.lotes %}
+      <input type="checkbox" class="chk-incluir" data-lote="{{ l.nombre }}" checked>
+      {% endfor %}
+    </div>
+
+    {% include 'consolidados/_digestivo_columnas.html' %}
+
+    <div class="dg-tabla-layout">
+      <div class="dg-tabla-principal">
+        {% include 'consolidados/_digestivo_tabla.html' %}
+      </div>
+      <aside class="dg-geomean-lateral">
+        {% include 'consolidados/_digestivo_geomean.html' %}
+      </aside>
+    </div>
+
+    {% include 'consolidados/_digestivo_graficos.html' %}
+  </div>
+
+  <script id="digestivoDatos" type="application/json">{{ datos|tojson }}</script>
+</div>
+
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<script src="{{ url_for('static', filename='js/consolidados_digestivo.js') }}"></script>
+<script src="{{ url_for('static', filename='js/consolidados_tabla.js') }}"></script>
+{% endblock %}

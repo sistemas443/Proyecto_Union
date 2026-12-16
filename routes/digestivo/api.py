@@ -2,6 +2,7 @@
 """API JSON del modulo de evaluacion de sistema digestivo."""
 from functools import wraps
 from traceback import format_exc
+from uuid import uuid4
 
 from flask import jsonify, request, send_from_directory, session
 
@@ -28,11 +29,12 @@ def manejar_errores(funcion):
                 'msg': str(error),
                 'id_existente': getattr(error, 'id_existente', None),
             }), 409
-        except Exception as error:
-            print(f'[DIGESTIVO API] {format_exc()}')
+        except Exception:
+            ref = uuid4().hex[:8]
+            print(f'[DIGESTIVO API] ref={ref} {format_exc()}')
             return jsonify({
                 'status': 'error',
-                'msg': f'No se pudo completar la operación: {error}',
+                'msg': f'Error interno al procesar la solicitud (ref: {ref})',
             }), 500
     return envuelta
 
@@ -98,6 +100,11 @@ def api_detalle(semana, id_evaluacion):
     datos = services.detalle_evaluacion(id_evaluacion)
     if not datos:
         return jsonify({'status': 'error', 'msg': 'La evaluación no existe.'}), 404
+    if int(datos.get('semana') or 0) != int(semana):
+        return jsonify({
+            'status': 'error',
+            'msg': 'La evaluación no corresponde a la semana indicada.',
+        }), 404
     return jsonify({'status': 'ok', 'evaluacion': datos})
 
 
@@ -167,14 +174,20 @@ def api_anular(semana, id_evaluacion):
 @manejar_errores
 def api_subir_foto(id_evaluacion):
     """Sube una foto de bolsa, bazo, molleja o intestino."""
-    id_ave = request.form.get('id_ave')
+    id_ave_bruto = request.form.get('id_ave')
     item = (request.form.get('item') or '').lower()
     archivo = request.files.get('archivo') or request.files.get('foto')
-    if not id_ave:
+    if not id_ave_bruto:
         raise ErrorValidacion('Falta la referencia del ave.')
+    try:
+        id_ave = int(str(id_ave_bruto).strip())
+    except (TypeError, ValueError):
+        raise ErrorValidacion('La referencia del ave no es válida.', 'id_ave')
+    if id_ave <= 0:
+        raise ErrorValidacion('La referencia del ave no es válida.', 'id_ave')
     usuario_id, usuario_nombre = _usuario()
     resultado = services.agregar_foto(
-        int(id_ave), item, archivo, usuario_id, usuario_nombre,
+        id_ave, item, archivo, usuario_id, usuario_nombre,
         id_evaluacion=id_evaluacion,
         orden=request.form.get('orden'),
     )

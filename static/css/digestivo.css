@@ -498,6 +498,12 @@ html[data-bs-theme="dark"] .dg-cell .form-control.dg-rule-out { background: #3a2
   margin: 0;
 }
 #btnGuardar.dg-icon-btn { flex: 0 0 auto; }
+#btnGuardar.dg-btn-guardando {
+  width: auto;
+  min-width: 34px;
+  padding: 0 10px;
+  gap: 6px;
+}
 .dg-page .btn-outline-primary,
 .dg-form-page .btn-outline-primary {
   color: #2c3e50;
@@ -1122,3 +1128,126 @@ html[data-bs-theme="dark"] .dg-cell .form-control {
 .dg-eval-icon { background: var(--dg-accent-soft); color: var(--dg-accent); }
 .dg-eval-enter { color: var(--dg-accent); }
 .dg-eval-badge { background: var(--dg-accent-soft); color: #6b4b06; }
+
+/* Boton Volver alineado con el selector de semana */
+.dg-page-head .dg-page-actions {
+  align-items: center;
+  gap: 10px;
+}
+.dg-page-head .dg-volver-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  margin: 0;
+  border: 1px solid var(--dg-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dg-secondary);
+  font-size: .8rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.dg-page-head .dg-volver-btn:hover,
+.dg-page-head .dg-volver-btn:focus {
+  background: #f2f0ea;
+  border-color: var(--dg-line);
+  color: var(--dg-primary);
+}
+html[data-bs-theme="dark"] .dg-page-head .dg-volver-btn:hover,
+html[data-bs-theme="dark"] .dg-page-head .dg-volver-btn:focus {
+  background: #2b343d;
+  color: #fff;
+}
+
+/* Contadores de observaciones (maximo 250 caracteres) */
+.dg-obs-contador {
+  display: block;
+  text-align: right;
+  font-size: .58rem;
+  line-height: 1.1;
+  color: var(--dg-muted);
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.dg-obs-contador-general {
+  text-align: right;
+  font-size: .6rem;
+  line-height: 1.1;
+  color: var(--dg-muted);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Campo numerico con valor fuera de rango */
+.dg-cell .form-control.dg-num-invalido {
+  border-color: #dc3545;
+  box-shadow: 0 0 0 2px rgba(220, 53, 69, .16);
+}
+html[data-bs-theme="dark"] .dg-cell .form-control.dg-num-invalido {
+  border-color: #f08a8a;
+  box-shadow: 0 0 0 2px rgba(240, 138, 138, .22);
+}
+
+/* Tarjetas de promedios geometricos compactas (Semana 6 y Semana 12) */
+#dgSemana .dg-card-geomean {
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+#dgSemana .dg-card-geomean h6 {
+  margin: 0 0 5px;
+  font-size: .68rem;
+  line-height: 1.15;
+  gap: 6px;
+}
+#dgSemana .dg-card-geomean h6::before {
+  width: 3px;
+  height: 12px;
+}
+#dgSemana .dg-card-geomean .dg-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 4px 5px;
+  margin-bottom: 0;
+}
+#dgSemana .dg-card-geomean .dg-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 4px 5px;
+  border-radius: 6px;
+  line-height: 1.1;
+}
+#dgSemana .dg-card-geomean .dg-kpi .k {
+  font-size: .52rem;
+  letter-spacing: .025em;
+  line-height: 1.12;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#dgSemana .dg-card-geomean .dg-kpi .v {
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1.12;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+#dgSemana .dg-card-geomean .dg-kpi .s {
+  font-size: .56rem;
+  line-height: 1.1;
+  margin-top: 0;
+}
+#dgSemana .dg-card-geomean .dg-kpi .dg-val {
+  display: inline-block;
+  padding: 1px 5px;
+  min-width: 0;
+  border-radius: 6px;
+  line-height: 1.15;
+}

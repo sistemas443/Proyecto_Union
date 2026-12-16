@@ -87,14 +87,15 @@
       return;
     }
     const filas = lista.map(function (item) {
+      const datos = item.datos || {};
       const estado = item.estado === 'conflicto'
         ? '<span style="color:#b02a37;font-weight:700">Conflicto</span>'
         : item.estado === 'error'
           ? '<span style="color:#b02a37;font-weight:700">Error</span>'
           : '<span style="color:#8a5a00;font-weight:700">Pendiente</span>';
-      return '<tr><td>' + escapar(item.datos && item.datos.lote || item.datos.id_lote) +
+      return '<tr><td>' + escapar(datos.lote || datos.id_lote || '-') +
              '</td><td>Semana ' + escapar(item.semana) + '</td><td>' +
-             escapar(item.datos && item.datos.fecha || '') + '</td><td>' +
+             escapar(datos.fecha || '') + '</td><td>' +
              estado + '</td></tr>';
     }).join('');
 

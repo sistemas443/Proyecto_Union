@@ -32,7 +32,6 @@ def semana(semana):
     """Vista de registro y consulta de una semana."""
     if semana not in SEMANAS_HABILITADAS:
         abort(404)
-    lotes_registro = services.listar_lotes(semana, rol=session.get('user_rol'))
     evaluaciones_consulta = services.listar_evaluaciones(semana)
     historico_semana = services.historico_semana(semana)
     return render_template(
@@ -44,7 +43,6 @@ def semana(semana):
         consulta_inicial=request.args.get('consultar', ''),
         guardado=request.args.get('guardado', ''),
         anulado=request.args.get('anulado', ''),
-        lotes_registro=lotes_registro,
         evaluaciones_consulta=evaluaciones_consulta,
         historico_semana=historico_semana,
     )
@@ -82,6 +80,7 @@ def formulario(semana):
                 'estado': evaluacion.get('estado_lote') or 'CONCLUIDO',
                 'fecha_recepcion': None,
                 'ya_evaluado': True,
+                'puede_registrar': False,
             })
 
     id_lote_inicial = request.args.get('lote', type=int)
@@ -115,6 +114,8 @@ def resultado(semana, id_evaluacion):
         abort(404)
     datos = services.detalle_evaluacion(id_evaluacion)
     if not datos or datos.get('eliminado_en'):
+        abort(404)
+    if int(datos.get('semana') or 0) != int(semana):
         abort(404)
     return render_template(
         'digestivo/resultado.html',
