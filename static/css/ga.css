@@ -806,7 +806,7 @@
   top: 0;
   z-index: 1;
   background: #34383d;
-  text-align: left;
+  text-align: center;
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -828,11 +828,12 @@
   padding: 7px 8px;
   border-bottom: 1px solid var(--ga-line);
   color: var(--ga-ink-2);
+  text-align: center;
 }
 
 .ga-table td:last-child,
 .ga-table th:last-child {
-  text-align: right;
+  text-align: center;
 }
 
 .ga-table td.ga-num {
