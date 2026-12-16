@@ -9,9 +9,9 @@
 
 {% block content %}
 <style>
-  /* Escala normal (100%) */
+  /* Permitir scroll para ver el gráfico más alto y la tabla de eventualidades */
   body {
-    overflow-y: hidden !important;
+    overflow-y: auto !important;
   }
 
   /* 2. El contenedor principal base */
@@ -348,8 +348,13 @@
                 const rect = graficoDiv.getBoundingClientRect();
                 const pixelesLibres = window.innerHeight - rect.top;
                 
-                /* Escala normal (100%) */
-                const alturaPerfecta = pixelesLibres - 15;
+                /* Gráfico más alto para separar las líneas de conversión y mortalidad */
+                const alturaMinima = window.innerWidth < 768 ? 540 : 720;
+                const alturaSugerida = Math.round(window.innerHeight * 0.88);
+                const alturaPerfecta = Math.min(
+                    Math.max(pixelesLibres - 15, alturaSugerida, alturaMinima),
+                    1150
+                );
                 
                 graficoDiv.style.height = alturaPerfecta + "px";
                 

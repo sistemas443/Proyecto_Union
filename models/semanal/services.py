@@ -1144,7 +1144,7 @@ def get_data_grafico_conversion(lote_nombre):
                 s.sem_prod AS semana,
                 s.prod_huevo_real AS prod_real,
                 s.prod_huevo_tab AS prod_tabla,
-                s.percent_mort_acum AS mort_acum_real,
+                s.porcentaje_mort_acum_graf AS mort_acum_real,
                 s.mort_tab AS mort_acum_tabla,
                 s.h_av_aloj_real AS haa_real,
                 s.h_av_aloj_tab AS haa_tabla,
