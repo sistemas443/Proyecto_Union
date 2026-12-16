@@ -168,12 +168,27 @@ MODULOS = {
         'historico': [
             ('num_aves_inicial', 'Aves iniciales', 'entero'),
             ('num_aves_final', 'Aves finales', 'entero'),
-            ('total_residuos_generados', 'Residuos generados (kg)', 'num'),
-            ('total_residuos_aprovechados', 'Aprovechados (kg)', 'num'),
-            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num'),
+            ('num_empleados', 'Empleados', 'entero'),
             ('aves_muertas', 'Aves muertas', 'entero'),
-            ('ind_mortalidad', 'Mortalidad (%)', 'num'),
-            ('kg_mortalidad', 'Kg mortalidad', 'num'),
+            ('huevo_producido', 'Huevos producidos', 'entero'),
+            ('cant_residuos_ordinarios', 'Ordinarios (kg)', 'num4'),
+            ('cant_residuos_peligrosos', 'Especiales / peligrosos (kg)', 'num4'),
+            ('cant_residuos_reciclables', 'Reciclables (kg)', 'num4'),
+            ('cant_residuos_organicos_comedor', 'Orgánicos comedor (kg)', 'num4'),
+            ('cant_residuos_organicos_clasificadora',
+             'Orgánicos clasificadora (kg)', 'num4'),
+            ('venta_abono_kg', 'Venta de abono (kg)', 'num4'),
+            ('total_residuos_generados', 'Total residuos generados (kg)', 'num4'),
+            ('total_residuos_aprovechados', 'Total residuos aprovechados (kg)', 'num4'),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num4'),
+            ('ind_residuos_ordinarios', 'Ordinarios por ave', 'num4'),
+            ('ind_residuos_peligrosos', 'Especiales por ave', 'num4'),
+            ('ind_residuos_reciclables', 'Reciclables por ave', 'num4'),
+            ('ind_residuos_organicos_comedor', 'Orgánicos por empleado', 'num4'),
+            ('ind_abono_generado', 'Abono por ave', 'num4'),
+            ('ind_mortalidad', 'Mortalidad (%)', 'num4'),
+            ('kg_mortalidad', 'Kg mortalidad', 'num4'),
+            ('cantidad_residuos_compostados', 'Residuos compostados (kg)', 'num4'),
         ],
     },
     'residuos-levante': {
@@ -235,12 +250,22 @@ MODULOS = {
         'historico': [
             ('num_aves_inicial', 'Aves iniciales', 'entero'),
             ('num_aves_final', 'Aves finales', 'entero'),
-            ('total_residuos_generados', 'Residuos generados (kg)', 'num'),
-            ('total_residuos_aprovechados', 'Aprovechados (kg)', 'num'),
-            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num'),
-            ('aves_muertas', 'Aves muertas', 'entero'),
-            ('ind_mortalidad', 'Mortalidad (%)', 'num'),
-            ('kg_mortalidad', 'Kg mortalidad', 'num'),
+            ('num_empleados', 'Empleados', 'entero'),
+            ('aves_muertas', 'Aves muertas', 'num4'),
+            ('cant_residuos_ordinarios', 'Ordinarios (kg)', 'num4'),
+            ('cant_residuos_peligrosos', 'Especiales / peligrosos (kg)', 'num4'),
+            ('cant_residuos_reciclables', 'Reciclables (kg)', 'num4'),
+            ('cant_residuos_organicos_comedor', 'Orgánicos comedor (kg)', 'num4'),
+            ('certificado_emitido', 'Certificado emitido', 'texto'),
+            ('total_residuos_generados', 'Total residuos generados (kg)', 'num4'),
+            ('total_residuos_aprovechados', 'Total residuos aprovechados (kg)', 'num4'),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num4'),
+            ('ind_residuos_ordinarios', 'Ordinarios por ave', 'num4'),
+            ('ind_residuos_peligrosos', 'Especiales por ave', 'num4'),
+            ('ind_residuos_reciclables', 'Reciclables por ave', 'num4'),
+            ('ind_mortalidad', 'Mortalidad (%)', 'num4'),
+            ('kg_mortalidad', 'Kg mortalidad', 'num4'),
+            ('cantidad_residuos_compostados', 'Residuos compostados (kg)', 'num4'),
         ],
     },
     'combustible-produccion': {
@@ -966,6 +991,7 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
             parametros + [por_pagina, desplazamiento])
 
         simbolos = conf.get('historico_simbolos') or {}
+        tipos_columnas = {col: tipo for col, _, tipo in columnas}
         filas = []
         for registro in cur.fetchall():
             reg = dict(zip([d[0] for d in cur.description], registro))
@@ -992,7 +1018,8 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
                 fila[col + '_txt'] = texto
 
             for col, _, _ in conf['calculos']:
-                fila[col + '_txt'] = _formatear(fila['valores'].get(col), 'num')
+                fila[col + '_txt'] = _formatear(
+                    fila['valores'].get(col), tipos_columnas.get(col, 'num'))
 
             fecha_raw = reg[conf['fecha_col']]
             fila['fecha_iso'] = (fecha_raw.isoformat()
