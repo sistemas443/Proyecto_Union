@@ -20,6 +20,7 @@
 
   var registroExistente = null;
   var solicitudFecha = 0;
+  var FOTOS = {};
 
   function todosLosInputs() {
     return Array.prototype.slice.call(document.querySelectorAll('[data-col]'));
@@ -176,6 +177,12 @@
         input.innerHTML = '<option value="">Seleccione…</option>' +
           '<option value="PRESENCIA">PRESENCIA</option>' +
           '<option value="AUSENCIA">AUSENCIA</option>';
+      } else if (campo.tipo === 'positivo_negativo') {
+        input = document.createElement('select');
+        input.className = 'cap-input';
+        input.innerHTML = '<option value="">Seleccione…</option>' +
+          '<option value="POSITIVO">Positivo</option>' +
+          '<option value="NEGATIVO">Negativo</option>';
       } else if (campo.tipo === 'simbolo') {
         input = document.createElement('select');
         input.className = 'cap-input';
@@ -198,6 +205,11 @@
       input.id = 'campo_' + campo.col;
 
       var valor = valores ? valores[campo.col] : null;
+      if (campo.tipo === 'positivo_negativo' && valor !== null && valor !== undefined) {
+        var vpn = String(valor).trim().toUpperCase();
+        if (vpn === '0' || vpn === 'NEGATIVE' || vpn === 'AUSENCIA') valor = 'NEGATIVO';
+        else if (vpn === '1' || vpn === 'POSITIVE' || vpn === 'PRESENCIA') valor = 'POSITIVO';
+      }
       if (valor !== null && valor !== undefined) input.value = valor;
 
       etiqueta.appendChild(input);
@@ -320,7 +332,19 @@
     return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
   }
 
+  function limpiarFotos() {
+    FOTOS = {};
+    document.querySelectorAll('.cap-foto-preview').forEach(function (img) {
+      img.hidden = true;
+      img.removeAttribute('src');
+    });
+    document.querySelectorAll('input[type="file"][data-col]').forEach(function (inp) {
+      inp.value = '';
+    });
+  }
+
   function limpiarFormulario() {
+    limpiarFotos();
     todosLosInputs().forEach(function (inp) {
       inp.value = '';
       inp.classList.remove('invalido');
@@ -338,6 +362,7 @@
 
   function prellenar(datos) {
     registroExistente = datos;
+    limpiarFotos();
 
     if (COMPONENTES.length) {
       limpiarComponentes();
@@ -352,6 +377,10 @@
     }
 
     todosLosInputs().forEach(function (inp) {
+      if (inp.type === 'file') {
+        inp.classList.remove('invalido');
+        return;
+      }
       var valor = datos.valores ? datos.valores[inp.dataset.col] : null;
       var texto = (valor === null || valor === undefined) ? '' : String(valor);
 
@@ -427,6 +456,11 @@
     var lista = todosLosInputs();
     for (var i = 0; i < lista.length; i++) {
       var inp = lista[i];
+      if (inp.type === 'file') {
+        inp.classList.remove('invalido');
+        datos[inp.dataset.col] = FOTOS[inp.dataset.col] || '';
+        continue;
+      }
       if (inp.required && (inp.value || '').trim() === '') {
         inp.classList.add('invalido');
         inp.focus();
@@ -523,7 +557,39 @@
     enviar(r.datos);
   });
 
+  function iniciarFotos() {
+    document.querySelectorAll('input[type="file"][data-col]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var archivo = input.files && input.files[0];
+        var preview = document.getElementById('preview_' + input.dataset.col);
+        if (!archivo) {
+          delete FOTOS[input.dataset.col];
+          if (preview) {
+            preview.hidden = true;
+            preview.removeAttribute('src');
+          }
+          return;
+        }
+        if (archivo.size > 5 * 1024 * 1024) {
+          alerta('La foto no puede superar 5 MB.');
+          input.value = '';
+          return;
+        }
+        var lector = new FileReader();
+        lector.onload = function () {
+          FOTOS[input.dataset.col] = lector.result;
+          if (preview) {
+            preview.src = lector.result;
+            preview.hidden = false;
+          }
+        };
+        lector.readAsDataURL(archivo);
+      });
+    });
+  }
+
   iniciarComponentes();
+  iniciarFotos();
   if (fechaInput) fechaInput.addEventListener('change', verificarFecha);
   if (CALCULOS.length) {
     form.addEventListener('input', programarCalculos);

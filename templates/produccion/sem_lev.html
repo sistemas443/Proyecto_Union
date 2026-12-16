@@ -473,7 +473,7 @@
         </td>
 
         <!-- Columnas de consumo -->
-        <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="cons_tab" value="{{ f['cons_tab']|formato_decimal(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
+        <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="cons_tab" value="{{ f['cons_tab']|formato_decimal(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}></td>
         <td><input type="text" data-col="cons_real" value="{{ f['cons_real'] | round(1) if f['cons_real'] is not none and f['cons_real'] != '' else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td><input type="text" inputmode="numeric" data-miles="0" data-col="cons_kilos_real" value="{{ f['cons_kilos_real']|miles(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
         <td><input type="text" data-col="cons_kilos_ajustado" value="{{ f['cons_kilos_ajustado']|miles(0) if f['cons_kilos_ajustado'] is not none and f['cons_kilos_ajustado'] != '' else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark fw-bold" readonly></td>
@@ -490,11 +490,11 @@
         <td><input type="text" inputmode="decimal" data-col="percent_mort_acum" value="{{ f['percent_mort_acum']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td><input type="number" data-col="percent_select_sem" value="{{ f['percent_select_sem'] or '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td><input type="text" inputmode="decimal" data-col="percent_mort_and_select_acum" value="{{ f['percent_mort_and_select_acum']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
-        <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="porc_tab" value="{{ f['porc_tab']|formato_decimal(1) if f['porc_tab'] is not none and f['porc_tab'] != '' else (f['mort_tab']|formato_decimal(1) if f['mort_tab'] is not none and f['mort_tab'] != '' else '') }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
+        <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="porc_tab" value="{{ f['porc_tab']|formato_decimal(1) if f['porc_tab'] is not none and f['porc_tab'] != '' else (f['mort_tab']|formato_decimal(1) if f['mort_tab'] is not none and f['mort_tab'] != '' else '') }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}></td>
         <td><input type="text" data-col="saldo_ave" title="Aves iniciales menos la mortalidad, selección y ventas acumuladas" value="{{ f['saldo_ave']|miles(0) if f['saldo_ave'] is not none and f['saldo_ave'] != '' else 0 }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
 
         <!-- Columnas de peso, unif y tarsos -->
-        <td class="celda-tabla"><input type="text" inputmode="numeric" data-miles="0" data-col="peso_ave_tab" value="{{ f['peso_ave_tab']|miles(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
+        <td class="celda-tabla"><input type="text" inputmode="numeric" data-miles="0" data-col="peso_ave_tab" value="{{ f['peso_ave_tab']|miles(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}></td>
         <td class="{{ 'celda-alerta' if f.get('alerta_peso') else ('celda-cumple' if f.get('cumple_peso') else '') }}"><input type="text" inputmode="numeric" data-miles="1" data-col="peso_ave_real" value="{{ f['peso_ave_real']|miles(1) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
 
         <!-- Unif T con formato de porcentaje -->
@@ -509,7 +509,7 @@
         <td class="{{ 'celda-alerta' if f.get('alerta_tarso') else ('celda-cumple' if f.get('cumple_tarso') else '') }}"><input type="text" inputmode="decimal" data-col="t_tarso_r" value="{{ f['t_tarso_r']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
 
         <!-- Columnas de agua -->
-        <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="agua_tabla" value="{{ f['agua_tabla']|formato_decimal(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
+        <td class="celda-tabla"><input type="text" inputmode="decimal" data-col="agua_tabla" value="{{ f['agua_tabla']|formato_decimal(0) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}></td>
         <td class="{{ 'celda-alerta' if f.get('alerta_agua') else ('celda-cumple' if f.get('cumple_agua') else '') }}"><input type="text" inputmode="decimal" data-col="cons_agua_real" value="{{ f['cons_agua_real']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark"></td>
 
         <!-- Observaciones -->
@@ -524,7 +524,7 @@
         
         <!-- Columnas finales de conversiones y ganancias -->
         <td><input type="text" data-col="conv_sem" value="{{ '%.2f'|format(f['conv_sem']|default(0)|float) if (f['cons_kilos_real'] or f['peso_ave_real']) else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
-        <td class="celda-tabla"><input type="text" inputmode="decimal" step="0.01" data-col="conv_sem_tab" value="{{ f['conv_sem_tab']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
+        <td class="celda-tabla"><input type="text" inputmode="decimal" step="0.01" data-col="conv_sem_tab" value="{{ f['conv_sem_tab']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}></td>
         <td><input type="text" data-col="ganancia_ave_dia" value="{{ '%.1f'|format(f['ganancia_ave_dia']|default(0)|float) if (f['cons_kilos_real'] or f['peso_ave_real']) else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>
         <td class="celda-tabla"><input type="text" inputmode="decimal" step="0.1" data-col="ganancia_ave" value="{{ f['ganancia_ave']|formato_decimal(2) }}" class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark"></td>
         <td><input type="text" data-col="porc_cumpl_ganan" value="{{ ('%.2f'|format(f['porc_cumpl_ganan']|default(0)|float) ~ '%') if (f['cons_kilos_real'] or f['peso_ave_real']) else '' }}" class="form-control form-control-sm border-0 bg-transparent text-center text-dark" readonly></td>

@@ -185,7 +185,7 @@ INDICADORES = [
                          + COALESCE(toma_2_cloro_galpon_final, toma_1_cloro_galpon_final)) / 2.0
                 END""",
         etiqueta_y='Promedio ponderado cloro',
-        tipo_grafico='bar',
+        tipo_grafico='line',
         granularidad='dia',
         etiqueta_limite_min='MIN (1)',
         etiqueta_limite_max='MAX (2,5)',
@@ -375,6 +375,7 @@ INDICADORES = [
          'mg/L', 2, (0, 100), 'maximo', None, 0.3,
          'Hierro medido en la planta de tratamiento.',
          etiqueta_y='Hierro PTAP',
+         etiqueta_limite_max='MAX (0,3)',
          tipo_grafico='line', granularidad='dia',
          sedes=('vargas',),
          vistas={'vargas': ('indicador_hierro_prod', 'hierro_ptap', 'fecha')},

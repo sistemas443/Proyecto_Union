@@ -66,6 +66,12 @@
     cursor: default;
   }
 
+  /* Calculados: etiquetas e inputs alineados en columnas */
+  .cap-campos-calc .cap-campo { justify-content: space-between; }
+  .cap-campos-calc .cap-campo > span {
+    display: flex; align-items: flex-end; min-height: 2.3em; line-height: 1.15;
+  }
+
   .cap-campos {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
     gap: 10px 12px;
@@ -87,6 +93,22 @@
     box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
   .cap-input.invalido { border-color: var(--ga-bad); box-shadow: 0 0 0 3px rgba(179, 38, 30, .12); }
+
+  /* Foto: caja tipo cámara + vista previa */
+  .cap-foto { display: flex; flex-direction: column; gap: 6px; }
+  .cap-foto-box {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 8px 12px;
+    border: 1.5px dashed var(--ga-line-strong); border-radius: 10px;
+    background: var(--ga-none-soft); color: var(--ga-ink-2);
+    font-weight: 700; font-size: .82rem; cursor: pointer;
+  }
+  .cap-foto-box:hover { border-color: var(--ga-brand); color: var(--ga-brand); }
+  .cap-foto-box i { font-size: 1.15rem; }
+  .cap-foto-preview {
+    max-height: 140px; max-width: 100%;
+    border: 1px solid var(--ga-line); border-radius: 8px; object-fit: contain;
+  }
   [data-bs-theme="dark"] .cap-input,
   [data-bs-theme="dark"] .cap-textarea { background: #232b34; border-color: #3c4650; color: #e8edf3; }
 
@@ -272,6 +294,14 @@
               <option value="PRESENCIA">PRESENCIA</option>
               <option value="AUSENCIA">AUSENCIA</option>
             </select>
+            {% elif tipo == 'positivo_negativo' %}
+            <select class="cap-input" data-col="{{ col }}"
+                    data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                    {% if requerido %}required{% endif %}>
+              <option value="">Seleccione…</option>
+              <option value="POSITIVO">Positivo</option>
+              <option value="NEGATIVO">Negativo</option>
+            </select>
             {% elif tipo == 'simbolo' %}
             <select class="cap-input" data-col="{{ col }}"
                     data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
@@ -284,10 +314,21 @@
             <input type="number" step="1" min="0" inputmode="numeric"
                    class="cap-input" data-col="{{ col }}" data-etiqueta="{{ etiqueta }}"
                    id="campo_{{ col }}" {% if requerido %}required{% endif %}>
+            {% elif tipo == 'foto' %}
+            <div class="cap-foto">
+              <label class="cap-foto-box" for="campo_{{ col }}">
+                <i class='bx bx-camera'></i>
+                <span>Agregar foto</span>
+              </label>
+              <input type="file" class="cap-foto-input" data-col="{{ col }}"
+                     data-etiqueta="{{ etiqueta }}" id="campo_{{ col }}"
+                     accept="image/*" capture="environment" hidden>
+              <img class="cap-foto-preview" id="preview_{{ col }}" alt="" hidden>
+            </div>
             {% else %}
             <input type="number" step="0.01" min="0" inputmode="decimal"
                    class="cap-input" data-col="{{ col }}" data-etiqueta="{{ etiqueta }}"
-                   id="campo_{{ col }}" {% if requerido %}required{% endif %}>
+                   id="campo_{{ col }}"{% if col in ('peso_inicial_estacion_inicial', 'peso_inicial_estacion_final') %} value="3"{% endif %} {% if requerido %}required{% endif %}>
             {% endif %}
           </label>
           {% endfor %}
@@ -312,7 +353,7 @@
         {% if calculos_visibles %}
         <h2>Calculados</h2>
         <p class="cap-help">Se actualizan automáticamente con los datos que ingreses.</p>
-        <div class="cap-campos">
+        <div class="cap-campos cap-campos-calc">
           {% for calc in calculos_visibles %}
           <div class="cap-campo">
             <span>{{ calc.etiqueta }}</span>

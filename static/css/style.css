@@ -113,6 +113,22 @@
 }
 
 .table-fixed input:hover  { border-color: #adb5bd; background: #f9f9f9; }
+/* Celdas bloqueadas (solo lectura o deshabilitadas): cursor de prohibido */
+table input[readonly],
+table input[disabled],
+table select[disabled],
+table textarea[readonly],
+table textarea[disabled] {
+  cursor: not-allowed;
+}
+table td:has(input[readonly]),
+table td:has(input[disabled]),
+table td:has(select[disabled]),
+table td:has(textarea[readonly]),
+table td:has(textarea[disabled]) {
+  cursor: not-allowed;
+}
+
 /* Resalte al escribir: Fondo amarillito con borde vinotinto corporativo */
 .table-fixed input:focus  { 
   outline: none; 
@@ -366,6 +382,35 @@ body.tabla-fs-abierta { overflow: hidden; }
 .tabla-scroll:fullscreen .tabla-fs-salir,
 .tabla-scroll:-webkit-full-screen .tabla-fs-salir,
 .tabla-scroll.tabla-fs-fallback .tabla-fs-salir { display: inline-flex; }
+
+/* Barra móvil superior dentro de pantalla completa: buscador y/o resumen de selección */
+.tabla-fs-cabecera {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 85;
+  width: 100%;
+  background: var(--surface, #ffffff);
+  border-bottom: 1px solid var(--border, #dee2e6);
+}
+html[data-bs-theme="dark"] .tabla-fs-cabecera {
+  background: var(--surface, #161d24);
+  border-bottom-color: var(--border, #2a323b);
+}
+.tabla-fs-cabecera > * + * {
+  border-top: 1px solid var(--border, #dee2e6);
+}
+.tabla-fs-cabecera > .ps-seleccion-fs,
+.tabla-fs-cabecera > .ps-buscar-fs {
+  position: static;
+  top: auto;
+  left: auto;
+  z-index: auto;
+  margin: 0 !important;
+  width: 100%;
+  max-width: none;
+  border-bottom: 0;
+}
 
 /* ============================================================
    Pantalla completa de tablas y selector de lote

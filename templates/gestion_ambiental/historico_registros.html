@@ -84,6 +84,47 @@
 
   .hist-tabla tbody tr.hist-fila { cursor: pointer; }
   .hist-tabla tbody tr.hist-fila:hover td { background: var(--ga-brand-soft); }
+
+  /* Columna Fecha: color diferencial sobrio */
+  .hist-tabla th.hist-fecha { background: #2d2a24; color: #f4e3c4; }
+  .hist-tabla td.hist-fecha {
+    background: #f7f1e6; color: var(--ga-brand-dark); font-weight: 700;
+    box-shadow: inset -1px 0 0 rgba(150, 101, 11, 0.12);
+  }
+  .hist-tabla tbody tr.hist-fila:hover td.hist-fecha { background: #efe2cc; }
+  [data-bs-theme="dark"] .hist-tabla th.hist-fecha { background: #24201a; color: var(--ga-brand); }
+  [data-bs-theme="dark"] .hist-tabla td.hist-fecha {
+    background: #25221c; color: var(--ga-brand);
+    box-shadow: inset -1px 0 0 rgba(224, 176, 85, 0.12);
+  }
+  [data-bs-theme="dark"] .hist-tabla tbody tr.hist-fila:hover td.hist-fecha { background: #2e281e; }
+
+  /* Tipo de agua: solo la palabra lleva color */
+  .tipo-agua { font-weight: 800; letter-spacing: .02em; }
+  .tipo-agua-sin-tratar { color: #9a7b4f; }
+  .tipo-agua-tratada { color: #3f7f5c; }
+  .tipo-agua-acueducto { color: #3f6f8f; }
+  .tipo-agua-cruda { color: #8a5a2b; }
+  .tipo-agua-sin-clasificar { color: var(--ga-ink-3); }
+  [data-bs-theme="dark"] .tipo-agua-sin-tratar { color: #d6b36b; }
+  [data-bs-theme="dark"] .tipo-agua-tratada { color: #6fd39b; }
+  [data-bs-theme="dark"] .tipo-agua-acueducto { color: #7fb8e6; }
+  [data-bs-theme="dark"] .tipo-agua-cruda { color: #d6a36b; }
+
+  /* Tipo de agua centrado y sin ancho extra */
+  .hist-tabla th.hist-centro { text-align: center; }
+  .hist-tabla td.hist-centro { text-align: center; }
+  .hist-tabla td.hist-tipo-agua {
+    min-width: 0; max-width: none; white-space: nowrap;
+    line-height: 1.35; font-weight: 700;
+  }
+  /* Columna pH mas angosta */
+  .hist-tabla th.hist-angosta,
+  .hist-tabla td.hist-angosta {
+    width: 1%; min-width: 54px; max-width: 74px;
+    padding-left: 6px; padding-right: 6px;
+    text-align: right; font-variant-numeric: tabular-nums;
+  }
   .hist-tabla tbody tr.hist-fila:focus-visible {
     outline: 2px solid var(--ga-brand); outline-offset: -2px;
   }
@@ -111,43 +152,209 @@
   .hist-paginacion .ga-btn.disabled { opacity: .4; pointer-events: none; }
   .hist-pagina-info { font-size: .8rem; color: var(--ga-ink-3); font-weight: 700; }
 
-  /* Modal de detalle / edición */
-  .reg-cabecera {
-    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
-    font-size: .82rem; color: var(--ga-ink-3); font-weight: 600;
-    padding: 10px 14px; border-bottom: 1px solid var(--ga-line);
+  /* Modal de detalle / edición (vive en <body>, con tokens propios) */
+  #modalRegistro {
+    --ga-brand: #96650b;
+    --ga-brand-dark: #7a5208;
+    --ga-brand-soft: #fdf4e3;
+    --ga-ink: #1b1f23;
+    --ga-ink-2: #4f5a63;
+    --ga-ink-3: #6a737c;
+    --ga-line: #e2e5e3;
+    --ga-line-strong: #cdd3cf;
+    --ga-surface: #ffffff;
+    --ga-card: #f7f5f0;
+    --ga-none-soft: #eef0f1;
+    color: var(--ga-ink);
   }
-  .reg-cabecera strong { color: var(--ga-ink); font-size: .92rem; }
-  .reg-grupo th {
+  [data-bs-theme="dark"] #modalRegistro {
+    --ga-brand: #e0b055;
+    --ga-brand-dark: #c99a3f;
+    --ga-brand-soft: #2e2617;
+    --ga-ink: #e8edf3;
+    --ga-ink-2: #b6c0ca;
+    --ga-ink-3: #8d979f;
+    --ga-line: #313a44;
+    --ga-line-strong: #414c57;
+    --ga-surface: #1e242b;
+    --ga-card: #232a32;
+    --ga-none-soft: #232a31;
+  }
+  #modalRegistro .modal-content {
+    border: 1px solid var(--ga-line);
+    border-radius: 18px;
+    background: var(--ga-surface);
+    color: var(--ga-ink);
+    overflow: hidden;
+    box-shadow: 0 26px 70px rgba(12, 18, 26, .28);
+  }
+  #modalRegistro .reg-modal-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    padding: 18px 20px 16px;
+    background: linear-gradient(135deg, var(--ga-brand-soft), var(--ga-surface) 72%);
+    border-bottom: 1px solid var(--ga-line);
+  }
+  #modalRegistro .reg-modal-id {
+    display: flex; align-items: flex-start; gap: 12px; min-width: 0;
+  }
+  #modalRegistro .reg-modal-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; flex: 0 0 auto; border-radius: 14px;
+    background: #212529; color: #ffd28a; font-size: 1.4rem;
+    box-shadow: 0 8px 18px rgba(33, 37, 41, .22);
+  }
+  #modalRegistro .reg-modal-titles { min-width: 0; }
+  #modalRegistro .reg-modal-eyebrow {
+    display: block; font-size: .64rem; font-weight: 800;
+    letter-spacing: .11em; text-transform: uppercase;
+    color: var(--ga-brand); margin: 1px 0 2px;
+  }
+  #modalRegistro .modal-title {
+    font-size: 1.26rem; font-weight: 800; line-height: 1.22;
+    color: var(--ga-ink); letter-spacing: -.01em;
+  }
+  #modalRegistro .reg-modal-sub {
+    display: block; margin-top: 3px; font-size: .78rem; color: var(--ga-ink-3);
+  }
+  #modalRegistro .btn-close { margin: 4px 0 0 4px; opacity: .55; }
+  #modalRegistro .btn-close:hover { opacity: 1; }
+  #modalRegistro .reg-cabecera {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 9px 20px; background: var(--ga-none-soft);
+    border-bottom: 1px solid var(--ga-line);
+  }
+  #modalRegistro .reg-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 999px;
     background: var(--ga-brand-soft); color: var(--ga-brand-dark);
-    font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
-    padding: 9px 12px; border-bottom: 1px solid var(--ga-line);
-    border-left: 4px solid var(--ga-brand); border-radius: 0 6px 6px 0;
+    border: 1px solid rgba(150, 101, 11, .22);
+    font-size: .76rem; font-weight: 700;
   }
-  [data-bs-theme="dark"] .reg-grupo th { color: #f3d4cf; }
-  .reg-tabla { width: 100%; border-collapse: collapse; font-size: .84rem; }
-  .reg-tabla th, .reg-tabla td {
-    padding: 8px 14px; border-bottom: 1px solid var(--ga-line); vertical-align: middle;
+  #modalRegistro .reg-chip strong { color: inherit; font-size: .8rem; }
+  #modalRegistro .modal-body { background: var(--ga-surface); }
+  #modalRegistro .reg-contenido {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px; padding: 16px 20px 18px; align-items: start;
   }
-  .reg-tabla th {
-    width: 46%; text-align: left; color: var(--ga-ink-3); font-weight: 600;
+  #modalRegistro .reg-card {
+    background: var(--ga-card);
+    border: 1px solid var(--ga-line);
+    border-radius: 12px;
+    padding: 11px 12px 12px;
+    min-width: 0;
   }
-  .reg-tabla td { color: var(--ga-ink); font-weight: 700; }
-  .reg-input {
-    width: 100%; min-height: 38px; padding: 6px 10px; font-size: .86rem; font-weight: 600;
-    color: var(--ga-ink); background: var(--ga-surface, #fff);
-    border: 1.5px solid var(--ga-line-strong); border-radius: 8px; outline: none;
+  #modalRegistro .reg-card-full { grid-column: 1 / -1; }
+  #modalRegistro .reg-card-head {
+    display: flex; align-items: center; gap: 7px;
+    margin: 0 0 9px; padding: 0 0 7px;
+    border-bottom: 1px dashed var(--ga-line-strong);
+    font-size: .7rem; font-weight: 800; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--ga-brand-dark);
   }
-  .reg-input:focus { border-color: var(--ga-brand); box-shadow: 0 0 0 3px rgba(150, 101, 11, .14); }
-  .reg-textarea { resize: vertical; min-height: 64px; }
-  .reg-firma {
-    max-height: 80px; max-width: 200px; object-fit: contain;
-    border: 1px solid var(--ga-line); border-radius: 6px; background: #fff; padding: 2px 4px;
+  #modalRegistro .reg-card-head::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ga-brand); flex: 0 0 auto;
   }
-  .reg-link-firma { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; font-size: .76rem; font-weight: 700; color: var(--ga-brand); text-decoration: none; }
-  .reg-link-firma:hover { text-decoration: underline; }
-  .reg-sin-firma { color: var(--ga-ink-3); font-size: .78rem; font-weight: 600; background: var(--ga-none-soft); }
-  .reg-sin-componentes { color: var(--ga-ink-3); font-size: .78rem; font-weight: 600; background: var(--ga-none-soft); }
+  #modalRegistro .reg-campos {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px 12px;
+  }
+  #modalRegistro .reg-field {
+    display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0;
+  }
+  #modalRegistro .reg-field-label {
+    font-size: .7rem; font-weight: 700; color: var(--ga-ink-2);
+    letter-spacing: .02em; line-height: 1.25;
+  }
+  #modalRegistro .reg-field-label em { color: #b3261e; font-style: normal; }
+  #modalRegistro .reg-mini {
+    display: block; font-size: .6rem; font-weight: 800;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--ga-ink-3);
+  }
+  #modalRegistro .reg-input {
+    width: 100%; min-height: 38px; padding: 7px 10px;
+    font-size: .85rem; font-weight: 600; color: var(--ga-ink);
+    background: #fff; border: 1.5px solid var(--ga-line-strong);
+    border-radius: 9px; outline: none;
+    box-shadow: inset 0 1px 2px rgba(16, 24, 40, .05);
+    transition: border-color .15s, box-shadow .15s, background-color .15s;
+  }
+  [data-bs-theme="dark"] #modalRegistro .reg-input { background: #1a2027; }
+  #modalRegistro .reg-input:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .16);
+  }
+  #modalRegistro .reg-input.invalido {
+    border-color: #b3261e; box-shadow: 0 0 0 3px rgba(179, 38, 30, .14);
+  }
+  #modalRegistro .reg-textarea { resize: vertical; min-height: 68px; }
+  #modalRegistro .reg-medida {
+    display: grid; grid-template-columns: 88px minmax(0, 1fr);
+    gap: 8px; align-items: end;
+  }
+  #modalRegistro .reg-medida-item {
+    display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0;
+  }
+  #modalRegistro .reg-medida-sim .reg-input {
+    background: var(--ga-brand-soft);
+    border-color: rgba(150, 101, 11, .38);
+    color: var(--ga-brand-dark);
+    font-weight: 800; padding-left: 7px; padding-right: 7px;
+    text-align: center;
+  }
+  #modalRegistro .reg-medida-num .reg-input {
+    font-size: .92rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  #modalRegistro .reg-calculos {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 8px 12px;
+  }
+  #modalRegistro .reg-calc-item {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 10px; padding: 8px 10px; border-radius: 9px;
+    background: var(--ga-surface); border: 1px solid var(--ga-line);
+  }
+  #modalRegistro .reg-calc-item span {
+    font-size: .72rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  #modalRegistro .reg-calc-item strong {
+    font-size: .84rem; color: var(--ga-ink); font-variant-numeric: tabular-nums;
+  }
+  #modalRegistro .reg-firma-wrap {
+    display: flex; flex-direction: column; gap: 4px; margin-top: 10px;
+  }
+  #modalRegistro .reg-firma-valor {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  #modalRegistro .reg-firma {
+    max-height: 84px; max-width: 210px; object-fit: contain;
+    border: 1px solid var(--ga-line-strong); border-radius: 8px;
+    background: #fff; padding: 3px 6px;
+  }
+  #modalRegistro .reg-link-firma {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-brand);
+    text-decoration: none;
+  }
+  #modalRegistro .reg-link-firma:hover { text-decoration: underline; }
+  #modalRegistro .reg-sin-firma, #modalRegistro .reg-aviso {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 10px; padding: 8px 10px; border-radius: 9px;
+    background: var(--ga-brand-soft); color: var(--ga-ink-2);
+    font-size: .76rem; font-weight: 600;
+  }
+  #modalRegistro .reg-aviso { margin-top: 0; grid-column: 1 / -1; }
+  #modalRegistro .modal-footer {
+    padding: 12px 20px; gap: 8px;
+    background: var(--ga-card); border-top: 1px solid var(--ga-line);
+  }
+  @media (max-width: 720px) {
+    #modalRegistro .reg-contenido { grid-template-columns: 1fr; padding: 14px; }
+    #modalRegistro .reg-modal-head { padding: 15px 14px 13px; }
+    #modalRegistro .reg-cabecera { padding: 8px 14px; }
+    #modalRegistro .modal-footer { padding: 10px 14px; }
+    #modalRegistro .reg-campos { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  }
 
   @media (max-width: 720px) {
     .hist-page { padding-left: 14px; padding-right: 14px; }
@@ -156,6 +363,122 @@
     .hist-tabla { font-size: .74rem; }
     .hist-tabla th, .hist-tabla td { padding: 7px 8px; }
     .hist-tabla-wrap { max-height: none; }
+  }
+
+  /* --- Indicadores debajo de la tabla --- */
+  .hist-graficos { margin-top: 24px; }
+  .hist-graficos-head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .hist-graficos-head h2 {
+    margin: 0; font-size: 1rem; font-weight: 800; color: var(--ga-ink);
+  }
+  .hist-graficos-head p {
+    margin: 2px 0 0; font-size: .76rem; color: var(--ga-ink-3);
+  }
+  .hist-grafico-select {
+    display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
+  }
+  .hist-grafico-select label {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  .hist-grafico-select select {
+    min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
+  }
+  .hist-grafico-select select:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
+  }
+  .hist-graficos-grid {
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .hist-grafico {
+    width: 100%;
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius); padding: 14px 16px;
+  }
+  .hist-grafico-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 10px; margin-bottom: 8px;
+  }
+  .hist-grafico-head-acciones {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .hist-grafico-head h3 {
+    margin: 0; font-size: .86rem; font-weight: 800; color: var(--ga-ink);
+  }
+  .hist-grafico-meta { font-size: .72rem; color: var(--ga-ink-3); }
+  .hist-grafico-kpi { text-align: right; line-height: 1.15; }
+  .hist-grafico-kpi strong {
+    display: block; font-size: 1.2rem; color: var(--ga-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hist-grafico-kpi span { font-size: .7rem; color: var(--ga-ink-3); }
+  .hist-grafico-canvas { position: relative; height: 360px; }
+  .hist-grafico-vacio {
+    display: flex; align-items: center; justify-content: center;
+    height: 360px; color: var(--ga-ink-3); font-size: .82rem;
+  }
+  .hist-grafico-foot {
+    display: flex; justify-content: space-between; gap: 10px;
+    margin-top: 8px; font-size: .7rem; color: var(--ga-ink-3); flex-wrap: wrap;
+  }
+  .hist-grafico-full {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0; flex: 0 0 auto;
+    border: 1px solid var(--ga-line); border-radius: 8px;
+    background: var(--ga-surface, #fff); color: var(--ga-ink-2);
+    font-size: 1rem; cursor: pointer;
+  }
+  .hist-grafico-full:hover,
+  .hist-grafico-full:focus-visible {
+    border-color: var(--ga-brand); color: var(--ga-brand); outline: none;
+  }
+  .hist-grafico:fullscreen,
+  .hist-grafico.is-pantalla-completa {
+    display: flex; flex-direction: column;
+    width: 100vw; height: 100vh; padding: 24px 28px;
+    background: var(--ga-surface, #fff);
+  }
+  .hist-grafico.is-pantalla-completa {
+    position: fixed; inset: 0; z-index: 2000; overflow: auto;
+  }
+  .hist-grafico:fullscreen .hist-grafico-canvas,
+  .hist-grafico.is-pantalla-completa .hist-grafico-canvas {
+    flex: 1; height: auto; min-height: 0;
+  }
+  .hist-grafico:fullscreen .hist-grafico-vacio,
+  .hist-grafico.is-pantalla-completa .hist-grafico-vacio {
+    flex: 1; height: auto;
+  }
+  body.hist-sin-scroll { overflow: hidden; }
+
+  .hist-graficos-filtros {
+    display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap;
+    margin: 0; padding: 10px 12px;
+    border: 1px solid var(--ga-line); border-radius: var(--ga-radius);
+    background: var(--ga-surface, #fff);
+  }
+  #histControles { margin: 0 0 14px; }
+  .hist-grafico:fullscreen #histControles { margin-bottom: 12px; }
+  .hist-graficos-filtros label {
+    display: flex; flex-direction: column; gap: 5px;
+    font-size: .76rem; font-weight: 700; color: var(--ga-ink-2);
+  }
+  .hist-graficos-filtros input[type="date"],
+  .hist-graficos-filtros select {
+    min-height: 42px; padding: 8px 12px; font-weight: 600; font-size: .9rem;
+    color: var(--ga-ink); background: var(--ga-surface, #fff);
+    border: 1.5px solid var(--ga-line-strong); border-radius: 10px; outline: none;
+  }
+  .hist-graficos-filtros input[type="date"]:focus,
+  .hist-graficos-filtros select:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
 </style>
 {% endblock %}
@@ -246,7 +569,7 @@
         <tr>
           {% for col, titulo, tipo in datos.columnas %}
           {% set clase = 'num' if tipo in ('num', 'num4') else tipo %}
-          <th scope="col" class="hist-{{ clase }}">{{ titulo }}</th>
+          <th scope="col" class="hist-{{ clase }}{% if col == 'tipo_agua' %} hist-centro{% endif %}{% if col == 'ph' %} hist-angosta{% endif %}">{{ titulo }}</th>
           {% endfor %}
           <th scope="col" class="hist-firma">Firma</th>
         </tr>
@@ -257,7 +580,13 @@
             aria-label="Ver el registro del {{ fila.fecha_txt }}">
           {% for col, titulo, tipo in datos.columnas %}
           {% set clase = 'num' if tipo in ('num', 'num4') else tipo %}
+          {% if col == 'tipo_agua' %}
+          <td class="hist-texto hist-centro hist-tipo-agua"><span class="tipo-agua tipo-agua-{{ (fila[col] or '')|trim|lower|replace(' ', '-')|replace('/', '-') }}">{{ fila[col ~ '_txt'] }}</span></td>
+          {% elif col == 'ph' %}
+          <td class="hist-{{ clase }} hist-angosta">{{ fila[col ~ '_txt'] }}</td>
+          {% else %}
           <td class="hist-{{ clase }}">{{ fila[col ~ '_txt'] }}</td>
+          {% endif %}
           {% endfor %}
           <td class="hist-firma">
             {% if fila.firma_url %}
@@ -300,14 +629,15 @@
        data-captura-url="{{ url_for('gestion_ambiental.captura_registro', clave=modulo_clave) }}"
        data-guardar-url="{{ url_for('gestion_ambiental.api_registro_guardar', clave=modulo_clave) }}"
        data-static-url="{{ url_for('static', filename='') }}">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
-        <div class="modal-header">
-          <div class="d-flex align-items-center gap-2">
-            <span class="ga-head-icon" aria-hidden="true"><i class='bx bx-detail'></i></span>
-            <div>
+        <div class="modal-header reg-modal-head">
+          <div class="reg-modal-id">
+            <span class="reg-modal-icon" aria-hidden="true"><i class='bx bx-edit-alt'></i></span>
+            <div class="reg-modal-titles">
+              <span class="reg-modal-eyebrow">Edición de registro</span>
               <h5 class="modal-title mb-0">{{ modulo.nombre }}</h5>
-              <small class="text-muted" id="modalRegSubtitulo"></small>
+              <small class="reg-modal-sub" id="modalRegSubtitulo"></small>
             </div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -331,6 +661,103 @@
   </div>
   {% endif %}
 
+  {% if graficos_hist %}
+  <section class="hist-graficos" aria-label="Indicadores del módulo">
+    <div class="hist-graficos-head">
+      <div>
+        <h2>Indicadores</h2>
+        <p>Series calculadas con las mismas reglas del tablero de agua.</p>
+      </div>
+    </div>
+
+    {% set limpiar_url = url_for('gestion_ambiental.historico_registro', clave=modulo_clave, indicador=lab_indicador_sel) if lab_indicador_sel else url_for('gestion_ambiental.historico_registro', clave=modulo_clave) %}
+    <div id="histControles">
+      <form class="hist-graficos-filtros" method="get" id="histFiltrosForm"
+            data-graficos-url="{{ url_for('gestion_ambiental.graficos_historial', clave=modulo_clave) }}"
+            action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
+        <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+        {% if lab_indicadores %}
+        <label>
+          Parámetro
+          <select name="indicador">
+            {% for ind in lab_indicadores %}
+            <option value="{{ ind.id }}" {{ 'selected' if ind.id == lab_indicador_sel }}>{{ ind.nombre }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label>
+          Año
+          <select name="anio">
+            <option value="">Todos</option>
+            {% for a in anios %}
+            <option value="{{ a }}" {{ 'selected' if a == anio_sel }}>{{ a }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Mes
+          <select name="mes">
+            <option value="">Todos</option>
+            {% for num, nombre in meses %}
+            <option value="{{ num }}" {{ 'selected' if num == mes_sel }}>{{ nombre }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Desde
+          <input type="date" name="desde" value="{{ desde }}">
+        </label>
+        <label>
+          Hasta
+          <input type="date" name="hasta" value="{{ hasta }}">
+        </label>
+        <button type="submit" class="ga-btn ga-btn-sm">
+          <i class='bx bx-filter-alt'></i> Filtrar
+        </button>
+        <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}" id="histLimpiarFiltros">
+          <i class='bx bx-reset'></i> Limpiar
+        </a>
+      </form>
+    </div>
+
+    <div class="hist-graficos-grid">
+      {% for g in graficos_hist %}
+      <article class="hist-grafico" data-grafico-id="{{ g.id }}">
+        <header class="hist-grafico-head">
+          <div>
+            <h3>{{ g.nombre }}</h3>
+            <span class="hist-grafico-meta">{{ g.eje_y }}{% if g.unidad %} · {{ g.unidad }}{% endif %}</span>
+          </div>
+          <div class="hist-grafico-head-acciones">
+            <div class="hist-grafico-kpi">
+              <strong>{{ g.ultimo_txt }}</strong>
+              <span>{{ g.fecha_txt }}</span>
+            </div>
+            <button type="button" class="hist-grafico-full"
+                    data-fullscreen="{{ g.id }}" title="Pantalla completa"
+                    aria-label="Pantalla completa de {{ g.nombre }}">
+              <i class='bx bx-expand' aria-hidden="true"></i>
+            </button>
+          </div>
+        </header>
+        <div class="hist-grafico-canvas{% if not g.n %} d-none{% endif %}">
+          <canvas id="hist-chart-{{ g.id }}" role="img" aria-label="{{ g.nombre }}"></canvas>
+        </div>
+        <div class="hist-grafico-vacio{% if g.n %} d-none{% endif %}">
+          Sin registros en el rango seleccionado.
+        </div>
+        <footer class="hist-grafico-foot">
+          <span>Límite: {{ g.limite_texto }}</span>
+          <span>{{ g.n }} registros</span>
+        </footer>
+      </article>
+      {% endfor %}
+    </div>
+    <script type="application/json" id="histGraficosJson">{{ graficos_hist|tojson }}</script>
+  </section>
+  {% endif %}
+
 </div>
 {% endblock %}
 
@@ -345,6 +772,386 @@
     opcionesGalpon: {{ opciones_galpon|tojson }}
   };
 </script>
-<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261213') }}"></script>
+<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261215b') }}"></script>
+{% endif %}
+{% if graficos_hist %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var dataEl = document.getElementById('histGraficosJson');
+  if (!dataEl || typeof Chart === 'undefined') return;
+  var graficosIniciales = JSON.parse(dataEl.textContent);
+  var oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  // Series con matices distintos entre si, dentro de la linea visual
+  // grafito + ambar del modulo.
+  var paleta = oscuro
+    ? ['#e0b055', '#6fbfc9', '#93a8d8', '#c9a27a', '#a8c47a', '#d3a0b4']
+    : ['#a9740f', '#2f6f7b', '#4b5f8a', '#7a4b2a', '#5d7a3f', '#8a5a72'];
+  var patrones = [[], [7, 4], [2, 3], [10, 4, 2, 4], [4, 4], [12, 3]];
+  var charts = [];
+  var peticion = null;
+  var colorLimite = oscuro ? '#e2998c' : '#8c3b2e';
+
+  function aNumero(valor) {
+    if (valor === null || valor === undefined || valor === '') return null;
+    var n = Number(valor);
+    return isFinite(n) ? n : null;
+  }
+
+  function datosLimites(g) {
+    var min = aNumero(g.limite_min);
+    var max = aNumero(g.limite_max);
+    var dec = (typeof g.decimales === 'number') ? Math.min(g.decimales, 2) : 2;
+    function fmt(v) {
+      return Number(v).toLocaleString('es-CO', {
+        minimumFractionDigits: dec, maximumFractionDigits: dec
+      });
+    }
+    return {
+      min: min,
+      max: max,
+      textoMin: g.etiqueta_limite_min || (min !== null ? ('MÍN ' + fmt(min)) : ''),
+      textoMax: g.etiqueta_limite_max || (max !== null ? ('MÁX ' + fmt(max)) : '')
+    };
+  }
+
+  function rangoConLimites(g) {
+    var vals = [];
+    (g.series || []).forEach(function (s) {
+      (s.valores || []).forEach(function (v) {
+        var n = aNumero(v);
+        if (n !== null) vals.push(n);
+      });
+    });
+    var lim = datosLimites(g);
+    if (lim.min !== null) vals.push(lim.min);
+    if (lim.max !== null) vals.push(lim.max);
+    if (!vals.length) return null;
+    var min = Math.min.apply(null, vals);
+    var max = Math.max.apply(null, vals);
+    var pad = (max - min) * 0.05 || Math.abs(max) * 0.05 || 1;
+    return { min: min - pad, max: max + pad };
+  }
+
+  // Líneas de máximo y mínimo (estándar del indicador) sobre la serie.
+  var pluginLimites = {
+    id: 'limitesHistoricos',
+    afterDatasetsDraw: function (chart) {
+      var cfg = chart.$limitesHist;
+      if (!cfg) return;
+      var eje = chart.scales ? chart.scales.y : null;
+      var area = chart.chartArea;
+      var ctx = chart.ctx;
+      if (!eje || !area) return;
+      var lineas = [];
+      if (cfg.min !== null) lineas.push({ valor: cfg.min, texto: cfg.textoMin });
+      if (cfg.max !== null) lineas.push({ valor: cfg.max, texto: cfg.textoMax });
+      ctx.save();
+      lineas.forEach(function (l) {
+        var py = eje.getPixelForValue(l.valor);
+        if (py < area.top - 1 || py > area.bottom + 1) return;
+        ctx.beginPath();
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = colorLimite;
+        ctx.moveTo(area.left, py);
+        ctx.lineTo(area.right, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (!l.texto) return;
+        ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+        var ancho = ctx.measureText(l.texto).width + 10;
+        var x = area.right - ancho - 4;
+        var y0 = Math.max(area.top + 1, Math.min(py - 18, area.bottom - 15));
+        ctx.fillStyle = oscuro ? 'rgba(16,18,20,0.88)' : 'rgba(255,255,255,0.9)';
+        ctx.fillRect(x, y0, ancho, 15);
+        ctx.fillStyle = colorLimite;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(l.texto, x + 5, y0 + 8);
+      });
+      ctx.restore();
+    }
+  };
+  if (typeof Chart.register === 'function') Chart.register(pluginLimites);
+
+  function buildDatasets(g, idx) {
+    return (g.series || []).map(function (s, i) {
+      var color = paleta[(idx + i) % paleta.length];
+      return {
+        label: s.nombre,
+        data: s.valores,
+        borderColor: color,
+        backgroundColor: color + '22',
+        borderWidth: 2,
+        pointRadius: g.granularidad === 'registro' ? 3 : 0,
+        pointHoverRadius: 5,
+        pointHitRadius: 8,
+        tension: g.granularidad === 'registro' ? 0 : 0.25,
+        borderDash: patrones[i % patrones.length],
+        fill: false,
+        spanGaps: true
+      };
+    });
+  }
+
+  function crearChart(canvas, g, idx) {
+    var datasets = buildDatasets(g, idx);
+    var rango = rangoConLimites(g);
+    var chart = new Chart(canvas.getContext('2d'), {
+      type: g.tipo_grafico === 'bar' ? 'bar' : 'line',
+      data: { labels: g.etiquetas, datasets: datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: datasets.length > 1 },
+          tooltip: { enabled: true }
+        },
+        scales: {
+          x: {
+            ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 }
+          },
+          y: {
+            beginAtZero: false,
+            suggestedMin: rango ? rango.min : undefined,
+            suggestedMax: rango ? rango.max : undefined
+          }
+        }
+      }
+    });
+    chart.$limitesHist = datosLimites(g);
+    return chart;
+  }
+
+  function crearGraficos(lista) {
+    charts.forEach(function (chart) { if (chart) chart.destroy(); });
+    charts = [];
+    lista.forEach(function (g, idx) {
+      var canvas = document.getElementById('hist-chart-' + g.id);
+      if (!canvas || !g.n) {
+        charts.push(null);
+        return;
+      }
+      charts.push(crearChart(canvas, g, idx));
+    });
+  }
+
+  function textoMeta(g) {
+    return g.eje_y + (g.unidad ? ' · ' + g.unidad : '');
+  }
+
+  function aplicarGraficos(lista) {
+    var cards = document.querySelectorAll('.hist-grafico');
+    lista.forEach(function (g, idx) {
+      var card = cards[idx];
+      if (!card) return;
+      card.dataset.graficoId = g.id;
+
+      var titulo = card.querySelector('h3');
+      if (titulo) titulo.textContent = g.nombre;
+      var meta = card.querySelector('.hist-grafico-meta');
+      if (meta) meta.textContent = textoMeta(g);
+      var kpi = card.querySelector('.hist-grafico-kpi strong');
+      if (kpi) kpi.textContent = g.ultimo_txt;
+      var fecha = card.querySelector('.hist-grafico-kpi span');
+      if (fecha) fecha.textContent = g.fecha_txt;
+      var foot = card.querySelectorAll('.hist-grafico-foot span');
+      if (foot.length > 0) foot[0].textContent = 'Límite: ' + g.limite_texto;
+      if (foot.length > 1) foot[1].textContent = g.n + ' registros';
+
+      var canvasWrap = card.querySelector('.hist-grafico-canvas');
+      var vacio = card.querySelector('.hist-grafico-vacio');
+      if (canvasWrap) canvasWrap.classList.toggle('d-none', !g.n);
+      if (vacio) vacio.classList.toggle('d-none', !!g.n);
+
+      if (g.n) {
+        var canvas = card.querySelector('canvas');
+        if (!charts[idx] && canvas) {
+          charts[idx] = crearChart(canvas, g, idx);
+        } else if (charts[idx]) {
+          charts[idx].data.labels = g.etiquetas;
+          charts[idx].data.datasets = buildDatasets(g, idx);
+          charts[idx].$limitesHist = datosLimites(g);
+          var rango = rangoConLimites(g);
+          charts[idx].options.scales.y.suggestedMin = rango ? rango.min : undefined;
+          charts[idx].options.scales.y.suggestedMax = rango ? rango.max : undefined;
+          charts[idx].update();
+        }
+      }
+    });
+
+    actualizarIconos();
+    var cardFull = document.fullscreenElement ||
+                   document.querySelector('.hist-grafico.is-pantalla-completa');
+    if (cardFull) redimensionar(cardFull);
+  }
+
+  function actualizarGraficos() {
+    var form = document.getElementById('histFiltrosForm');
+    if (!form) return;
+    var url = form.getAttribute('data-graficos-url');
+    var params = new URLSearchParams(new FormData(form));
+    if (peticion) peticion.abort();
+    peticion = new AbortController();
+    fetch(url + '?' + params.toString(), {
+      signal: peticion.signal,
+      headers: { 'Accept': 'application/json' }
+    })
+      .then(function (respuesta) {
+        if (!respuesta.ok) throw new Error('No se pudo consultar');
+        return respuesta.json();
+      })
+      .then(function (data) {
+        if (data.status !== 'ok' || !data.graficos) {
+          throw new Error('Sin datos');
+        }
+        aplicarGraficos(data.graficos);
+      })
+      .catch(function (error) {
+        if (error.name !== 'AbortError') console.error(error);
+      });
+  }
+
+  var controles = document.getElementById('histControles');
+  var controlesPadre = controles ? controles.parentNode : null;
+  var controlesSiguiente = controles ? controles.nextSibling : null;
+
+  function moverControlesAlCard(card) {
+    if (!controles || !card) return;
+    var referencia = card.querySelector('.hist-grafico-canvas') ||
+                     card.querySelector('.hist-grafico-vacio') ||
+                     card.querySelector('.hist-grafico-foot');
+    if (referencia) {
+      card.insertBefore(controles, referencia);
+    } else {
+      card.appendChild(controles);
+    }
+  }
+
+  function restaurarControles() {
+    if (!controles || !controlesPadre) return;
+    controlesPadre.insertBefore(controles, controlesSiguiente);
+  }
+
+  function actualizarIconos() {
+    document.querySelectorAll('.hist-grafico').forEach(function (card) {
+      var activo = document.fullscreenElement === card ||
+                   card.classList.contains('is-pantalla-completa');
+      var icon = card.querySelector('.hist-grafico-full i');
+      if (icon) {
+        icon.className = activo ? 'bx bx-exit-fullscreen' : 'bx bx-expand';
+      }
+    });
+  }
+
+  function redimensionar(card) {
+    if (!card) return;
+    var cards = document.querySelectorAll('.hist-grafico');
+    var idx = Array.prototype.indexOf.call(cards, card);
+    if (idx < 0) return;
+    setTimeout(function () {
+      if (charts[idx]) charts[idx].resize();
+    }, 150);
+  }
+
+  function activarFallback(card) {
+    card.classList.add('is-pantalla-completa');
+    document.body.classList.add('hist-sin-scroll');
+    moverControlesAlCard(card);
+    actualizarIconos();
+    redimensionar(card);
+  }
+
+  function desactivarFallback(card) {
+    card.classList.remove('is-pantalla-completa');
+    document.body.classList.remove('hist-sin-scroll');
+    restaurarControles();
+    actualizarIconos();
+    redimensionar(card);
+  }
+
+  function abrirPantalla(card) {
+    if (card.requestFullscreen) {
+      moverControlesAlCard(card);
+      var promesa = card.requestFullscreen();
+      if (promesa && promesa.catch) {
+        promesa.catch(function () { activarFallback(card); });
+      }
+    } else {
+      activarFallback(card);
+    }
+  }
+
+  function cerrarPantalla(card) {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    }
+    desactivarFallback(card);
+  }
+
+  document.querySelectorAll('.hist-grafico-full').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var card = btn.closest('.hist-grafico');
+      if (!card) return;
+      var activo = document.fullscreenElement === card ||
+                   card.classList.contains('is-pantalla-completa');
+      if (activo) {
+        cerrarPantalla(card);
+      } else {
+        abrirPantalla(card);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    var card = document.querySelector('.hist-grafico.is-pantalla-completa');
+    if (card) cerrarPantalla(card);
+  });
+
+  document.addEventListener('fullscreenchange', function () {
+    var card = document.fullscreenElement;
+    actualizarIconos();
+
+    if (!card || !card.classList.contains('hist-grafico')) {
+      restaurarControles();
+      charts.forEach(function (chart) { if (chart) chart.resize(); });
+      return;
+    }
+
+    if (controles && !card.contains(controles)) {
+      moverControlesAlCard(card);
+    }
+    redimensionar(card);
+  });
+
+  crearGraficos(graficosIniciales);
+
+  var form = document.getElementById('histFiltrosForm');
+  if (form) {
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      actualizarGraficos();
+    });
+    form.querySelectorAll('select, input[type="date"]').forEach(function (el) {
+      el.addEventListener('change', function () { actualizarGraficos(); });
+    });
+  }
+
+  var limpiar = document.getElementById('histLimpiarFiltros');
+  if (limpiar) {
+    limpiar.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      if (!form) return;
+      ['anio', 'mes', 'desde', 'hasta'].forEach(function (name) {
+        var campo = form.querySelector('[name="' + name + '"]');
+        if (campo) campo.value = '';
+      });
+      actualizarGraficos();
+    });
+  }
+})();
+</script>
 {% endif %}
 {% endblock %}

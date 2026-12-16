@@ -137,49 +137,6 @@ SECCIONES_GENERAL = {
 SUBMODULOS_POR_TEMA = {
     ('produccion', 'agua'): [
         {
-            'clave': 'laboratorio',
-            'nombre': 'Análisis de laboratorio',
-            'descripcion': 'Parámetros fisicoquímicos y microbiológicos del agua.',
-            'icono': 'bx-test-tube',
-            'grupo': 'laboratorio',
-        },
-        {
-            'clave': 'in-situ',
-            'nombre': 'Mediciones in situ',
-            'descripcion': 'pH, cloro y hierro medidos en planta y galpones.',
-            'icono': 'bx-water',
-            'hijos': [
-                {
-                    'clave': 'ph',
-                    'nombre': 'pH Vargas',
-                    'descripcion': 'pH en PTAP y galpones intermedio y final.',
-                    'icono': 'bx-test-tube',
-                    'indicadores': ['prom_ph_diario'],
-                },
-                {
-                    'clave': 'cloro',
-                    'nombre': 'Cloro Vargas',
-                    'descripcion': 'Cloro en PTAP, galpón intermedio y galpón final.',
-                    'icono': 'bx-water',
-                    'indicadores': ['prom_cloro_diario'],
-                },
-                {
-                    'clave': 'hierro',
-                    'nombre': 'Hierro Vargas',
-                    'descripcion': 'Hierro medido en la planta de tratamiento.',
-                    'icono': 'bx-droplet',
-                    'indicadores': ['hierro_ptap'],
-                },
-            ],
-        },
-        {
-            'clave': 'residuales',
-            'nombre': 'Análisis de aguas residuales Vargas',
-            'descripcion': 'DQO, DBO, grasas, caudal, metales y otros.',
-            'icono': 'bx-test-tube',
-            'grupo': 'residual',
-        },
-        {
             'clave': 'consumo',
             'nombre': 'Consumo agua',
             'descripcion': 'Consumo promedio de agua por ave.',
@@ -335,13 +292,6 @@ SUBMODULOS_POR_TEMA = {
                     'indicadores': ['prom_cloro_diario'],
                 },
             ],
-        },
-        {
-            'clave': 'residuales',
-            'nombre': 'Análisis de aguas residuales Lourdes',
-            'descripcion': 'DQO, DBO, grasas, caudal, metales y otros.',
-            'icono': 'bx-test-tube',
-            'grupo': 'residual',
         },
         {
             'clave': 'consumo',
@@ -595,7 +545,7 @@ def _residual_lev(id_, nombre, corto, base, unidad, decimales,
     return _gind(
         id_, nombre, corto, 'residual', unidad, decimales, (0, 1000000),
         'informativo',
-        vistas={'lourdes': ('general_%s_residual_lev' % base, 'valor_real', 'fecha')},
+        vistas={'lourdes': ('general_%s_lev' % base, 'valor_real', 'fecha')},
         col_tipo=col_tipo, sedes=('lourdes',),
         nota='Monitoreo de aguas residuales de levante.',
     )
@@ -612,7 +562,7 @@ INDICADORES_GENERAL = [
             'lourdes': ('indicador_cloro_lev', 'prom_ponderado_cloro', 'fecha_registro'),
             'vargas': ('indicador_cloro_prod', 'promedio_ponderado_cloro', 'fecha'),
         },
-        tipo_grafico='bar', granularidad='dia',
+        tipo_grafico='line', granularidad='dia',
         etiqueta_y='Promedio ponderado cloro',
         etiqueta_limite_min='MIN (1)', etiqueta_limite_max='MAX (2,5)',
         nota='Rango de control de la planta: mínimo 1,0 y máximo 2,5 mg/L.',
@@ -633,6 +583,7 @@ INDICADORES_GENERAL = [
         'diario', 'mg/L', 2, (0, 100), 'maximo', None, 0.3,
         vistas={'vargas': ('indicador_hierro_prod', 'hierro_ptap', 'fecha')},
         granularidad='dia', etiqueta_y='Hierro PTAP',
+        etiqueta_limite_max='MAX (0,3)',
         nota='Hierro medido en la planta de tratamiento (solo Vargas).',
     ),
 
@@ -1093,10 +1044,12 @@ def indicadores_general(linea, tema, sede=None):
     if tema == 'agua':
         # Los indicadores de agua se heredan tal cual del modulo de la sede:
         # mismos limites, unidades, CTD, series opcionales y columnas de tabla.
+        # Residual se captura y consulta en su modulo unificado
+        # (/ga/registros/agua-residual-*); aqui solo queda consumo.
         extra = [
             i for i in INDICADORES_GENERAL
             if i['tema'] == 'agua'
-            and i['grupo'] in ('residual', 'consumo')
+            and i['grupo'] == 'consumo'
             and sede in i.get('sedes', ())
         ]
         return list(indicadores_de_sede(sede)) + extra

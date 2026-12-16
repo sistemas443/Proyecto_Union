@@ -176,6 +176,38 @@ def _fuente(indicador, sede):
     }
 
 
+def anios_con_datos(sede, indicador):
+    """Anios (de mas reciente a mas antiguo) con registros del indicador."""
+    try:
+        if indicador.get('fuente_unica'):
+            relacion = indicador['fuente_unica']
+            col_fecha = indicador.get('col_fecha') or 'fecha'
+        else:
+            fuente = _fuente(indicador, sede)
+            relacion = fuente['relacion']
+            col_fecha = fuente['col_fecha']
+    except Exception:
+        return []
+
+    conn = None
+    cur = None
+    try:
+        conn = get_ga_connection()
+        cur = conn.cursor()
+        cur.execute(
+            'SELECT DISTINCT EXTRACT(YEAR FROM "%s")::int AS anio FROM %s '
+            'WHERE "%s" IS NOT NULL AND "%s" <= CURRENT_DATE '
+            'ORDER BY 1 DESC' % (col_fecha, relacion, col_fecha, col_fecha))
+        return [int(fila[0]) for fila in cur.fetchall() if fila[0]]
+    except Exception:
+        return []
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
+
+
 def cargar_series(sede, indicadores, desde=None, hasta=None):
     """
     Devuelve las series con cache en memoria para no repetir consultas.
@@ -297,10 +329,11 @@ def _cargar_series_sin_cache(sede, indicadores, desde=None, hasta=None):
             _cargar_desde_vistas(cur, conn, sede, con_vista, resultado, desde, hasta)
 
         # Filtro pedido: no mostrar registros en cero. Se exceptuan los
-        # indicadores cuyo valor conforme es precisamente 0 (microbiologicos),
-        # porque ahi el cero es un dato valido.
+        # indicadores cuyo valor conforme es precisamente 0 (microbiologicos)
+        # y los de laboratorio, donde un resultado 0 es una medicion valida
+        # (por ejemplo, un parametro por debajo del limite de deteccion).
         for ind in indicadores:
-            if ind.get('criterio') == 'cero':
+            if ind.get('criterio') == 'cero' or ind.get('grupo') == 'laboratorio':
                 continue
             resultado[ind['id']] = [
                 punto for punto in resultado[ind['id']] if punto['valor'] != 0

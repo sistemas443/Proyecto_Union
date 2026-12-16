@@ -48,8 +48,44 @@
     if (contenedor.classList.contains('tabla-fs-fallback')) {
       contenedor.classList.remove('tabla-fs-fallback');
       document.body.classList.remove('tabla-fs-abierta');
-      moverPanel(contenedor, false);
+      moverExtras(contenedor, false);
     }
+  }
+
+  function barraExistente(contenedor) {
+    const hijos = contenedor.children;
+    for (let i = 0; i < hijos.length; i++) {
+      if (hijos[i].classList.contains('tabla-fs-cabecera')) return hijos[i];
+    }
+    return null;
+  }
+
+  function barraCabecera(contenedor) {
+    const existente = barraExistente(contenedor);
+    if (existente) return existente;
+    const barra = document.createElement('div');
+    barra.className = 'tabla-fs-cabecera';
+    contenedor.insertBefore(barra, contenedor.firstChild);
+    return barra;
+  }
+
+  function medirCabecera(contenedor) {
+    const barra = barraExistente(contenedor);
+    const alto = barra ? Math.round(barra.getBoundingClientRect().height) : 0;
+    contenedor.style.setProperty('--fs-cabecera-alto', alto + 'px');
+  }
+
+  function moverElemento(contenedor, el, activo) {
+    if (activo) {
+      if (contenedor.contains(el)) return;
+      el._origenFs = { padre: el.parentNode, siguiente: el.nextSibling };
+      barraCabecera(contenedor).appendChild(el);
+      return;
+    }
+    if (!el._origenFs || !contenedor.contains(el)) return;
+    const origen = el._origenFs;
+    delete el._origenFs;
+    origen.padre.insertBefore(el, origen.siguiente);
   }
 
   function moverPanel(contenedor, activo) {
@@ -58,22 +94,47 @@
 
     if (activo) {
       if (contenedor.contains(panel)) return;
-      panel._origenFs = { padre: panel.parentNode, siguiente: panel.nextSibling };
-      contenedor.insertBefore(panel, contenedor.firstChild);
+      moverElemento(contenedor, panel, true);
       panel.classList.add('ps-seleccion-fs');
       return;
     }
 
-    if (!panel._origenFs || !contenedor.contains(panel)) return;
-    panel._origenFs.padre.insertBefore(panel, panel._origenFs.siguiente);
-    delete panel._origenFs;
+    if (!contenedor.contains(panel)) return;
+    moverElemento(contenedor, panel, false);
     panel.classList.remove('ps-seleccion-fs');
+  }
+
+  function moverBuscador(contenedor, activo) {
+    const buscador = document.querySelector('.ps-buscar-obs');
+    if (!buscador) return;
+
+    if (activo) {
+      if (contenedor.contains(buscador)) return;
+      moverElemento(contenedor, buscador, true);
+      buscador.classList.add('ps-buscar-fs');
+      return;
+    }
+
+    if (!contenedor.contains(buscador)) return;
+    moverElemento(contenedor, buscador, false);
+    buscador.classList.remove('ps-buscar-fs');
+  }
+
+  function moverExtras(contenedor, activo) {
+    moverBuscador(contenedor, activo);
+    moverPanel(contenedor, activo);
+    const barra = barraExistente(contenedor);
+    if (barra && !barra.children.length) barra.remove();
+    medirCabecera(contenedor);
+    window.requestAnimationFrame(function () {
+      medirCabecera(contenedor);
+    });
   }
 
   function activarRespaldo(contenedor) {
     contenedor.classList.add('tabla-fs-fallback');
     document.body.classList.add('tabla-fs-abierta');
-    moverPanel(contenedor, true);
+    moverExtras(contenedor, true);
   }
 
   function iniciar() {
@@ -138,11 +199,21 @@
       function actualizar() {
         contenedor.classList.remove('tabla-fs-fallback');
         document.body.classList.remove('tabla-fs-abierta');
-        moverPanel(contenedor, estaActivo(contenedor));
+        moverExtras(contenedor, estaActivo(contenedor));
         pintar(boton, contenedor);
       }
       document.addEventListener('fullscreenchange', actualizar);
       document.addEventListener('webkitfullscreenchange', actualizar);
+
+      window.addEventListener('resize', function () {
+        if (estaActivo(contenedor)) medirCabecera(contenedor);
+      });
+      if (window.ResizeObserver) {
+        const observador = new ResizeObserver(function () {
+          if (estaActivo(contenedor)) medirCabecera(contenedor);
+        });
+        observador.observe(contenedor);
+      }
 
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && contenedor.classList.contains('tabla-fs-fallback')) {

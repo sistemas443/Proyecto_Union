@@ -16,11 +16,18 @@
   var cabecera = document.getElementById('modalRegCabecera');
   var subtitulo = document.getElementById('modalRegSubtitulo');
   var btnGuardar = document.getElementById('modalRegGuardar');
+
+  // El modal debe vivir directo en <body>: si queda dentro de un contenedor
+  // con contexto de apilamiento, el backdrop desenfocado lo tapa.
+  if (modalEl.parentElement !== document.body) {
+    document.body.appendChild(modalEl);
+  }
+
   var modal = new bootstrap.Modal(modalEl);
   var actual = null;
 
   var CAMPOS = {};
-  CONFIG.campos.forEach(function (c) { CAMPOS[c.col] = c; });
+  CONFIG.campos.forEach(function (c) { if (!CAMPOS[c.col]) CAMPOS[c.col] = c; });
 
   function esc(texto) {
     var div = document.createElement('div');
@@ -85,6 +92,20 @@
       return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
         htmlP + '</select>';
     }
+    if (campo.tipo === 'positivo_negativo') {
+      var actualPN = texto.trim().toUpperCase();
+      if (actualPN === '0' || actualPN === 'NEGATIVE' || actualPN === 'AUSENCIA') actualPN = 'NEGATIVO';
+      if (actualPN === '1' || actualPN === 'POSITIVE' || actualPN === 'PRESENCIA') actualPN = 'POSITIVO';
+      var htmlPN = '<option value="">Seleccione…</option>' +
+        '<option value="POSITIVO"' + (actualPN === 'POSITIVO' ? ' selected' : '') + '>Positivo</option>' +
+        '<option value="NEGATIVO"' + (actualPN === 'NEGATIVO' ? ' selected' : '') + '>Negativo</option>';
+      return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
+        htmlPN + '</select>';
+    }
+    if (campo.tipo === 'foto') {
+      return '<input type="text" class="reg-input" data-campo="' + esc(campo.col) + '"' +
+        ' value="' + esc(texto) + '" readonly placeholder="Foto (se cambia en la captura)">';
+    }
     if (campo.tipo === 'simbolo') {
       return '<select class="reg-input" data-campo="' + esc(campo.col) + '"' + req + '>' +
         '<option value="">—</option>' +
@@ -95,6 +116,14 @@
     if (campo.tipo === 'texto') {
       return '<input type="text" class="reg-input" data-campo="' + esc(campo.col) + '"' +
         ' value="' + esc(texto) + '"' + req + '>';
+    }
+    if (campo.tipo === 'fecha') {
+      return '<input type="date" class="reg-input" data-campo="' + esc(campo.col) + '"' +
+        ' value="' + esc(texto.slice(0, 10)) + '"' + req + '>';
+    }
+    if (campo.tipo === 'hora') {
+      return '<input type="time" class="reg-input" data-campo="' + esc(campo.col) + '"' +
+        ' value="' + esc(texto.slice(0, 5)) + '"' + req + '>';
     }
     var paso = campo.tipo === 'entero' ? '1' : '0.01';
     var modo = campo.tipo === 'entero' ? 'numeric' : 'decimal';
@@ -121,6 +150,44 @@
     return '<span class="hist-vacio">&mdash;</span>' + enlace;
   }
 
+  function esSimboloCampo(campo) {
+    if (!campo) return false;
+    if (campo.tipo === 'simbolo') return true;
+    var col = campo.col || '';
+    return col.slice(-8) === '_simbolo' || col.indexOf('simbolo_') === 0;
+  }
+
+  function esNumericoCampo(campo) {
+    return !!campo && (campo.tipo === 'num' || campo.tipo === 'entero');
+  }
+
+  function valorDe(fila, col) {
+    return fila.valores ? fila.valores[col] : null;
+  }
+
+  function campoHtml(campo, valor) {
+    var req = campo.requerido ? ' <em>*</em>' : '';
+    return '<label class="reg-field"><span class="reg-field-label">' +
+      esc(campo.etiqueta) + req + '</span>' +
+      inputPara(campo, valor) + '</label>';
+  }
+
+  function grupoEsPar(campos) {
+    if (campos.length !== 2) return false;
+    var a = campos[0];
+    var b = campos[1];
+    if (esSimboloCampo(a) && esNumericoCampo(b)) return true;
+    if (esSimboloCampo(b) && esNumericoCampo(a)) return true;
+    return false;
+  }
+
+  function cardHtml(titulo, contenido, full, extraClase) {
+    return '<section class="reg-card' + (full ? ' reg-card-full' : '') +
+      (extraClase ? ' ' + extraClase : '') + '">' +
+      '<div class="reg-card-head">' + esc(titulo) + '</div>' +
+      '<div class="reg-card-body">' + contenido + '</div></section>';
+  }
+
   function pintar(fila) {
     actual = fila;
 
@@ -128,59 +195,104 @@
     (CONFIG.componentes || []).forEach(function (c) { esComponente[c.titulo] = true; });
     var componentesMostrados = 0;
 
-    var html = '<table class="reg-tabla"><tbody>';
+    var html = '<div class="reg-contenido">';
     CONFIG.grupos.forEach(function (grupo) {
-      if (!grupo.cols.length) return;
+      var vistos = {};
+      var campos = [];
+      (grupo.cols || []).forEach(function (col) {
+        if (vistos[col]) return;
+        vistos[col] = true;
+        if (CAMPOS[col]) campos.push(CAMPOS[col]);
+      });
+      if (!campos.length) return;
+
       if (esComponente[grupo.titulo]) {
-        var conDatos = grupo.cols.some(function (col) {
-          var v = fila.valores ? fila.valores[col] : null;
+        var conDatos = campos.some(function (c) {
+          var v = valorDe(fila, c.col);
           return v !== null && v !== undefined && v !== '';
         });
         if (!conDatos) return;
         componentesMostrados += 1;
       }
-      html += '<tr class="reg-grupo"><th colspan="2">' + esc(grupo.titulo) + '</th></tr>';
-      grupo.cols.forEach(function (col) {
-        var campo = CAMPOS[col];
-        if (!campo) return;
-        var valor = fila.valores ? fila.valores[col] : null;
-        html += '<tr><th scope="row">' + esc(campo.etiqueta) +
-          (campo.requerido ? ' <b>*</b>' : '') + '</th><td>' +
-          inputPara(campo, valor) + '</td></tr>';
-      });
+
+      var full = grupo.titulo === 'Datos generales' || campos.length > 2;
+      var contenido = '';
+
+      if (grupoEsPar(campos)) {
+        var sim = esSimboloCampo(campos[0]) ? campos[0] : campos[1];
+        var num = sim === campos[0] ? campos[1] : campos[0];
+        contenido =
+          '<div class="reg-medida">' +
+            '<label class="reg-medida-item reg-medida-sim">' +
+              '<span class="reg-mini">Símbolo</span>' +
+              inputPara(sim, valorDe(fila, sim.col)) +
+            '</label>' +
+            '<label class="reg-medida-item reg-medida-num">' +
+              '<span class="reg-mini">Valor</span>' +
+              inputPara(num, valorDe(fila, num.col)) +
+            '</label>' +
+          '</div>';
+      } else if (full) {
+        contenido = '<div class="reg-campos">' + campos.map(function (c) {
+          return campoHtml(c, valorDe(fila, c.col));
+        }).join('') + '</div>';
+      } else if (campos.length === 1) {
+        var solo = campos[0];
+        var caption = esNumericoCampo(solo) ? 'Valor'
+          : (esSimboloCampo(solo) ? 'Símbolo' : '');
+        contenido = '<div class="reg-field">' +
+          (caption ? '<span class="reg-mini">' + caption + '</span>' : '') +
+          inputPara(solo, valorDe(fila, solo.col)) + '</div>';
+      } else {
+        contenido = '<div class="reg-campos">' + campos.map(function (c) {
+          return campoHtml(c, valorDe(fila, c.col));
+        }).join('') + '</div>';
+      }
+
+      html += cardHtml(grupo.titulo, contenido, full,
+        esComponente[grupo.titulo] ? 'reg-card-param' : '');
     });
 
     if (CONFIG.calculos.length) {
-      html += '<tr class="reg-grupo"><th colspan="2">Calculados</th></tr>';
+      var calcHtml = '<div class="reg-calculos">';
       CONFIG.calculos.forEach(function (calc) {
         var texto = fila[calc.col + '_txt'];
-        html += '<tr><th scope="row">' + esc(calc.etiqueta) + '</th><td class="reg-calc">' +
-          esc(texto === undefined || texto === null ? '\u2014' : texto) + '</td></tr>';
+        calcHtml += '<div class="reg-calc-item"><span>' + esc(calc.etiqueta) +
+          '</span><strong>' +
+          esc(texto === undefined || texto === null ? '\u2014' : texto) +
+          '</strong></div>';
       });
+      calcHtml += '</div>';
+      html += cardHtml('Calculados', calcHtml, true, 'reg-card-calc');
     }
 
     if ((CONFIG.componentes || []).length && !componentesMostrados) {
-      html += '<tr><td colspan="2" class="reg-sin-componentes">' +
-        'No se reportaron componentes en este análisis.</td></tr>';
+      html += '<div class="reg-aviso"><i class="bx bx-info-circle"></i> ' +
+        'No se reportaron componentes en este análisis.</div>';
     }
 
-    html += '<tr class="reg-grupo"><th colspan="2">Observación y firma</th></tr>';
-    html += '<tr><th scope="row">Observación</th><td>' +
-      '<textarea class="reg-input reg-textarea" id="regObservacion" rows="2">' +
-      esc(fila.observacion || '') + '</textarea></td></tr>';
-    html += '<tr><th scope="row">Firma</th><td>' + firmaHtml(fila) + '</td></tr>';
-    if (!fila.firma_ruta) {
-      html += '<tr><td colspan="2" class="reg-sin-firma">' +
-        'Este registro no tiene firma guardada. Usa "Cambiar firma / observación" ' +
-        'para agregarla y guardar.</td></tr>';
-    }
-    html += '</tbody></table>';
+    var obsHtml =
+      '<label class="reg-field">' +
+        '<span class="reg-field-label">Observación</span>' +
+        '<textarea class="reg-input reg-textarea" id="regObservacion" rows="2">' +
+        esc(fila.observacion || '') + '</textarea>' +
+      '</label>' +
+      '<div class="reg-firma-wrap">' +
+        '<span class="reg-mini">Firma</span>' +
+        '<div class="reg-firma-valor">' + firmaHtml(fila) + '</div>' +
+      '</div>' +
+      (!fila.firma_ruta ? '<div class="reg-sin-firma">' +
+        '<i class="bx bx-info-circle"></i> Este registro no tiene firma guardada. ' +
+        'Usa "Cambiar firma" para agregarla y guardar.</div>' : '');
+    html += cardHtml('Observación y firma', obsHtml, true, 'reg-card-obs');
+
+    html += '</div>';
 
     cuerpo.innerHTML = html;
     cabecera.innerHTML =
-      '<span><i class="bx bx-calendar"></i> Registro del <strong>' +
+      '<span class="reg-chip"><i class="bx bx-calendar"></i> Registro del <strong>' +
       esc(fechaLarga(fila.fecha_iso)) + '</strong></span>';
-    subtitulo.textContent = 'Revisa o edita los datos y guarda los cambios.';
+    subtitulo.textContent = 'Edita los datos del registro y guarda los cambios.';
     btnGuardar.disabled = !fila.firma_ruta;
   }
 

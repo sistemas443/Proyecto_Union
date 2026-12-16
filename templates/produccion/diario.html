@@ -71,30 +71,48 @@
   }
   .ps-buscar-obs .ps-buscar-campo { flex: 1 1 320px; max-width: 540px; }
 
-  /* En el diario el buscador va arriba a la derecha para no gastar altura */
-  .diario-encabezado { position: relative; }
-  .diario-encabezado > .ps-buscar-obs {
-    position: absolute;
-    top: 0;
-    right: 0;
-    margin: 0;
+  /* Encabezado: título y buscador en la primera fila; acciones en la segunda.
+     Antes el buscador era absoluto y tapaba los botones de la derecha
+     (Pantalla completa, Comparar lotes y el colapso de información). */
+  .diario-encabezado { flex-direction: column; align-items: stretch; gap: 0.65rem; }
+  .diario-encabezado-top {
+    display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  }
+  .diario-encabezado-top > .ps-buscar-obs {
+    margin: 0 0 0 auto;
     width: auto;
     max-width: min(620px, 58vw);
     flex-wrap: nowrap;
-    z-index: 5;
   }
-  .diario-encabezado > .ps-buscar-obs .ps-buscar-campo {
+  .diario-encabezado-top .ps-buscar-obs .ps-buscar-campo {
     flex: 1 1 260px;
     max-width: 340px;
   }
   @media (max-width: 900px) {
-    .diario-encabezado > .ps-buscar-obs {
-      position: static;
+    .diario-encabezado-top > .ps-buscar-obs {
       width: 100%;
       max-width: none;
-      margin-bottom: 0.6rem;
+      margin: 0;
       flex-wrap: wrap;
     }
+    .diario-encabezado-top .ps-buscar-obs .ps-buscar-campo {
+      flex: 1 1 100%;
+      max-width: none;
+    }
+  }
+
+  /* Buscador cuando la tabla está en pantalla completa */
+  .ps-buscar-obs.ps-buscar-fs {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;
+    width: 100%; max-width: none;
+    margin: 0 !important;
+    padding: 8px 112px 8px 12px;
+    border: 0; border-radius: 0;
+    background: var(--surface);
+  }
+  .ps-buscar-obs.ps-buscar-fs .ps-buscar-campo {
+    flex: 0 1 520px;
+    max-width: 520px;
   }
   .ps-buscar-obs .ps-buscar-campo .input-group-text,
   .ps-buscar-obs .ps-buscar-campo .form-control { font-size: 0.8rem; }
@@ -371,48 +389,69 @@
     background: var(--surface, #161d24);
     border-bottom-color: var(--border, #2a323b);
   }
+
+  /* Pantalla completa del diario: altura completa y cabeceras de la tabla
+     debajo de la barra móvil (buscador y resumen de selección). */
+  .tabla-scroll:fullscreen,
+  .tabla-scroll:-webkit-full-screen,
+  .tabla-scroll.tabla-fs-fallback {
+    height: 100vh !important;
+    max-height: 100vh !important;
+  }
+  .tabla-scroll:fullscreen thead tr:nth-child(1) th,
+  .tabla-scroll:-webkit-full-screen thead tr:nth-child(1) th,
+  .tabla-scroll.tabla-fs-fallback thead tr:nth-child(1) th {
+    top: var(--fs-cabecera-alto, 0px) !important;
+  }
+  .tabla-scroll:fullscreen thead tr:nth-child(2) th,
+  .tabla-scroll:-webkit-full-screen thead tr:nth-child(2) th,
+  .tabla-scroll.tabla-fs-fallback thead tr:nth-child(2) th {
+    top: calc(var(--fs-cabecera-alto, 0px) + 30px) !important;
+  }
 </style>
 
-<!-- ENCABEZADO: TÍTULO + FILTRO DE LOTE -->
+<!-- ENCABEZADO: TÍTULO + BUSCADOR + ACCIONES -->
 <div class="page-header diario-encabezado">
-  <div class="d-flex align-items-center gap-3">
-    {{ page_icon('diario', 'fas fa-egg', 'Informe diario') }}
-    <div>
-      <h2 class="page-title mb-0">Informe diario</h2>
-      <p class="page-subtitle mb-0">Registro diario de producción, consumo y mortalidad</p>
+  <div class="diario-encabezado-top">
+    <div class="d-flex align-items-center gap-3">
+      {{ page_icon('diario', 'fas fa-egg', 'Informe diario') }}
+      <div>
+        <h2 class="page-title mb-0">Informe diario</h2>
+        <p class="page-subtitle mb-0">Registro diario de producción, consumo y mortalidad</p>
+      </div>
     </div>
-  </div>
 
-  {% if lote_seleccionado %}
-  <!-- Buscador dentro de las observaciones (arriba a la derecha, para no gastar altura) -->
-  <div class="ps-buscar-obs" role="search">
-    <div class="input-group input-group-sm ps-buscar-campo">
-      <span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
-      <input type="search" id="psBuscarObsInput" class="form-control"
-        placeholder="Buscar en Observaciones (una o varias palabras)..." autocomplete="off"
-        aria-label="Buscar en observaciones">
-      <button class="btn btn-primary" type="button" id="psBuscarObsBtn">
-        <i class="fas fa-magnifying-glass me-1"></i>Buscar
-      </button>
-      <button class="btn btn-outline-secondary" type="button" id="psLimpiarObsBtn"
-        title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
-        <i class="fas fa-xmark"></i>
-      </button>
+    {% if lote_seleccionado %}
+    <!-- Buscador dentro de las observaciones (se mueve a la barra superior en pantalla completa) -->
+    <div class="ps-buscar-obs" role="search">
+      <div class="input-group input-group-sm ps-buscar-campo">
+        <span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
+        <input type="search" id="psBuscarObsInput" class="form-control"
+          placeholder="Buscar en Observaciones (una o varias palabras)..." autocomplete="off"
+          aria-label="Buscar en observaciones">
+        <button class="btn btn-primary" type="button" id="psBuscarObsBtn">
+          <i class="fas fa-magnifying-glass me-1"></i>Buscar
+        </button>
+        <button class="btn btn-outline-secondary" type="button" id="psLimpiarObsBtn"
+          title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+          <i class="fas fa-xmark"></i>
+        </button>
+      </div>
+      <span class="ps-buscar-obs-info" id="psBuscarObsInfo" aria-live="polite"></span>
+      <div class="ps-buscar-nav" id="psBuscarObsNav" style="display: none;">
+        <button class="btn btn-outline-secondary" type="button" id="psObsAnterior"
+          title="Coincidencia anterior" aria-label="Coincidencia anterior">
+          <i class="fas fa-chevron-up"></i>
+        </button>
+        <span class="contador" id="psObsContador"></span>
+        <button class="btn btn-outline-secondary" type="button" id="psObsSiguiente"
+          title="Siguiente coincidencia" aria-label="Siguiente coincidencia">
+          <i class="fas fa-chevron-down"></i>
+        </button>
+      </div>
     </div>
-    <span class="ps-buscar-obs-info" id="psBuscarObsInfo" aria-live="polite"></span>
-    <div class="ps-buscar-nav" id="psBuscarObsNav" style="display: none;">
-      <button class="btn btn-outline-secondary" type="button" id="psObsAnterior"
-        title="Coincidencia anterior" aria-label="Coincidencia anterior">
-        <i class="fas fa-chevron-up"></i>
-      </button>
-      <span class="contador" id="psObsContador"></span>
-      <button class="btn btn-outline-secondary" type="button" id="psObsSiguiente"
-        title="Siguiente coincidencia" aria-label="Siguiente coincidencia">
-        <i class="fas fa-chevron-down"></i>
-      </button>
-    </div>
+    {% endif %}
   </div>
-  {% endif %}
 
   <div class="d-flex flex-wrap align-items-center gap-2">
     {% if lote_seleccionado %}
@@ -442,13 +481,11 @@
       <i class="fas fa-expand"></i> <span class="d-none d-sm-inline">Pantalla completa</span>
     </button>
 
-    {% if lote_seleccionado %}
     <a class="btn btn-outline-secondary btn-sm"
       href="{{ url_for(request.endpoint, comparar=1, cantidad=2, lote_a=lote_seleccionado) }}"
       title="Comparar este lote con otros">
       <i class="fas fa-columns"></i> <span class="d-none d-sm-inline">Comparar lotes</span>
     </a>
-    {% endif %}
 
     <button class="btn btn-outline-secondary btn-sm collapsed ms-auto" type="button" data-bs-toggle="collapse"
       data-bs-target="#collapseInfoGeneral" aria-expanded="false" aria-controls="collapseInfoGeneral"
@@ -609,7 +646,7 @@
             class="form-control form-control-sm border-0 bg-transparent text-center celda-consumo_gr_a_d" readonly></td>
             
         <td class="celda-tabla"><input type="text" inputmode="numeric" data-miles="0" data-col="consumo_gr_a_tab" value="{{ f['consumo_gr_a_tab']|miles(0) if f['consumo_gr_a_tab'] and f['consumo_gr_a_tab']|float != 0 else '' }}"
-            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark celda-consumo_gr_a_tab">
+            class="form-control form-control-sm border-0 bg-transparent text-center fw-bold text-dark celda-consumo_gr_a_tab"{% if session.get('user_rol') != 'Superadmin' %} readonly title="Solo Superadmin puede modificar este valor"{% endif %}>
         </td>
         
         <td><input type="text" data-col="percent_diario_prod" value="{{ '%.1f'|format(f['percent_diario_prod']|float) if f['percent_diario_prod'] and f['percent_diario_prod']|float != 0 else '' }}"
@@ -950,13 +987,35 @@
       return input ? (input.dataset.col || '') : '';
     }
 
-    // Convierte el valor de una celda a número. Acepta coma decimal y punto de miles.
-    function parseNumero(valor) {
+    // Convierte el valor de una celda a número. Acepta separadores de miles
+    // (7,200 o 7.200) y decimales con punto o coma (89.0 o 7,35).
+    function parseNumero(valor, input) {
       if (valor === null || valor === undefined) return null;
-      let texto = String(valor).trim();
+      let texto = String(valor).trim().replace(/\s/g, '');
       if (texto === '') return null;
-      if (texto.includes(',') && texto.includes('.')) texto = texto.replace(/\./g, '').replace(',', '.');
-      else if (texto.includes(',')) texto = texto.replace(',', '.');
+
+      const esMiles = !!(input && input.dataset && input.dataset.miles !== undefined);
+      const tieneComa = texto.includes(',');
+      const tienePunto = texto.includes('.');
+
+      if (tieneComa && tienePunto) {
+        // El último separador es el decimal (7.200,50 o 7,200.50)
+        if (texto.lastIndexOf(',') > texto.lastIndexOf('.')) {
+          texto = texto.replace(/\./g, '').replace(',', '.');
+        } else {
+          texto = texto.replace(/,/g, '');
+        }
+      } else if (tieneComa) {
+        if (esMiles || /^-?\d{1,3}(,\d{3})+$/.test(texto)) {
+          texto = texto.replace(/,/g, '');
+        } else {
+          texto = texto.replace(',', '.');
+        }
+      } else if (tienePunto && esMiles && /^-?\d{1,3}(\.\d{3})+$/.test(texto)) {
+        // Punto como separador de miles en una celda formateada como entera
+        texto = texto.replace(/\./g, '');
+      }
+
       if (!/^-?\d+(\.\d+)?$/.test(texto)) return null;
       const numero = parseFloat(texto);
       return isFinite(numero) ? numero : null;
@@ -1089,7 +1148,7 @@
       let cuenta = 0;
       for (let r = desde; r <= hasta; r++) {
         const input = inputDe(r, columna);
-        const valor = input ? parseNumero(input.value) : null;
+        const valor = input ? parseNumero(input.value, input) : null;
         if (valor !== null) {
           suma += valor;
           cuenta += 1;
@@ -1266,6 +1325,7 @@
     document.addEventListener('mousedown', function (e) {
       if (!rango) return;
       if (e.target.closest('#panelSeleccion')) return;
+      if (e.target.closest('.ps-buscar-obs')) return;
       if (tabla.contains(e.target)) return;
       limpiarSeleccion();
     });
@@ -1474,5 +1534,5 @@
     });
   })();
 </script>
-<script src="{{ url_for('static', filename='js/tabla_relleno.js') }}"></script>
+<script src="{{ url_for('static', filename='js/tabla_relleno.js', v='20261215') }}"></script>
 {% endblock %}

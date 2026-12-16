@@ -14,6 +14,7 @@ El modulo es de solo lectura: lee los indicadores migrados desde los
 aplicativos de AppSheet (base `master_ga`).
 """
 
+import calendar
 from datetime import date, timedelta
 from functools import wraps
 
@@ -28,7 +29,9 @@ from flask import (
     url_for,
 )
 
+from models.base import get_ga_connection
 from models.gestion_ambiental import services
+from models.gestion_ambiental.consultas import anios_con_datos
 from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
 from models.gestion_ambiental.estructura import (
@@ -37,6 +40,7 @@ from models.gestion_ambiental.estructura import (
     modulo_general,
 )
 from models.gestion_ambiental.general import (
+    INDICADORES_GENERAL,
     LINEAS_GENERAL,
     SEDES_GENERAL,
     capturas_de,
@@ -48,6 +52,7 @@ from models.gestion_ambiental.general import (
 from models.gestion_ambiental.general_services import (
     construir_tablero_general,
     datos_exportacion_general,
+    grafico_lab_exacto,
     registros_detalle_general,
     serie_para_grafico_general,
 )
@@ -214,6 +219,27 @@ def _texto_filtro(desde, hasta, anio, mes, desde_param, hasta_param):
     if anio:
         return 'Año %d · %s' % (anio, _texto_rango(desde, hasta))
     return _texto_rango(desde, hasta)
+
+
+def _anios_de_tabla(tabla, col_fecha):
+    """Anios con registros en la tabla del modulo (filtro de anio)."""
+    conn = None
+    cur = None
+    try:
+        conn = get_ga_connection()
+        cur = conn.cursor()
+        cur.execute(
+            'SELECT DISTINCT EXTRACT(YEAR FROM "%s")::int AS anio FROM %s '
+            'WHERE "%s" IS NOT NULL AND "%s" <= CURRENT_DATE '
+            'ORDER BY 1 DESC' % (col_fecha, tabla, col_fecha, col_fecha))
+        return [int(fila[0]) for fila in cur.fetchall() if fila[0]]
+    except Exception:
+        return []
+    finally:
+        if cur:
+            cur.close()
+        if conn:
+            conn.close()
 
 
 def _anios_filtro(primera, ultima):
@@ -638,7 +664,7 @@ def historico_consumo_agua():
         hasta_form=hasta_param.isoformat() if hasta_param else '',
         anio_sel=anio_sel,
         mes_sel=mes_sel,
-        anios=list(range(hoy.year, 2013, -1)),
+        anios=_anios_de_tabla(conf['tabla'], conf['fecha']) or [hoy.year],
         meses=[(i, n) for i, n in enumerate(
             ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
              'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'), 1)],
@@ -1006,7 +1032,12 @@ def linea_tablero(linea, tema, resto=''):
         return jsonify(export_data)
 
     # Histórico completo también en General, para poder cambiar de año.
-    contexto['anios'] = _anios_filtro(None, None)
+    ind_anios = ind_foco
+    if not ind_anios:
+        kpi_foco = tablero_datos.get('kpi_foco') or {}
+        ind_anios = kpi_foco.get('indicador')
+    anios_ind = anios_con_datos(sede_filtro, ind_anios) if ind_anios else []
+    contexto['anios'] = anios_ind or [date.today().year]
 
     grafico = serie_para_grafico_general(tablero_datos['kpi_foco'], sede_filtro)
     grafico['opcionales'] = services.opcionales_para_grafico(
@@ -1115,6 +1146,124 @@ def captura_registro(clave):
     )
 
 
+def _graficos_historial(indicadores, desde, hasta,
+                        linea='produccion', sede='vargas'):
+    """Series de indicadores para el bloque inferior del histórico."""
+    if not indicadores:
+        return []
+    try:
+        tablero = construir_tablero_general(
+            linea=linea, tema='agua', desde=desde, hasta=hasta,
+            indicador_id=indicadores[0]['id'], indicadores=indicadores,
+        )
+    except Exception as error:
+        print('[GESTION AMBIENTAL] Error en graficos del historico: %s' % error)
+        return []
+
+    salida = []
+    for ind in indicadores:
+        kpi = tablero['kpis'].get(ind['id'])
+        if not kpi:
+            continue
+        grafico = serie_para_grafico_general(kpi, sede)
+        grafico.update({
+            'ultimo_txt': kpi['ultimo_txt'],
+            'promedio_txt': kpi['promedio_txt'],
+            'fecha_txt': kpi['fecha_txt'],
+            'n': kpi['n'],
+            'limite_texto': kpi['limite'],
+            'estado': kpi['estado'],
+        })
+        salida.append(grafico)
+    return salida
+
+
+def _rango_historial(args):
+    """Fecha desde/hasta y año/mes seleccionados para el histórico."""
+    desde = _fecha_compacta(args.get('desde'))
+    hasta = _fecha_compacta(args.get('hasta'))
+    anio_sel = args.get('anio', type=int)
+    mes_sel = args.get('mes', type=int)
+
+    if anio_sel and 2000 <= anio_sel <= 2100:
+        if mes_sel and 1 <= mes_sel <= 12:
+            desde = date(anio_sel, mes_sel, 1)
+            hasta = date(
+                anio_sel, mes_sel,
+                calendar.monthrange(anio_sel, mes_sel)[1])
+        else:
+            mes_sel = None
+            desde = date(anio_sel, 1, 1)
+            hasta = date(anio_sel, 12, 31)
+    else:
+        anio_sel = None
+        mes_sel = None
+
+    return desde, hasta, anio_sel, mes_sel
+
+
+def _graficos_historial_por_clave(clave, conf, desde, hasta,
+                                  indicador_id=None):
+    """Indicadores y series que se muestran debajo de la tabla."""
+    graficos_hist = []
+    lab_indicadores = []
+    lab_indicador_sel = None
+
+    if clave in ('agua-insitu-produccion', 'agua-insitu-levante'):
+        ids = (('prom_ph_diario', 'prom_cloro_diario', 'hierro_ptap')
+               if clave == 'agua-insitu-produccion'
+               else ('prom_ph_diario', 'prom_cloro_diario'))
+        base = [i for i in indicadores_general(conf['linea'], 'agua')
+                if i.get('id') in ids]
+        base.sort(key=lambda i: ids.index(i['id']))
+        graficos_hist = _graficos_historial(
+            base, desde, hasta, conf['linea'], conf['sede'])
+    elif clave in ('agua-residual-produccion', 'agua-residual-levante'):
+        # Indicadores de agua residual: mismo selector que el laboratorio.
+        # Se leen del catalogo de General porque ya no se listan en el
+        # apartado de indicadores (allí quedaron unificados en captura).
+        sede_conf = conf.get('sede')
+        base = [i for i in INDICADORES_GENERAL
+                if i.get('tema') == 'agua' and i.get('grupo') == 'residual'
+                and sede_conf in i.get('sedes', ())]
+        lab_indicadores = [
+            {'id': i['id'], 'nombre': i['nombre'],
+             'unidad': i.get('unidad') or ''}
+            for i in base
+        ]
+        solicitado = (indicador_id or '').strip().lower()
+        seleccionado = next((i for i in base if i['id'] == solicitado), None)
+        if seleccionado is None and base:
+            seleccionado = base[0]
+        if seleccionado:
+            lab_indicador_sel = seleccionado['id']
+            graficos_hist = _graficos_historial(
+                [seleccionado], desde, hasta, conf['linea'], conf['sede'])
+    elif clave == 'agua-lab-produccion':
+        base = [i for i in indicadores_general(conf['linea'], 'agua')
+                if i.get('grupo') == 'laboratorio']
+        lab_indicadores = [
+            {'id': i['id'], 'nombre': i['nombre'],
+             'unidad': i.get('unidad') or ''}
+            for i in base
+        ]
+        solicitado = (indicador_id or '').strip().lower()
+        seleccionado = next((i for i in base if i['id'] == solicitado), None)
+        if seleccionado is None and base:
+            seleccionado = next(
+                (i for i in base if i['id'] == 'turbiedad'), base[0])
+        if seleccionado:
+            lab_indicador_sel = seleccionado['id']
+            grafico = grafico_lab_exacto(seleccionado, desde, hasta)
+            if grafico:
+                graficos_hist = [grafico]
+            else:
+                graficos_hist = _graficos_historial(
+                    [seleccionado], desde, hasta, conf['linea'], conf['sede'])
+
+    return graficos_hist, lab_indicadores, lab_indicador_sel
+
+
 @gestion_ambiental_bp.route('/ga/registros/<clave>/historico')
 @login_requerido
 @gestion_ambiental_requerido
@@ -1124,14 +1273,19 @@ def historico_registro(clave):
     if not conf:
         return redirect(url_for('gestion_ambiental.inicio'), code=302)
 
-    desde = _fecha_compacta(request.args.get('desde'))
-    hasta = _fecha_compacta(request.args.get('hasta'))
+    desde, hasta, anio_sel, mes_sel = _rango_historial(request.args)
     solo = request.args.get('solo', '1') != '0'
     pagina = request.args.get('pagina', 1, type=int) or 1
 
     datos = captura_registros.historico(clave, desde, hasta, solo, pagina)
+    graficos_hist, lab_indicadores, lab_indicador_sel = (
+        _graficos_historial_por_clave(
+            clave, conf, desde, hasta, request.args.get('indicador')))
+
     contexto = _contexto_registro(conf, clave, 'gestion_ambiental.historico_registro')
     campos, grupos, calculos, componentes = _js_config(conf)
+    anios = _anios_de_tabla(conf['tabla'], conf['fecha_col']) or [date.today().year]
+    meses = [(i, nombre) for i, nombre in enumerate(MESES_NOMBRES, start=1)]
     return render_template(
         'gestion_ambiental/historico_registros.html',
         datos=datos,
@@ -1139,11 +1293,42 @@ def historico_registro(clave):
         campos=campos,
         grupos=grupos,
         calculos=calculos,
+        graficos_hist=graficos_hist,
+        lab_indicadores=lab_indicadores,
+        lab_indicador_sel=lab_indicador_sel,
+        anio_sel=anio_sel,
+        mes_sel=mes_sel,
+        anios=anios,
+        meses=meses,
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         solo=solo,
         **contexto
     )
+
+
+@gestion_ambiental_bp.route('/ga/registros/<clave>/historico/graficos')
+@login_requerido
+@gestion_ambiental_requerido
+def graficos_historial(clave):
+    """Series de los indicadores del histórico, sin recargar la página."""
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return jsonify({'status': 'error', 'msg': 'Módulo no válido.'}), 404
+
+    desde, hasta, anio_sel, mes_sel = _rango_historial(request.args)
+    graficos, lab_indicadores, lab_sel = _graficos_historial_por_clave(
+        clave, conf, desde, hasta, request.args.get('indicador'))
+    return jsonify({
+        'status': 'ok',
+        'graficos': graficos,
+        'lab_indicadores': lab_indicadores,
+        'lab_indicador_sel': lab_sel,
+        'anio_sel': anio_sel,
+        'mes_sel': mes_sel,
+        'desde': desde.isoformat() if desde else '',
+        'hasta': hasta.isoformat() if hasta else '',
+    })
 
 
 @gestion_ambiental_bp.route('/ga/api/registros/<clave>/existente')
