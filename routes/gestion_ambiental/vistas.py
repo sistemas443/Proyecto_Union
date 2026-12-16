@@ -1218,6 +1218,21 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
         base.sort(key=lambda i: ids.index(i['id']))
         graficos_hist = _graficos_historial(
             base, desde, hasta, conf['linea'], conf['sede'])
+    elif clave == 'combustible-produccion':
+        # Indicadores de combustibles de producción, unificados aqui desde
+        # que se retiraron del apartado de Indicadores.
+        base = [i for i in INDICADORES_GENERAL
+                if i.get('tema') == 'combustibles'
+                and conf.get('sede') in i.get('sedes', ())]
+        graficos_hist = _graficos_historial(
+            base, desde, hasta, conf['linea'], conf['sede'])
+    elif clave in ('residuos-produccion', 'residuos-levante'):
+        # Indicadores de residuos de la linea, unificados en el historico.
+        base = [i for i in INDICADORES_GENERAL
+                if i.get('tema') == 'residuos'
+                and conf.get('sede') in i.get('sedes', ())]
+        graficos_hist = _graficos_historial(
+            base, desde, hasta, conf['linea'], conf['sede'])
     elif clave in ('agua-residual-produccion', 'agua-residual-levante'):
         # Indicadores de agua residual: mismo selector que el laboratorio.
         # Se leen del catalogo de General porque ya no se listan en el
@@ -1239,7 +1254,7 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
             lab_indicador_sel = seleccionado['id']
             graficos_hist = _graficos_historial(
                 [seleccionado], desde, hasta, conf['linea'], conf['sede'])
-    elif clave == 'agua-lab-produccion':
+    elif clave in ('agua-lab-produccion', 'agua-lab-levante'):
         base = [i for i in indicadores_general(conf['linea'], 'agua')
                 if i.get('grupo') == 'laboratorio']
         lab_indicadores = [
@@ -1254,7 +1269,8 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
                 (i for i in base if i['id'] == 'turbiedad'), base[0])
         if seleccionado:
             lab_indicador_sel = seleccionado['id']
-            grafico = grafico_lab_exacto(seleccionado, desde, hasta)
+            grafico = grafico_lab_exacto(
+                seleccionado, desde, hasta, conf.get('sede'))
             if grafico:
                 graficos_hist = [grafico]
             else:

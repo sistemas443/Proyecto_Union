@@ -125,6 +125,22 @@
     padding-left: 6px; padding-right: 6px;
     text-align: right; font-variant-numeric: tabular-nums;
   }
+  /* Todo el contenido de la tabla histórica centrado */
+  .hist-tabla th,
+  .hist-tabla td,
+  .hist-tabla th.hist-fecha,
+  .hist-tabla th.hist-texto,
+  .hist-tabla th.hist-firma,
+  .hist-tabla td.hist-num,
+  .hist-tabla td.hist-entero,
+  .hist-tabla th.hist-centro,
+  .hist-tabla td.hist-centro,
+  .hist-tabla th.hist-angosta,
+  .hist-tabla td.hist-angosta,
+  .hist-tabla th.hist-hora,
+  .hist-tabla td.hist-hora,
+  .hist-tabla th.hist-galpon,
+  .hist-tabla td.hist-galpon { text-align: center; }
   .hist-tabla tbody tr.hist-fila:focus-visible {
     outline: 2px solid var(--ga-brand); outline-offset: -2px;
   }
@@ -666,7 +682,7 @@
     <div class="hist-graficos-head">
       <div>
         <h2>Indicadores</h2>
-        <p>Series calculadas con las mismas reglas del tablero de agua.</p>
+        <p>Series calculadas con las mismas reglas del tablero de indicadores.</p>
       </div>
     </div>
 

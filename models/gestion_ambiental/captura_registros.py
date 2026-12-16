@@ -168,12 +168,27 @@ MODULOS = {
         'historico': [
             ('num_aves_inicial', 'Aves iniciales', 'entero'),
             ('num_aves_final', 'Aves finales', 'entero'),
-            ('total_residuos_generados', 'Residuos generados (kg)', 'num'),
-            ('total_residuos_aprovechados', 'Aprovechados (kg)', 'num'),
-            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num'),
+            ('num_empleados', 'Empleados', 'entero'),
             ('aves_muertas', 'Aves muertas', 'entero'),
-            ('ind_mortalidad', 'Mortalidad (%)', 'num'),
-            ('kg_mortalidad', 'Kg mortalidad', 'num'),
+            ('huevo_producido', 'Huevos producidos', 'entero'),
+            ('cant_residuos_ordinarios', 'Ordinarios (kg)', 'num4'),
+            ('cant_residuos_peligrosos', 'Especiales / peligrosos (kg)', 'num4'),
+            ('cant_residuos_reciclables', 'Reciclables (kg)', 'num4'),
+            ('cant_residuos_organicos_comedor', 'Orgánicos comedor (kg)', 'num4'),
+            ('cant_residuos_organicos_clasificadora',
+             'Orgánicos clasificadora (kg)', 'num4'),
+            ('venta_abono_kg', 'Venta de abono (kg)', 'num4'),
+            ('total_residuos_generados', 'Total residuos generados (kg)', 'num4'),
+            ('total_residuos_aprovechados', 'Total residuos aprovechados (kg)', 'num4'),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num4'),
+            ('ind_residuos_ordinarios', 'Ordinarios por ave', 'num4'),
+            ('ind_residuos_peligrosos', 'Especiales por ave', 'num4'),
+            ('ind_residuos_reciclables', 'Reciclables por ave', 'num4'),
+            ('ind_residuos_organicos_comedor', 'Orgánicos por empleado', 'num4'),
+            ('ind_abono_generado', 'Abono por ave', 'num4'),
+            ('ind_mortalidad', 'Mortalidad (%)', 'num4'),
+            ('kg_mortalidad', 'Kg mortalidad', 'num4'),
+            ('cantidad_residuos_compostados', 'Residuos compostados (kg)', 'num4'),
         ],
     },
     'residuos-levante': {
@@ -235,12 +250,22 @@ MODULOS = {
         'historico': [
             ('num_aves_inicial', 'Aves iniciales', 'entero'),
             ('num_aves_final', 'Aves finales', 'entero'),
-            ('total_residuos_generados', 'Residuos generados (kg)', 'num'),
-            ('total_residuos_aprovechados', 'Aprovechados (kg)', 'num'),
-            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num'),
-            ('aves_muertas', 'Aves muertas', 'entero'),
-            ('ind_mortalidad', 'Mortalidad (%)', 'num'),
-            ('kg_mortalidad', 'Kg mortalidad', 'num'),
+            ('num_empleados', 'Empleados', 'entero'),
+            ('aves_muertas', 'Aves muertas', 'num4'),
+            ('cant_residuos_ordinarios', 'Ordinarios (kg)', 'num4'),
+            ('cant_residuos_peligrosos', 'Especiales / peligrosos (kg)', 'num4'),
+            ('cant_residuos_reciclables', 'Reciclables (kg)', 'num4'),
+            ('cant_residuos_organicos_comedor', 'Orgánicos comedor (kg)', 'num4'),
+            ('certificado_emitido', 'Certificado emitido', 'texto'),
+            ('total_residuos_generados', 'Total residuos generados (kg)', 'num4'),
+            ('total_residuos_aprovechados', 'Total residuos aprovechados (kg)', 'num4'),
+            ('porcentaje_aprovechamiento_residuos', '% aprovechamiento', 'num4'),
+            ('ind_residuos_ordinarios', 'Ordinarios por ave', 'num4'),
+            ('ind_residuos_peligrosos', 'Especiales por ave', 'num4'),
+            ('ind_residuos_reciclables', 'Reciclables por ave', 'num4'),
+            ('ind_mortalidad', 'Mortalidad (%)', 'num4'),
+            ('kg_mortalidad', 'Kg mortalidad', 'num4'),
+            ('cantidad_residuos_compostados', 'Residuos compostados (kg)', 'num4'),
         ],
     },
     'combustible-produccion': {
@@ -286,11 +311,15 @@ MODULOS = {
             'consu_gasolina_kw',
         ],
         'historico': [
-            ('galones_consumidos_en_gasolina', 'Galones gasolina', 'num'),
-            ('galones_consumidos_acpm', 'Galones ACPM', 'num'),
-            ('consu_gasolina_kw', 'Gasolina (kW)', 'num'),
-            ('consu_acpm_kw', 'ACPM (kW)', 'num'),
-            ('consu_energia_epm_kw', 'Energía EPM (kWh)', 'num'),
+            ('galones_consumidos_en_gasolina', 'Galones gasolina', 'num4'),
+            ('galones_consumidos_acpm', 'Galones ACPM', 'num4'),
+            ('consu_gasolina_kw', 'Gasolina (kW)', 'num4'),
+            ('consu_acpm_kw', 'ACPM (kW)', 'num4'),
+            ('consu_energia_epm_kw', 'Energía EPM (kWh)', 'num4'),
+            ('consumo_en_galon_gasolina', 'Gasto en gasolina ($)', 'num4'),
+            ('valor_actual_de_la_gasolina', 'Precio galón gasolina ($)', 'num4'),
+            ('consumo_en_galon_acpm', 'Gasto en ACPM ($)', 'num4'),
+            ('valor_actual_del_acpm', 'Precio galón ACPM ($)', 'num4'),
         ],
     },
     'agua-insitu-produccion': {
@@ -359,13 +388,38 @@ MODULOS = {
                                  'toma_2_ph_galpon_final_pm')),
         ],
         'historico': [
-            ('ph_ptap_am', 'pH PTAP', 'num'),
-            ('cloro_ptap_inicial', 'Cloro PTAP', 'num'),
-            ('cloro_intermedio', 'Cloro intermedio', 'num'),
-            ('cloro_galpon_final', 'Cloro galpón final', 'num'),
-            ('promedio_inicial_am', 'Prom. inicial AM', 'num'),
-            ('promedio_final_pm', 'Prom. final PM', 'num'),
-            ('hierro_ptap', 'Hierro PTAP', 'num'),
+            ('ph_ptap_am', 'pH PTAP (AM)', 'num4'),
+            ('cloro_ptap_inicial', 'Cloro PTAP inicial', 'num4'),
+            ('cloro_intermedio', 'Cloro intermedio', 'num4'),
+            ('cloro_galpon_final', 'Cloro galpón final', 'num4'),
+            ('hierro_ptap', 'Hierro PTAP', 'num4'),
+            ('galpon_inicial', 'Galpón inicial', 'galpon'),
+            ('hora_inicial_am', 'Hora inicial AM', 'hora'),
+            ('toma_1_ph_galpon_inicial_am', 'Toma 1 pH inicial AM', 'num4'),
+            ('toma_2_ph_galpon_inicial_am', 'Toma 2 pH inicial AM', 'num4'),
+            ('promedio_inicial_am', 'Prom. pH inicial AM', 'num4'),
+            ('hora_inicial_pm', 'Hora inicial PM', 'hora'),
+            ('toma_1_ph_galpon_inicial_pm', 'Toma 1 pH inicial PM', 'num4'),
+            ('toma_2_ph_galpon_inicial_pm', 'Toma 2 pH inicial PM', 'num4'),
+            ('promedio_inicial_pm', 'Prom. pH inicial PM', 'num4'),
+            ('galpon_intermedio', 'Galpón intermedio', 'galpon'),
+            ('hora_medio_am', 'Hora medio AM', 'hora'),
+            ('toma_1_ph_galpon_medio_am', 'Toma 1 pH medio AM', 'num4'),
+            ('toma_2_ph_galpon_medio_am', 'Toma 2 pH medio AM', 'num4'),
+            ('promedio_medio_am', 'Prom. pH medio AM', 'num4'),
+            ('hora_medio_pm', 'Hora medio PM', 'hora'),
+            ('toma_1_ph_galpon_medio_pm', 'Toma 1 pH medio PM', 'num4'),
+            ('toma_2_ph_galpon_inicial_pm_1', 'Toma 2 pH medio PM', 'num4'),
+            ('promedio_medio_pm', 'Prom. pH medio PM', 'num4'),
+            ('galpon_final', 'Galpón final', 'galpon'),
+            ('hora_final_am', 'Hora final AM', 'hora'),
+            ('toma_1_ph_galpon_final_am', 'Toma 1 pH final AM', 'num4'),
+            ('toma_2_ph_galpon_final_am', 'Toma 2 pH final AM', 'num4'),
+            ('promedio_final_am', 'Prom. pH final AM', 'num4'),
+            ('hora_final_pm', 'Hora final PM', 'hora'),
+            ('toma_1_ph_galpon_final_pm', 'Toma 1 pH final PM', 'num4'),
+            ('toma_2_ph_galpon_final_pm', 'Toma 2 pH final PM', 'num4'),
+            ('promedio_final_pm', 'Prom. pH final PM', 'num4'),
         ],
     },
     'agua-insitu-levante': {
@@ -417,12 +471,23 @@ MODULOS = {
                                  'toma_2_cloro_galpon_final')),
         ],
         'historico': [
-            ('ph_ptap_am', 'pH PTAP', 'num'),
-            ('cloro_ptap_inicial', 'Cloro PTAP', 'num'),
-            ('toma_1_ph_galpon_inicial', 'Toma 1 pH inicial', 'num'),
-            ('toma_2_ph_galpon_final', 'Toma 2 pH final', 'num'),
-            ('promedio_cloro_inicial', 'Prom. cloro inicial', 'num'),
-            ('promedio_cloro_total', 'Prom. cloro total', 'num'),
+            ('ph_ptap_am', 'pH PTAP', 'num4'),
+            ('cloro_ptap_inicial', 'Cloro PTAP inicial', 'num4'),
+            ('hora_de_la_toma', 'Hora de la toma', 'hora'),
+            ('toma_1_ph_galpon_inicial', 'Toma 1 pH inicial', 'num4'),
+            ('toma_1_cloro_galpon_inicial', 'Toma 1 cloro inicial', 'num4'),
+            ('toma_2_ph_galpon_inicial', 'Toma 2 pH inicial', 'num4'),
+            ('toma_2_cloro_galpon_inicial', 'Toma 2 cloro inicial', 'num4'),
+            ('promedio_cloro_inicial', 'Prom. cloro inicial', 'num4'),
+            ('toma_1_ph_galpon_final', 'Toma 1 pH final', 'num4'),
+            ('toma_1_cloro_galpon_final', 'Toma 1 cloro final', 'num4'),
+            ('toma_2_ph_galpon_final', 'Toma 2 pH final', 'num4'),
+            ('toma_2_cloro_galpon_final', 'Toma 2 cloro final', 'num4'),
+            ('promedio_toma_final_ph', 'Prom. pH final', 'num4'),
+            ('promedio_cloro_final', 'Prom. cloro final', 'num4'),
+            ('promedio_cloro_total', 'Prom. cloro total', 'num4'),
+            ('cal_hidratada_gr', 'Cal hidratada (gr)', 'num4'),
+            ('sulfato_de_aluminio_gr', 'Sulfato de aluminio (gr)', 'num4'),
         ],
     },
     'pollinaza-traz-levante': {
@@ -457,12 +522,19 @@ MODULOS = {
         ],
         'calculos': [],
         'historico': [
-            ('toma_1_temp_am_galpon_1', 'Temp. AM G1', 'num'),
-            ('toma_2_temp_am_galpon_1', 'Temp. AM G1 (2)', 'num'),
-            ('toma_1_temp_pm_galpon_1', 'Temp. PM G1', 'num'),
-            ('toma_1_temp_pm_galpon_2', 'Temp. PM G2', 'num'),
-            ('porcentaje_humedad_estacion_inicial', '% humedad inicial', 'num'),
-            ('salida_bultos', 'Salida (bultos)', 'num'),
+            ('hora_inicial_am', 'Hora inicial AM', 'hora'),
+            ('toma_1_temp_am_galpon_1', 'Galpón 1 — toma 1 AM (°C)', 'num4'),
+            ('toma_2_temp_am_galpon_1', 'Galpón 1 — toma 2 AM (°C)', 'num4'),
+            ('toma_1_temp_am_galpon_2', 'Galpón 2 — toma 1 AM (°C)', 'num4'),
+            ('toma_2_temp_am_galpon_2', 'Galpón 2 — toma 2 AM (°C)', 'num4'),
+            ('porcentaje_humedad_estacion_inicial', '% humedad inicial', 'num4'),
+            ('hora_final', 'Hora final PM', 'hora'),
+            ('toma_1_temp_pm_galpon_1', 'Galpón 1 — toma 1 PM (°C)', 'num4'),
+            ('toma_2_temp_pm_galpon_1', 'Galpón 1 — toma 2 PM (°C)', 'num4'),
+            ('toma_1_temp_pm_galpon_2', 'Galpón 2 — toma 1 PM (°C)', 'num4'),
+            ('toma_2_temp_pm_galpon_2', 'Galpón 2 — toma 2 PM (°C)', 'num4'),
+            ('porcentaje_humedad_estacion_final', '% humedad final', 'num4'),
+            ('salida_bultos', 'Salida (bultos)', 'num4'),
         ],
     },
     'combustible-levante': {
@@ -501,10 +573,17 @@ MODULOS = {
         ],
         'preparar': _preparar_glp,
         'historico': [
-            ('lectura_contador_glp_tanque_1', 'Lectura tanque 1', 'num'),
-            ('lectura_contador_glp_tanque_2', 'Lectura tanque 2', 'num'),
-            ('consu_glp_kw', 'Consumo GLP (kW)', 'num'),
-            ('consu_energia_epm_kw', 'Energía EPM (kWh)', 'num'),
+            ('lectura_contador_glp_tanque_1', 'Lectura tanque 1', 'num4'),
+            ('agregar_recargo_tanque_1', 'Recargo tanque 1', 'num4'),
+            ('lectura_contador_glp_tanque_2', 'Lectura tanque 2', 'num4'),
+            ('agregar_recargo_tanque_2', 'Recargo tanque 2', 'num4'),
+            ('consu_glp_kw', 'Consumo GLP (kW)', 'num4'),
+            ('consu_energia_epm_kw', 'Energía EPM (kWh)', 'num4'),
+            ('cambio_de_valvulas', 'Cambio de válvulas', 'texto'),
+            ('prueba_quinquenal', 'Prueba quinquenal', 'texto'),
+            ('retiro_de_sedimento', 'Retiro de sedimento', 'texto'),
+            ('limpieza', 'Limpieza', 'texto'),
+            ('tipo_mantenimiento', 'Tipo de mantenimiento', 'texto'),
         ],
     },
     'gallinaza-produccion': {
@@ -561,12 +640,24 @@ MODULOS = {
             'humedad_gallinaza_estacion_final',
         ],
         'historico': [
-            ('temperatura_estacion_inicial', 'Temp. inicial (°C)', 'num'),
-            ('peso_final_estacion_inicial', 'Peso final inicial (kg)', 'num'),
-            ('humedad_gallinaza_estacion_inicial', 'Humedad inicial (%)', 'num'),
-            ('temperatura_estacion_final', 'Temp. final (°C)', 'num'),
-            ('peso_final_estacion_final', 'Peso final final (kg)', 'num'),
-            ('humedad_gallinaza_estacion_final', 'Humedad final (%)', 'num'),
+            ('fecha_informe', 'Fecha informe', 'fecha'),
+            ('mes', 'Mes', 'texto'),
+            ('temperatura_estacion_inicial', 'Temperatura estación inicial (°C)', 'num4'),
+            ('peso_inicial_estacion_inicial', 'Peso inicial estación inicial (kg)', 'num4'),
+            ('peso_final_estacion_inicial', 'Peso final estación inicial (kg)', 'num4'),
+            ('humedad_gallinaza_estacion_inicial', 'Humedad estación inicial (%)', 'num4'),
+            ('foto_estacion_inicial', 'Foto estación inicial', 'texto'),
+            ('temperatura_estacion_final', 'Temperatura estación final (°C)', 'num4'),
+            ('peso_inicial_estacion_final', 'Peso inicial estación final (kg)', 'num4'),
+            ('peso_final_estacion_final', 'Peso final estación final (kg)', 'num4'),
+            ('humedad_gallinaza_estacion_final', 'Humedad estación final (%)', 'num4'),
+            ('foto_estacion_final', 'Foto estación final', 'texto'),
+            ('nh3_ppm', 'NH3 (ppm)', 'num4'),
+            ('ppm_permisible', 'PPM permisible', 'num4'),
+            ('temperatura_c', 'Temperatura (°C)', 'num4'),
+            ('humedad', 'Humedad (%)', 'num4'),
+            ('promedio_exp_mensual', 'Promedio mensual', 'num4'),
+            ('promedio_exp_semanal', 'Promedio semanal', 'num4'),
         ],
     },
 }
@@ -752,6 +843,7 @@ for _clave in ('agua-lab-produccion', 'agua-lab-levante'):
 # símbolo <> dentro de componentes, dejando fijos solo los datos generales).
 _ETIQUETAS_RESIDUAL = {
     'fecha_toma': 'Fecha toma',
+    'fecha_informe': 'Fecha informe',
     'resultado_fecha_laboratorio': 'Resultado fecha laboratorio',
     'fecha_resultado_lab': 'Resultado fecha laboratorio',
     'caudal': 'Caudal',
@@ -762,7 +854,8 @@ for _clave in ('agua-residual-produccion', 'agua-residual-levante'):
     if _conf:
         _reorganizar_lab(
             _conf,
-            generales_cols=('fecha_toma', 'resultado_fecha_laboratorio',
+            generales_cols=('fecha_toma', 'fecha_informe',
+                            'resultado_fecha_laboratorio',
                             'fecha_resultado_lab', 'caudal',
                             'ph', 'temperatura'),
             etiquetas=_ETIQUETAS_RESIDUAL,
@@ -847,8 +940,16 @@ def _formatear(valor, tipo):
     if tipo == 'hora':
         serializado = _serializar(valor)
         return serializado or '\u2014'
-    if tipo in ('texto', 'positivo_negativo', 'foto'):
+    if tipo in ('texto', 'foto', 'presencia', 'galpon'):
         texto = '' if valor is None else str(valor).strip()
+        return texto or '\u2014'
+    if tipo == 'positivo_negativo':
+        texto = '' if valor is None else str(valor).strip()
+        norm = texto.upper()
+        if norm in ('0', 'NEGATIVE', 'NEGATIVO', 'AUSENCIA'):
+            return 'NEGATIVO'
+        if norm in ('1', 'POSITIVE', 'POSITIVO', 'PRESENCIA'):
+            return 'POSITIVO'
         return texto or '\u2014'
     if tipo == 'entero':
         return _formato_numero(valor, 0)
@@ -956,6 +1057,7 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
             parametros + [por_pagina, desplazamiento])
 
         simbolos = conf.get('historico_simbolos') or {}
+        tipos_columnas = {col: tipo for col, _, tipo in columnas}
         filas = []
         for registro in cur.fetchall():
             reg = dict(zip([d[0] for d in cur.description], registro))
@@ -971,7 +1073,7 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
 
             for col, _, tipo in columnas:
                 raw = reg[conf['fecha_col']] if col == 'fecha' else reg.get(col)
-                fila[col] = raw
+                fila[col] = _serializar(raw)
                 texto = _formatear(raw, tipo)
                 simbolo_col = simbolos.get(col)
                 if simbolo_col:
@@ -982,7 +1084,8 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
                 fila[col + '_txt'] = texto
 
             for col, _, _ in conf['calculos']:
-                fila[col + '_txt'] = _formatear(fila['valores'].get(col), 'num')
+                fila[col + '_txt'] = _formatear(
+                    fila['valores'].get(col), tipos_columnas.get(col, 'num'))
 
             fecha_raw = reg[conf['fecha_col']]
             fila['fecha_iso'] = (fecha_raw.isoformat()

@@ -85,6 +85,46 @@ LAB_COLUMNAS = {
     'sulfatos': 'sulfatos_valor_numerico',
 }
 
+# Columnas equivalentes de la tabla base de Lourdes (nombres propios).
+LAB_COLUMNAS_LOURDES = {
+    'color_aparente': 'color_numerico',
+    'turbiedad': 'turbiedad_numerico',
+    'conductividad': 'conductividad_numerico',
+    'cloro_residual': 'cloro_residual_numerico',
+    'arsenico': 'arsenico_total_numerico',
+    'mercurio': 'mercurio_numerico',
+    'selenio': 'selenio_total_numerico',
+    'nitritos': 'nitritos_numerico',
+    'nitratos': 'nitratos_numerico',
+    'alcalinidad': 'alcalinidad_numerico',
+    'cloruros': 'cloruros_numerico',
+    'aluminio': 'aluminio_numerico',
+    'dureza': 'dureza_numerico',
+    'hierro': 'hierro_total_numerico',
+    'magnesio': 'magneso_total_numerico',
+    'sulfatos': 'sulfatos_numerico',
+    'fosfatos': 'ortofosfato_numerico',
+    'coliformes_totales': 'coliformes_totales_numerico',
+    'escherichia_coli': 'e_coli_numerico',
+    'heterotrofos': 'heterotrofos_numerico',
+    'pseudomona': 'pseudomona_numerico',
+}
+
+LAB_FUENTES = {
+    'vargas': {
+        'tabla': 'vargas_analisis_agua_laboratorio',
+        'id_col': 'analisis_agua_id',
+        'fecha_col': 'fecha_toma',
+        'columnas': LAB_COLUMNAS,
+    },
+    'lourdes': {
+        'tabla': 'lourdes_analisis_agua_laboratorio',
+        'id_col': 'analisis_id_agua',
+        'fecha_col': 'fecha_toma',
+        'columnas': LAB_COLUMNAS_LOURDES,
+    },
+}
+
 
 def _texto_exacto(valor):
     """Numero sin redondear y sin ceros decimales sobrantes."""
@@ -98,35 +138,40 @@ def _texto_exacto(valor):
     return '0' if texto in ('-0', '') else texto
 
 
-def grafico_lab_exacto(indicador, desde=None, hasta=None):
+def grafico_lab_exacto(indicador, desde=None, hasta=None, sede='vargas'):
     """Grafico de laboratorio con un punto por registro capturado.
 
-    Lee la tabla base de Vargas (no la vista que redondea) y conserva el valor
-    exacto de cada analisis, sin agrupar por mes ni promediar.
+    Lee la tabla base de la sede (no la vista que redondea) y conserva el
+    valor exacto de cada analisis, sin agrupar por mes ni promediar.
     """
-    columna = LAB_COLUMNAS.get(indicador.get('id'))
+    fuente = LAB_FUENTES.get((sede or 'vargas').strip().lower())
+    if not fuente:
+        return None
+    columna = fuente['columnas'].get(indicador.get('id'))
     if not columna:
         return None
 
+    fecha = fuente['fecha_col']
     condiciones = [
-        'fecha_toma IS NOT NULL',
-        'fecha_toma <= CURRENT_DATE',
+        '%s IS NOT NULL' % fecha,
+        '%s <= CURRENT_DATE' % fecha,
         'NULLIF(TRIM("%s"::text), \'\') IS NOT NULL' % columna,
     ]
     parametros = []
     if desde:
-        condiciones.append('fecha_toma >= %s')
+        condiciones.append('%s >= %%s' % fecha)
         parametros.append(desde)
     if hasta:
-        condiciones.append('fecha_toma <= %s')
+        condiciones.append('%s <= %%s' % fecha)
         parametros.append(hasta)
 
     sql = (
-        'SELECT fecha_toma, "%s"::text AS valor, tipo_agua '
-        'FROM vargas_analisis_agua_laboratorio '
+        'SELECT %s, "%s"::text AS valor, tipo_agua '
+        'FROM %s '
         'WHERE %s '
-        'ORDER BY fecha_toma, analisis_agua_id'
-        % (columna, ' AND '.join(condiciones))
+        'ORDER BY %s, %s'
+        % (fecha, columna, fuente['tabla'],
+           ' AND '.join(condiciones), fecha, fuente['id_col'])
     )
 
     conn = get_ga_connection()
