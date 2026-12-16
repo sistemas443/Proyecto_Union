@@ -3,7 +3,7 @@ from routes.semanal.vistas import semanal_bp
 from routes.routes import login_requerido
 from models.semanal.services import get_data_grafico_general, get_data_grafico_conversion
 from models.cabecera.services import get_cabecera_info
-from models.lotes.services import get_lotes_distintos
+from models.lotes.services import get_lotes_distintos, get_lotes_agrupados
 from models.catalogos import services as catalogos_services
 from models.comparador_lotes import construir_paneles, datos_lotes
 
@@ -53,7 +53,7 @@ def grafico_general():
 
     return render_template(
         'graficas/grafico_general.html',
-        lotes=get_lotes_distintos(),
+        lotes_agrupados=get_lotes_agrupados(session.get('user_rol')),
         lote_seleccionado=lote_seleccionado,
         datos_grafico=datos_grafico,
         info_lote=info_lote
@@ -89,7 +89,7 @@ def grafico_conversion():
 
     return render_template(
         'graficas/grafico_conversion.html',
-        lotes=get_lotes_distintos(),
+        lotes_agrupados=get_lotes_agrupados(session.get('user_rol')),
         lote_seleccionado=lote_seleccionado,
         datos_grafico=datos_grafico,
         info_lote=info_lote

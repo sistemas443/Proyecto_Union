@@ -183,7 +183,6 @@ def grafico_primera_semana():
 
     return render_template(
         'graficas/grafico_primera_semana.html',
-        lotes=get_lotes_distintos(),
         lotes_agrupados=get_lotes_agrupados(session.get('user_rol')),
         lote_seleccionado=lote_seleccionado,
         datos_grafico=datos_grafico,
