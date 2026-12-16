@@ -80,12 +80,6 @@ LINEAS_GENERAL = {
                 'icono': 'bx-gas-pump',
                 'activo': True,
             },
-            'residuos': {
-                'nombre': 'Residuos',
-                'descripcion': 'Orgánicos, ordinarios, peligrosos, reciclables y aprovechamiento.',
-                'icono': 'bx-recycle',
-                'activo': True,
-            },
             'mortalidad': {
                 'nombre': 'Mortalidad',
                 'descripcion': 'Aves muertas y porcentaje de mortalidad del ciclo.',
@@ -147,58 +141,7 @@ SUBMODULOS_POR_TEMA = {
             ],
         },
     ],
-    ('levante', 'residuos'): [
-        {
-            'clave': 'organicos',
-            'nombre': 'Residuos orgánicos totales',
-            'descripcion': 'Restos de comedor y clasificadora.',
-            'icono': 'bx-leaf',
-            'grupo': 'organicos',
-        },
-        {
-            'clave': 'ordinarios',
-            'nombre': 'Residuos ordinarios totales',
-            'descripcion': 'Residuos no aprovechables de la operación.',
-            'icono': 'bx-trash',
-            'grupo': 'ordinarios',
-        },
-        {
-            'clave': 'especiales',
-            'nombre': 'Cantidad de residuos especiales y/o peligrosos',
-            'descripcion': 'Residuos con manejo especial.',
-            'icono': 'bx-error-circle',
-            'grupo': 'especiales',
-        },
-        {
-            'clave': 'reciclables',
-            'nombre': 'Residuos reciclables',
-            'descripcion': 'Material aprovechable recuperado.',
-            'icono': 'bx-recycle',
-            'grupo': 'reciclables',
-        },
-        {
-            'clave': 'total',
-            'nombre': 'Total de residuos',
-            'descripcion': 'Suma de todos los residuos generados.',
-            'icono': 'bx-layer',
-            'grupo': 'total_residuos',
-        },
-        {
-            'clave': 'aprovechamiento',
-            'nombre': 'Porcentaje de aprovechamiento de residuos',
-            'descripcion': 'Porcentaje de residuos aprovechados.',
-            'icono': 'bx-pie-chart-alt',
-            'grupo': 'aprovechamiento',
-        },
-    ],
     ('levante', 'agua'): [
-        {
-            'clave': 'laboratorio',
-            'nombre': 'Análisis de laboratorio',
-            'descripcion': 'Parámetros fisicoquímicos y microbiológicos del agua.',
-            'icono': 'bx-test-tube',
-            'grupo': 'laboratorio',
-        },
         {
             'clave': 'in-situ',
             'nombre': 'Mediciones in situ',
