@@ -1073,7 +1073,7 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
 
             for col, _, tipo in columnas:
                 raw = reg[conf['fecha_col']] if col == 'fecha' else reg.get(col)
-                fila[col] = raw
+                fila[col] = _serializar(raw)
                 texto = _formatear(raw, tipo)
                 simbolo_col = simbolos.get(col)
                 if simbolo_col:

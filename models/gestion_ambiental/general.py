@@ -143,28 +143,6 @@ SUBMODULOS_POR_TEMA = {
     ],
     ('levante', 'agua'): [
         {
-            'clave': 'in-situ',
-            'nombre': 'Mediciones in situ',
-            'descripcion': 'pH y cloro medidos en planta y galpones.',
-            'icono': 'bx-water',
-            'hijos': [
-                {
-                    'clave': 'ph',
-                    'nombre': 'pH Lourdes',
-                    'descripcion': 'pH medido en PTAP y galpones.',
-                    'icono': 'bx-test-tube',
-                    'indicadores': ['prom_ph_diario'],
-                },
-                {
-                    'clave': 'cloro',
-                    'nombre': 'Cloro Lourdes',
-                    'descripcion': 'Cloro medido en planta y galpones.',
-                    'icono': 'bx-water',
-                    'indicadores': ['prom_cloro_diario'],
-                },
-            ],
-        },
-        {
             'clave': 'consumo',
             'nombre': 'Consumo agua',
             'descripcion': 'Consumo promedio de agua por ave.',
