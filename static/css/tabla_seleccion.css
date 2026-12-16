@@ -1,11 +1,7 @@
 /* Selección de celdas tipo Excel: recuento, suma y promedio */
 
 /* Resaltado del rectángulo seleccionado en la tabla */
-.tabla-scroll.seleccion-activa,
-.tabla-scroll.seleccion-activa * {
-  user-select: none !important;
-  cursor: cell;
-}
+/* La selección se controla por eventos para evitar recalcular toda la tabla. */
 
 td.celda-seleccionada,
 td.celda-seleccionada input {

@@ -75,6 +75,23 @@
     contenedor.style.setProperty('--fs-cabecera-alto', alto + 'px');
   }
 
+  function observarCabecera(contenedor) {
+    const barra = barraExistente(contenedor);
+    if (!barra || barra._fsObs) return;
+    if (!window.ResizeObserver) return;
+    barra._fsObs = new ResizeObserver(function () {
+      if (estaActivo(contenedor)) medirCabecera(contenedor);
+    });
+    barra._fsObs.observe(barra);
+  }
+
+  function desconectarCabecera(barra) {
+    if (barra && barra._fsObs) {
+      barra._fsObs.disconnect();
+      barra._fsObs = null;
+    }
+  }
+
   function moverElemento(contenedor, el, activo) {
     if (activo) {
       if (contenedor.contains(el)) return;
@@ -124,8 +141,12 @@
     moverBuscador(contenedor, activo);
     moverPanel(contenedor, activo);
     const barra = barraExistente(contenedor);
-    if (barra && !barra.children.length) barra.remove();
+    if (barra && !barra.children.length) {
+      desconectarCabecera(barra);
+      barra.remove();
+    }
     medirCabecera(contenedor);
+    observarCabecera(contenedor);
     window.requestAnimationFrame(function () {
       medirCabecera(contenedor);
     });
