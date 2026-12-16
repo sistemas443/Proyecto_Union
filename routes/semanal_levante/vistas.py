@@ -133,7 +133,6 @@ def grafico_semanal_levante():
 
     return render_template(
         'graficas/grafico_sem_lev.html',
-        lotes=get_lotes_distintos(),
         lotes_agrupados=get_lotes_agrupados(session.get('user_rol')),
         lote_seleccionado=lote_seleccionado,
         datos_grafico=datos_grafico,

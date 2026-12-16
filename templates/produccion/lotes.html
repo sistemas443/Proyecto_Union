@@ -121,13 +121,25 @@
     /* ============================================================
        AJUSTES SOBRE EL DESIGN SYSTEM
        ============================================================ */
+    /* Tabla a ancho completo del contenido, con celdas centradas */
+    #tablaLotes {
+        width: 100% !important;
+    }
+    #tablaLotes th,
+    #tablaLotes td {
+        text-align: center !important;
+        vertical-align: middle;
+        padding: 0.48rem 0.85rem !important;
+        white-space: nowrap;
+    }
+
     /* La tabla ocupa el alto disponible y el encabezado queda fijo.
        Paleta tomada del nav: gris claro, tinta oscura y acento dorado. */
     #tablaLotes thead th {
         position: sticky;
         top: 0;
         z-index: 10;
-        background-color: #f2f4f7 !important;
+        background-color: #e2e6eb !important;
         background-image: none !important;
         color: #1f2430 !important;
         border-bottom: 2px solid #b5761a !important;
@@ -193,7 +205,7 @@
         color: #5a3d06;
     }
     html[data-bs-theme="dark"] #tablaLotes thead th {
-        background-color: #1a2129 !important;
+        background-color: #151b22 !important;
         color: #e8edf3 !important;
         border-bottom: 2px solid #ce951a !important;
         border-top: 1px solid #2f3842 !important;
@@ -291,6 +303,29 @@
     .fila-catalogo:hover {
         background-color: var(--surface-alt) !important;
         border-color: var(--border) !important;
+    }
+
+    /* Botones primarios con el dorado del nav (Nuevo lote, Guardar catálogo) */
+    .btn-primary {
+        background-color: #e5bc60;
+        background-image: linear-gradient(180deg, #f4d68d 0%, #e5bc60 100%);
+        border-color: #d9b35b;
+        color: #3f2d07;
+        font-weight: 650;
+        box-shadow: 0 4px 12px rgba(138, 90, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .45);
+    }
+    .btn-primary:hover,
+    .btn-primary:focus,
+    .btn-primary:active {
+        background-color: #e5bc60 !important;
+        background-image: linear-gradient(180deg, #f4d68d 0%, #e5bc60 100%) !important;
+        border-color: #cfa548 !important;
+        color: #3f2d07 !important;
+        box-shadow: 0 5px 14px rgba(138, 90, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .5) !important;
+    }
+    .btn-primary:focus-visible {
+        outline: 2px solid #b5761a;
+        outline-offset: 2px;
     }
 
     /* Secciones dentro del modal de lote */
