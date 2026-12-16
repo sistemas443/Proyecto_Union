@@ -1218,6 +1218,21 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
         base.sort(key=lambda i: ids.index(i['id']))
         graficos_hist = _graficos_historial(
             base, desde, hasta, conf['linea'], conf['sede'])
+    elif clave == 'combustible-produccion':
+        # Indicadores de combustibles de producción, unificados aqui desde
+        # que se retiraron del apartado de Indicadores.
+        base = [i for i in INDICADORES_GENERAL
+                if i.get('tema') == 'combustibles'
+                and conf.get('sede') in i.get('sedes', ())]
+        graficos_hist = _graficos_historial(
+            base, desde, hasta, conf['linea'], conf['sede'])
+    elif clave == 'residuos-produccion':
+        # Indicadores de residuos de producción, unificados en el historico.
+        base = [i for i in INDICADORES_GENERAL
+                if i.get('tema') == 'residuos'
+                and conf.get('sede') in i.get('sedes', ())]
+        graficos_hist = _graficos_historial(
+            base, desde, hasta, conf['linea'], conf['sede'])
     elif clave in ('agua-residual-produccion', 'agua-residual-levante'):
         # Indicadores de agua residual: mismo selector que el laboratorio.
         # Se leen del catalogo de General porque ya no se listan en el
