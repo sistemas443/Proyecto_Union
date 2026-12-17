@@ -1,12 +1,16 @@
 # models/digestivo/schemas.py
 """Constantes y validacion de la evaluacion de sistema digestivo."""
 import re
+from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from uuid import UUID
 
 PATRON_NUMERO = re.compile(r'^\d+(?:[.,]\d+)?$')
 MAX_OBSERVACION = 400
 DECIMAL_BASE = Decimal('0.01')
+
+# Antes de esta fecha los catalogos de cabecera no eran obligatorios.
+FECHA_CORTE_CATALOGOS = date(2026, 12, 1)
 
 # Semanas habilitadas para registro y consulta.
 SEMANAS_HABILITADAS = {6, 12}

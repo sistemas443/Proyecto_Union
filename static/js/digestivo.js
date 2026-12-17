@@ -33,6 +33,7 @@
   };
 
   const MAX_OBSERVACION = 400;
+  const FECHA_CORTE_CATALOGOS = '2026-12-01';
 
   // Precision y rangos realistas por variable (espejo del backend).
   // miles: true usa puntos para miles y coma para decimales en el campo.
@@ -207,6 +208,48 @@
     contador.textContent = `${valor.length}/${MAX_OBSERVACION}`;
   }
 
+  function idCatalogoFormulario(idSelect) {
+    const select = document.getElementById(idSelect);
+    if (!select) return null;
+    const valor = String(select.value || '').trim();
+    if (!valor) return null;
+    const numero = Number(valor);
+    return Number.isFinite(numero) && numero > 0 ? numero : null;
+  }
+
+  function leerCatalogosFormulario() {
+    return {
+      id_cuidador: idCatalogoFormulario('idCuidador'),
+      id_responsable: idCatalogoFormulario('idResponsable'),
+      id_quien_diligencia: idCatalogoFormulario('idQuienDiligencia'),
+    };
+  }
+
+  function asignarCatalogoFormulario(idSelect, valor) {
+    const select = document.getElementById(idSelect);
+    if (!select) return;
+    select.value = valor ? String(valor) : '';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function catalogosOpcionalesPorFecha() {
+    const fecha = ($('#fechaRegistro')?.value || '').trim();
+    return Boolean(fecha && fecha < FECHA_CORTE_CATALOGOS);
+  }
+
+  function actualizarObligatoriedadCatalogos() {
+    const opcionales = catalogosOpcionalesPorFecha();
+    ['idCuidador', 'idResponsable', 'idQuienDiligencia'].forEach(id => {
+      const select = document.getElementById(id);
+      if (select) {
+        if (opcionales) select.removeAttribute('required');
+        else select.setAttribute('required', 'required');
+      }
+      const marca = document.querySelector(`[data-catalogo-required-for="${id}"]`);
+      if (marca) marca.hidden = opcionales;
+    });
+  }
+
   const ITEMS = {
     bolsa: 'Bolsa', bazo: 'Bazo', molleja: 'Molleja', intestino: 'Intestino',
   };
@@ -228,6 +271,7 @@
     eliminarId: null,
     guardando: false,
     comprimiendoFoto: false,
+    permitirCatalogosVacios: false,
   };
 
   /* ---------------- Utilidades ---------------- */
@@ -327,6 +371,17 @@
 
   /* ---------------- Carga de datos ---------------- */
 
+  function leerJsonInicial(id) {
+    const nodo = document.getElementById(id);
+    if (!nodo) return null;
+    try {
+      const datos = JSON.parse(nodo.textContent || 'null');
+      return datos && typeof datos === 'object' ? datos : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
   async function cargarTodo() {
     let cache = null;
     try {
@@ -357,6 +412,34 @@
           mostrarAvisoLote(cfg.consultaInicial);
         }
       }
+    }
+
+    const inicial = leerJsonInicial('dgDatosIniciales');
+    if (inicial
+        && Array.isArray(inicial.lotesRegistro)
+        && Array.isArray(inicial.lotesConsulta)
+        && Array.isArray(inicial.evaluaciones)) {
+      const datosCache = {
+        lotesRegistro: inicial.lotesRegistro,
+        lotesConsulta: inicial.lotesConsulta,
+        evaluaciones: inicial.evaluaciones,
+      };
+      if (window.DigestivoOffline) {
+        window.DigestivoOffline.guardarCatalogos(SEMANA, datosCache).catch(() => {});
+      }
+      aplicar(datosCache.lotesRegistro, datosCache.lotesConsulta, datosCache.evaluaciones);
+      if (!navigator.onLine) {
+        const fecha = (cache && cache.actualizado_en || '').slice(0, 10);
+        toast(
+          'Sin conexión. Usando datos guardados' +
+          (fecha ? ' del ' + fecha : '') + '.',
+          false
+        );
+        window.dispatchEvent(new Event('digestivo:offline'));
+      } else {
+        window.dispatchEvent(new Event('digestivo:online'));
+      }
+      return;
     }
 
     try {
@@ -721,6 +804,11 @@
     $('#pesoRegistro').value = '';
     $('#pesoOrigen').textContent = 'Fuente: semanal levante.';
     $('#observacionesRegistro').value = '';
+    estado.permitirCatalogosVacios = false;
+    asignarCatalogoFormulario('idCuidador', null);
+    asignarCatalogoFormulario('idResponsable', null);
+    asignarCatalogoFormulario('idQuienDiligencia', null);
+    actualizarObligatoriedadCatalogos();
     actualizarContadorGeneral();
     const filaEliminar = $('#filaEliminarRegistro');
     if (filaEliminar) filaEliminar.style.display = 'none';
@@ -799,6 +887,12 @@
     $('#pesoRegistro').value = formatearPesoReferencia(evaluacion.peso_prom_g);
     $('#pesoOrigen').textContent = `Fuente: semanal levante (${evaluacion.peso_prom_origen === 'real' ? 'peso real' : 'peso tabla'}${evaluacion.peso_prom_fecha ? ' · ' + evaluacion.peso_prom_fecha : ''}).`;
     $('#observacionesRegistro').value = recortarObservacion(evaluacion.observaciones || '');
+    estado.permitirCatalogosVacios = !evaluacion.id_cuidador
+      && !evaluacion.id_responsable && !evaluacion.id_quien_diligencia;
+    asignarCatalogoFormulario('idCuidador', evaluacion.id_cuidador);
+    asignarCatalogoFormulario('idResponsable', evaluacion.id_responsable);
+    asignarCatalogoFormulario('idQuienDiligencia', evaluacion.id_quien_diligencia);
+    actualizarObligatoriedadCatalogos();
     actualizarContadorGeneral();
 
     const etiqueta = $('#modalRegistroLabel');
@@ -840,6 +934,18 @@
     }
     if (!estado.numAves) {
       errores.push('La cantidad de aves es requerida.');
+    }
+
+    const catalogos = leerCatalogosFormulario();
+    const catalogoOpcionalPorFecha = catalogosOpcionalesPorFecha();
+    const catalogoVacio = !catalogos.id_cuidador || !catalogos.id_responsable
+      || !catalogos.id_quien_diligencia;
+    const legadoSinCatalogos = estado.editando && estado.permitirCatalogosVacios
+      && !catalogos.id_cuidador && !catalogos.id_responsable && !catalogos.id_quien_diligencia;
+    if (catalogoVacio && !catalogoOpcionalPorFecha && !legadoSinCatalogos) {
+      if (!catalogos.id_cuidador) errores.push('El cuidador de aves es obligatorio.');
+      if (!catalogos.id_responsable) errores.push('El responsable de evaluación es obligatorio.');
+      if (!catalogos.id_quien_diligencia) errores.push('Quién diligencia la evaluación es obligatorio.');
     }
 
     for (const ave of estado.aves.slice(0, estado.numAves)) {
@@ -991,6 +1097,7 @@
       variedad: estado.lote.variedad || '',
       fecha: $('#fechaRegistro').value,
       observaciones: recortarObservacion($('#observacionesRegistro').value),
+      ...leerCatalogosFormulario(),
       aves: leerAves(),
     };
     const avesOffline = estado.aves.slice(0, estado.numAves).map(function (ave) {
@@ -1287,6 +1394,9 @@
             <div><span>Peso promedio</span><strong>${fmt(evaluacion.peso_prom_g, 0)} g</strong></div>
             <div><span>Fecha</span><strong>${esc(evaluacion.fecha)}</strong></div>
             <div><span>Aves</span><strong>${evaluacion.n_aves}</strong></div>
+            <div><span>Cuidador de aves</span><strong>${esc(evaluacion.cuidador || '—')}</strong></div>
+            <div><span>Responsable de evaluación</span><strong>${esc(evaluacion.responsable || '—')}</strong></div>
+            <div><span>Quién diligencia</span><strong>${esc(evaluacion.quien_diligencia || '—')}</strong></div>
           </div>
         </div>
         ${alertaFaltantes}
@@ -1798,8 +1908,12 @@
       });
     }
     $('#numAves')?.addEventListener('change', evento => cambiarCantidadAves(evento.target.value));
-    $('#fechaRegistro')?.addEventListener('input', actualizarEstadoGuardar);
-    $('#fechaRegistro')?.addEventListener('change', actualizarEstadoGuardar);
+    const manejarCambioFecha = () => {
+      actualizarObligatoriedadCatalogos();
+      actualizarEstadoGuardar();
+    };
+    $('#fechaRegistro')?.addEventListener('input', manejarCambioFecha);
+    $('#fechaRegistro')?.addEventListener('change', manejarCambioFecha);
     $('#observacionesRegistro')?.addEventListener('input', actualizarContadorGeneral);
     $('#formRegistro')?.addEventListener('submit', evento => {
       evento.preventDefault();
@@ -1820,12 +1934,30 @@
 
     limpiarFormulario();
 
+    const precargado = leerJsonInicial('dgFormularioInicial');
+    const tienePrecarga = Boolean(
+      precargado
+      && Array.isArray(precargado.lotes)
+      && (!cfg.evaluacionId
+          || (precargado.evaluacion && typeof precargado.evaluacion === 'object'))
+    );
+
     try {
-      const [lotes, datos] = await Promise.all([
-        api(`${API}/lotes?modo=registro&incluir_peso=1`).catch(() => ({ lotes: [] })),
-        cfg.evaluacionId ? api(`${API}/evaluacion/${cfg.evaluacionId}`) : Promise.resolve(null),
-      ]);
-      let lista = lotes.lotes || [];
+      let lista = [];
+      let datos = null;
+      if (tienePrecarga) {
+        lista = precargado.lotes.slice();
+        datos = precargado.evaluacion
+          ? { evaluacion: precargado.evaluacion }
+          : null;
+      } else {
+        const [lotes, datosFetch] = await Promise.all([
+          api(`${API}/lotes?modo=registro&incluir_peso=1`).catch(() => ({ lotes: [] })),
+          cfg.evaluacionId ? api(`${API}/evaluacion/${cfg.evaluacionId}`) : Promise.resolve(null),
+        ]);
+        lista = lotes.lotes || [];
+        datos = datosFetch;
+      }
       if (!lista.length && window.DigestivoOffline) {
         try {
           const cache = await window.DigestivoOffline.leerCatalogos(SEMANA);
@@ -1846,6 +1978,10 @@
           if (window.refrescarLotePicker) window.refrescarLotePicker(select);
           seleccionarLoteRegistro(Number(cfg.loteInicial));
         }
+      }
+      if (!navigator.onLine && tienePrecarga) {
+        toast('Sin conexi��n: usando los lotes guardados en el dispositivo.', false);
+        window.dispatchEvent(new Event('digestivo:offline'));
       }
     } catch (error) {
       let cache = null;

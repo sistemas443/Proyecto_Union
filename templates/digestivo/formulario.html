@@ -2,7 +2,7 @@
 {% block title %}{{ 'Editar' if evaluacion else 'Registrar' }} evaluación · Semana {{ semana }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=23">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=28">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}">
 {% include 'digestivo/_pwa_head.html' %}
 {% endblock %}
@@ -94,6 +94,95 @@
             <option value="{{ n }}" {{ 'selected' if n == 5 else '' }}>{{ n }}</option>
             {% endfor %}
           </select>
+        </div>
+      </div>
+      {% set catalogos_obligatorios = not (evaluacion and evaluacion.fecha and evaluacion.fecha < '2026-12-01') %}
+      <div class="dg-catalogo-grid">
+        <div class="dg-form-field">
+          <label class="form-label-design" for="idCuidador">Cuidador de aves <span class="dg-required-mark" data-catalogo-required-for="idCuidador"{% if not catalogos_obligatorios %} hidden{% endif %}>*</span></label>
+          <div class="dg-catalogo-acciones">
+            <select id="idCuidador" class="form-select form-select-sm" data-catalogo-digestivo="cuidador"{% if catalogos_obligatorios %} required{% endif %}>
+              <option value="">Seleccione un cuidador</option>
+              {% for c in catalogos.cuidadores %}
+              <option value="{{ c.id }}"
+                      data-nombre="{{ c.nombre }}"
+                      data-galpon="{{ c.galpon if c.galpon is not none else '' }}"
+                      data-detalle="{{ ('galpón ' ~ c.galpon) if c.galpon is not none else '' }}"
+                      {{ 'selected' if evaluacion and evaluacion.id_cuidador and c.id|int == evaluacion.id_cuidador|int else '' }}>
+                {{ c.nombre }}{% if c.galpon is not none %} · galpón {{ c.galpon }}{% endif %}
+              </option>
+              {% endfor %}
+            </select>
+            {% if puede_editar %}
+            <button type="button" class="dg-catalogo-btn" data-catalogo-digestivo-nuevo="cuidador"
+                    data-catalogo-destino="idCuidador" title="Agregar cuidador de aves"
+                    aria-label="Agregar cuidador de aves">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+            </button>
+            <a class="dg-catalogo-btn dg-catalogo-btn-edit"
+               href="{{ url_for('necropsias.pagina_catalogos', origen='digestivo', volver=request.full_path) }}"
+               title="Gestionar catálogos" aria-label="Gestionar catálogos">
+              <i class="fas fa-gear" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="dg-form-field">
+          <label class="form-label-design" for="idResponsable">Responsable de evaluación <span class="dg-required-mark" data-catalogo-required-for="idResponsable"{% if not catalogos_obligatorios %} hidden{% endif %}>*</span></label>
+          <div class="dg-catalogo-acciones">
+            <select id="idResponsable" class="form-select form-select-sm" data-catalogo-digestivo="responsable"{% if catalogos_obligatorios %} required{% endif %}>
+              <option value="">Seleccione un responsable</option>
+              {% for r in catalogos.responsables %}
+              <option value="{{ r.id }}"
+                      data-nombre="{{ r.nombre }}"
+                      data-cargo="{{ r.cargo or '' }}"
+                      data-detalle="{{ r.cargo or '' }}"
+                      {{ 'selected' if evaluacion and evaluacion.id_responsable and r.id|int == evaluacion.id_responsable|int else '' }}>
+                {{ r.nombre }}{% if r.cargo %} · {{ r.cargo }}{% endif %}
+              </option>
+              {% endfor %}
+            </select>
+            {% if puede_editar %}
+            <button type="button" class="dg-catalogo-btn" data-catalogo-digestivo-nuevo="responsable"
+                    data-catalogo-destino="idResponsable" title="Agregar responsable de evaluación"
+                    aria-label="Agregar responsable de evaluación">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+            </button>
+            <a class="dg-catalogo-btn dg-catalogo-btn-edit"
+               href="{{ url_for('necropsias.pagina_catalogos', origen='digestivo', volver=request.full_path) }}"
+               title="Gestionar catálogos" aria-label="Gestionar catálogos">
+              <i class="fas fa-gear" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="dg-form-field">
+          <label class="form-label-design" for="idQuienDiligencia">Quién diligencia la evaluación <span class="dg-required-mark" data-catalogo-required-for="idQuienDiligencia"{% if not catalogos_obligatorios %} hidden{% endif %}>*</span></label>
+          <div class="dg-catalogo-acciones">
+            <select id="idQuienDiligencia" class="form-select form-select-sm" data-catalogo-digestivo="quien_diligencia"{% if catalogos_obligatorios %} required{% endif %}>
+              <option value="">Seleccione quién diligencia</option>
+              {% for q in catalogos.quienes_diligencia %}
+              <option value="{{ q.id }}"
+                      data-nombre="{{ q.nombre }}"
+                      data-detalle=""
+                      {{ 'selected' if evaluacion and evaluacion.id_quien_diligencia and q.id|int == evaluacion.id_quien_diligencia|int else '' }}>
+                {{ q.nombre }}
+              </option>
+              {% endfor %}
+            </select>
+            {% if puede_editar %}
+            <button type="button" class="dg-catalogo-btn" data-catalogo-digestivo-nuevo="quien_diligencia"
+                    data-catalogo-destino="idQuienDiligencia" title="Agregar quién diligencia"
+                    aria-label="Agregar quién diligencia">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+            </button>
+            <a class="dg-catalogo-btn dg-catalogo-btn-edit"
+               href="{{ url_for('necropsias.pagina_catalogos', origen='digestivo', volver=request.full_path) }}"
+               title="Gestionar catálogos" aria-label="Gestionar catálogos">
+              <i class="fas fa-gear" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+          </div>
         </div>
       </div>
       <div class="dg-alert-pocas" id="alertaPocas">
@@ -219,6 +308,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script id="dgFormularioInicial" type="application/json">{{ datos_iniciales|tojson }}</script>
 <script>
   window.DG_CONFIG = {
     semana: {{ semana }},
@@ -229,5 +319,6 @@
     loteInicial: {% if lote_inicial %}{{ lote_inicial.id }}{% else %}null{% endif %}
   };
 </script>
-<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=23"></script>
+<script src="{{ url_for('static', filename='js/digestivo/catalogos.js') }}?v=28"></script>
+<script src="{{ url_for('static', filename='js/digestivo.js') }}?v=28"></script>
 {% endblock %}

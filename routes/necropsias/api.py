@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 from flask import (Blueprint, current_app, jsonify, request, send_file, render_template,
                    abort, flash, redirect, url_for, session)
 
+from models.catalogos_comunes import normalizar_texto
 from models.necropsias.consultas import Necropsias
 from routes.routes import login_requerido
 
@@ -477,11 +478,42 @@ def pagina_resumen():
 @necropsias_bp.route('/necropsias/catalogos')
 @login_requerido
 def pagina_catalogos():
+    origen = (request.args.get('origen') or 'necropsias').strip().lower()
+    if origen not in ('necropsias', 'digestivo'):
+        origen = 'necropsias'
+
+    if origen == 'digestivo':
+        from routes.digestivo import puede_editar as puede_editar_digestivo
+        if not puede_editar_digestivo():
+            abort(403)
+    elif not _puede_editar():
+        abort(403)
+
+    volver = (request.args.get('volver') or '').strip()
+    if volver.endswith('?'):
+        volver = volver[:-1]
+    if '\\' in volver:
+        volver = ''
+    if origen == 'digestivo':
+        prefijo = '/proceso-seguimiento-lotes/evaluacion-sistema-digestivo/'
+        if not volver.startswith(prefijo):
+            volver = url_for('necropsias.proceso_seguimiento_lotes')
+    else:
+        if not volver.startswith('/necropsias/'):
+            volver = url_for('necropsias.pagina_nueva')
+
+    catalogos = Necropsias.catalogos_gestion(
+        incluir_inactivos=True,
+        incluir_causas=(origen != 'digestivo'),
+    )
     return render_template(
         'necropsias/catalogos.html',
-        cuidadores=Necropsias.catalogo_cuidadores(incluir_inactivos=True),
-        responsables=Necropsias.catalogo_responsables(incluir_inactivos=True),
-        causas=Necropsias.catalogo_causas(incluir_inactivas=True),
+        origen=origen,
+        volver=volver,
+        cuidadores=catalogos['cuidadores'],
+        responsables=catalogos['responsables'],
+        quienes_diligencia=catalogos['quienes_diligencia'],
+        causas=catalogos['causas'],
     )
 
 
@@ -559,11 +591,9 @@ def _puede_editar():
     return session.get('user_rol') in ROLES_EDICION
 
 
-def _texto(valor, obligatorio=True):
-    limpio = (valor or '').strip()
-    if obligatorio and not limpio:
-        raise ValueError('El nombre es obligatorio.')
-    return limpio or None
+def _texto(valor, obligatorio=True, limite=150, campo='nombre'):
+    return normalizar_texto(
+        valor, limite=limite, obligatorio=obligatorio, campo=campo)
 
 
 def _galpon(valor):
@@ -625,15 +655,20 @@ def api_catalogo_crear(tipo):
         return error('No tienes permiso para modificar los catálogos.', 403)
     datos = request.get_json(silent=True) or {}
     try:
-        nombre = _texto(datos.get('nombre'))
+        nombre = _texto(
+            datos.get('nombre'), limite=120 if tipo == 'causa' else 150)
         if tipo == 'cuidador':
             creado = Necropsias.crear_cuidador(
                 nombre, _galpon(datos.get('galpon'))
             )
         elif tipo == 'responsable':
             creado = Necropsias.crear_responsable(
-                nombre, _texto(datos.get('cargo'), obligatorio=False)
+                nombre,
+                _texto(datos.get('cargo'), obligatorio=False,
+                       limite=120, campo='cargo')
             )
+        elif tipo == 'quien_diligencia':
+            creado = Necropsias.crear_quien_diligencia(nombre)
         elif tipo == 'causa':
             creado = Necropsias.crear_causa(nombre)
         else:
@@ -652,14 +687,21 @@ def api_catalogo_actualizar(tipo, id_registro):
         return error('No tienes permiso para modificar los catálogos.', 403)
     datos = request.get_json(silent=True) or {}
     try:
-        nombre = _texto(datos.get('nombre'))
+        nombre = _texto(
+            datos.get('nombre'), limite=120 if tipo == 'causa' else 150)
         if tipo == 'cuidador':
             actualizados = Necropsias.actualizar_cuidador(
                 id_registro, nombre, _galpon(datos.get('galpon'))
             )
         elif tipo == 'responsable':
             actualizados = Necropsias.actualizar_responsable(
-                id_registro, nombre, _texto(datos.get('cargo'), obligatorio=False)
+                id_registro, nombre,
+                _texto(datos.get('cargo'), obligatorio=False,
+                       limite=120, campo='cargo')
+            )
+        elif tipo == 'quien_diligencia':
+            actualizados = Necropsias.actualizar_quien_diligencia(
+                id_registro, nombre
             )
         elif tipo == 'causa':
             actualizados = Necropsias.actualizar_causa(id_registro, nombre)
@@ -684,6 +726,8 @@ def api_catalogo_estado(tipo, id_registro):
             Necropsias.estado_cuidador(id_registro, activo)
         elif tipo == 'responsable':
             Necropsias.estado_responsable(id_registro, activo)
+        elif tipo == 'quien_diligencia':
+            Necropsias.estado_quien_diligencia(id_registro, activo)
         elif tipo == 'causa':
             Necropsias.estado_causa(id_registro, activo)
         else:
@@ -706,13 +750,22 @@ def api_catalogo_eliminar(tipo, id_registro):
             resultado = Necropsias.eliminar_cuidador(id_registro)
         elif tipo == 'responsable':
             resultado = Necropsias.eliminar_responsable(id_registro)
+        elif tipo == 'quien_diligencia':
+            resultado = Necropsias.eliminar_quien_diligencia(id_registro)
         elif tipo == 'causa':
             resultado = Necropsias.eliminar_causa(id_registro)
         else:
             return error('Tipo de catálogo no válido.', 404)
         return ok(resultado)
     except ValueError as e:
-        return error(str(e), 404)
+        mensaje = str(e)
+        if 'No se puede eliminar' in mensaje:
+            codigo = 409
+        elif 'no existe' in mensaje.lower():
+            codigo = 404
+        else:
+            codigo = 400
+        return error(mensaje, codigo)
     except Exception as e:
         return error(f'No se pudo eliminar: {e}', 500)
 

@@ -1,6 +1,8 @@
 /* Alta y edición rápida de cuidadores de aves y responsables de necropsia. */
 (function () {
-  const API = '/api/necropsias/catalogos/';
+  const PAGINA = document.querySelector('[data-catalogo-pagina="1"]');
+  const API = (PAGINA && PAGINA.dataset.catalogoApi) || '/api/necropsias/catalogos/';
+  const ORIGEN = (PAGINA && PAGINA.dataset.catalogoOrigen) || 'necropsias';
 
   const CAMPOS = {
     cuidador: [
@@ -9,7 +11,10 @@
     ],
     responsable: [
       { id: 'nombre', label: 'Nombre completo', tipo: 'text', requerido: true, max: 150 },
-      { id: 'cargo', label: 'Cargo (opcional)', tipo: 'text', max: 100, placeholder: 'Líder de producción' }
+      { id: 'cargo', label: 'Cargo (opcional)', tipo: 'text', max: 120, placeholder: 'Líder de producción' }
+    ],
+    quien_diligencia: [
+      { id: 'nombre', label: 'Nombre completo', tipo: 'text', requerido: true, max: 150 }
     ],
     causa: [
       { id: 'nombre', label: 'Nombre de la causa', tipo: 'text', requerido: true, max: 120,
@@ -19,7 +24,8 @@
 
   const TITULOS = {
     cuidador: 'cuidador de aves',
-    responsable: 'responsable de necropsia',
+    responsable: ORIGEN === 'digestivo' ? 'responsable de evaluación' : 'responsable de necropsia',
+    quien_diligencia: 'quién diligencia la evaluación',
     causa: 'causa de muerte'
   };
 
@@ -85,9 +91,13 @@
 
   function etiqueta(tipo, d) {
     if (tipo === 'cuidador') {
-      return d.nombre + (d.galpon ? ' · galpón ' + d.galpon : '');
+      return d.nombre + (d.galpon != null && d.galpon !== ''
+        ? ' · galpón ' + d.galpon : '');
     }
-    return d.nombre + (d.cargo ? ' · ' + d.cargo : '');
+    if (tipo === 'responsable') {
+      return d.nombre + (d.cargo ? ' · ' + d.cargo : '');
+    }
+    return d.nombre;
   }
 
   function agregarOpcion(tipo, d) {
@@ -97,15 +107,20 @@
     opt.value = d.id;
     opt.textContent = etiqueta(tipo, d);
     opt.dataset.nombre = d.nombre || '';
-    opt.dataset.detalle = tipo === 'cuidador'
-      ? (d.galpon ? 'galpón ' + d.galpon : '')
-      : (d.cargo || '');
+    if (tipo === 'cuidador') {
+      opt.dataset.detalle = d.galpon != null && d.galpon !== ''
+        ? 'galpón ' + d.galpon : '';
+    } else if (tipo === 'responsable') {
+      opt.dataset.detalle = d.cargo || '';
+    } else {
+      opt.dataset.detalle = '';
+    }
     select.appendChild(opt);
     select.value = String(d.id);
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  const enGestion = document.body.dataset.catalogoPagina === '1';
+  const enGestion = Boolean(PAGINA) || document.body.dataset.catalogoPagina === '1';
 
   document.addEventListener('click', async function (ev) {
     const nuevo = ev.target.closest('[data-catalogo-nuevo]');
@@ -141,14 +156,16 @@
         const datos = await pedirDatos(tipo, 'Editar ' + TITULOS[tipo], valores);
         if (!datos) return;
         const res = await enviar(API + tipo + '/' + editar.dataset.id, datos);
-        const n = res.data && res.data.actualizados;
+        const n = res.data && (res.data.actualizados
+          || res.data.lotes_actualizados) || 0;
         if (n > 0) {
+          let detalle = ' registro(s) que usaban el nombre anterior.';
+          if (tipo === 'responsable') detalle = ' lote(s) que usaban el nombre anterior.';
+          if (tipo === 'quien_diligencia') detalle = ' evaluación(es) que usaban el nombre anterior.';
           await Swal.fire({
             icon: 'success',
-            title: 'Nombre actualizado',
-            text: 'También se actualizaron ' + n +
-                  (tipo === 'responsable' ? ' lote(s) que usaban el nombre anterior.'
-                                          : ' necropsia(s) que usan este cuidador.'),
+            title: 'Registro actualizado',
+            text: 'También se actualizaron ' + n + detalle,
             confirmButtonColor: '#8a5a00'
           });
         }
@@ -182,7 +199,8 @@
         icon: 'warning',
         title: '¿Eliminar el registro?',
         html: 'Se eliminará <b>' + nombre + '</b> del catálogo.<br><br>' +
-              'Las necropsias que lo usen quedarán sin ese dato. ' +
+              'Solo se permite si no está referenciado en necropsias o evaluaciones digestivas. ' +
+              'Si está en uso, inactívalo para conservar el historial. ' +
               '<b>Esta acción no se puede deshacer.</b>',
         showCancelButton: true,
         confirmButtonText: 'Sí, eliminar',

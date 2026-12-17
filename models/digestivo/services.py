@@ -8,11 +8,14 @@ import psycopg2
 
 from models.auditoria.services import registrar_cambio
 from models.base import get_db_connection
+from models.catalogos_comunes import (
+    normalizar_detalle_catalogo, normalizar_nombre_catalogo,
+)
 from models.digestivo import calculos, fotos, model
 from models.digestivo.schemas import (
-    ITEMS_FOTO, MAX_FOTOS_POR_ITEM, MAX_OBSERVACION, RANGO_RATIO_INTESTINO,
-    SEMANAS_HABILITADAS, ErrorConflicto, ErrorValidacion, color_regla,
-    normalizar_aves, normalizar_uuid,
+    FECHA_CORTE_CATALOGOS, ITEMS_FOTO, MAX_FOTOS_POR_ITEM, MAX_OBSERVACION,
+    RANGO_RATIO_INTESTINO, SEMANAS_HABILITADAS, ErrorConflicto, ErrorValidacion,
+    color_regla, normalizar_aves, normalizar_uuid,
 )
 
 
@@ -77,6 +80,306 @@ def _id_lote_positivo(valor):
     if numero <= 0:
         raise ErrorValidacion('El lote seleccionado no es válido.', 'id_lote')
     return numero
+
+
+CAMPOS_CATALOGO_EVALUACION = (
+    ('id_cuidador', 'cuidador', 'Selecciona el cuidador de aves.'),
+    ('id_responsable', 'responsable', 'Selecciona el responsable de evaluación.'),
+    ('id_quien_diligencia', 'quien_diligencia',
+     'Selecciona quién diligencia la evaluación.'),
+)
+
+
+def _id_catalogo_positivo(valor, campo, mensaje):
+    """Convierte un id de catalogo; vacio devuelve None."""
+    if valor in (None, ''):
+        return None
+    if isinstance(valor, bool):
+        raise ErrorValidacion(mensaje, campo)
+    if isinstance(valor, int):
+        numero = valor
+    elif isinstance(valor, float) and valor.is_integer():
+        numero = int(valor)
+    else:
+        texto = str(valor).strip()
+        if not re.fullmatch(r'[0-9]+', texto):
+            raise ErrorValidacion(mensaje, campo)
+        numero = int(texto)
+    if numero <= 0:
+        raise ErrorValidacion(mensaje, campo)
+    return numero
+
+
+def _catalogos_evaluacion(id_cuidador, id_responsable, id_quien_diligencia,
+                          actual=None, fecha=None):
+    """Valida los 3 catalogos y devuelve ids/nombres.
+
+    Antes de FECHA_CORTE_CATALOGOS los campos son opcionales. Desde esa
+    fecha son obligatorios, conservando la compatibilidad de edicion de
+    registros antiguos que ya tenian los 3 valores en NULL.
+    """
+    ids = {
+        'id_cuidador': _id_catalogo_positivo(
+            id_cuidador, 'id_cuidador', 'Selecciona el cuidador de aves.'),
+        'id_responsable': _id_catalogo_positivo(
+            id_responsable, 'id_responsable',
+            'Selecciona el responsable de evaluación.'),
+        'id_quien_diligencia': _id_catalogo_positivo(
+            id_quien_diligencia, 'id_quien_diligencia',
+            'Selecciona quién diligencia la evaluación.'),
+    }
+    vacios = {
+        'id_cuidador': None,
+        'id_responsable': None,
+        'id_quien_diligencia': None,
+        'cuidador': None,
+        'responsable': None,
+        'quien_diligencia': None,
+    }
+    catalogo_opcional = fecha is not None and fecha < FECHA_CORTE_CATALOGOS
+    if catalogo_opcional and all(valor is None for valor in ids.values()):
+        return vacios
+
+    if not catalogo_opcional and actual is not None:
+        actuales = [actual.get(campo) for campo, _, _ in CAMPOS_CATALOGO_EVALUACION]
+        if all(valor is None for valor in actuales) and all(
+                valor is None for valor in ids.values()):
+            return vacios
+
+    if not catalogo_opcional:
+        for campo, _, mensaje in CAMPOS_CATALOGO_EVALUACION:
+            if ids[campo] is None:
+                raise ErrorValidacion(mensaje, campo)
+
+    nombres = model.obtener_nombres_catalogos(
+        ids['id_cuidador'], ids['id_responsable'], ids['id_quien_diligencia'])
+    if ids['id_cuidador'] is not None and not nombres.get('cuidador'):
+        raise ErrorValidacion(
+            'El cuidador de aves seleccionado no existe.', 'id_cuidador')
+    if ids['id_responsable'] is not None and not nombres.get('responsable'):
+        raise ErrorValidacion(
+            'El responsable de evaluación seleccionado no existe.',
+            'id_responsable')
+    if (ids['id_quien_diligencia'] is not None
+            and not nombres.get('quien_diligencia')):
+        raise ErrorValidacion(
+            'La opción de quién diligencia la evaluación no existe.',
+            'id_quien_diligencia')
+    return {
+        **ids,
+        'cuidador': nombres.get('cuidador') if ids['id_cuidador'] is not None else None,
+        'responsable': (
+            nombres.get('responsable')
+            if ids['id_responsable'] is not None else None
+        ),
+        'quien_diligencia': (
+            nombres.get('quien_diligencia')
+            if ids['id_quien_diligencia'] is not None else None
+        ),
+    }
+
+
+def catalogos_formulario(evaluacion=None):
+    """Catalogos activos para el formulario (incluye el seleccionado inactivo)."""
+    with model.conexion_lectura_digestivo():
+        compartidos = model.catalogos_compartidos()
+        cuidadores = compartidos['cuidadores']
+        responsables = compartidos['responsables']
+        quienes = compartidos['quienes_diligencia']
+
+        if evaluacion:
+            def _incluir_si_falta(lista, id_actual, todos):
+                if not id_actual:
+                    return
+                try:
+                    id_actual = int(id_actual)
+                except (TypeError, ValueError):
+                    return
+                if any(int(op['id']) == id_actual for op in lista):
+                    return
+                extra = next(
+                    (op for op in todos if int(op['id']) == id_actual), None)
+                if extra:
+                    lista.append(extra)
+
+            falta = False
+            for lista, campo in (
+                (cuidadores, 'id_cuidador'),
+                (responsables, 'id_responsable'),
+                (quienes, 'id_quien_diligencia'),
+            ):
+                id_actual = evaluacion.get(campo)
+                if not id_actual:
+                    continue
+                try:
+                    id_actual = int(id_actual)
+                except (TypeError, ValueError):
+                    continue
+                if not any(int(op['id']) == id_actual for op in lista):
+                    falta = True
+                    break
+
+            if falta:
+                todos = model.catalogos_compartidos(incluir_inactivos=True)
+                _incluir_si_falta(
+                    cuidadores, evaluacion.get('id_cuidador'),
+                    todos['cuidadores'])
+                _incluir_si_falta(
+                    responsables, evaluacion.get('id_responsable'),
+                    todos['responsables'])
+                _incluir_si_falta(
+                    quienes, evaluacion.get('id_quien_diligencia'),
+                    todos['quienes_diligencia'])
+
+    return {
+        'cuidadores': cuidadores,
+        'responsables': responsables,
+        'quienes_diligencia': quienes,
+    }
+
+
+def _normalizar_tipo_catalogo(tipo):
+    """Normaliza y valida el tipo de catalogo editable/creable."""
+    tipo = (tipo or '').strip().lower()
+    if tipo in ('quien_diligencia', 'quien-diligencia'):
+        return 'quien_diligencia'
+    if tipo in ('cuidador', 'responsable'):
+        return tipo
+    raise ErrorValidacion('Tipo de catálogo no válido.', 'tipo')
+
+
+def _galpon_catalogo(valor):
+    """Valida el galpon opcional del cuidador (entero no negativo)."""
+    if valor in (None, ''):
+        return None
+    if isinstance(valor, bool):
+        raise ErrorValidacion('El galpón debe ser un número.', 'galpon')
+    try:
+        numero = int(str(valor).strip())
+    except (TypeError, ValueError):
+        raise ErrorValidacion('El galpón debe ser un número.', 'galpon')
+    if numero < 0:
+        raise ErrorValidacion('El galpón no puede ser negativo.', 'galpon')
+    return numero
+
+
+def _detalle_catalogo(tipo, creado, galpon=None, cargo=None):
+    """Agrega el detalle visible del catalogo a la respuesta."""
+    if tipo == 'cuidador':
+        creado['detalle'] = f'galpón {galpon}' if galpon is not None else ''
+    elif tipo == 'responsable':
+        creado['detalle'] = cargo or ''
+    else:
+        creado['detalle'] = ''
+    return creado
+
+
+def _nombre_catalogo_obligatorio(nombre):
+    try:
+        return normalizar_nombre_catalogo(nombre, 150)
+    except ValueError as error:
+        raise ErrorValidacion(str(error), 'nombre')
+
+
+def _cargo_catalogo(valor):
+    try:
+        return normalizar_detalle_catalogo(valor, 120, 'cargo')
+    except ValueError as error:
+        raise ErrorValidacion(str(error), 'cargo')
+
+
+def crear_catalogo_digestivo(tipo, nombre, galpon=None, cargo=None):
+    """Alta rapida de catalogos desde el formulario digestivo."""
+    tipo = _normalizar_tipo_catalogo(tipo)
+    nombre = _nombre_catalogo_obligatorio(nombre)
+
+    if tipo == 'cuidador':
+        galpon_numero = _galpon_catalogo(galpon)
+        try:
+            creado = model.crear_cuidador(nombre, galpon_numero)
+        except ValueError as error:
+            raise ErrorValidacion(str(error), 'nombre')
+        return _detalle_catalogo(tipo, creado, galpon=galpon_numero)
+
+    if tipo == 'responsable':
+        cargo_limpio = _cargo_catalogo(cargo)
+        try:
+            creado = model.crear_responsable(nombre, cargo_limpio)
+        except ValueError as error:
+            raise ErrorValidacion(str(error), 'nombre')
+        return _detalle_catalogo(tipo, creado, cargo=cargo_limpio)
+
+    try:
+        creado = model.crear_quien_diligencia(nombre)
+    except ValueError as error:
+        raise ErrorValidacion(str(error), 'nombre')
+    return _detalle_catalogo(tipo, creado)
+
+
+def actualizar_catalogo_digestivo(tipo, id_registro, nombre, galpon=None,
+                                  cargo=None):
+    """Edicion de un registro existente de los catalogos de digestivo."""
+    tipo = _normalizar_tipo_catalogo(tipo)
+    id_registro = _id_catalogo_positivo(
+        id_registro, 'id', 'El registro seleccionado no es válido.')
+    if id_registro is None:
+        raise ErrorValidacion('El registro seleccionado no es válido.', 'id')
+    nombre = _nombre_catalogo_obligatorio(nombre)
+
+    if tipo == 'cuidador':
+        galpon_numero = _galpon_catalogo(galpon)
+        try:
+            actualizado = model.actualizar_cuidador(
+                id_registro, nombre, galpon_numero)
+        except ValueError as error:
+            campo = 'id' if 'no existe' in str(error).lower() else 'nombre'
+            raise ErrorValidacion(str(error), campo)
+        return _detalle_catalogo(tipo, actualizado, galpon=galpon_numero)
+
+    if tipo == 'responsable':
+        cargo_limpio = _cargo_catalogo(cargo)
+        try:
+            actualizado = model.actualizar_responsable(
+                id_registro, nombre, cargo_limpio)
+        except ValueError as error:
+            campo = 'id' if 'no existe' in str(error).lower() else 'nombre'
+            raise ErrorValidacion(str(error), campo)
+        return _detalle_catalogo(tipo, actualizado, cargo=cargo_limpio)
+
+    try:
+        actualizado = model.actualizar_quien_diligencia(id_registro, nombre)
+    except ValueError as error:
+        campo = 'id' if 'no existe' in str(error).lower() else 'nombre'
+        raise ErrorValidacion(str(error), campo)
+    return _detalle_catalogo(tipo, actualizado)
+
+
+def cambiar_estado_catalogo_digestivo(tipo, id_registro, activo):
+    """Activa o inactiva un registro de los catalogos del modulo."""
+    tipo = _normalizar_tipo_catalogo(tipo)
+    id_registro = _id_catalogo_positivo(
+        id_registro, 'id', 'El registro seleccionado no es válido.')
+    if id_registro is None:
+        raise ErrorValidacion('El registro seleccionado no es válido.', 'id')
+    try:
+        model.cambiar_estado_catalogo(tipo, id_registro, bool(activo))
+    except ValueError as error:
+        raise ErrorValidacion(str(error), 'id')
+    return {'id': id_registro, 'activo': bool(activo)}
+
+
+def eliminar_catalogo_digestivo(tipo, id_registro):
+    """Elimina un registro de catalogo compartido desde el modulo digestivo."""
+    tipo = _normalizar_tipo_catalogo(tipo)
+    id_registro = _id_catalogo_positivo(
+        id_registro, 'id', 'El registro seleccionado no es válido.')
+    if id_registro is None:
+        raise ErrorValidacion('El registro seleccionado no es válido.', 'id')
+    try:
+        resultado = model.eliminar_catalogo(tipo, id_registro)
+    except ValueError as error:
+        raise ErrorValidacion(str(error), 'id')
+    return resultado
 
 
 def _observacion_general(valor):
@@ -169,6 +472,12 @@ def _serializar(evaluacion, aves, historico=None, referencias=None):
         'peso_prom_origen': evaluacion.get('peso_prom_origen'),
         'peso_prom_fecha': str(evaluacion.get('peso_prom_fecha') or ''),
         'observaciones': evaluacion.get('observaciones') or '',
+        'id_cuidador': evaluacion.get('id_cuidador'),
+        'cuidador': evaluacion.get('cuidador') or '',
+        'id_responsable': evaluacion.get('id_responsable'),
+        'responsable': evaluacion.get('responsable') or '',
+        'id_quien_diligencia': evaluacion.get('id_quien_diligencia'),
+        'quien_diligencia': evaluacion.get('quien_diligencia') or '',
         'estado_lote': evaluacion.get('estado_lote') or 'ACTIVO',
         'variedad': evaluacion.get('variedad') or '',
         'aves': [_fila_ave(a) for a in aves],
@@ -198,44 +507,44 @@ def _peso_del_lote(id_lote, semana):
 def listar_lotes(semana, solo_evaluados=False, solo_activos=False,
                  incluir_peso=False, rol=None):
     """Lotes disponibles para registrar o consultar, con su estado."""
-    lotes = model.listar_lotes(semana)
-    if (rol or '').strip().upper() == 'PRODUCCION':
-        nombre = 'SAN MARTIN'
-        lotes = [
-            l for l in lotes
-            if (l.get('empresa_nombre') or '').strip().upper() == nombre
-            or bool(l.get('levante_externo'))
-        ]
-    pesos = model.pesos_por_lote(semana) if incluir_peso else {}
-    for lote in lotes:
-        lote['ya_evaluado'] = bool(lote.get('id_evaluacion'))
-        lote['tiene_evaluacion_anulada'] = bool(lote.get('tiene_evaluacion_anulada'))
-        lote['puede_registrar'] = (
-            not lote['ya_evaluado']
-            and lote.get('estado') == 'ACTIVO'
-            and _es_lote_levante(lote.get('lote'))
-            and (_en_levante(lote) or lote['tiene_evaluacion_anulada'])
-        )
-        if incluir_peso:
-            peso = pesos.get(lote['id'])
-            lote['peso'] = _float(peso['peso']) if peso else None
-            lote['peso_origen'] = peso.get('origen') if peso else None
-            lote['peso_fecha'] = peso.get('fecha') if peso else None
-    if solo_evaluados:
-        lotes = [l for l in lotes if l.get('ya_evaluado')]
-    if solo_activos:
-        # Misma regla que /lotes: ACTIVO segun la clasificacion real del lote.
-        # Los lotes ya evaluados siguen visibles; solo se marcan como tales.
-        lotes = [l for l in lotes if l.get('estado') == 'ACTIVO']
-    return lotes
+    with model.conexion_lectura_digestivo():
+        lotes = model.listar_lotes(semana, incluir_peso=incluir_peso)
+        if (rol or '').strip().upper() == 'PRODUCCION':
+            nombre = 'SAN MARTIN'
+            lotes = [
+                l for l in lotes
+                if (l.get('empresa_nombre') or '').strip().upper() == nombre
+                or bool(l.get('levante_externo'))
+            ]
+        for lote in lotes:
+            lote['ya_evaluado'] = bool(lote.get('id_evaluacion'))
+            lote['tiene_evaluacion_anulada'] = bool(lote.get('tiene_evaluacion_anulada'))
+            lote['puede_registrar'] = (
+                not lote['ya_evaluado']
+                and lote.get('estado') == 'ACTIVO'
+                and _es_lote_levante(lote.get('lote'))
+                and (_en_levante(lote) or lote['tiene_evaluacion_anulada'])
+            )
+            if incluir_peso:
+                lote['peso'] = lote.pop('peso')
+                lote['peso_origen'] = lote.pop('peso_origen')
+                lote['peso_fecha'] = lote.pop('peso_fecha')
+        if solo_evaluados:
+            lotes = [l for l in lotes if l.get('ya_evaluado')]
+        if solo_activos:
+            # Misma regla que /lotes: ACTIVO segun la clasificacion real del lote.
+            # Los lotes ya evaluados siguen visibles; solo se marcan como tales.
+            lotes = [l for l in lotes if l.get('estado') == 'ACTIVO']
+        return lotes
 
 
 def peso_lote(id_lote, semana):
     """Peso de referencia para el formulario."""
-    lote = model.obtener_lote(id_lote)
-    if not lote:
-        raise ErrorValidacion('El lote no existe.')
-    peso = _peso_del_lote(id_lote, semana)
+    with model.conexion_lectura_digestivo():
+        lote = model.obtener_lote(id_lote)
+        if not lote:
+            raise ErrorValidacion('El lote no existe.')
+        peso = _peso_del_lote(id_lote, semana)
     return {
         'id_lote': lote['id'],
         'lote': lote['lote'],
@@ -262,7 +571,9 @@ def _resultado_existente(id_evaluacion, semana):
 
 
 def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
-                     usuario_nombre, id_cliente=None, origen='online'):
+                     usuario_nombre, id_cliente=None, origen='online',
+                     id_cuidador=None, id_responsable=None,
+                     id_quien_diligencia=None):
     """Registra una evaluacion nueva (online u offline, idempotente)."""
     if semana not in SEMANAS_HABILITADAS:
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
@@ -296,6 +607,8 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
     aves_normalizadas = [calculos.derivados(a) for a in normalizar_aves(aves)]
     fecha_eval = _fecha(fecha)
     observaciones = _observacion_general(observaciones)
+    catalogos = _catalogos_evaluacion(
+        id_cuidador, id_responsable, id_quien_diligencia, fecha=fecha_eval)
 
     advertencias = []
     if len(aves_normalizadas) < 3:
@@ -321,6 +634,9 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
             'usuario_id': usuario_id,
             'id_cliente': id_cliente,
             'origen': origen if origen in ('online', 'offline') else 'online',
+            'id_cuidador': catalogos['id_cuidador'],
+            'id_responsable': catalogos['id_responsable'],
+            'id_quien_diligencia': catalogos['id_quien_diligencia'],
         })
         aves_creadas = []
         for ave in aves_normalizadas:
@@ -332,7 +648,10 @@ def crear_evaluacion(semana, id_lote, fecha, aves, observaciones, usuario_id,
         _auditar(
             cur, usuario_id, usuario_nombre, 'INSERT', id_evaluacion,
             'registro', None,
-            f'Lote {lote["lote"]} · Semana {semana} · {len(aves_normalizadas)} aves',
+            f'Lote {lote["lote"]} · Semana {semana} · {len(aves_normalizadas)} aves'
+            f' · Cuidador {catalogos["cuidador"] or "-"}'
+            f' · Responsable {catalogos["responsable"] or "-"}'
+            f' · Diligencia {catalogos["quien_diligencia"] or "-"}',
         )
         conn.commit()
     except psycopg2.errors.UniqueViolation:
@@ -368,7 +687,9 @@ def _aves_actuales(id_evaluacion):
 
 
 def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
-                          observaciones, usuario_id, usuario_nombre):
+                          observaciones, usuario_id, usuario_nombre,
+                          id_cuidador=None, id_responsable=None,
+                          id_quien_diligencia=None):
     """Edicion en sitio con auditoria campo por campo."""
     if semana not in SEMANAS_HABILITADAS:
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
@@ -395,6 +716,9 @@ def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
     aves_normalizadas = [calculos.derivados(a) for a in normalizar_aves(aves)]
     fecha_eval = _fecha(fecha)
     observaciones = _observacion_general(observaciones)
+    catalogos = _catalogos_evaluacion(
+        id_cuidador, id_responsable, id_quien_diligencia,
+        actual=actual, fecha=fecha_eval)
 
     cambia_lote_semana = (
         int(actual['id_lote']) != int(id_lote) or int(actual['semana']) != int(semana)
@@ -430,6 +754,9 @@ def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
             'peso_prom_fecha': peso.get('fecha_fin_sem') or None,
             'n_aves': len(aves_normalizadas),
             'observaciones': observaciones,
+            'id_cuidador': catalogos['id_cuidador'],
+            'id_responsable': catalogos['id_responsable'],
+            'id_quien_diligencia': catalogos['id_quien_diligencia'],
             'usuario_id': usuario_id,
         }
         model.actualizar_cabecera(cur, id_evaluacion, cabecera)
@@ -449,6 +776,14 @@ def actualizar_evaluacion(id_evaluacion, semana, id_lote, fecha, aves,
         if (actual.get('observaciones') or '') != (observaciones or ''):
             _auditar(cur, usuario_id, usuario_nombre, 'UPDATE', id_evaluacion,
                      'observaciones', actual.get('observaciones'), observaciones)
+        for campo, etiqueta in (
+            ('id_cuidador', 'cuidador'),
+            ('id_responsable', 'responsable'),
+            ('id_quien_diligencia', 'quien_diligencia'),
+        ):
+            if _distinto(actual.get(campo), catalogos[campo]):
+                _auditar(cur, usuario_id, usuario_nombre, 'UPDATE', id_evaluacion,
+                         etiqueta, actual.get(etiqueta), catalogos[etiqueta])
 
         numeros = []
         for ave in aves_normalizadas:
@@ -605,25 +940,43 @@ def _historico(semana, evaluacion_actual_id, evaluaciones, aves_por_evaluacion,
 def historico_semana(semana, evaluaciones=None, aves_por_evaluacion=None,
                      referencias=None):
     """Promedios geometricos de la semana para la vista general."""
-    if evaluaciones is None:
-        evaluaciones = model.listar_evaluaciones(semana)
-    if aves_por_evaluacion is None:
-        aves_por_evaluacion = model.aves_de_evaluaciones(
-            [e['id'] for e in evaluaciones])
+    if evaluaciones is None or aves_por_evaluacion is None:
+        with model.conexion_lectura_digestivo():
+            if evaluaciones is None:
+                evaluaciones = model.listar_evaluaciones(semana)
+            if aves_por_evaluacion is None:
+                aves_por_evaluacion = model.aves_de_evaluaciones(
+                    [e['id'] for e in evaluaciones])
     salida, _ = _geomean(evaluaciones, aves_por_evaluacion, referencias)
     return salida
 
 
+def datos_semana(semana):
+    """Carga una sola vez evaluaciones, aves y referencias para la semana."""
+    with model.conexion_lectura_digestivo():
+        evaluaciones = model.listar_evaluaciones(semana)
+        aves_por_evaluacion = model.aves_de_evaluaciones(
+            [e['id'] for e in evaluaciones])
+        referencias = model.fechas_semanales(semana)
+    return evaluaciones, aves_por_evaluacion, referencias
+
+
 def detalle_evaluacion(id_evaluacion):
     """Evaluacion completa con promedios e historico de la semana."""
-    evaluacion = model.obtener_evaluacion(id_evaluacion)
-    if not evaluacion:
-        return None
-    aves = model.aves_de_evaluacion(id_evaluacion)
+    with model.conexion_lectura_digestivo():
+        evaluacion = model.obtener_evaluacion(id_evaluacion)
+        if not evaluacion:
+            return None
+        aves = model.aves_de_evaluacion(id_evaluacion)
 
-    evaluaciones = model.listar_evaluaciones(evaluacion['semana'])
-    aves_por_evaluacion = model.aves_de_evaluaciones([e['id'] for e in evaluaciones])
-    referencias = model.fechas_semanales(evaluacion['semana'])
+        evaluaciones = model.listar_evaluaciones(evaluacion['semana'])
+        ids_otras = [
+            e['id'] for e in evaluaciones
+            if int(e['id']) != int(id_evaluacion)
+        ]
+        aves_por_evaluacion = model.aves_de_evaluaciones(ids_otras)
+        aves_por_evaluacion[id_evaluacion] = aves
+        referencias = model.fechas_semanales(evaluacion['semana'])
     historico = _historico(
         evaluacion['semana'], id_evaluacion, evaluaciones, aves_por_evaluacion,
         referencias,
@@ -638,13 +991,15 @@ def listar_evaluaciones(semana, evaluaciones=None, aves_por_evaluacion=None,
     """Listado para la consulta y la tabla de historicos."""
     if semana not in SEMANAS_HABILITADAS:
         raise ErrorValidacion('Esta semana todavía no está habilitada.')
-    if evaluaciones is None:
-        evaluaciones = model.listar_evaluaciones(semana)
-    if aves_por_evaluacion is None:
-        aves_por_evaluacion = model.aves_de_evaluaciones(
-            [e['id'] for e in evaluaciones])
-    if referencias is None:
-        referencias = model.fechas_semanales(semana)
+    if evaluaciones is None or aves_por_evaluacion is None or referencias is None:
+        with model.conexion_lectura_digestivo():
+            if evaluaciones is None:
+                evaluaciones = model.listar_evaluaciones(semana)
+            if aves_por_evaluacion is None:
+                aves_por_evaluacion = model.aves_de_evaluaciones(
+                    [e['id'] for e in evaluaciones])
+            if referencias is None:
+                referencias = model.fechas_semanales(semana)
     salida = []
     for evaluacion in evaluaciones:
         aves = aves_por_evaluacion.get(evaluacion['id'], [])
@@ -660,6 +1015,12 @@ def listar_evaluaciones(semana, evaluaciones=None, aves_por_evaluacion=None,
             'peso_prom_origen': evaluacion.get('peso_prom_origen'),
             'estado_lote': evaluacion.get('estado_lote') or 'ACTIVO',
             'variedad': evaluacion.get('variedad') or '',
+            'id_cuidador': evaluacion.get('id_cuidador'),
+            'cuidador': evaluacion.get('cuidador') or '',
+            'id_responsable': evaluacion.get('id_responsable'),
+            'responsable': evaluacion.get('responsable') or '',
+            'id_quien_diligencia': evaluacion.get('id_quien_diligencia'),
+            'quien_diligencia': evaluacion.get('quien_diligencia') or '',
             'es_historico': bool(evaluacion.get('es_historico')),
             'promedios': _promedios(aves),
             'incompleta': incompleta,
