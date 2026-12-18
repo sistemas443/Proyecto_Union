@@ -531,6 +531,10 @@
           title="Copiar los resultados de la selección">
           <i class="fas fa-copy"></i>
         </button>
+        <button type="button" class="btn btn-outline-danger btn-sm ps-seleccion-btn" id="btnBorrarSeleccion"
+          title="Borrar contenido de las celdas seleccionadas (solo editables)">
+          <i class="fas fa-trash"></i>
+        </button>
         <button type="button" class="btn btn-outline-secondary btn-sm ps-seleccion-btn" id="btnCerrarSeleccion"
           title="Cerrar la selección">
           <i class="fas fa-xmark"></i>
@@ -1271,6 +1275,52 @@
       return { suma: suma, cuenta: cuenta, promedio: suma / cuenta };
     }
 
+    // Borra el contenido de las celdas seleccionadas que sean editables.
+    // Las celdas calculadas o bloqueadas (readonly/disabled) se omiten.
+    function borrarSeleccion(e) {
+      if (!rango) return false;
+      const objetivo = e && e.target;
+      if (objetivo && objetivo.closest && objetivo.closest('#panelSeleccion')) return false;
+
+      const esCampo = !!(objetivo && (
+        objetivo.tagName === 'INPUT' || objetivo.tagName === 'TEXTAREA' ||
+        objetivo.tagName === 'SELECT' || objetivo.isContentEditable
+      ));
+      if (esCampo) {
+        if (!tabla.contains(objetivo)) return false;
+        if (!esRangoMultiple() && objetivo.tagName === 'INPUT' &&
+            !objetivo.readOnly && !objetivo.disabled) {
+          return false;
+        }
+      }
+
+      let cambios = 0;
+      for (let r = rango.r1; r <= rango.r2; r++) {
+        for (let c = rango.c1; c <= rango.c2; c++) {
+          const input = inputDe(r, c);
+          if (!input || input.readOnly || input.disabled) continue;
+          const tipo = (input.type || '').toLowerCase();
+          if (tipo === 'checkbox' || tipo === 'radio' || tipo === 'file' ||
+              tipo === 'button' || tipo === 'submit' || tipo === 'reset' || tipo === 'hidden') {
+            continue;
+          }
+          const tieneFecha = input.hasAttribute('data-fecha-original');
+          const teniaValor = input.value !== '' ||
+            (tieneFecha && String(input.getAttribute('data-fecha-original') || '') !== '');
+          if (!teniaValor) continue;
+
+          input.value = '';
+          if (tieneFecha) input.setAttribute('data-fecha-original', '');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          cambios++;
+        }
+      }
+
+      if (cambios > 0) programarActualizarPanel();
+      return true;
+    }
+
     function datoHtml(etiqueta, valor) {
       return `<span class="ps-seleccion-dato"><span class="ps-seleccion-etiqueta">${etiqueta}:</span>`
            + `<span class="ps-seleccion-valor">${valor}</span></span>`;
@@ -1489,7 +1539,13 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && rango) limpiarSeleccion();
+      if (!rango) return;
+      if (e.key === 'Escape') {
+        limpiarSeleccion();
+        return;
+      }
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      if (borrarSeleccion(e)) e.preventDefault();
     });
 
     /* ---------------- copiar la selección ---------------- */
@@ -1569,6 +1625,13 @@
 
       copiarAlPortapapeles(lineas.join('\n'), this);
     });
+
+    const btnBorrar = document.getElementById('btnBorrarSeleccion');
+    if (btnBorrar) {
+      btnBorrar.addEventListener('click', function () {
+        if (rango) borrarSeleccion(null);
+      });
+    }
 
     document.getElementById('btnCerrarSeleccion').addEventListener('click', limpiarSeleccion);
   });

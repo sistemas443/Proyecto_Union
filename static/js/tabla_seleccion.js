@@ -322,6 +322,54 @@
         return { suma: suma, cuenta: cuenta, promedio: suma / cuenta };
       }
 
+      // Borra el contenido de las celdas seleccionadas que sean editables.
+      // Las celdas calculadas o bloqueadas (readonly/disabled) se omiten.
+      function borrarSeleccion(e) {
+        if (!rango) return false;
+        var objetivo = e && e.target;
+        if (objetivo && objetivo.closest && objetivo.closest('#panelSeleccion')) return false;
+
+        var esCampo = !!(objetivo && (
+          objetivo.tagName === 'INPUT' || objetivo.tagName === 'TEXTAREA' ||
+          objetivo.tagName === 'SELECT' || objetivo.isContentEditable
+        ));
+        if (esCampo) {
+          // Si el foco está en otro campo (buscador, etc.) se deja su edición normal.
+          if (!tabla.contains(objetivo)) return false;
+          // Con una sola celda editable enfocada, Delete/Backspace edita el texto.
+          if (!esRangoMultiple() && objetivo.tagName === 'INPUT' &&
+              !objetivo.readOnly && !objetivo.disabled) {
+            return false;
+          }
+        }
+
+        var cambios = 0;
+        for (var r = rango.r1; r <= rango.r2; r++) {
+          for (var c = rango.c1; c <= rango.c2; c++) {
+            var input = inputDe(r, c);
+            if (!input || input.readOnly || input.disabled) continue;
+            var tipo = (input.type || '').toLowerCase();
+            if (tipo === 'checkbox' || tipo === 'radio' || tipo === 'file' ||
+                tipo === 'button' || tipo === 'submit' || tipo === 'reset' || tipo === 'hidden') {
+              continue;
+            }
+            var tieneFecha = input.hasAttribute('data-fecha-original');
+            var teniaValor = input.value !== '' ||
+              (tieneFecha && String(input.getAttribute('data-fecha-original') || '') !== '');
+            if (!teniaValor) continue;
+
+            input.value = '';
+            if (tieneFecha) input.setAttribute('data-fecha-original', '');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            cambios++;
+          }
+        }
+
+        if (cambios > 0) actualizarPanel();
+        return true;
+      }
+
       function datoHtml(etiqueta, valor) {
         return '<span class="ps-seleccion-dato"><span class="ps-seleccion-etiqueta">' + etiqueta + ':</span>'
           + '<span class="ps-seleccion-valor">' + valor + '</span></span>';
@@ -526,6 +574,7 @@
         fechaCrudaDe: fechaCrudaDe,
         formatear: formatear,
         limpiar: limpiarSeleccion,
+        borrar: borrarSeleccion,
         manejarMovimiento: manejarMovimiento,
         terminarArrastre: terminarArrastre
       };
@@ -588,7 +637,13 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && activo) limpiarActivo();
+      if (!activo) return;
+      if (e.key === 'Escape') {
+        limpiarActivo();
+        return;
+      }
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      if (activo.borrar(e)) e.preventDefault();
     });
 
     function copiarConRespaldo(texto, alTerminar) {
@@ -682,6 +737,14 @@
         });
 
         copiarAlPortapapeles(lineas.join('\n'), this);
+      });
+    }
+
+    var btnBorrar = document.getElementById('btnBorrarSeleccion');
+    if (btnBorrar) {
+      btnBorrar.addEventListener('click', function () {
+        if (!activo || !activo.rango) return;
+        activo.borrar(null);
       });
     }
 
