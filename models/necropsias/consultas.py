@@ -13,6 +13,10 @@ import psycopg2
 import psycopg2.extras
 
 from models.base import get_db_connection
+from models.catalogos_comunes import (
+    mensaje_duplicado, mensaje_registro_en_uso, normalizar_detalle_catalogo,
+    normalizar_nombre_catalogo, validar_nombre_disponible,
+)
 
 PROYECTO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RAIZ_ARCHIVOS = os.environ.get(
@@ -564,7 +568,7 @@ class Necropsias:
 
     @staticmethod
     def eliminar_cuidador(id_cuidador):
-        """Borra el cuidador. Las necropsias quedan sin cuidador (FK SET NULL)."""
+        """Elimina el cuidador solo si no está referenciado."""
         conn = get_db_connection()
         cur = conn.cursor()
         try:
@@ -573,11 +577,18 @@ class Necropsias:
             if not fila:
                 raise ValueError('El cuidador no existe.')
             nombre = fila[0]
-            cur.execute("SELECT count(*) FROM necropsia WHERE id_cuidador = %s", (id_cuidador,))
+            cur.execute("""
+                SELECT
+                    (SELECT COUNT(*) FROM necropsia WHERE id_cuidador = %s)
+                  + (SELECT COUNT(*) FROM digestivo_evaluaciones
+                      WHERE id_cuidador = %s)
+            """, (id_cuidador, id_cuidador))
             usos = cur.fetchone()[0]
+            if usos > 0:
+                raise ValueError(mensaje_registro_en_uso('cuidador', usos))
             cur.execute("DELETE FROM cuidador_aves WHERE id = %s", (id_cuidador,))
             conn.commit()
-            return {'nombre': nombre, 'usos': usos}
+            return {'nombre': nombre, 'usos': 0}
         except Exception:
             conn.rollback()
             raise
@@ -587,7 +598,7 @@ class Necropsias:
 
     @staticmethod
     def eliminar_responsable(id_responsable):
-        """Borra el responsable. Las necropsias quedan sin responsable (FK SET NULL)."""
+        """Elimina el responsable solo si no está referenciado."""
         conn = get_db_connection()
         cur = conn.cursor()
         try:
@@ -596,11 +607,18 @@ class Necropsias:
             if not fila:
                 raise ValueError('El responsable no existe.')
             nombre = fila[0]
-            cur.execute("SELECT count(*) FROM necropsia WHERE id_responsable = %s", (id_responsable,))
+            cur.execute("""
+                SELECT
+                    (SELECT COUNT(*) FROM necropsia WHERE id_responsable = %s)
+                  + (SELECT COUNT(*) FROM digestivo_evaluaciones
+                      WHERE id_responsable = %s)
+            """, (id_responsable, id_responsable))
             usos = cur.fetchone()[0]
+            if usos > 0:
+                raise ValueError(mensaje_registro_en_uso('responsable', usos))
             cur.execute("DELETE FROM catalogo_responsables WHERE id = %s", (id_responsable,))
             conn.commit()
-            return {'nombre': nombre, 'usos': usos}
+            return {'nombre': nombre, 'usos': 0}
         except Exception:
             conn.rollback()
             raise
@@ -627,6 +645,197 @@ class Necropsias:
         except Exception:
             conn.rollback()
             raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def catalogo_quien_diligencia(incluir_inactivos=False):
+        """Catalogo compartido de quienes diligencian evaluaciones."""
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            filtro = '' if incluir_inactivos else 'WHERE activo'
+            cur.execute(f"""
+                SELECT id, nombre, activo
+                FROM catalogo_quien_diligencia
+                {filtro}
+                ORDER BY activo DESC, nombre
+            """)
+            return [dict(f) for f in cur.fetchall()]
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def crear_quien_diligencia(nombre):
+        nombre = normalizar_nombre_catalogo(nombre, 150)
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            validar_nombre_disponible(cur, 'quien_diligencia', nombre)
+            cur.execute("""
+                INSERT INTO catalogo_quien_diligencia (nombre)
+                VALUES (%s)
+                RETURNING id, nombre
+            """, (nombre,))
+            fila = cur.fetchone()
+            conn.commit()
+            return {'id': fila[0], 'nombre': fila[1]}
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError(mensaje_duplicado('quien_diligencia'))
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def actualizar_quien_diligencia(id_registro, nombre):
+        """Renombra la opcion y devuelve cuantas evaluaciones digestivas la usan."""
+        nombre = normalizar_nombre_catalogo(nombre, 150)
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                SELECT id FROM catalogo_quien_diligencia
+                WHERE id = %s FOR UPDATE
+            """, (id_registro,))
+            if not cur.fetchone():
+                raise ValueError('El registro de quién diligencia no existe.')
+            validar_nombre_disponible(
+                cur, 'quien_diligencia', nombre, excluir_id=id_registro)
+            cur.execute("""
+                UPDATE catalogo_quien_diligencia
+                   SET nombre = %s
+                 WHERE id = %s
+                RETURNING id
+            """, (nombre, id_registro))
+            cur.fetchone()
+            cur.execute("""
+                SELECT COUNT(*) FROM digestivo_evaluaciones
+                 WHERE id_quien_diligencia = %s AND eliminado_en IS NULL
+            """, (id_registro,))
+            vinculadas = cur.fetchone()[0]
+            conn.commit()
+            return vinculadas
+        except psycopg2.errors.UniqueViolation:
+            conn.rollback()
+            raise ValueError(mensaje_duplicado('quien_diligencia'))
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def estado_quien_diligencia(id_registro, activo):
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE catalogo_quien_diligencia
+                   SET activo = %s
+                 WHERE id = %s
+                RETURNING id
+            """, (bool(activo), id_registro))
+            if not cur.fetchone():
+                raise ValueError('El registro de quién diligencia no existe.')
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def eliminar_quien_diligencia(id_registro):
+        """Borra la opcion solo si no está referenciada."""
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                SELECT nombre FROM catalogo_quien_diligencia WHERE id = %s
+            """, (id_registro,))
+            fila = cur.fetchone()
+            if not fila:
+                raise ValueError('El registro de quién diligencia no existe.')
+            nombre = fila[0]
+            cur.execute("""
+                SELECT COUNT(*) FROM digestivo_evaluaciones
+                 WHERE id_quien_diligencia = %s
+            """, (id_registro,))
+            usos = cur.fetchone()[0]
+            if usos > 0:
+                raise ValueError(mensaje_registro_en_uso('quien_diligencia', usos))
+            cur.execute("""
+                DELETE FROM catalogo_quien_diligencia WHERE id = %s
+            """, (id_registro,))
+            conn.commit()
+            return {'nombre': nombre, 'usos': 0}
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    @staticmethod
+    def catalogos_gestion(incluir_inactivos=True, incluir_causas=True):
+        """Carga los catalogos de gestion en una sola conexion y consulta."""
+        filtro = '' if incluir_inactivos else 'WHERE activo'
+        causas_sql = ", '[]'::json AS causas"
+        if incluir_causas:
+            causas_sql = f""",
+                COALESCE((
+                    SELECT json_agg(json_build_object(
+                        'id', id, 'nombre', nombre, 'activo', activo
+                    ) ORDER BY activo DESC, nombre)
+                    FROM necropsia_causa_muerte
+                    {filtro}
+                ), '[]'::json) AS causas
+            """
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        try:
+            cur.execute(f"""
+                SELECT
+                    COALESCE((
+                        SELECT json_agg(json_build_object(
+                            'id', id, 'nombre', nombre,
+                            'galpon', galpon, 'activo', activo
+                        ) ORDER BY activo DESC, nombre)
+                        FROM cuidador_aves
+                        {filtro}
+                    ), '[]'::json) AS cuidadores,
+                    COALESCE((
+                        SELECT json_agg(json_build_object(
+                            'id', id, 'nombre', nombre,
+                            'cargo', cargo, 'activo', activo
+                        ) ORDER BY activo DESC, nombre)
+                        FROM catalogo_responsables
+                        {filtro}
+                    ), '[]'::json) AS responsables,
+                    COALESCE((
+                        SELECT json_agg(json_build_object(
+                            'id', id, 'nombre', nombre, 'activo', activo
+                        ) ORDER BY activo DESC, nombre)
+                        FROM catalogo_quien_diligencia
+                        {filtro}
+                    ), '[]'::json) AS quienes_diligencia
+                    {causas_sql}
+            """)
+            fila = cur.fetchone() or {}
+            return {
+                'cuidadores': fila.get('cuidadores') or [],
+                'responsables': fila.get('responsables') or [],
+                'quienes_diligencia': fila.get('quienes_diligencia') or [],
+                'causas': fila.get('causas') or [],
+            }
         finally:
             cur.close()
             conn.close()
@@ -667,9 +876,11 @@ class Necropsias:
 
     @staticmethod
     def crear_cuidador(nombre, galpon=None):
+        nombre = normalizar_nombre_catalogo(nombre, 150)
         conn = get_db_connection()
         cur = conn.cursor()
         try:
+            validar_nombre_disponible(cur, 'cuidador', nombre)
             cur.execute("""
                 INSERT INTO cuidador_aves (nombre, galpon)
                 VALUES (%s, %s)
@@ -681,7 +892,7 @@ class Necropsias:
                     'codigo': fila[2], 'galpon': fila[3]}
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
-            raise ValueError('Ya existe un cuidador con ese nombre.')
+            raise ValueError(mensaje_duplicado('cuidador'))
         except Exception:
             conn.rollback()
             raise
@@ -696,17 +907,24 @@ class Necropsias:
         Las necropsias guardan el id, así que el nombre nuevo se refleja
         automáticamente en todas; se devuelve cuántas quedan vinculadas.
         """
+        nombre = normalizar_nombre_catalogo(nombre, 150)
         conn = get_db_connection()
         cur = conn.cursor()
         try:
+            cur.execute("""
+                SELECT id FROM cuidador_aves WHERE id = %s FOR UPDATE
+            """, (id_cuidador,))
+            if not cur.fetchone():
+                raise ValueError('El cuidador no existe.')
+            validar_nombre_disponible(
+                cur, 'cuidador', nombre, excluir_id=id_cuidador)
             cur.execute("""
                 UPDATE cuidador_aves
                    SET nombre = %s, galpon = %s
                  WHERE id = %s
                 RETURNING id
             """, (nombre, galpon, id_cuidador))
-            if not cur.fetchone():
-                raise ValueError('El cuidador no existe.')
+            cur.fetchone()
             cur.execute("""
                 SELECT COUNT(*) FROM necropsia
                  WHERE id_cuidador = %s AND eliminado_en IS NULL
@@ -716,7 +934,7 @@ class Necropsias:
             return vinculadas
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
-            raise ValueError('Ya existe un cuidador con ese nombre.')
+            raise ValueError(mensaje_duplicado('cuidador'))
         except Exception:
             conn.rollback()
             raise
@@ -744,20 +962,23 @@ class Necropsias:
 
     @staticmethod
     def crear_responsable(nombre, cargo=None):
+        nombre = normalizar_nombre_catalogo(nombre, 150)
+        cargo = normalizar_detalle_catalogo(cargo, 120, 'cargo')
         conn = get_db_connection()
         cur = conn.cursor()
         try:
+            validar_nombre_disponible(cur, 'responsable', nombre)
             cur.execute("""
                 INSERT INTO catalogo_responsables (nombre, cargo)
                 VALUES (%s, %s)
                 RETURNING id, nombre, cargo
-            """, (nombre, cargo or None))
+            """, (nombre, cargo))
             fila = cur.fetchone()
             conn.commit()
             return {'id': fila[0], 'nombre': fila[1], 'cargo': fila[2]}
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
-            raise ValueError('Ya existe un responsable con ese nombre.')
+            raise ValueError(mensaje_duplicado('responsable'))
         except Exception:
             conn.rollback()
             raise
@@ -773,6 +994,8 @@ class Necropsias:
         que se reescribe en todos los lotes que usaban el nombre anterior.
         Devuelve cuántos lotes se actualizaron.
         """
+        nombre = normalizar_nombre_catalogo(nombre, 150)
+        cargo = normalizar_detalle_catalogo(cargo, 120, 'cargo')
         conn = get_db_connection()
         cur = conn.cursor()
         try:
@@ -783,12 +1006,14 @@ class Necropsias:
             if not fila:
                 raise ValueError('El responsable no existe.')
             anterior = (fila[0] or '').strip()
+            validar_nombre_disponible(
+                cur, 'responsable', nombre, excluir_id=id_responsable)
 
             cur.execute("""
                 UPDATE catalogo_responsables
                    SET nombre = %s, cargo = %s
                  WHERE id = %s
-            """, (nombre, cargo or None, id_responsable))
+            """, (nombre, cargo, id_responsable))
 
             actualizados = 0
             if anterior and anterior.upper() != nombre.strip().upper():
@@ -802,7 +1027,7 @@ class Necropsias:
             return actualizados
         except psycopg2.errors.UniqueViolation:
             conn.rollback()
-            raise ValueError('Ya existe un responsable con ese nombre.')
+            raise ValueError(mensaje_duplicado('responsable'))
         except Exception:
             conn.rollback()
             raise

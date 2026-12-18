@@ -418,4 +418,127 @@
     .nec-head .nec-acciones .nec-btn{flex:1;justify-content:center}
     .nec-lotes .ts-wrapper{min-width:0;width:100%}
   }
+
+  /* ============================================================
+     Catálogos de necropsias: distribución, cabeceras y acciones
+     (reglas acotadas a la vista /necropsias/catalogos)
+     ============================================================ */
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-catalogos{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:16px;
+    align-items:start;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-catalogos > .nec-card{
+    min-width:0;
+    margin-bottom:0;
+    display:flex;
+    flex-direction:column;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-card-h{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-height:54px;
+    height:54px;
+    padding:0 15px;
+    box-sizing:border-box;
+    white-space:nowrap;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-card-h > i{
+    flex:0 0 auto;
+    font-size:16px;
+    line-height:1;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-card-h .nec-card-titulo{
+    flex:1 1 auto;
+    min-width:0;
+    margin:0;
+    font-family:inherit;
+    font-size:inherit;
+    font-weight:inherit;
+    letter-spacing:inherit;
+    text-transform:inherit;
+    color:inherit;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-card-h .nec-card-cuenta{
+    margin-left:0;
+    flex:0 0 auto;
+    white-space:nowrap;
+    font-size:.75rem;
+    font-weight:600;
+    letter-spacing:0;
+    text-transform:none;
+    color:var(--muted);
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-card-h .nec-h-accion{
+    margin-left:0;
+    flex:0 0 auto;
+    white-space:nowrap;
+    flex-wrap:nowrap;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-tabla-wrap{
+    max-height:420px;
+    overflow-y:auto;
+    overflow-x:auto;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-tabla{
+    min-width:560px;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-tabla thead th{
+    position:sticky;
+    top:0;
+    z-index:2;
+    background:var(--ink);
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-tabla td.fuerte{
+    min-width:190px;
+    line-height:1.3;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-tabla th:last-child,
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-tabla td.d:last-child{
+    width:118px;
+    min-width:118px;
+    padding-left:8px;
+    padding-right:12px;
+    white-space:nowrap;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-acciones-fila{
+    display:inline-flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    justify-content:flex-end;
+    gap:6px;
+    white-space:nowrap;
+    vertical-align:middle;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-acciones-fila .nec-edit{
+    flex:0 0 27px;
+    margin:0;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-head .nec-icon.page-icon-editable{
+    position:relative;
+    overflow:visible;
+  }
+  .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-head .nec-icon.page-icon-editable .page-icon-edit{
+    right:-4px;
+    bottom:-4px;
+    z-index:4;
+  }
+  @media (max-width:1100px){
+    .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-catalogos{
+      grid-template-columns:minmax(0,1fr);
+    }
+  }
+  @media (max-width:600px){
+    .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-card-h{
+      gap:6px;
+      padding:0 12px;
+    }
+    .nec-page[data-catalogo-pagina="1"][data-catalogo-origen="necropsias"] .nec-tabla-wrap{
+      max-height:360px;
+    }
+  }
 </style>

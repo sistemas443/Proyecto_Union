@@ -2,7 +2,7 @@
 {% block title %}Resultado Semana {{ semana }} · {{ datos.lote }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=23">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/digestivo.css') }}?v=28">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/digestivo/gallina_digestivo.png') }}">
 {% endblock %}
 
@@ -120,6 +120,9 @@
     <div><span>Variedad:</span> <strong>{{ datos.variedad or '—' }}</strong></div>
     <div><span>Fecha:</span> <strong>{{ datos.fecha }}</strong></div>
     <div><span>Aves:</span> <strong>{{ datos.n_aves }}</strong></div>
+    <div><span>Cuidador de aves:</span> <strong>{{ datos.cuidador or '—' }}</strong></div>
+    <div><span>Responsable de evaluación:</span> <strong>{{ datos.responsable or '—' }}</strong></div>
+    <div><span>Quién diligencia:</span> <strong>{{ datos.quien_diligencia or '—' }}</strong></div>
     <div><span>Peso promedio:</span> <strong>{{ numero(datos.peso_prom_g, 0) }}{% if datos.peso_prom_g is not none %} g{% endif %}</strong>
       ({{ 'real' if datos.peso_prom_origen == 'real' else ('importado' if datos.peso_prom_origen == 'importado' else 'tabla') }})</div>
     {% if datos.es_historico %}

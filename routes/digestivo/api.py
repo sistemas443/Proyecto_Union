@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from flask import jsonify, request, send_from_directory, session
 
-from models.digestivo import services
+from models.digestivo import model as digestivo_model, services
 from models.digestivo.fotos import CARPETA_SUBIDAS
 from models.digestivo.schemas import SEMANAS_HABILITADAS, ErrorConflicto, ErrorValidacion
 from routes.digestivo import (
@@ -60,13 +60,14 @@ def api_lotes(semana):
     _semana_habilitada(semana)
     modo = (request.args.get('modo') or 'registro').lower()
     incluir_peso = (request.args.get('incluir_peso') or '') in ('1', 'true', 'si')
-    if modo == 'consulta':
-        lotes = services.listar_lotes(
-            semana, solo_evaluados=True, incluir_peso=incluir_peso,
-            rol=session.get('user_rol'))
-    else:
-        lotes = services.listar_lotes(
-            semana, incluir_peso=incluir_peso, rol=session.get('user_rol'))
+    with digestivo_model.conexion_lectura_digestivo():
+        if modo == 'consulta':
+            lotes = services.listar_lotes(
+                semana, solo_evaluados=True, incluir_peso=incluir_peso,
+                rol=session.get('user_rol'))
+        else:
+            lotes = services.listar_lotes(
+                semana, incluir_peso=incluir_peso, rol=session.get('user_rol'))
     return jsonify({'status': 'ok', 'lotes': lotes})
 
 
@@ -76,7 +77,9 @@ def api_lotes(semana):
 def api_peso(semana, id_lote):
     """Peso de semanal levante para el lote seleccionado."""
     _semana_habilitada(semana)
-    return jsonify({'status': 'ok', 'peso': services.peso_lote(id_lote, semana)})
+    with digestivo_model.conexion_lectura_digestivo():
+        peso = services.peso_lote(id_lote, semana)
+    return jsonify({'status': 'ok', 'peso': peso})
 
 
 @digestivo_bp.route('/api/digestivo/semana-<int:semana>/evaluaciones')
@@ -85,9 +88,11 @@ def api_peso(semana, id_lote):
 def api_evaluaciones(semana):
     """Listado general de evaluaciones activas de la semana."""
     _semana_habilitada(semana)
+    with digestivo_model.conexion_lectura_digestivo():
+        evaluaciones = services.listar_evaluaciones(semana)
     return jsonify({
         'status': 'ok',
-        'evaluaciones': services.listar_evaluaciones(semana),
+        'evaluaciones': evaluaciones,
     })
 
 
@@ -97,7 +102,8 @@ def api_evaluaciones(semana):
 def api_detalle(semana, id_evaluacion):
     """Detalle completo de una evaluacion."""
     _semana_habilitada(semana)
-    datos = services.detalle_evaluacion(id_evaluacion)
+    with digestivo_model.conexion_lectura_digestivo():
+        datos = services.detalle_evaluacion(id_evaluacion)
     if not datos:
         return jsonify({'status': 'error', 'msg': 'La evaluación no existe.'}), 404
     if int(datos.get('semana') or 0) != int(semana):
@@ -127,6 +133,9 @@ def api_crear(semana):
         usuario_nombre=usuario_nombre,
         id_cliente=datos.get('id_cliente'),
         origen=datos.get('origen') or 'online',
+        id_cuidador=datos.get('id_cuidador'),
+        id_responsable=datos.get('id_responsable'),
+        id_quien_diligencia=datos.get('id_quien_diligencia'),
     )
     return jsonify({'status': 'ok', **resultado}), 201
 
@@ -149,6 +158,9 @@ def api_actualizar(semana, id_evaluacion):
         observaciones=datos.get('observaciones'),
         usuario_id=usuario_id,
         usuario_nombre=usuario_nombre,
+        id_cuidador=datos.get('id_cuidador'),
+        id_responsable=datos.get('id_responsable'),
+        id_quien_diligencia=datos.get('id_quien_diligencia'),
     )
     return jsonify({'status': 'ok', **resultado})
 
@@ -166,6 +178,74 @@ def api_anular(semana, id_evaluacion):
         id_evaluacion, usuario_id, usuario_nombre, datos.get('motivo'),
     )
     return jsonify({'status': 'ok', **resultado})
+
+
+@digestivo_bp.route('/api/digestivo/catalogos/<tipo>', methods=['POST'])
+@login_requerido
+@edicion_requerida
+@manejar_errores
+def api_crear_catalogo(tipo):
+    """Alta rapida de cuidadores, responsables o quien diligencia."""
+    datos = request.get_json(silent=True) or {}
+    creado = services.crear_catalogo_digestivo(
+        tipo,
+        datos.get('nombre'),
+        galpon=datos.get('galpon'),
+        cargo=datos.get('cargo'),
+    )
+    return jsonify({'status': 'ok', 'data': creado}), 201
+
+
+@digestivo_bp.route(
+    '/api/digestivo/catalogos/<tipo>/<int:id_registro>',
+    methods=['POST'],
+)
+@login_requerido
+@edicion_requerida
+@manejar_errores
+def api_actualizar_catalogo(tipo, id_registro):
+    """Edita nombre/galpon/cargo de un registro de catalogo existente."""
+    datos = request.get_json(silent=True) or {}
+    actualizado = services.actualizar_catalogo_digestivo(
+        tipo,
+        id_registro,
+        datos.get('nombre'),
+        galpon=datos.get('galpon'),
+        cargo=datos.get('cargo'),
+    )
+    return jsonify({'status': 'ok', 'data': actualizado})
+
+
+@digestivo_bp.route(
+    '/api/digestivo/catalogos/<tipo>/<int:id_registro>/estado',
+    methods=['POST'],
+)
+@login_requerido
+@edicion_requerida
+@manejar_errores
+def api_estado_catalogo(tipo, id_registro):
+    """Activa o inactiva un registro de los catalogos del modulo."""
+    datos = request.get_json(silent=True) or {}
+    resultado = services.cambiar_estado_catalogo_digestivo(
+        tipo, id_registro, bool(datos.get('activo')))
+    return jsonify({'status': 'ok', 'data': resultado})
+
+
+@digestivo_bp.route(
+    '/api/digestivo/catalogos/<tipo>/<int:id_registro>/eliminar',
+    methods=['POST'],
+)
+@login_requerido
+@manejar_errores
+def api_eliminar_catalogo(tipo, id_registro):
+    """Elimina un registro de catalogo. Solo Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return jsonify({
+            'status': 'error',
+            'msg': 'Solo el Superadmin puede eliminar registros de catálogo.',
+        }), 403
+    resultado = services.eliminar_catalogo_digestivo(tipo, id_registro)
+    return jsonify({'status': 'ok', 'data': resultado})
 
 
 @digestivo_bp.route('/api/digestivo/evaluacion/<int:id_evaluacion>/fotos', methods=['POST'])
@@ -198,8 +278,8 @@ def api_subir_foto(id_evaluacion):
 @login_requerido
 def api_ver_foto(id_foto):
     """Entrega la imagen protegida por sesion."""
-    from models.digestivo import model
-    foto = model.obtener_foto(id_foto)
+    with digestivo_model.conexion_lectura_digestivo():
+        foto = digestivo_model.obtener_foto(id_foto)
     if not foto:
         return jsonify({'status': 'error', 'msg': 'La foto no existe.'}), 404
     return send_from_directory(CARPETA_SUBIDAS, foto['ruta'])

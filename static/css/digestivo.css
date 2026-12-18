@@ -1251,3 +1251,164 @@ html[data-bs-theme="dark"] .dg-cell .form-control.dg-num-invalido {
   border-radius: 6px;
   line-height: 1.15;
 }
+
+/* Selectores de catalogo (cuidador, responsable, quien diligencia) */
+.dg-required-mark {
+  color: #b02a37;
+  font-weight: 700;
+  margin-left: 2px;
+}
+.dg-required-mark[hidden] { display: none; }
+.dg-catalogo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  margin-top: 12px;
+}
+.dg-catalogo-grid .dg-form-field {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.dg-catalogo-acciones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dg-catalogo-acciones .cs {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dg-catalogo-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 31px;
+  flex: 0 0 34px;
+  border: 1px solid var(--dg-border);
+  border-radius: 6px;
+  background: var(--dg-surface);
+  color: var(--dg-primary);
+  cursor: pointer;
+  text-decoration: none;
+}
+.dg-catalogo-btn:hover,
+.dg-catalogo-btn:focus {
+  background: #eef3f9;
+  border-color: var(--dg-primary);
+  text-decoration: none;
+}
+.dg-catalogo-btn-edit { color: var(--dg-secondary); }
+.dg-catalogo-btn-edit:hover { color: var(--dg-primary); }
+.cs-native { display: none !important; }
+.cs-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 31px;
+  padding: .25rem .55rem;
+  border: 1px solid var(--dg-border);
+  border-radius: 6px;
+  background: var(--dg-surface);
+  color: var(--dg-text);
+  font-size: .78rem;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.cs-trigger:focus-visible {
+  outline: 0;
+  border-color: var(--dg-primary);
+  box-shadow: 0 0 0 3px rgba(44, 62, 80, .15);
+}
+.cs-trigger:disabled { opacity: .65; cursor: not-allowed; }
+.cs-trigger > i { font-size: 11px; color: var(--dg-muted); }
+.cs-valor {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  font-weight: 600;
+}
+.cs-valor > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-placeholder { color: var(--dg-muted); font-weight: 400; }
+.cs-chip {
+  flex: 0 0 auto;
+  font-size: .64rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.cs-galpon { background: #e8f0fb; color: #1f4e79; border-color: #cfe0f3; }
+.cs-cargo { background: #e8f5ee; color: #157347; border-color: #bfe3cf; }
+.cs-pop {
+  position: fixed;
+  z-index: 1080;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: .5rem;
+  background: var(--dg-surface);
+  border: 1px solid var(--dg-border);
+  border-radius: 10px;
+  box-shadow: 0 18px 40px -18px rgba(16, 24, 40, .4), 0 2px 8px rgba(16, 24, 40, .06);
+}
+.cs-pop[hidden] { display: none; }
+.cs-buscar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: .35rem .5rem;
+  border-bottom: 1px solid var(--dg-border);
+}
+.cs-buscar i { color: var(--dg-muted); font-size: 13px; }
+.cs-buscar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--dg-text);
+  font-size: .82rem;
+  font-family: inherit;
+}
+.cs-lista { overflow: auto; max-height: 260px; padding-top: 4px; }
+.cs-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  border-radius: 7px;
+  text-align: left;
+  font-size: .8rem;
+  color: var(--dg-text);
+  cursor: pointer;
+  font-family: inherit;
+}
+.cs-item:hover, .cs-item.on { background: #eef3f9; }
+.cs-item.on { font-weight: 700; }
+.cs-nombre { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-vacio { padding: 10px; text-align: center; font-size: .76rem; color: var(--dg-muted); }
+html[data-bs-theme="dark"] .dg-catalogo-btn:hover,
+html[data-bs-theme="dark"] .cs-item:hover,
+html[data-bs-theme="dark"] .cs-item.on { background: #2b333d; }
+html[data-bs-theme="dark"] .cs-galpon { background: #1b3249; color: #9ec5fe; border-color: #2f4a63; }
+html[data-bs-theme="dark"] .cs-cargo { background: #1d3328; color: #9fe0b8; border-color: #2f5c42; }
+@media (max-width: 767.98px) {
+  .dg-catalogo-grid { grid-template-columns: 1fr; }
+}
