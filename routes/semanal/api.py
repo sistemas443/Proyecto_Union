@@ -46,8 +46,9 @@ def actualizar_semanal():
         )
 
     try:
+        filas_actualizadas = {}
         if pantalla == 'levante':
-            ok, campos_actualizados, msg = update_levante_field(
+            ok, campos_actualizados, filas_actualizadas, msg = update_levante_field(
                 int(id_reg), columna, valor,
                 usuario_id=user_id,
                 usuario_nombre=user_nombre
@@ -60,7 +61,10 @@ def actualizar_semanal():
             )
 
         if ok:
-            return jsonify({'status': 'ok', 'updated_data': campos_actualizados})
+            respuesta = {'status': 'ok', 'updated_data': campos_actualizados}
+            if pantalla == 'levante':
+                respuesta['filas_actualizadas'] = filas_actualizadas
+            return jsonify(respuesta)
         else:
             registrar_fallo(msg)
             return jsonify({'status': 'error', 'msg': traducir_error(msg)}), 400

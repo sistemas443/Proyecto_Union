@@ -614,6 +614,24 @@
   // Guardado asíncrono y control de actualizaciones
   const API_URL = "{{ url_for('semanal.actualizar_semanal') }}";
 
+  function aplicarCamposCalculados(fila, campos) {
+    if (!fila || !campos) return;
+    for (const [col, val] of Object.entries(campos)) {
+      const targetInput = fila.querySelector(`input[data-col="${col}"]`);
+      if (!targetInput) continue;
+      // Reasignar porcentajes visualmente luego del guardado
+      if (col === 'porc_cumpl_ganan' || col === 'porc_cumpl_cons') {
+        targetInput.value = val !== '' && val !== null ? Number(val).toFixed(2) + '%' : '';
+      } else if (col === 'unif_porc_uni') {
+        targetInput.value = val !== '' && val !== null ? val + '%' : '';
+      } else {
+        targetInput.value = val;
+      }
+      targetInput.style.backgroundColor = "rgba(0, 123, 255, 0.1)";
+      setTimeout(() => targetInput.style.backgroundColor = "transparent", 800);
+    }
+  }
+
   document.querySelectorAll('.table-fixed input:not([readonly])').forEach(function (input) {
     input.addEventListener('change', function () {
       const fila = this.closest('tr');
@@ -641,21 +659,13 @@
             el.style.backgroundColor = "rgba(40, 167, 69, 0.2)";
             setTimeout(() => el.style.backgroundColor = "transparent", 800);
 
-            if (data.updated_data) {
-              for (const [col, val] of Object.entries(data.updated_data)) {
-                const targetInput = fila.querySelector(`input[data-col="${col}"]`);
-                if (targetInput) {
-                  // Reasignar porcentajes visualmente luego del guardado
-                  if (col === 'porc_cumpl_ganan' || col === 'porc_cumpl_cons') {
-                    targetInput.value = val !== '' && val !== null ? Number(val).toFixed(2) + '%' : '';
-                  } else if (col === 'unif_porc_uni') {
-                    targetInput.value = val !== '' && val !== null ? val + '%' : '';
-                  } else {
-                    targetInput.value = val;
-                  }
-                  targetInput.style.backgroundColor = "rgba(0, 123, 255, 0.1)";
-                  setTimeout(() => targetInput.style.backgroundColor = "transparent", 800);
-                }
+            aplicarCamposCalculados(fila, data.updated_data);
+
+            // Refresca los cálculos dependientes en todas las semanas del lote
+            if (data.filas_actualizadas) {
+              for (const [idFila, campos] of Object.entries(data.filas_actualizadas)) {
+                const filaDestino = document.querySelector(`.table-fixed tr[data-id="${idFila}"]`);
+                if (filaDestino) aplicarCamposCalculados(filaDestino, campos);
               }
             }
           } else {
