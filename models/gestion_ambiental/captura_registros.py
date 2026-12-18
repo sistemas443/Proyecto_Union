@@ -597,7 +597,6 @@ MODULOS = {
         'fecha_col': 'fecha_registro',
         'grupos': [
             {'titulo': 'Datos generales', 'campos': [
-                ('fecha_informe', 'Fecha del informe', 'fecha', False),
                 ('mes', 'Mes', 'texto', False),
             ]},
             {'titulo': 'Estación inicial', 'campos': [
@@ -640,7 +639,6 @@ MODULOS = {
             'humedad_gallinaza_estacion_final',
         ],
         'historico': [
-            ('fecha_informe', 'Fecha informe', 'fecha'),
             ('mes', 'Mes', 'texto'),
             ('temperatura_estacion_inicial', 'Temperatura estación inicial (°C)', 'num4'),
             ('peso_inicial_estacion_inicial', 'Peso inicial estación inicial (kg)', 'num4'),
