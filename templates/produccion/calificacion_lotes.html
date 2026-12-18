@@ -92,6 +92,16 @@
     .var-cumplimiento.es-ok { color: var(--success); }
     .var-cumplimiento.es-igual { color: var(--text-secondary); }
     .var-cumplimiento.es-peor { color: var(--danger); }
+    .var-diferencia {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+    .var-diferencia.es-ok { color: var(--success); }
+    .var-diferencia.es-igual { color: var(--text-secondary); }
+    .var-diferencia.es-peor { color: var(--danger); }
 
     .progress {
         height: 6px;
@@ -488,6 +498,22 @@
         return 1;
     }
 
+    function diferenciaRealGuia(v) {
+        if (v.real === null || v.real === undefined || v.guia === null || v.guia === undefined) return null;
+        const dec = decimalesDe(v.unidad);
+        const factor = Math.pow(10, dec);
+        const dif = Math.round((Number(v.real) - Number(v.guia)) * factor) / factor;
+        return Object.is(dif, -0) ? 0 : dif;
+    }
+
+    function textoDiferencia(v) {
+        const dif = diferenciaRealGuia(v);
+        if (dif === null) return '—';
+        const dec = decimalesDe(v.unidad);
+        const signo = dif > 0 ? '+' : '';
+        return `${signo}${numero(dif, dec)} ${etiquetaUnidad(v.unidad)}`;
+    }
+
     function mostrarMensaje(icono, texto) {
         resumen.innerHTML = `
             <div class="card card-clean mb-3">
@@ -545,9 +571,15 @@
                     <div class="progress" role="progressbar" aria-valuenow="${v.cumplimiento}" aria-valuemin="0" aria-valuemax="100">
                         <div class="progress-bar ${claseBarra}" style="width: ${ancho}%"></div>
                     </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="var-cumplimiento ${v.estado === 'mejor' ? 'es-ok' : v.estado === 'igual' ? 'es-igual' : 'es-peor'}">
-                            ${numero(v.cumplimiento, 1)} %
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                        <span class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="var-cumplimiento ${v.estado === 'mejor' ? 'es-ok' : v.estado === 'igual' ? 'es-igual' : 'es-peor'}">
+                                ${numero(v.cumplimiento, 1)} %
+                            </span>
+                            <span class="var-diferencia ${v.estado === 'mejor' ? 'es-ok' : v.estado === 'igual' ? 'es-igual' : 'es-peor'}"
+                                  title="Diferencia: valor real menos tabla genética">
+                                Dif.: ${textoDiferencia(v)}
+                            </span>
                         </span>
                         <span class="var-tabla">${textoEstado}</span>
                     </div>
@@ -710,6 +742,9 @@
                 <div class="col-4">
                     <div class="var-modal-etiqueta">Cumplimiento</div>
                     <div class="var-modal-dato">${numero(v.cumplimiento, 1)} %</div>
+                    <div class="var-diferencia" style="font-size: 0.68rem;" title="Diferencia: valor real menos tabla genética">
+                        Dif.: ${textoDiferencia(v)}
+                    </div>
                 </div>
                 <div class="col-4">
                     <div class="var-modal-etiqueta">Peso</div>
