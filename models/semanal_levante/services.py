@@ -327,7 +327,7 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
 
             # Extrae todas las semanas del lote para recalcular secuencialmente
             cur.execute("""
-                SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab
+                SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab, otros_manual
                 FROM semanal_levante WHERE id_lote = %s ORDER BY sem ASC
             """, (id_lote,))
             filas = cur.fetchall()
@@ -358,6 +358,11 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
                 ganancia_ave_val = to_float_safe(valor_db) if (f_id == id_semanal and columna == 'ganancia_ave') else to_float_safe(f[9])
                 conv_sem_tab_val = to_float_safe(valor_db) if (f_id == id_semanal and columna == 'conv_sem_tab') else to_float_safe(f[10])
 
+                # "Otros" editado a mano (aunque quede en cero) no se sobrescribe con el diario
+                o_manual = bool(f[11]) if len(f) > 11 else False
+                if f_id == id_semanal and columna == 'mort_venta':
+                    o_manual = True
+
                 # Si los valores semanales son 0, completarlos con los totales diarios ya agrupados
                 d_kilos, d_mort, d_sel, d_otros = diario_semanal.get(
                     num_semana, (0.0, 0.0, 0.0, 0.0)
@@ -365,7 +370,7 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
                 if c_k_real == 0 and d_kilos > 0: c_k_real = d_kilos
                 if m_sem == 0 and d_mort > 0: m_sem = d_mort
                 if s_sem == 0 and d_sel > 0: s_sem = d_sel
-                if o_sem == 0 and d_otros != 0: o_sem = d_otros
+                if not o_manual and o_sem == 0 and d_otros != 0: o_sem = d_otros
 
                 # Actualiza variables acumuladoras
                 acum_kilos += c_k_real
@@ -457,7 +462,7 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
                     c_real_val, c_k_acum_val, gr_ave_tab_val, gr_ave_ac_val,
                     acu_out, p_mort_sem, p_mort_acum, p_sel_sem, p_ms_acu, saldo_val, 
                     conversion_sem_val, ganancia_ave_dia_val, ganancia_ave_val, porc_cumpl_ganan_val,
-                    conv_sem_tab_val, val_ajustado, porc_cumpl_cons_val, f_id
+                    conv_sem_tab_val, val_ajustado, porc_cumpl_cons_val, o_manual, f_id
                 ))
 
                 # Si es la fila que el usuario editó, prepara el diccionario de respuesta para el frontend
@@ -488,7 +493,8 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
                         cons_real = %s, cons_k_acum = %s, cons_gr_ave_tab = %s, cons_gr_ave_ao = %s,
                         acu = %s, porc_mort_sem = %s, porc_mort_acm = %s, porc_sel_sem = %s, porc_ms_acu = %s, 
                         saldo_aves = %s, conv_sem = %s, ganancia_ave_dia = %s, ganancia_ave = %s, porc_cumpl_ganan = %s,
-                        conv_sem_tab = %s, cons_kilos_ajustado = %s, porc_cumpl_cons = %s
+                        conv_sem_tab = %s, cons_kilos_ajustado = %s, porc_cumpl_cons = %s,
+                        otros_manual = %s
                     WHERE id = %s                      
                 """, valores_update)
         else:
@@ -610,7 +616,7 @@ def recalcular_lote_semanal_levante_directo(id_lote, cur):
 
     # Obtiene toda la información semanal a recalcular
     cur.execute("""
-        SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab
+        SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab, otros_manual
         FROM semanal_levante WHERE id_lote = %s ORDER BY sem ASC
     """, (id_lote,))
     filas = cur.fetchall()
@@ -642,6 +648,7 @@ def recalcular_lote_semanal_levante_directo(id_lote, cur):
         num_semana = int(f[7]) if f[7] is not None else (idx + 1)
         ganancia_ave_val = to_float_safe(f[9])
         conv_sem_tab_val = to_float_safe(f[10])
+        o_manual = bool(f[11]) if len(f) > 11 else False
 
         # Usa los totales diarios ya agrupados por semana (una sola consulta al inicio).
         # Si encuentra datos diarios, sobrescribe los manuales. Si no, mantiene los manuales.
@@ -651,7 +658,8 @@ def recalcular_lote_semanal_levante_directo(id_lote, cur):
         c_k_real = d_kilos if d_kilos > 0 else c_k_real_manual
         m_sem = d_mort if d_mort > 0 else m_sem_manual
         s_sem = d_sel if d_sel > 0 else s_sem_manual
-        o_sem = d_otros if d_otros != 0 else o_sem_manual
+        # "Otros" editado a mano en la tabla semanal manda sobre la suma del diario
+        o_sem = o_sem_manual if o_manual else (d_otros if d_otros != 0 else o_sem_manual)
 
         # Continúa el flujo matemático sumando a los acumuladores para usarse en la siguiente semana
         acum_kilos += c_k_real
