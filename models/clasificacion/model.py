@@ -48,3 +48,35 @@ def update_columna(id_reg, columna, valor_db):
     finally:
         cur.close()
         conn.close()
+
+
+def update_columnas_batch(cambios):
+    """Actualiza varias celdas crudas en una sola transacción.
+
+    Devuelve el conjunto de id_lote afectados, o None si algo falla.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        lotes = set()
+        # Orden estable por id para tomar los bloqueos en el mismo orden.
+        for cambio in sorted(cambios, key=lambda c: c['id']):
+            cur.execute(
+                f'UPDATE clasificacion_produccion SET "{cambio["columna"]}" = %s WHERE id = %s RETURNING id_lote',
+                (cambio['valor_db'], cambio['id'])
+            )
+            fila = cur.fetchone()
+            if not fila:
+                conn.rollback()
+                return None
+            if fila[0] is not None:
+                lotes.add(fila[0])
+        conn.commit()
+        return lotes
+    except Exception as e:
+        print(f"[ERROR ACTUALIZAR CLASIFICACION BATCH]: {e}", flush=True)
+        conn.rollback()
+        return None
+    finally:
+        cur.close()
+        conn.close()

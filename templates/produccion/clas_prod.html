@@ -607,6 +607,7 @@
 {% block scripts %}
 <script>
   const API_URL_CLAS = "{{ url_for('clasificacion.actualizar_clasificacion') }}";
+  const API_URL_CLAS_BATCH = "{{ url_for('clasificacion.actualizar_clasificacion_lote') }}";
   const API_RECALCULAR = "{{ url_for('clasificacion.recalcular_clas_lote') }}";
 
   function actualizarPantallaSilenciosa() {
@@ -669,38 +670,80 @@
 
   document.addEventListener('DOMContentLoaded', marcarCumplimientoPeso);
 
-  // Filtrado para ignorar los inputs del encabezado
+  // Filtrado para ignorar los inputs del encabezado.
+  // Los cambios se agrupan y se envían en un solo lote para evitar decenas
+  // de peticiones concurrentes al borrar una selección grande.
+  const colaCambiosClas = new Map();
+  let temporizadorColaClas = null;
+  let enviandoColaClas = false;
+
+  function claveCambioClas(id, columna) {
+    return id + '|' + columna;
+  }
+
+  function procesarColaClas() {
+    temporizadorColaClas = null;
+    if (enviandoColaClas || !colaCambiosClas.size) return;
+    enviandoColaClas = true;
+    const entrada = Array.from(colaCambiosClas.values());
+    colaCambiosClas.clear();
+
+    fetch(API_URL_CLAS_BATCH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cambios: entrada.map(function (c) {
+          return { id: c.id, columna: c.columna, valor: c.valor };
+        })
+      })
+    })
+      .then(r => r.json().then(data => ({ ok: r.ok, data: data })))
+      .then(res => {
+        if (res.ok && res.data.status === 'ok') {
+          entrada.forEach(function (c) {
+            c.input.style.backgroundColor = "rgba(40, 167, 69, 0.2)";
+            setTimeout(() => c.input.style.backgroundColor = "transparent", 800);
+          });
+          actualizarPantallaSilenciosa();
+        } else {
+          entrada.forEach(function (c) {
+            c.input.style.backgroundColor = "rgba(220, 53, 69, 0.2)";
+          });
+          alert('Error al guardar: ' + (res.data.msg || 'No se pudo guardar el dato.'));
+        }
+      })
+      .catch(err => {
+        console.error('Error de red:', err);
+        entrada.forEach(function (c) {
+          c.input.style.backgroundColor = "rgba(220, 53, 69, 0.2)";
+        });
+      })
+      .finally(() => {
+        enviandoColaClas = false;
+        if (colaCambiosClas.size && !temporizadorColaClas) {
+          temporizadorColaClas = setTimeout(procesarColaClas, 0);
+        }
+      });
+  }
+
   document.querySelectorAll('.table-fixed tbody input:not([readonly])').forEach(function (input) {
     input.addEventListener('change', function () {
       const fila = this.closest('tr');
-      const id = fila.dataset.id;
+      const id = fila ? fila.dataset.id : '';
       const columna = this.dataset.col;
+      if (!id || !columna) return;
       let valor = this.value;
       if (this.dataset.miles !== undefined) {
         valor = window.limpiarMiles(valor);
       }
-      const el = this;
-
-      fetch(API_URL_CLAS, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: id, columna: columna, valor: valor })
-      })
-        .then(r => r.json())
-        .then(data => {
-          if (data.status === 'ok') {
-            el.style.backgroundColor = "rgba(40, 167, 69, 0.2)";
-            setTimeout(() => el.style.backgroundColor = "transparent", 800);
-            actualizarPantallaSilenciosa();
-          } else {
-            alert('Error al guardar: ' + data.msg);
-            el.style.backgroundColor = "rgba(220, 53, 69, 0.2)";
-          }
-        })
-        .catch(err => {
-          console.error('Error de red:', err);
-          el.style.backgroundColor = "rgba(220, 53, 69, 0.2)";
-        });
+      colaCambiosClas.set(claveCambioClas(id, columna), {
+        id: id,
+        columna: columna,
+        valor: valor,
+        input: this
+      });
+      if (temporizadorColaClas) clearTimeout(temporizadorColaClas);
+      temporizadorColaClas = setTimeout(procesarColaClas, 0);
     });
   });
 
