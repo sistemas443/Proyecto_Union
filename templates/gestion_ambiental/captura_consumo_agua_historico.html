@@ -230,9 +230,11 @@
   .hist-grafica-refs .ref-max { color: #b3261e; }
   .hist-grafica-refs .ref-prom { color: #96650b; }
   .hist-grafica-refs .ref-min { color: #1c7a4d; }
+  .hist-grafica-refs .ref-lim { color: #2f6f7b; }
   [data-bs-theme="dark"] .hist-grafica-refs .ref-max { color: #e07a70; }
   [data-bs-theme="dark"] .hist-grafica-refs .ref-prom { color: #e0b055; }
   [data-bs-theme="dark"] .hist-grafica-refs .ref-min { color: #52b98a; }
+  [data-bs-theme="dark"] .hist-grafica-refs .ref-lim { color: #7fb8e6; }
 
   .hist-grafica.is-full {
     position: fixed; inset: 12px; z-index: 2050; margin: 0;
@@ -681,7 +683,7 @@
           {% elif anio_sel %}
           Mostrando el año {{ anio_sel }}.
           {% endif %}
-          Cambia de contador, de unidad o de periodo.
+          Cambia de contador, de unidad o de periodo. Selecciona Todos para ver el consumo total de la sede.
         </p>
       </div>
       <div class="hist-grafica-acciones">
@@ -812,6 +814,14 @@
         { valor: refsActuales.promedio, color: '#96650b', etiqueta: 'Prom.' },
         { valor: refsActuales.minimo, color: '#1c7a4d', etiqueta: 'Mín' }
       ];
+      if (refsActuales.referencia !== undefined &&
+          refsActuales.referencia !== null) {
+        lineas.push({
+          valor: refsActuales.referencia,
+          color: '#2f6f7b',
+          etiqueta: 'Ref. 60M'
+        });
+      }
       ctx.save();
       lineas.forEach(function (ref) {
         if (ref.valor === null || ref.valor === undefined) return;
@@ -865,13 +875,22 @@
     var caja = document.getElementById('graficaRefs');
     if (!caja || !refsActuales) return;
     var unidad = unidadTexto();
+    var extra = '';
+    if (refsActuales.referencia !== undefined &&
+        refsActuales.referencia !== null) {
+      var serie = actual();
+      var textoRef = (serie.refs && serie.refs.referencia_texto) ||
+        'Referencia';
+      extra = '<span class="ref-lim"><i></i>' + textoRef + ': ' +
+        formato(refsActuales.referencia) + ' ' + unidad + '</span>';
+    }
     caja.innerHTML =
       '<span class="ref-prom"><i></i>Promedio histórico: ' +
         formato(refsActuales.promedio) + ' ' + unidad + '</span>' +
       '<span class="ref-max"><i></i>Máximo: ' +
         formato(refsActuales.maximo) + ' ' + unidad + '</span>' +
       '<span class="ref-min"><i></i>Mínimo: ' +
-        formato(refsActuales.minimo) + ' ' + unidad + '</span>';
+        formato(refsActuales.minimo) + ' ' + unidad + '</span>' + extra;
   }
 
   function pintar() {
@@ -884,7 +903,8 @@
     var tope = Math.max.apply(null, validos.concat([
       refsActuales.maximo || 0,
       refsActuales.promedio || 0,
-      refsActuales.minimo || 0
+      refsActuales.minimo || 0,
+      refsActuales.referencia || 0
     ]));
     pintarReferencias();
     if (grafico) grafico.destroy();

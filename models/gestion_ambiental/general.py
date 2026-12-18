@@ -119,13 +119,6 @@ SUBMODULOS_POR_TEMA = {
             'icono': 'bx-droplet',
             'hijos': [
                 {
-                    'clave': 'ave',
-                    'nombre': 'Consumo prom. de agua ave/día producción',
-                    'descripcion': 'Consumo promedio diario de agua por ave.',
-                    'icono': 'bx-droplet',
-                    'indicadores': ['g_consumo_agua_ave_prod'],
-                },
-                {
                     'clave': 'domestica',
                     'nombre': 'Consumo prom. de agua doméstica producción',
                     'descripcion': 'Consumo promedio diario de agua doméstica de la planta (m³/día).',
@@ -822,22 +815,6 @@ INDICADORES_GENERAL = [
     # ------------------------------------------------------------------
     # Consumo de agua
     # ------------------------------------------------------------------
-    _gind(
-        'g_consumo_agua_ave_prod', 'Consumo prom. de agua ave/día producción',
-        'Consumo agua ave', 'consumo', 'mL/mes', 0, (0, 500000000), 'informativo',
-        fuente_unica='general_consumo_agua_avedia_produccion',
-        col_fecha='fecha', col_valor='promedio_mes_ml_galpones',
-        filtro_sql='"promedio_mes_ml_galpones" IS NOT NULL',
-        extra=[
-            ('Número de aves', 'numero_aves'),
-            ('Número de aves final', 'numero_aves_final'),
-        ],
-        referencia_valor=60000000, referencia_texto='60 Millones',
-        sedes=('vargas',), granularidad='mes', tipo_grafico='bar',
-        etiqueta_y='Promedio/Mes ml Galpones',
-        nota='Vista de Looker: eje X fecha por año y mes, eje Y promedio/mes '
-             'mL galpones, sin valores nulos.',
-    ),
     _gind(
         'g_consumo_agua_domestica_prod',
         'Consumo prom. de agua doméstica producción',

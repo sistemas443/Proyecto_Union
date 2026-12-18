@@ -513,16 +513,25 @@ def promedios_mensuales(sede, desde=None, hasta=None):
             for mes in sorted(grupos)
         ]
 
-    refs = {}
-    for clave, _titulo, _sufijo in contadores:
-        validos = [v for v in valores_por_contador[clave] if v is not None]
+    meses_ordenados = sorted(grupos)
+    todos_valores = []
+    for idx in range(len(meses_ordenados)):
+        presentes = [
+            valores_por_contador[clave][idx]
+            for clave, _titulo, _sufijo in contadores
+            if valores_por_contador[clave][idx] is not None
+        ]
+        todos_valores.append(round(sum(presentes), 3) if presentes else None)
+
+    def refs_de(valores):
+        validos = [v for v in valores if v is not None]
         if validos:
             promedio = round(sum(validos) / len(validos), 3)
             maximo = round(max(validos), 3)
             minimo = round(min(validos), 3)
         else:
             promedio = maximo = minimo = None
-        refs[clave] = {
+        return {
             'm3': {'promedio': promedio, 'maximo': maximo, 'minimo': minimo},
             'l': {
                 'promedio': round(promedio * 1000, 2) if promedio is not None else None,
@@ -530,6 +539,16 @@ def promedios_mensuales(sede, desde=None, hasta=None):
                 'minimo': round(minimo * 1000, 2) if minimo is not None else None,
             },
         }
+
+    refs = {}
+    for clave, _titulo, _sufijo in contadores:
+        refs[clave] = refs_de(valores_por_contador[clave])
+        # Referencia del indicador de agua de aves (60 millones de mL = 60 m3).
+        if sede == 'vargas' and clave == 'contador_aves':
+            refs[clave]['m3']['referencia'] = 60.0
+            refs[clave]['l']['referencia'] = 60000.0
+            refs[clave]['referencia_texto'] = 'Referencia 60 Millones mL'
+    refs_todos = refs_de(todos_valores)
 
     def mes_en_rango(mes):
         anio, numero = mes.split('-')
@@ -543,22 +562,38 @@ def promedios_mensuales(sede, desde=None, hasta=None):
             return False
         return True
 
-    series = {clave: {'clave': clave, 'titulo': titulo, 'm3': [], 'l': [],
-                      'refs': refs[clave]}
-              for clave, titulo, _sufijo in contadores}
+    series = {
+        'todos': {
+            'clave': 'todos',
+            'titulo': 'Todos',
+            'm3': [],
+            'l': [],
+            'refs': refs_todos,
+        }
+    }
+    for clave, titulo, _sufijo in contadores:
+        titulo_grafica = titulo
+        if sede == 'vargas' and clave == 'contador_aves':
+            titulo_grafica = 'Consumo agua ave'
+        series[clave] = {'clave': clave, 'titulo': titulo_grafica,
+                         'm3': [], 'l': [], 'refs': refs[clave]}
     meses = []
-    for mes in sorted(grupos):
+    for idx, mes in enumerate(meses_ordenados):
         if not mes_en_rango(mes):
             continue
         meses.append({'clave': mes, 'etiqueta': _mes_etiqueta(mes)})
-        for i, (clave, _titulo, _sufijo) in enumerate(contadores):
-            m3 = promedio_mes(grupos[mes], i, medianas[clave])
+        for clave, _titulo, _sufijo in contadores:
+            m3 = valores_por_contador[clave][idx]
             series[clave]['m3'].append(m3)
             series[clave]['l'].append(round(m3 * 1000, 2) if m3 is not None else None)
+        total = todos_valores[idx]
+        series['todos']['m3'].append(total)
+        series['todos']['l'].append(round(total * 1000, 2) if total is not None else None)
 
     return {
         'meses': meses,
-        'contadores': [series[clave] for clave, _titulo, _sufijo in contadores],
+        'contadores': ([series['todos']] +
+                       [series[clave] for clave, _titulo, _sufijo in contadores]),
     }
 
 
