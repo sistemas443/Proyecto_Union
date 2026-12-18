@@ -120,15 +120,16 @@ def grafico_semanal_levante():
             for i in range(1, 19):
                 lineal_peso_tab[i-1] = pendiente * i + intercepto
 
+        cab = get_cabecera_info(lote_seleccionado) or {}
         datos_grafico = {
             'etiquetas': etiquetas,
             'consumo_real': consumo_real,
             'consumo_tab': consumo_tab,
             'peso_real': peso_real,
             'peso_tab': peso_tab,
-            'lineal_peso_tab': lineal_peso_tab
+            'lineal_peso_tab': lineal_peso_tab,
+            'variedad': str(cab.get('variedad') or '').strip(),
         }
-        cab = get_cabecera_info(lote_seleccionado) or {}
         info_lote = catalogos_services.info_lote_para_grafico(cab, 'nutricionista', 'Nutricionista Levante')
 
     return render_template(
