@@ -6,7 +6,7 @@
 <style>
     .parametros-grid {
         display: grid;
-        grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 0.8fr) auto;
+        grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 0.8fr);
         gap: var(--space-3);
         align-items: end;
     }
@@ -44,19 +44,55 @@
 
     /* --- Chip de dato del lote --- */
     .dato-lote {
-        font-size: 0.72rem;
+        font-size: 0.73rem;
         color: var(--text-secondary);
-        background-color: var(--surface-alt);
-        border: 1px solid var(--border);
-        border-radius: 0.3rem;
-        padding: 0.2rem 0.5rem;
+        background: var(--surface-alt, #f8f9fa);
+        border: 1px solid var(--border, #dee2e6);
+        border-radius: 999px;
+        padding: 0.22rem 0.65rem 0.22rem 0.28rem;
         display: inline-flex;
-        gap: 0.35rem;
+        gap: 0.42rem;
         align-items: center;
+        line-height: 1.2;
+        white-space: nowrap;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+    .dato-lote i {
+        width: 1.35rem;
+        height: 1.35rem;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.64rem;
+        color: #8a5a00;
+        background: rgba(181, 118, 26, 0.12);
+        flex: 0 0 auto;
     }
     .dato-lote strong {
         color: var(--text-primary);
-        font-weight: 600;
+        font-weight: 700;
+    }
+    .dato-lote-variedad {
+        background: linear-gradient(180deg, #fffcf5 0%, #faf3e3 100%);
+        border-color: #ead9b8;
+    }
+    .dato-lote-variedad i {
+        background: #b5761a;
+        color: #ffffff;
+    }
+    .dato-lote-variedad strong { letter-spacing: 0.02em; }
+    html[data-bs-theme="dark"] .dato-lote i {
+        background: rgba(244, 214, 141, 0.14);
+        color: #e5bc60;
+    }
+    html[data-bs-theme="dark"] .dato-lote-variedad {
+        background: linear-gradient(180deg, #2a2419 0%, #221e16 100%);
+        border-color: #4a3d25;
+    }
+    html[data-bs-theme="dark"] .dato-lote-variedad i {
+        background: #b5761a;
+        color: #ffffff;
     }
 
     /* --- Tarjeta de variable --- */
@@ -199,6 +235,12 @@
     }
     .avisos-calificacion li + li {
         margin-top: var(--space-1);
+    }
+
+    #tablaComposicion th,
+    #tablaComposicion td {
+        text-align: center !important;
+        vertical-align: middle;
     }
 
     #tablaComposicion tr.total td {
@@ -372,15 +414,6 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="pb-1">
-                <span class="badge-estado badge-neutro">
-                    <i class="fas fa-database me-1"></i> Datos automáticos
-                </span>
-                <span class="badge-estado badge-neutro">
-                    <i class="fas fa-book me-1"></i>
-                    {% if fuente_guia == 'bd' %}Tabla de la BD{% else %}Tabla genética del proyecto{% endif %}
-                </span>
-            </div>
         </div>
     </div>
 </div>
@@ -479,6 +512,12 @@
             minimumFractionDigits: decimales,
             maximumFractionDigits: decimales,
         });
+    }
+
+    function formatearFecha(texto) {
+        const valor = String(texto || '').trim();
+        const partes = valor.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : valor;
     }
 
     function etiquetaUnidad(unidad) {
@@ -610,10 +649,16 @@
         const lote = data.lote || {};
 
         const chips = [];
-        if (lote.variedad && lote.variedad !== '—') chips.push(`<span class="dato-lote"><i class="fas fa-dna"></i> <strong>${esc(lote.variedad)}</strong></span>`);
-        if (lote.aves) chips.push(`<span class="dato-lote"><i class="fas fa-dove"></i> <strong>${numero(lote.aves, 0)}</strong> aves</span>`);
-        if (lote.fecha_encasetamiento) chips.push(`<span class="dato-lote"><i class="fas fa-calendar-day"></i> Encastre <strong>${esc(lote.fecha_encasetamiento)}</strong></span>`);
-        chips.push(`<span class="dato-lote"><i class="fas fa-calendar-week"></i> Semana <strong>${data.semana}</strong></span>`);
+        if (lote.variedad && lote.variedad !== '—') {
+            chips.push(`<span class="dato-lote dato-lote-variedad" title="Variedad"><i class="fas fa-dna"></i><strong>${esc(lote.variedad)}</strong></span>`);
+        }
+        if (lote.aves) {
+            chips.push(`<span class="dato-lote" title="Aves encasetadas"><i class="fas fa-dove"></i><span><strong>${numero(lote.aves, 0)}</strong> aves</span></span>`);
+        }
+        if (lote.fecha_encasetamiento) {
+            chips.push(`<span class="dato-lote" title="Fecha de encasetamiento"><i class="fas fa-calendar-day"></i><span>Encastre <strong>${esc(formatearFecha(lote.fecha_encasetamiento))}</strong></span></span>`);
+        }
+        chips.push(`<span class="dato-lote" title="Semana evaluada"><i class="fas fa-calendar-week"></i><span>Semana <strong>${esc(data.semana)}</strong></span></span>`);
 
         const avisos = (data.avisos || []).map(a =>
             `<li><i class="fas fa-info-circle me-1"></i>${esc(a)}</li>`).join('');
