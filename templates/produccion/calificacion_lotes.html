@@ -3,474 +3,127 @@
 
 {% block head %}
 {% include 'planta_alimentos/_design_system.html' %}
-<style>
-    .parametros-grid {
-        display: grid;
-        grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 0.8fr);
-        gap: var(--space-3);
-        align-items: end;
-    }
-    @media (max-width: 576px) {
-        .parametros-grid { grid-template-columns: 1fr; }
-    }
-
-    /* --- Bloque de puntaje --- */
-    .puntaje-bloque {
-        min-width: 160px;
-        padding: var(--space-3) var(--space-4);
-        border-radius: 0.5rem;
-        border: 1px solid var(--border);
-        background-color: var(--surface-alt);
-        text-align: center;
-    }
-    .puntaje-valor {
-        font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-        font-size: 2.4rem;
-        font-weight: 700;
-        line-height: 1;
-        color: var(--action-primary);
-        font-variant-numeric: tabular-nums;
-    }
-    .puntaje-valor.es-ok { color: var(--success); }
-    .puntaje-valor.es-pendiente { color: #8a6d00; }
-    .puntaje-valor.es-critica { color: var(--danger); }
-    .puntaje-unidad {
-        font-size: 0.68rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: var(--text-muted);
-        margin-top: var(--space-1);
-    }
-
-    /* --- Chip de dato del lote --- */
-    .dato-lote {
-        font-size: 0.73rem;
-        color: var(--text-secondary);
-        background: var(--surface-alt, #f8f9fa);
-        border: 1px solid var(--border, #dee2e6);
-        border-radius: 999px;
-        padding: 0.22rem 0.65rem 0.22rem 0.28rem;
-        display: inline-flex;
-        gap: 0.42rem;
-        align-items: center;
-        line-height: 1.2;
-        white-space: nowrap;
-        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-    }
-    .dato-lote i {
-        width: 1.35rem;
-        height: 1.35rem;
-        border-radius: 50%;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.64rem;
-        color: #8a5a00;
-        background: rgba(181, 118, 26, 0.12);
-        flex: 0 0 auto;
-    }
-    .dato-lote strong {
-        color: var(--text-primary);
-        font-weight: 700;
-    }
-    .dato-lote-variedad {
-        background: linear-gradient(180deg, #fffcf5 0%, #faf3e3 100%);
-        border-color: #ead9b8;
-    }
-    .dato-lote-variedad i {
-        background: #b5761a;
-        color: #ffffff;
-    }
-    .dato-lote-variedad strong { letter-spacing: 0.02em; }
-    html[data-bs-theme="dark"] .dato-lote i {
-        background: rgba(244, 214, 141, 0.14);
-        color: #e5bc60;
-    }
-    html[data-bs-theme="dark"] .dato-lote-variedad {
-        background: linear-gradient(180deg, #2a2419 0%, #221e16 100%);
-        border-color: #4a3d25;
-    }
-    html[data-bs-theme="dark"] .dato-lote-variedad i {
-        background: #b5761a;
-        color: #ffffff;
-    }
-
-    /* --- Tarjeta de variable --- */
-    .var-nombre {
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: var(--text-secondary);
-    }
-    .var-valor {
-        font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-        font-size: 1.35rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        font-variant-numeric: tabular-nums;
-        line-height: 1.2;
-    }
-    .var-valor small {
-        font-size: 0.65rem;
-        font-weight: 500;
-        color: var(--text-muted);
-    }
-    .var-tabla {
-        font-size: 0.72rem;
-        color: var(--text-muted);
-    }
-    .var-cumplimiento {
-        font-size: 0.78rem;
-        font-weight: 700;
-        font-variant-numeric: tabular-nums;
-    }
-    .var-cumplimiento.es-ok { color: var(--success); }
-    .var-cumplimiento.es-igual { color: var(--text-secondary); }
-    .var-cumplimiento.es-peor { color: var(--danger); }
-    .var-diferencia {
-        font-size: 0.72rem;
-        font-weight: 600;
-        color: var(--text-secondary);
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
-    .var-diferencia.es-ok { color: var(--success); }
-    .var-diferencia.es-igual { color: var(--text-secondary); }
-    .var-diferencia.es-peor { color: var(--danger); }
-
-    .progress {
-        height: 6px;
-        background-color: var(--border);
-        border-radius: 999px;
-        margin: var(--space-2) 0;
-    }
-    .progress-bar.es-ok { background-color: var(--success); }
-    .progress-bar.es-igual { background-color: var(--action-secondary); }
-    .progress-bar.es-peor { background-color: var(--danger); }
-
-    .var-sin-dato {
-        font-size: 0.78rem;
-        color: var(--text-muted);
-        font-style: italic;
-    }
-
-    /* --- Tarjetas de variable ampliables --- */
-    .tarjeta-variable {
-        cursor: pointer;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-    }
-    .tarjeta-variable:hover,
-    .tarjeta-variable:focus-visible {
-        border-color: var(--action-primary);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.10);
-        transform: translateY(-2px);
-        outline: none;
-    }
-    .tarjeta-variable .var-ampliar {
-        font-size: 0.68rem;
-        color: var(--text-muted);
-        transition: color 0.15s ease;
-    }
-    .tarjeta-variable:hover .var-ampliar,
-    .tarjeta-variable:focus-visible .var-ampliar {
-        color: var(--action-primary);
-    }
-
-    /* --- Contenido ampliado --- */
-    .var-modal-nombre {
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--text-muted);
-    }
-    .var-modal-valor {
-        font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-        font-size: 2.6rem;
-        font-weight: 700;
-        line-height: 1.1;
-        color: var(--text-primary);
-        font-variant-numeric: tabular-nums;
-    }
-    .var-modal-valor small {
-        font-size: 1rem;
-        font-weight: 500;
-        color: var(--text-muted);
-    }
-    .var-modal-tabla {
-        font-size: 0.9rem;
-        color: var(--text-muted);
-    }
-    .var-modal-etiqueta {
-        font-size: 0.66rem;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--text-muted);
-    }
-    .var-modal-dato {
-        font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-        font-size: 1.4rem;
-        font-weight: 700;
-        color: var(--text-primary);
-        font-variant-numeric: tabular-nums;
-    }
-    #modalVariable .progress {
-        height: 10px;
-        margin: 1rem 0 0.6rem;
-    }
-    #modalVariable .modal-content {
-        border-radius: 0.6rem;
-    }
-
-    .avisos-calificacion {
-        list-style: none;
-        padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-        margin: 0;
-        border-left: 3px solid var(--border);
-        background-color: var(--surface-alt);
-        border-radius: 0.35rem;
-        font-size: 0.78rem;
-        color: var(--text-secondary);
-    }
-    .avisos-calificacion li + li {
-        margin-top: var(--space-1);
-    }
-
-    #tablaComposicion th,
-    #tablaComposicion td {
-        text-align: center !important;
-        vertical-align: middle;
-    }
-
-    #tablaComposicion tr.total td {
-        background-color: var(--surface-alt) !important;
-        border-top: 2px solid var(--border);
-    }
-
-    /* --- Gráfico general embebido --- */
-    .leyenda-grafico {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem 0.6rem;
-        margin-bottom: var(--space-2);
-    }
-    .leyenda-item {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        padding: 0.15rem 0.4rem;
-        border: 1px solid transparent;
-        border-radius: 0.3rem;
-        background: transparent;
-        font-size: 0.72rem;
-        color: var(--text-muted);
-        cursor: pointer;
-        line-height: 1.2;
-    }
-    .leyenda-item.activa {
-        background-color: var(--surface-alt);
-        border-color: var(--border);
-        color: var(--text-secondary);
-    }
-    .leyenda-item:hover { border-color: var(--border); }
-    .leyenda-item:focus-visible {
-        outline: 2px solid var(--action-primary);
-        outline-offset: 1px;
-    }
-    .leyenda-linea {
-        width: 18px;
-        height: 0;
-        border-top: 3px solid var(--text-muted);
-        display: inline-block;
-    }
-
-    .grafico-wrap {
-        position: relative;
-        overflow-x: auto;
-        overflow-y: hidden;
-    }
-
-    /* --- Pantalla completa del gráfico --- */
-    #panelGrafico.pantalla-completa {
-        display: flex;
-        flex-direction: column;
-        height: 100vh;
-        margin: 0 !important;
-        border: 0;
-        border-radius: 0;
-        background-color: #ffffff;
-    }
-    #panelGrafico.pantalla-completa .card-body {
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 auto;
-        min-height: 0;
-        padding-bottom: var(--space-2);
-    }
-    #panelGrafico.pantalla-completa .grafico-wrap {
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow: hidden;
-    }
-    #panelGrafico.pantalla-completa .grafico-lote {
-        height: 100%;
-    }
-    #panelGrafico.pantalla-completa .grafico-lote svg {
-        width: 100%;
-        height: 100%;
-        min-width: 0;
-    }
-    .grafico-lote svg {
-        display: block;
-        width: 100%;
-        min-width: 680px;
-        height: auto;
-    }
-    .grafico-lote .sv-empty {
-        padding: 2rem 1rem;
-        text-align: center;
-        color: var(--text-muted);
-        font-size: 0.82rem;
-    }
-
-    .tooltip-grafico {
-        position: absolute;
-        top: 0.25rem;
-        transform: translateX(-50%);
-        background-color: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 0.4rem;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-        padding: 0.45rem 0.6rem;
-        font-size: 0.7rem;
-        pointer-events: none;
-        z-index: 6;
-        min-width: 160px;
-    }
-    .tooltip-grafico .tt-titulo {
-        font-weight: 700;
-        color: var(--text-primary);
-        margin-bottom: 0.2rem;
-    }
-    .tooltip-grafico .tt-fila {
-        display: flex;
-        justify-content: space-between;
-        gap: 0.75rem;
-        color: var(--text-secondary);
-        white-space: nowrap;
-    }
-    .tooltip-grafico .tt-fila b {
-        color: var(--text-primary);
-        font-variant-numeric: tabular-nums;
-    }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/calificacion_lotes.css', v='20261218') }}">
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div class="d-flex align-items-center gap-3">
-        <div class="page-icon">
-            <i class="fas fa-award"></i>
+<div class="cal-page">
+    <div class="page-header">
+        <div class="d-flex align-items-center gap-3">
+            <div class="page-icon">
+                <i class="fas fa-award"></i>
+            </div>
+            <div>
+                <h2 class="page-title mb-0">Calificación de lotes</h2>
+                <p class="page-subtitle mb-0">
+                    <span>Desempeño del lote frente a la tabla genética</span>
+                    <span class="sub-dot"></span><span class="sub-weight">HAA 60 %</span>
+                    <span class="sub-dot"></span><span class="sub-weight">Conversión 30 %</span>
+                    <span class="sub-dot"></span><span class="sub-weight">Mortalidad 10 %</span>
+                </p>
+            </div>
         </div>
-        <div>
-            <h2 class="page-title mb-0">Calificación de lotes</h2>
-            <p class="page-subtitle mb-0">
-                Desempeño del lote frente a la tabla genética · HAA 60 % · Conversión 30 % · Mortalidad 10 %
+        <div class="scale-box">
+            <span class="scale-label">Escala</span>
+            {% for nivel in escala %}
+            <span class="scale-chip" title="Rango del índice">
+                <span class="dot dot-{{ 'ok' if nivel.tono == 'ok' else ('warn' if nivel.tono == 'pendiente' else 'bad') }}"></span>
+                {{ nivel.rango }} · {{ nivel.texto }}
+            </span>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Parámetros de la evaluación -->
+    <div class="card card-clean mb-3">
+        <div class="card-head">
+            <span class="card-title"><i class="fas fa-sliders-h"></i> Parámetros de evaluación</span>
+            <span class="card-hint">Selecciona el lote y la semana para recalcular la calificación</span>
+        </div>
+        <div class="params-body">
+            <div class="params-grid">
+                <div class="field">
+                    <label for="selLote">Lote</label>
+                    <div class="select-wrap">
+                        <span class="sel-ico"><i class="fas fa-egg"></i></span>
+                        <select id="selLote" class="form-select cal-select">
+                            {% for lote in lotes %}
+                            <option value="{{ lote.id }}" data-lote="{{ lote.lote }}" data-semanas="{{ lote.semanas }}">
+                                {{ lote.lote }}{% if lote.variedad and lote.variedad != '—' %} · {{ lote.variedad }}{% endif %}{% if lote.aves %} · {{ '{:,}'.format(lote.aves).replace(',', '.') }} aves{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="selSemana">Semana</label>
+                    <div class="select-wrap week">
+                        <span class="sel-ico"><i class="fas fa-calendar-week"></i></span>
+                        <select id="selSemana" class="form-select cal-select">
+                            {% for semana in semanas %}
+                            <option value="{{ semana }}"{% if semana == semana_inicial %} selected{% endif %}>{{ semana }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resultado -->
+    <div id="resumenLote">
+        <div class="card card-clean cal-card mb-3">
+            <div class="card-body empty-state cal-empty">
+                <i class="fas fa-calculator"></i> Selecciona un lote y una semana para ver la calificación.
+            </div>
+        </div>
+    </div>
+
+    <!-- Vista previa: gráfico general del lote -->
+    <div id="panelGrafico" class="card card-clean graph-card mb-3 d-none">
+        <div class="card-head">
+            <span class="card-title"><i class="fas fa-chart-line"></i> Gráfico general del lote</span>
+            <div class="graph-actions">
+                <span class="week-chip" id="chipSemanaGrafico"></span>
+                <button type="button" class="btn-soft" id="btnPantallaGrafico"
+                        title="Ver el gráfico en pantalla completa">
+                    <i class="fas fa-expand" id="iconoPantallaGrafico"></i>
+                    <span class="d-none d-sm-inline">Pantalla</span>
+                </button>
+                <form method="post" action="{{ url_for('semanal.grafico_general') }}" class="m-0" id="formGraficoGeneral">
+                    <input type="hidden" name="lote" id="inputLoteGrafico" value="{{ lote_inicial.lote if lote_inicial else '' }}">
+                    <button type="submit" class="btn-soft btn-gold-soft" title="Abrir el gráfico general completo">
+                        <i class="fas fa-arrow-up-right-from-square"></i> Ver completo
+                    </button>
+                </form>
+            </div>
+        </div>
+        <div class="graph-body">
+            <div id="leyendaGrafico" class="legend"></div>
+            <div class="grafico-wrap">
+                <div id="graficoLote" class="grafico-lote"></div>
+                <div id="tooltipGrafico" class="tooltip-grafico d-none"></div>
+            </div>
+            <p class="graph-note">
+                Línea continua: real · Línea discontinua: tabla genética ·
+                Eje izquierdo: % de producción y gramos · Eje derecho: peso del ave (g) ·
+                Clic en la leyenda para ocultar una serie.
             </p>
         </div>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-        {% for nivel in escala %}
-        <span class="badge-estado badge-{{ nivel.tono }}" title="Rango del índice">
-            {{ nivel.texto }} · {{ nivel.rango }}
-        </span>
-        {% endfor %}
-    </div>
-</div>
 
-<!-- Parámetros de la evaluación -->
-<div class="card card-clean mb-3">
-    <div class="card-header">
-        <i class="fas fa-sliders-h me-2"></i> Parámetros de la evaluación
-    </div>
-    <div class="card-body">
-        <div class="parametros-grid">
-            <div>
-                <label class="form-label-design" for="selLote">Lote</label>
-                <select id="selLote" class="form-select form-select-sm">
-                    {% for lote in lotes %}
-                    <option value="{{ lote.id }}" data-lote="{{ lote.lote }}" data-semanas="{{ lote.semanas }}">
-                        {{ lote.lote }}{% if lote.variedad and lote.variedad != '—' %} · {{ lote.variedad }}{% endif %}{% if lote.aves %} · {{ '{:,}'.format(lote.aves).replace(',', '.') }} aves{% endif %}
-                    </option>
-                    {% endfor %}
-                </select>
+    <div id="detalleLote"></div>
+
+    <!-- Modal para ampliar una variable -->
+    <div class="modal fade" id="modalVariable" tabindex="-1" aria-labelledby="modalVariableTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalVariableTitulo">Variable</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body" id="modalVariableCuerpo"></div>
             </div>
-            <div>
-                <label class="form-label-design" for="selSemana">Semana</label>
-                <select id="selSemana" class="form-select form-select-sm">
-                    {% for semana in semanas %}
-                    <option value="{{ semana }}"{% if semana == semana_inicial %} selected{% endif %}>{{ semana }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Resultado -->
-<div id="resumenLote">
-    <div class="card card-clean mb-3">
-        <div class="card-body empty-state">
-            <i class="fas fa-calculator"></i> Selecciona un lote y una semana para ver la calificación.
-        </div>
-    </div>
-</div>
-
-<!-- Vista previa: gráfico general del lote -->
-<div id="panelGrafico" class="card card-clean mb-3 d-none">
-    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span><i class="fas fa-chart-line me-2"></i> Gráfico general del lote</span>
-        <div class="d-flex align-items-center gap-2">
-            <span class="badge-estado badge-neutro" id="chipSemanaGrafico"></span>
-            <button type="button" class="btn btn-outline-primary btn-sm" id="btnPantallaGrafico"
-                    title="Ver el gráfico en pantalla completa">
-                <i class="fas fa-expand" id="iconoPantallaGrafico"></i>
-                <span class="d-none d-sm-inline ms-1">Pantalla</span>
-            </button>
-            <form method="post" action="{{ url_for('semanal.grafico_general') }}" class="m-0" id="formGraficoGeneral">
-                <input type="hidden" name="lote" id="inputLoteGrafico" value="{{ lote_inicial.lote if lote_inicial else '' }}">
-                <button type="submit" class="btn btn-outline-primary btn-sm" title="Abrir el gráfico general completo">
-                    <i class="fas fa-arrow-up-right-from-square me-1"></i> Ver completo
-                </button>
-            </form>
-        </div>
-    </div>
-    <div class="card-body pb-2">
-        <div id="leyendaGrafico" class="leyenda-grafico"></div>
-        <div class="grafico-wrap">
-            <div id="graficoLote" class="grafico-lote"></div>
-            <div id="tooltipGrafico" class="tooltip-grafico d-none"></div>
-        </div>
-        <p class="form-text-muted mb-0 mt-1">
-            Línea continua: real · Línea discontinua: tabla genética ·
-            Eje izquierdo: % de producción y gramos · Eje derecho: peso del ave (g) ·
-            Clic en la leyenda para ocultar una serie.
-        </p>
-    </div>
-</div>
-
-<div id="detalleLote"></div>
-
-<!-- Modal para ampliar una variable -->
-<div class="modal fade" id="modalVariable" tabindex="-1" aria-labelledby="modalVariableTitulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="modalVariableTitulo">Variable</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-            <div class="modal-body" id="modalVariableCuerpo"></div>
         </div>
     </div>
 </div>
@@ -555,8 +208,8 @@
 
     function mostrarMensaje(icono, texto) {
         resumen.innerHTML = `
-            <div class="card card-clean mb-3">
-                <div class="card-body empty-state">
+            <div class="card card-clean cal-card mb-3">
+                <div class="card-body empty-state cal-empty">
                     <i class="fas ${icono}"></i> ${esc(texto)}
                 </div>
             </div>`;
@@ -568,61 +221,56 @@
         const dec = decimalesDe(v.unidad);
         const textoEstado = v.estado === 'mejor' ? 'Mejor que la tabla'
             : v.estado === 'igual' ? 'En la tabla' : 'Por debajo de la tabla';
+        const clase = v.estado === 'mejor' ? 'ok' : v.estado === 'igual' ? 'igual' : 'bad';
+        const iconoEstado = v.estado === 'mejor' ? 'fa-arrow-up'
+            : v.estado === 'igual' ? 'fa-minus' : 'fa-arrow-down';
 
         if (esSinDato) {
             return `
-            <div class="col-lg-4">
-                <div class="card card-clean h-100 tarjeta-variable" data-variable="${v.clave}"
-                     role="button" tabindex="0" aria-label="Ampliar ${esc(v.nombre)}">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="var-nombre">${esc(v.nombre)}</span>
-                            <span class="d-flex align-items-center gap-2">
-                                <span class="badge-estado badge-neutro">${v.peso} %</span>
-                                <i class="fas fa-expand var-ampliar"></i>
-                            </span>
-                        </div>
-                        <div class="var-sin-dato">Sin dato para esta semana.</div>
-                    </div>
+            <div class="var-card tarjeta-variable sin-dato" data-variable="${v.clave}"
+                 role="button" tabindex="0" aria-label="Ampliar ${esc(v.nombre)}">
+                <div class="var-top">
+                    <span class="var-name">${esc(v.nombre)}</span>
+                    <span class="var-tools">
+                        <span class="peso-chip">${v.peso} %</span>
+                        <span class="expand-ico"><i class="fas fa-expand"></i></span>
+                    </span>
                 </div>
+                <div class="var-sin-dato">Sin dato para esta semana.</div>
             </div>`;
         }
 
         const ancho = Math.max(0, Math.min(v.cumplimiento, 100));
-        const claseBarra = v.estado === 'mejor' || v.estado === 'igual' ? 'es-ok' : 'es-peor';
+        const claseBarra = v.estado === 'mejor' || v.estado === 'igual' ? 'ok' : 'bad';
 
         return `
-        <div class="col-lg-4">
-            <div class="card card-clean h-100 tarjeta-variable" data-variable="${v.clave}"
-                 role="button" tabindex="0" aria-label="Ampliar ${esc(v.nombre)}">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="var-nombre">${esc(v.nombre)}</span>
-                        <span class="d-flex align-items-center gap-2">
-                            <span class="badge-estado badge-neutro">${v.peso} %</span>
-                            <i class="fas fa-expand var-ampliar"></i>
-                        </span>
-                    </div>
-                    <div class="var-valor">
-                        ${numero(v.real, dec)} <small>${etiquetaUnidad(v.unidad)}</small>
-                    </div>
-                    <div class="var-tabla">Tabla: ${conUnidad(v.guia, v.unidad, dec)}</div>
-                    <div class="progress" role="progressbar" aria-valuenow="${v.cumplimiento}" aria-valuemin="0" aria-valuemax="100">
-                        <div class="progress-bar ${claseBarra}" style="width: ${ancho}%"></div>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
-                        <span class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="var-cumplimiento ${v.estado === 'mejor' ? 'es-ok' : v.estado === 'igual' ? 'es-igual' : 'es-peor'}">
-                                ${numero(v.cumplimiento, 1)} %
-                            </span>
-                            <span class="var-diferencia ${v.estado === 'mejor' ? 'es-ok' : v.estado === 'igual' ? 'es-igual' : 'es-peor'}"
-                                  title="Diferencia: valor real menos tabla genética">
-                                Dif.: ${textoDiferencia(v)}
-                            </span>
-                        </span>
-                        <span class="var-tabla">${textoEstado}</span>
-                    </div>
-                </div>
+        <div class="var-card tarjeta-variable" data-variable="${v.clave}"
+             role="button" tabindex="0" aria-label="Ampliar ${esc(v.nombre)}">
+            <div class="var-top">
+                <span class="var-name">${esc(v.nombre)}</span>
+                <span class="var-tools">
+                    <span class="peso-chip">${v.peso} %</span>
+                    <span class="expand-ico"><i class="fas fa-expand"></i></span>
+                </span>
+            </div>
+            <div class="var-main">
+                <span class="val">${numero(v.real, dec)}</span>
+                <span class="unit">${etiquetaUnidad(v.unidad)}</span>
+            </div>
+            <div class="var-target">
+                <i class="fas fa-bullseye"></i> Tabla genética <b>${conUnidad(v.guia, v.unidad, dec)}</b>
+            </div>
+            <div class="progress ${claseBarra}" role="progressbar" aria-valuenow="${v.cumplimiento}" aria-valuemin="0" aria-valuemax="100">
+                <span style="width: ${ancho}%"></span>
+            </div>
+            <div class="var-foot">
+                <span class="var-foot-left">
+                    <span class="cumplimiento ${clase}">${numero(v.cumplimiento, 1)} %</span>
+                    <span class="dif-chip ${clase}" title="Diferencia: valor real menos tabla genética">
+                        <small>Dif.</small>${textoDiferencia(v)}
+                    </span>
+                </span>
+                <span class="var-status ${clase}"><i class="fas ${iconoEstado}"></i> ${textoEstado}</span>
             </div>
         </div>`;
     }
@@ -630,17 +278,18 @@
     function filaComposicion(v) {
         if (v.estado === 'sin_dato') {
             return `<tr>
-                <td class="col-text">${esc(v.nombre)}</td>
-                <td class="col-center">${v.peso} %</td>
-                <td class="col-center text-muted">—</td>
-                <td class="col-num text-muted">—</td>
+                <td class="var-cell">${esc(v.nombre)}</td>
+                <td class="num">${v.peso} %</td>
+                <td><span class="cump-pill neutral">—</span></td>
+                <td class="num-strong">—</td>
             </tr>`;
         }
+        const clase = v.estado === 'mejor' ? 'ok' : v.estado === 'igual' ? 'neutral' : 'bad';
         return `<tr>
-            <td class="col-text">${esc(v.nombre)}</td>
-            <td class="col-center">${v.peso} %</td>
-            <td class="col-center">${numero(v.cumplimiento, 1)} %</td>
-            <td class="col-num-strong">${numero(v.aporte, 2)}</td>
+            <td class="var-cell">${esc(v.nombre)}</td>
+            <td class="num">${v.peso} %</td>
+            <td><span class="cump-pill ${clase}">${numero(v.cumplimiento, 1)} %</span></td>
+            <td class="num-strong">${numero(v.aporte, 2)}</td>
         </tr>`;
     }
 
@@ -650,59 +299,57 @@
 
         const chips = [];
         if (lote.variedad && lote.variedad !== '—') {
-            chips.push(`<span class="dato-lote dato-lote-variedad" title="Variedad"><i class="fas fa-dna"></i><strong>${esc(lote.variedad)}</strong></span>`);
+            chips.push(`<span class="data-chip variedad" title="Variedad"><span class="chip-ico"><i class="fas fa-dna"></i></span><strong>${esc(lote.variedad)}</strong></span>`);
         }
         if (lote.aves) {
-            chips.push(`<span class="dato-lote" title="Aves encasetadas"><i class="fas fa-dove"></i><span><strong>${numero(lote.aves, 0)}</strong> aves</span></span>`);
+            chips.push(`<span class="data-chip" title="Aves encasetadas"><span class="chip-ico"><i class="fas fa-dove"></i></span><span><strong>${numero(lote.aves, 0)}</strong> aves</span></span>`);
         }
         if (lote.fecha_encasetamiento) {
-            chips.push(`<span class="dato-lote" title="Fecha de encasetamiento"><i class="fas fa-calendar-day"></i><span>Encastre <strong>${esc(formatearFecha(lote.fecha_encasetamiento))}</strong></span></span>`);
+            chips.push(`<span class="data-chip" title="Fecha de encasetamiento"><span class="chip-ico"><i class="fas fa-calendar-day"></i></span><span>Encastre <strong>${esc(formatearFecha(lote.fecha_encasetamiento))}</strong></span></span>`);
         }
-        chips.push(`<span class="dato-lote" title="Semana evaluada"><i class="fas fa-calendar-week"></i><span>Semana <strong>${esc(data.semana)}</strong></span></span>`);
+        chips.push(`<span class="data-chip" title="Semana evaluada"><span class="chip-ico"><i class="fas fa-calendar-week"></i></span><span>Semana <strong>${esc(data.semana)}</strong></span></span>`);
 
         const avisos = (data.avisos || []).map(a =>
             `<li><i class="fas fa-info-circle me-1"></i>${esc(a)}</li>`).join('');
 
         resumen.innerHTML = `
-        <div class="card card-clean mb-3">
-            <div class="card-body">
-                <div class="d-flex flex-wrap gap-4 align-items-center">
-                    <div class="puntaje-bloque">
-                        <div class="puntaje-valor es-${tono}">${numero(data.indice, 1)}</div>
-                        <div class="puntaje-unidad">% de cumplimiento</div>
-                    </div>
-                    <div class="flex-grow-1">
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <span class="badge-estado badge-${tono}">${esc(data.calificacion.etiqueta)}</span>
-                            ${data.parcial ? '<span class="badge-estado badge-pendiente">Cálculo parcial</span>' : ''}
-                        </div>
-                        <div class="text-muted" style="font-size: 0.82rem;">
-                            Lote <strong style="color: var(--text-primary)">${esc(lote.lote || '')}</strong>
-                            · cumple ${numero(data.indice, 1)} % del potencial genético ponderado
-                            (${data.pesos_aplicados} % de los pesos).
-                        </div>
-                        <div class="d-flex flex-wrap gap-2 mt-3">${chips.join('')}</div>
-                    </div>
-                </div>
-                ${avisos ? `<ul class="avisos-calificacion mt-3 mb-0">${avisos}</ul>` : ''}
+        <section class="score-card">
+            <div class="score-box">
+                <div class="score-kicker">Índice del lote</div>
+                <div class="score-value">${numero(data.indice, 1)}<small>%</small></div>
+                <div class="score-caption">cumplimiento ponderado</div>
             </div>
-        </div>`;
+            <div class="score-info">
+                <div class="score-top">
+                    <div class="estado-box ${tono}">
+                        <span class="estado-kicker">Calificación cualitativa</span>
+                        <strong class="estado-valor">${esc(data.calificacion.etiqueta)}</strong>
+                    </div>
+                    <span class="score-desc">El lote <b>${esc(lote.lote || '')}</b> cumple <b>${numero(data.indice, 1)} %</b> del potencial genético ponderado (<b>${data.pesos_aplicados} %</b> de los pesos).</span>
+                    ${data.parcial ? '<span class="parcial-chip">Cálculo parcial</span>' : ''}
+                </div>
+                <div class="chips-row">${chips.join('')}</div>
+            </div>
+            ${avisos ? `<ul class="avisos-calificacion">${avisos}</ul>` : ''}
+        </section>`;
     }
 
     function renderDetalle(data) {
         evaluacionActual = data;
 
         detalle.innerHTML = `
-        <div class="row g-3 mb-3">
+        <div class="vars-grid">
             ${data.variables.map(tarjetaVariable).join('')}
         </div>
 
-        <div class="card card-clean">
-            <div class="card-header">
-                <i class="fas fa-list-ol me-2"></i> Composición del índice
+        <section class="card card-clean table-card">
+            <div class="card-head">
+                <span class="card-title"><i class="fas fa-list-ol"></i> Composición del índice</span>
+                <span class="table-note">Aporte = peso × cumplimiento</span>
             </div>
-            <div class="table-responsive">
-                <table class="table table-design align-middle mb-0" id="tablaComposicion">
+            <div class="table-wrap">
+                <table class="composicion" id="tablaComposicion">
+                    <colgroup><col class="c-var"><col class="c-peso"><col class="c-cump"><col class="c-aporte"></colgroup>
                     <thead>
                         <tr>
                             <th>Variable</th>
@@ -713,16 +360,16 @@
                     </thead>
                     <tbody>
                         ${data.variables.map(filaComposicion).join('')}
-                        <tr class="total fw-bold">
-                            <td>Índice del lote</td>
-                            <td class="col-center">${data.pesos_aplicados} %</td>
-                            <td class="col-center">—</td>
-                            <td class="col-num-strong">${numero(data.indice, 1)}</td>
+                        <tr class="total">
+                            <td class="var-cell">Índice del lote</td>
+                            <td class="num">${data.pesos_aplicados} %</td>
+                            <td><span class="cump-pill neutral">—</span></td>
+                            <td class="num-strong">${numero(data.indice, 1)}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-        </div>`;
+        </section>`;
 
         // Clic (o Enter/Espacio) en una tarjeta abre su versión ampliada
         detalle.querySelectorAll('.tarjeta-variable').forEach(tarjeta => {
@@ -741,9 +388,9 @@
 
     function contenidoVariable(v, lote, semana) {
         const contexto = `
-            <div class="d-flex flex-wrap gap-2 mb-3">
-                <span class="dato-lote"><i class="fas fa-layer-group"></i> Lote <strong>${esc(lote.lote || '—')}</strong></span>
-                <span class="dato-lote"><i class="fas fa-calendar-week"></i> Semana <strong>${semana}</strong></span>
+            <div class="modal-context">
+                <span class="data-chip"><span class="chip-ico"><i class="fas fa-layer-group"></i></span>Lote <strong>${esc(lote.lote || '—')}</strong></span>
+                <span class="data-chip"><span class="chip-ico"><i class="fas fa-calendar-week"></i></span>Semana <strong>${semana}</strong></span>
             </div>`;
 
         if (v.estado === 'sin_dato') {
@@ -753,55 +400,56 @@
                 sin_referencia: 'No se pudo comparar el dato con la tabla genética.',
             };
             return `${contexto}
-                <div class="text-center py-3">
-                    <div class="var-modal-nombre mb-2">${esc(v.nombre)}</div>
+                <div class="modal-empty">
+                    <div class="modal-vname mb-2">${esc(v.nombre)}</div>
                     <div class="var-sin-dato">Sin dato para esta semana.</div>
-                    <p class="text-muted mt-3 mb-0" style="font-size:0.85rem;">
+                    <p class="modal-empty-note">
                         ${esc(motivos[v.motivo] || 'No hay información suficiente para esta variable.')}
                     </p>
                 </div>`;
         }
 
         const dec = decimalesDe(v.unidad);
-        const tono = v.estado === 'mejor' ? 'ok' : v.estado === 'igual' ? 'neutro' : 'critica';
+        const clase = v.estado === 'mejor' ? 'ok' : v.estado === 'igual' ? 'igual' : 'bad';
+        const claseModal = v.estado === 'mejor' ? 'ok' : v.estado === 'igual' ? 'neutral' : 'bad';
         const etiqueta = v.estado === 'mejor' ? 'Mejor que la tabla'
             : v.estado === 'igual' ? 'En la tabla' : 'Por debajo de la tabla';
-        const claseBarra = v.estado === 'mejor' || v.estado === 'igual' ? 'es-ok' : 'es-peor';
+        const claseBarra = v.estado === 'mejor' || v.estado === 'igual' ? 'ok' : 'bad';
         const ancho = Math.max(0, Math.min(v.cumplimiento, 100));
 
         return `${contexto}
-            <div class="text-center">
-                <div class="var-modal-nombre">${esc(v.nombre)}</div>
-                <div class="var-modal-valor mt-1">
-                    ${numero(v.real, dec)} <small>${etiquetaUnidad(v.unidad)}</small>
+            <div>
+                <div class="modal-vname">${esc(v.nombre)}</div>
+                <div class="modal-value">
+                    ${numero(v.real, dec)}<small>${etiquetaUnidad(v.unidad)}</small>
                 </div>
-                <div class="var-modal-tabla">Tabla genética: ${conUnidad(v.guia, v.unidad, dec)}</div>
-                <span class="badge-estado badge-${tono} d-inline-block mt-2">${etiqueta}</span>
+                <div class="modal-tabla">Tabla genética: ${conUnidad(v.guia, v.unidad, dec)}</div>
+                <span class="modal-badge ${claseModal}">${etiqueta}</span>
             </div>
 
-            <div class="progress" role="progressbar" aria-valuenow="${v.cumplimiento}" aria-valuemin="0" aria-valuemax="100">
-                <div class="progress-bar ${claseBarra}" style="width: ${ancho}%"></div>
+            <div class="progress modal-progress ${claseBarra}" role="progressbar" aria-valuenow="${v.cumplimiento}" aria-valuemin="0" aria-valuemax="100">
+                <span style="width: ${ancho}%"></span>
             </div>
 
-            <div class="row text-center g-2 mb-3">
-                <div class="col-4">
-                    <div class="var-modal-etiqueta">Cumplimiento</div>
-                    <div class="var-modal-dato">${numero(v.cumplimiento, 1)} %</div>
-                    <div class="var-diferencia" style="font-size: 0.68rem;" title="Diferencia: valor real menos tabla genética">
+            <div class="modal-stats">
+                <div class="mstat">
+                    <div class="lbl">Cumplimiento</div>
+                    <div class="dat">${numero(v.cumplimiento, 1)} %</div>
+                    <div class="dif ${clase}" title="Diferencia: valor real menos tabla genética">
                         Dif.: ${textoDiferencia(v)}
                     </div>
                 </div>
-                <div class="col-4">
-                    <div class="var-modal-etiqueta">Peso</div>
-                    <div class="var-modal-dato">${v.peso} %</div>
+                <div class="mstat">
+                    <div class="lbl">Peso</div>
+                    <div class="dat">${v.peso} %</div>
                 </div>
-                <div class="col-4">
-                    <div class="var-modal-etiqueta">Aporte</div>
-                    <div class="var-modal-dato">${numero(v.aporte, 2)}</div>
+                <div class="mstat">
+                    <div class="lbl">Aporte</div>
+                    <div class="dat">${numero(v.aporte, 2)}</div>
                 </div>
             </div>
 
-            <p class="text-muted mb-0" style="font-size:0.78rem;">
+            <p class="modal-note">
                 El aporte es el peso de la variable multiplicado por su cumplimiento;
                 la suma de los tres aportes da el índice del lote.
             </p>`;
@@ -825,14 +473,14 @@
 
     // Paleta tomada del gráfico de referencia (Consolidado L+P)
     const SERIES_GRAFICO = [
-        { clave: 'prod_real', nombre: 'Producción real', color: '#0000ff', eje: 1 },
-        { clave: 'prod_tabla', nombre: 'Producción tabla', color: '#808080', eje: 1, dash: true },
-        { clave: 'consumo_real', nombre: 'Consumo real', color: '#00a651', eje: 1 },
-        { clave: 'consumo_tabla', nombre: 'Consumo tabla', color: '#c00000', eje: 1, dash: true },
-        { clave: 'peso_huevo_real', nombre: 'Peso huevo real', color: '#808000', eje: 1 },
-        { clave: 'peso_huevo_tabla', nombre: 'Peso huevo tabla', color: '#00b0f0', eje: 1, dash: true },
-        { clave: 'peso_ave_real', nombre: 'Peso ave real', color: '#008000', eje: 2 },
-        { clave: 'peso_ave_tabla', nombre: 'Peso ave tabla', color: '#ff0000', eje: 2, dash: true },
+        { clave: 'prod_real', nombre: 'Producción real', color: '#2563eb', eje: 1 },
+        { clave: 'prod_tabla', nombre: 'Producción tabla', color: '#7b8592', eje: 1, dash: true },
+        { clave: 'consumo_real', nombre: 'Consumo real', color: '#15803d', eje: 1 },
+        { clave: 'consumo_tabla', nombre: 'Consumo tabla', color: '#b91c1c', eje: 1, dash: true },
+        { clave: 'peso_huevo_real', nombre: 'Peso huevo real', color: '#707000', eje: 1 },
+        { clave: 'peso_huevo_tabla', nombre: 'Peso huevo tabla', color: '#0e7490', eje: 1, dash: true },
+        { clave: 'peso_ave_real', nombre: 'Peso ave real', color: '#15803d', eje: 2 },
+        { clave: 'peso_ave_tabla', nombre: 'Peso ave tabla', color: '#c81e1e', eje: 2, dash: true },
     ];
 
     const UNIDAD_SERIE = {
@@ -850,12 +498,12 @@
 
     function construirLeyenda() {
         leyendaGrafico.innerHTML = SERIES_GRAFICO.map(s => `
-            <button type="button" class="leyenda-item${seriesVisibles.has(s.clave) ? ' activa' : ''}"
-                    data-clave="${s.clave}" aria-pressed="${seriesVisibles.has(s.clave)}">
-                <span class="leyenda-linea" style="border-top-color:${s.color};${s.dash ? 'border-top-style:dashed;' : ''}"></span>${esc(s.nombre)}
+            <button type="button" class="leg-item${seriesVisibles.has(s.clave) ? ' on' : ''}"
+                    data-clave="${s.clave}" aria-pressed="${seriesVisibles.has(s.clave)}" style="--series:${s.color}">
+                <span class="leg-swatch${s.dash ? ' dashed' : ''}"></span>${esc(s.nombre)}
             </button>`).join('');
 
-        leyendaGrafico.querySelectorAll('.leyenda-item').forEach(boton => {
+        leyendaGrafico.querySelectorAll('.leg-item').forEach(boton => {
             boton.addEventListener('click', () => {
                 const clave = boton.dataset.clave;
                 if (seriesVisibles.has(clave)) seriesVisibles.delete(clave);
@@ -915,21 +563,21 @@
         // Rejilla y eje izquierdo (% / g)
         for (let v = 0; v <= 120; v += 20) {
             const y = y1(v).toFixed(1);
-            partes.push(`<line x1="${L}" y1="${y}" x2="${L + ancho}" y2="${y}" stroke="#e9ecef" stroke-width="1"/>`);
-            partes.push(`<text x="${L - 8}" y="${Number(y) + 3}" text-anchor="end" font-size="10" fill="#6c757d">${v}</text>`);
+            partes.push(`<line x1="${L}" y1="${y}" x2="${L + ancho}" y2="${y}" stroke="#e7ecf1" stroke-width="1"/>`);
+            partes.push(`<text x="${L - 8}" y="${Number(y) + 3}" text-anchor="end" font-size="10" fill="#7a8490">${v}</text>`);
         }
 
         // Eje derecho: peso ave (g)
         [1500, 2050, 2600, 3150].forEach(v => {
             const y = y2(v).toFixed(1);
-            partes.push(`<text x="${L + ancho + 8}" y="${Number(y) + 3}" font-size="10" fill="#6c757d">${v}</text>`);
+            partes.push(`<text x="${L + ancho + 8}" y="${Number(y) + 3}" font-size="10" fill="#7a8490">${v}</text>`);
         });
 
         // Etiquetas del eje X
         const paso = Math.max(1, Math.ceil(n / 12));
         semanas.forEach((sem, i) => {
             if (i % paso !== 0 && i !== n - 1) return;
-            partes.push(`<text x="${px(i).toFixed(1)}" y="${T + alto + 16}" text-anchor="middle" font-size="10" fill="#6c757d">S${sem}</text>`);
+            partes.push(`<text x="${px(i).toFixed(1)}" y="${T + alto + 16}" text-anchor="middle" font-size="10" fill="#7a8490">S${sem}</text>`);
         });
 
         // Series (los huecos se unen con el siguiente punto que tenga dato)
@@ -959,10 +607,10 @@
         // Marcador de la semana evaluada
         if (idxSel >= 0) {
             const x = px(idxSel).toFixed(1);
-            partes.push(`<line x1="${x}" y1="${T}" x2="${x}" y2="${T + alto}" stroke="#dc3545" stroke-width="1.5" stroke-dasharray="4 3"/>`);
+            partes.push(`<line x1="${x}" y1="${T}" x2="${x}" y2="${T + alto}" stroke="#97271c" stroke-width="1.5" stroke-dasharray="4 3"/>`);
 
             const tx = Math.min(Math.max(px(idxSel), L + 26), L + ancho - 26);
-            partes.push(`<rect x="${(tx - 25).toFixed(1)}" y="${T - 4}" width="50" height="16" rx="3" fill="#dc3545"/>`);
+            partes.push(`<rect x="${(tx - 25).toFixed(1)}" y="${T - 4}" width="50" height="16" rx="8" fill="#97271c"/>`);
             partes.push(`<text x="${tx.toFixed(1)}" y="${T + 8}" text-anchor="middle" font-size="9" fill="#ffffff" font-weight="700">SEM ${semanaSel}</text>`);
 
             SERIES_GRAFICO.forEach(s => {
@@ -1126,8 +774,8 @@
         if (!loteId || !semana) return;
 
         resumen.innerHTML = `
-            <div class="card card-clean mb-3">
-                <div class="card-body empty-state">
+            <div class="card card-clean cal-card mb-3">
+                <div class="card-body empty-state cal-empty">
                     <span class="spinner-border spinner-border-sm me-2"></span> Calculando…
                 </div>
             </div>`;
