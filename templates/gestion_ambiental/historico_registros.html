@@ -364,6 +364,21 @@
     padding: 12px 20px; gap: 8px;
     background: var(--ga-card); border-top: 1px solid var(--ga-line);
   }
+  #modalRegistro .reg-btn-eliminar {
+    margin-right: auto;
+    color: #b3261e; border-color: rgba(179, 38, 30, .4);
+    background: rgba(179, 38, 30, .06);
+  }
+  #modalRegistro .reg-btn-eliminar:hover {
+    background: #b3261e; border-color: #b3261e; color: #fff;
+  }
+  [data-bs-theme="dark"] #modalRegistro .reg-btn-eliminar {
+    color: #e07a70; border-color: rgba(224, 122, 112, .4);
+    background: rgba(224, 122, 112, .1);
+  }
+  [data-bs-theme="dark"] #modalRegistro .reg-btn-eliminar:hover {
+    background: #b3261e; color: #fff; border-color: #b3261e;
+  }
   @media (max-width: 720px) {
     #modalRegistro .reg-contenido { grid-template-columns: 1fr; padding: 14px; }
     #modalRegistro .reg-modal-head { padding: 15px 14px 13px; }
@@ -644,6 +659,7 @@
   <div class="modal fade" id="modalRegistro" tabindex="-1" aria-hidden="true"
        data-captura-url="{{ url_for('gestion_ambiental.captura_registro', clave=modulo_clave) }}"
        data-guardar-url="{{ url_for('gestion_ambiental.api_registro_guardar', clave=modulo_clave) }}"
+       data-eliminar-url="{{ url_for('gestion_ambiental.api_registro_eliminar', clave=modulo_clave) }}"
        data-static-url="{{ url_for('static', filename='') }}">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
@@ -661,6 +677,13 @@
         <div class="reg-cabecera" id="modalRegCabecera"></div>
         <div class="modal-body p-0" id="modalRegCuerpo"></div>
         <div class="modal-footer">
+          {% if puede_eliminar %}
+          <button type="button" class="ga-btn ga-btn-sm reg-btn-eliminar"
+                  id="modalRegEliminar"
+                  title="Eliminar este registro definitivamente">
+            <i class='bx bx-trash'></i> Eliminar
+          </button>
+          {% endif %}
           <button type="button" class="ga-btn ga-btn-sm" id="modalRegGuardar">
             <i class='bx bx-save'></i> Guardar cambios
           </button>
@@ -788,7 +811,7 @@
     opcionesGalpon: {{ opciones_galpon|tojson }}
   };
 </script>
-<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261215b') }}"></script>
+<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261218') }}"></script>
 {% endif %}
 {% if graficos_hist %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

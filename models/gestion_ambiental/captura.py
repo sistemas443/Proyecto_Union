@@ -865,3 +865,29 @@ def guardar(sede, datos, usuario_id=None, usuario_nombre=None):
     finally:
         cur.close()
         conn.close()
+
+
+def eliminar(sede, id_registro):
+    """Elimina definitivamente un registro de consumo de agua."""
+    conf = SEDES.get((sede or '').strip().lower())
+    if not conf or id_registro is None or str(id_registro).strip() == '':
+        return False, 'Datos no válidos.'
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f"DELETE FROM {conf['tabla']} "
+            f"WHERE CAST({conf['id']} AS TEXT) = %s",
+            (str(id_registro).strip(),))
+        if cur.rowcount == 0:
+            conn.rollback()
+            return False, 'El registro no existe o ya fue eliminado.'
+        conn.commit()
+        return True, 'Registro eliminado.'
+    except Exception as e:
+        conn.rollback()
+        print(f'[GA CAPTURA] Error eliminando consumo de agua: {e}')
+        return False, 'No se pudo eliminar el registro.'
+    finally:
+        cur.close()
+        conn.close()

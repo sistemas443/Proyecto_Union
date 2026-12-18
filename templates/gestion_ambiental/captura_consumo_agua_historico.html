@@ -485,6 +485,21 @@
     padding: 12px 20px; gap: 8px; border-top: 1px solid var(--ga-line);
     background: #f7f5f0;
   }
+  #modalRegistroAgua .reg-btn-eliminar {
+    margin-right: auto;
+    color: #b3261e; border-color: rgba(179, 38, 30, .4);
+    background: rgba(179, 38, 30, .06);
+  }
+  #modalRegistroAgua .reg-btn-eliminar:hover {
+    background: #b3261e; border-color: #b3261e; color: #fff;
+  }
+  [data-bs-theme="dark"] #modalRegistroAgua .reg-btn-eliminar {
+    color: #e07a70; border-color: rgba(224, 122, 112, .4);
+    background: rgba(224, 122, 112, .1);
+  }
+  [data-bs-theme="dark"] #modalRegistroAgua .reg-btn-eliminar:hover {
+    background: #b3261e; color: #fff; border-color: #b3261e;
+  }
 
   [data-bs-theme="dark"] #modalRegistroAgua .modal-content { background: #1e242b; }
   [data-bs-theme="dark"] #modalRegistroAgua .modal-footer { background: #232a32; }
@@ -757,7 +772,8 @@
      data-captura-url="{{ url_for('gestion_ambiental.captura_consumo_agua') }}"
      data-static-url="{{ url_for('static', filename='') }}"
      data-existente-url="{{ url_for('gestion_ambiental.api_consumo_agua_existente') }}"
-     data-guardar-url="{{ url_for('gestion_ambiental.api_captura_consumo_agua') }}">
+     data-guardar-url="{{ url_for('gestion_ambiental.api_captura_consumo_agua') }}"
+     data-eliminar-url="{{ url_for('gestion_ambiental.api_consumo_agua_eliminar') }}">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header reg-modal-head">
@@ -774,6 +790,13 @@
       <div class="reg-cabecera" id="modalRegCabecera"></div>
       <div class="modal-body p-0" id="modalRegCuerpo"></div>
       <div class="modal-footer">
+        {% if puede_eliminar %}
+        <button type="button" class="ga-btn ga-btn-sm reg-btn-eliminar"
+                id="modalRegEliminar"
+                title="Eliminar este registro definitivamente">
+          <i class='bx bx-trash'></i> Eliminar
+        </button>
+        {% endif %}
         <button type="button" class="ga-btn ga-btn-sm" id="modalRegGuardar">
           <i class='bx bx-save'></i> Guardar cambios
         </button>
@@ -1051,11 +1074,13 @@
   var staticUrl = modalEl.dataset.staticUrl || '/static/';
   var existenteUrl = modalEl.dataset.existenteUrl || '';
   var guardarUrl = modalEl.dataset.guardarUrl || '';
+  var eliminarUrl = modalEl.dataset.eliminarUrl || '';
 
   var cuerpo = document.getElementById('modalRegCuerpo');
   var cabecera = document.getElementById('modalRegCabecera');
   var subtitulo = document.getElementById('modalRegSubtitulo');
   var btnGuardar = document.getElementById('modalRegGuardar');
+  var btnEliminar = document.getElementById('modalRegEliminar');
 
   // Fuera del contenedor de la pagina para quedar por encima del backdrop.
   if (modalEl.parentElement !== document.body) {
@@ -1064,6 +1089,7 @@
 
   var modal = new bootstrap.Modal(modalEl);
   var idxActual = null;
+  var idRegistroActual = null;
 
   // Columna de la tabla -> clave que espera la API de captura.
   var EDITABLES = {
@@ -1226,6 +1252,10 @@
   }
 
   function pintar(fila, registro) {
+    idRegistroActual = (registro && registro.id !== undefined &&
+                        registro.id !== null && registro.id !== '')
+      ? registro.id : null;
+    if (btnEliminar) btnEliminar.disabled = !idRegistroActual;
     var contadores = {};
     var orden = [];
     var calcsPorBase = {};
@@ -1331,6 +1361,7 @@
     var fila = datos.filas[idx];
     if (!fila) return;
     idxActual = idx;
+    idRegistroActual = null;
     modal.show();
 
     cabecera.innerHTML = cabeceraHtml(fila);
@@ -1339,6 +1370,7 @@
       '<span class="spinner-border spinner-border-sm" role="status" ' +
       'aria-hidden="true"></span> Cargando registro…</div>';
     btnGuardar.disabled = true;
+    if (btnEliminar) btnEliminar.disabled = true;
 
     if (!existenteUrl) {
       cuerpo.innerHTML = '<div class="reg-cargando">' +
@@ -1416,6 +1448,72 @@
       });
   }
 
+  function eliminarRegistro() {
+    if (idRegistroActual === null || idRegistroActual === undefined ||
+        idRegistroActual === '' || !eliminarUrl) return;
+    var fila = datos.filas[idxActual] || {};
+
+    function ejecutar() {
+      if (btnEliminar) btnEliminar.disabled = true;
+      btnGuardar.disabled = true;
+      fetch(eliminarUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sede: sede, id: idRegistroActual })
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.status !== 'ok') {
+            if (window.Swal) {
+              Swal.fire('No se pudo eliminar', data.msg || '', 'error');
+            } else {
+              window.alert(data.msg || 'No se pudo eliminar el registro.');
+            }
+            return;
+          }
+          if (window.Swal) {
+            Swal.fire({
+              icon: 'success',
+              title: data.msg || 'Registro eliminado',
+              timer: 1300,
+              showConfirmButton: false
+            }).then(function () { window.location.reload(); });
+          } else {
+            window.location.reload();
+          }
+        })
+        .catch(function () {
+          if (window.Swal) {
+            Swal.fire('Error', 'No hay conexión con el servidor.', 'error');
+          } else {
+            window.alert('No hay conexión con el servidor.');
+          }
+        })
+        .finally(function () {
+          if (btnEliminar) btnEliminar.disabled = !idRegistroActual;
+          btnGuardar.disabled = false;
+        });
+    }
+
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'warning',
+        title: '¿Eliminar este registro?',
+        html: 'Se eliminará definitivamente el registro del <strong>' +
+          fechaLarga(fila.fecha_iso || '') + '</strong>.<br>' +
+          'Esta acción no se puede deshacer.',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#b3261e'
+      }).then(function (res) {
+        if (res.isConfirmed) ejecutar();
+      });
+    } else if (window.confirm('¿Eliminar definitivamente este registro?')) {
+      ejecutar();
+    }
+  }
+
   function guardarCambios() {
     var fila = datos.filas[idxActual];
     if (!fila) return;
@@ -1488,6 +1586,9 @@
 
   if (btnGuardar) {
     btnGuardar.addEventListener('click', guardarCambios);
+  }
+  if (btnEliminar) {
+    btnEliminar.addEventListener('click', eliminarRegistro);
   }
 
   document.querySelectorAll('tr.hist-fila').forEach(function (tr) {

@@ -669,6 +669,7 @@ def historico_consumo_agua():
             ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
              'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'), 1)],
         solo=solo,
+        puede_eliminar=session.get('user_rol') == 'Superadmin',
         volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
         volver_texto='Capturación de datos',
         migas=_migas(
@@ -713,6 +714,25 @@ def api_captura_consumo_agua():
     respuesta = {'status': 'ok' if ok else 'error', 'msg': mensaje}
     respuesta.update(extra)
     return jsonify(respuesta), (200 if ok else 400)
+
+
+@gestion_ambiental_bp.route('/ga/api/captura/consumo-agua/eliminar',
+                              methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_consumo_agua_eliminar():
+    """Elimina un registro de consumo de agua. Exclusivo de Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return jsonify({
+            'status': 'error',
+            'msg': 'Solo el rol Superadmin puede eliminar registros.'
+        }), 403
+    datos = request.get_json(silent=True) or {}
+    sede = (datos.get('sede') or '').strip().lower()
+    ok, mensaje = captura.eliminar(sede, datos.get('id'))
+    if not ok:
+        return jsonify({'status': 'error', 'msg': mensaje}), 400
+    return jsonify({'status': 'ok', 'msg': mensaje})
 
 
 @gestion_ambiental_bp.route('/ga/<linea>/<tema>')
@@ -1319,6 +1339,7 @@ def historico_registro(clave):
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         solo=solo,
+        puede_eliminar=session.get('user_rol') == 'Superadmin',
         **contexto
     )
 
@@ -1388,6 +1409,27 @@ def api_registro_guardar(clave):
         usuario_id=session.get('user_id'),
         usuario_nombre=session.get('user_nombre'),
     )
+    if not ok:
+        return jsonify({'status': 'error', 'msg': mensaje}), 400
+    return jsonify({'status': 'ok', 'msg': mensaje})
+
+
+@gestion_ambiental_bp.route('/ga/api/registros/<clave>/eliminar', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_registro_eliminar(clave):
+    """Elimina un registro del histórico. Exclusivo de Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return jsonify({
+            'status': 'error',
+            'msg': 'Solo el rol Superadmin puede eliminar registros.'
+        }), 403
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return jsonify({'status': 'error', 'msg': 'Módulo no válido.'}), 404
+    datos = request.get_json(silent=True) or {}
+    id_registro = datos.get('id')
+    ok, mensaje = captura_registros.eliminar(clave, id_registro)
     if not ok:
         return jsonify({'status': 'error', 'msg': mensaje}), 400
     return jsonify({'status': 'ok', 'msg': mensaje})

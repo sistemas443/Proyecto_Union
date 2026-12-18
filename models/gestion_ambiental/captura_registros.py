@@ -1098,6 +1098,7 @@ def historico(clave, desde=None, hasta=None, solo_datos=True, pagina=1,
                                          else '\u2014'))
             fila['firma_ruta'] = firma_ruta or None
             fila['observacion'] = reg.get('observacion')
+            fila['id'] = _serializar(reg.get(conf['id_col']))
             filas.append(fila)
 
         return {
@@ -1277,6 +1278,32 @@ def guardar(clave, datos, usuario_id=None, usuario_nombre=None):
     except Exception as e:
         conn.rollback()
         return False, f'No se pudo guardar el registro: {e}', {}
+    finally:
+        cur.close()
+        conn.close()
+
+
+def eliminar(clave, id_registro):
+    """Elimina definitivamente un registro del módulo."""
+    conf = modulo(clave)
+    if not conf or id_registro is None or str(id_registro).strip() == '':
+        return False, 'Registro no válido.'
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            f"DELETE FROM {conf['tabla']} "
+            f"WHERE CAST({conf['id_col']} AS TEXT) = %s",
+            (str(id_registro).strip(),))
+        if cur.rowcount == 0:
+            conn.rollback()
+            return False, 'El registro no existe o ya fue eliminado.'
+        conn.commit()
+        return True, 'Registro eliminado.'
+    except Exception as e:
+        conn.rollback()
+        print(f'[GA] Error eliminando registro de {clave}: {e}')
+        return False, 'No se pudo eliminar el registro.'
     finally:
         cur.close()
         conn.close()

@@ -10,12 +10,14 @@
   var CONFIG = window.MODAL_REGISTRO || { campos: [], grupos: [], calculos: [] };
   var capturaUrl = modalEl.dataset.capturaUrl || '';
   var guardarUrl = modalEl.dataset.guardarUrl || '';
+  var eliminarUrl = modalEl.dataset.eliminarUrl || '';
   var staticUrl = modalEl.dataset.staticUrl || '/static/';
 
   var cuerpo = document.getElementById('modalRegCuerpo');
   var cabecera = document.getElementById('modalRegCabecera');
   var subtitulo = document.getElementById('modalRegSubtitulo');
   var btnGuardar = document.getElementById('modalRegGuardar');
+  var btnEliminar = document.getElementById('modalRegEliminar');
 
   // El modal debe vivir directo en <body>: si queda dentro de un contenedor
   // con contexto de apilamiento, el backdrop desenfocado lo tapa.
@@ -294,6 +296,10 @@
       esc(fechaLarga(fila.fecha_iso)) + '</strong></span>';
     subtitulo.textContent = 'Edita los datos del registro y guarda los cambios.';
     btnGuardar.disabled = !fila.firma_ruta;
+    if (btnEliminar) {
+      btnEliminar.disabled = (fila.id === undefined || fila.id === null ||
+                              fila.id === '');
+    }
   }
 
   function fechaLarga(iso) {
@@ -368,6 +374,71 @@
       .finally(function () { btnGuardar.disabled = false; });
   }
 
+  function eliminar() {
+    if (!actual || actual.id === undefined || actual.id === null ||
+        actual.id === '' || !eliminarUrl) return;
+
+    function ejecutar() {
+      btnEliminar.disabled = true;
+      btnGuardar.disabled = true;
+      fetch(eliminarUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: actual.id })
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (data.status !== 'ok') {
+            if (window.Swal) {
+              Swal.fire('No se pudo eliminar', data.msg || '', 'error');
+            } else {
+              window.alert(data.msg || 'No se pudo eliminar el registro.');
+            }
+            return;
+          }
+          if (window.Swal) {
+            Swal.fire({
+              icon: 'success',
+              title: data.msg || 'Registro eliminado',
+              timer: 1300,
+              showConfirmButton: false
+            }).then(function () { window.location.reload(); });
+          } else {
+            window.location.reload();
+          }
+        })
+        .catch(function () {
+          if (window.Swal) {
+            Swal.fire('Error', 'No hay conexión con el servidor.', 'error');
+          } else {
+            window.alert('No hay conexión con el servidor.');
+          }
+        })
+        .finally(function () {
+          btnEliminar.disabled = false;
+          btnGuardar.disabled = !actual || !actual.firma_ruta;
+        });
+    }
+
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'warning',
+        title: '¿Eliminar este registro?',
+        html: 'Se eliminará definitivamente el registro del <strong>' +
+          esc(fechaLarga(actual.fecha_iso)) + '</strong>.<br>' +
+          'Esta acción no se puede deshacer.',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#b3261e'
+      }).then(function (res) {
+        if (res.isConfirmed) ejecutar();
+      });
+    } else if (window.confirm('¿Eliminar definitivamente este registro?')) {
+      ejecutar();
+    }
+  }
+
   document.querySelectorAll('tr.hist-fila').forEach(function (tr) {
     tr.addEventListener('click', function (ev) {
       if (ev.target.closest('a')) return;
@@ -382,4 +453,5 @@
   });
 
   if (btnGuardar) btnGuardar.addEventListener('click', guardar);
+  if (btnEliminar) btnEliminar.addEventListener('click', eliminar);
 })();
