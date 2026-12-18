@@ -127,8 +127,8 @@ SUBMODULOS_POR_TEMA = {
                 },
                 {
                     'clave': 'domestica',
-                    'nombre': 'Consumo prom. de agua doméstica ave/día producción',
-                    'descripcion': 'Consumo promedio de agua doméstica de la planta.',
+                    'nombre': 'Consumo prom. de agua doméstica producción',
+                    'descripcion': 'Consumo promedio diario de agua doméstica de la planta (m³/día).',
                     'icono': 'bx-water',
                     'indicadores': ['g_consumo_agua_domestica_prod'],
                 },
@@ -151,8 +151,8 @@ SUBMODULOS_POR_TEMA = {
                 },
                 {
                     'clave': 'domestica',
-                    'nombre': 'Consumo prom. de agua doméstica ave/día levante',
-                    'descripcion': 'Consumo de agua doméstica de la planta.',
+                    'nombre': 'Consumo prom. de agua doméstica levante',
+                    'descripcion': 'Consumo promedio diario de agua doméstica medido en lavandería (m³/día).',
                     'icono': 'bx-water',
                     'indicadores': ['g_consumo_agua_domestica_lev'],
                 },
@@ -806,17 +806,17 @@ INDICADORES_GENERAL = [
 
     _gind(
         'g_consumo_agua_domestica_lev',
-        'Consumo prom. de agua doméstica ave/día levante',
-        'Consumo agua doméstica', 'consumo', 'personas', 2, (0, 100000),
+        'Consumo prom. de agua doméstica levante',
+        'Consumo agua doméstica', 'consumo', 'm³/día', 2, (0, 100000),
         'informativo',
-        fuente_unica='general_consumo_agua_domestica',
-        modo='anio_mes', col_anio='ano', col_mes_num='numero_mes', col_mes='mes',
-        col_valor='prom_numero_personas',
-        filtro_sql='"promedio_ml_persona" IS NOT NULL',
-        extra=[('Promedio mL/persona', 'promedio_ml_persona')],
-        sedes=('lourdes',), tema='agua', granularidad='anio', desglose='mes',
-        etiqueta_y='Promedio de personas',
-        nota='Vista de Looker: eje X año, desglose por mes, eje Y promedio de personas.',
+        fuente_unica='lourdes_consumo_agua',
+        modo='consumo_domestico_mensual',
+        col_fecha='fecha', col_medidor='lectura_lavanderia_lourdes',
+        col_id='lourdes_consumo_agua_id',
+        sedes=('lourdes',), tema='agua', granularidad='mes',
+        etiqueta_y='Consumo promedio (m³/día)',
+        nota='Promedio mensual del consumo diario de agua doméstica medido '
+             'en el contador de lavandería (diferencia entre lecturas).',
     ),
 
     # ------------------------------------------------------------------
@@ -840,16 +840,16 @@ INDICADORES_GENERAL = [
     ),
     _gind(
         'g_consumo_agua_domestica_prod',
-        'Consumo prom. de agua doméstica ave/día producción',
-        'Consumo agua doméstica', 'consumo', 'personas', 2, (0, 100000), 'informativo',
-        fuente_unica='general_consumo_agua_domestica',
-        modo='anio_mes', col_anio='ano', col_mes_num='numero_mes', col_mes='mes',
-        col_valor='prom_numero_personas',
-        filtro_sql='"promedio_ml_persona" IS NOT NULL',
-        extra=[('Promedio mL/persona', 'promedio_ml_persona')],
-        sedes=('vargas',), granularidad='anio', desglose='mes',
-        etiqueta_y='Promedio de personas',
-        nota='Vista de Looker: eje X año, desglose por mes, eje Y promedio de personas.',
+        'Consumo prom. de agua doméstica producción',
+        'Consumo agua doméstica', 'consumo', 'm³/día', 2, (0, 100000), 'informativo',
+        fuente_unica='vargas_consumo_agua',
+        modo='consumo_domestico_mensual',
+        col_fecha='fecha_registro', col_medidor='contador_agua_domestico_oficinas',
+        col_id='vargas_id',
+        sedes=('vargas',), tema='agua', granularidad='mes',
+        etiqueta_y='Consumo promedio (m³/día)',
+        nota='Promedio mensual del consumo diario de agua doméstica/oficinas '
+             '(diferencia entre lecturas del contador).',
     ),
     # Serie consolidada que hoy consume Levante (migración histórica).
     _gind(
