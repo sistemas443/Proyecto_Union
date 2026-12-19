@@ -1,10 +1,36 @@
 # routes/calificacion_lotes/vistas.py
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template, request, session
 
 from routes.routes import login_requerido
 from models.calificacion import services
+from models.lotes.services import get_lotes_agrupados
 
 calificacion_bp = Blueprint('calificacion_lotes', __name__)
+
+
+def _lotes_agrupados_evaluables(lotes, rol=None):
+    """Agrupa los lotes evaluables en ACTIVOS/CONCLUIDOS como los demás selectores."""
+    por_nombre = {lote['lote']: lote for lote in lotes}
+    grupos = []
+    for grupo in get_lotes_agrupados(rol):
+        filtrados = []
+        for item in grupo['lotes']:
+            info = por_nombre.get(item['nombre'])
+            if not info:
+                continue
+            fila = dict(item)
+            fila.update(info)
+            fila['variedad'] = item.get('variedad') or info.get('variedad') or ''
+            filtrados.append(fila)
+        if filtrados:
+            grupos.append({
+                'id': grupo['id'],
+                'titulo': grupo['titulo'],
+                'estado': grupo['estado'],
+                'prefijo': grupo['prefijo'],
+                'lotes': filtrados,
+            })
+    return grupos
 
 
 @calificacion_bp.route('/calificacion-lotes')
@@ -12,13 +38,16 @@ calificacion_bp = Blueprint('calificacion_lotes', __name__)
 def vista_calificacion():
     """Pantalla de calificación: el lote y la semana se eligen aquí."""
     lotes = services.listar_lotes()
+    lotes_agrupados = _lotes_agrupados_evaluables(lotes, session.get('user_rol'))
+    lotes_visibles = [lote for grupo in lotes_agrupados for lote in grupo['lotes']]
 
-    lote_inicial = lotes[0] if lotes else None
+    lote_inicial = lotes_visibles[0] if lotes_visibles else None
     semanas = services.listar_semanas(lote_inicial['id']) if lote_inicial else []
 
     return render_template(
         'produccion/calificacion_lotes.html',
         lotes=lotes,
+        lotes_agrupados=lotes_agrupados,
         semanas=semanas,
         lote_inicial=lote_inicial,
         semana_inicial=semanas[-1] if semanas else None,

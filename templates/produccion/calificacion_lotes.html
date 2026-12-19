@@ -3,7 +3,7 @@
 
 {% block head %}
 {% include 'planta_alimentos/_design_system.html' %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/calificacion_lotes.css', v='20261218') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/calificacion_lotes.css', v='20261219') }}">
 {% endblock %}
 
 {% block content %}
@@ -44,13 +44,23 @@
             <div class="params-grid">
                 <div class="field">
                     <label for="selLote">Lote</label>
-                    <div class="select-wrap">
-                        <span class="sel-ico"><i class="fas fa-egg"></i></span>
-                        <select id="selLote" class="form-select cal-select">
-                            {% for lote in lotes %}
-                            <option value="{{ lote.id }}" data-lote="{{ lote.lote }}" data-semanas="{{ lote.semanas }}">
-                                {{ lote.lote }}{% if lote.variedad and lote.variedad != '—' %} · {{ lote.variedad }}{% endif %}{% if lote.aves %} · {{ '{:,}'.format(lote.aves).replace(',', '.') }} aves{% endif %}
-                            </option>
+                    <div class="lote-picker cal-lote-picker">
+                        <select id="selLote" class="form-select cal-select" data-lote-picker>
+                            {% for grupo in lotes_agrupados %}
+                            <optgroup label="{{ grupo.titulo }} ({{ grupo.lotes|length }})">
+                                {% for lote in grupo.lotes %}
+                                {% set aves_txt = '{:,}'.format(lote.aves).replace(',', '.') ~ ' aves' if lote.aves else '' %}
+                                {% set etiqueta = lote.lote ~ ((' · ' ~ lote.variedad) if lote.variedad and lote.variedad != '—' else '') ~ ((' · ' ~ aves_txt) if aves_txt else '') %}
+                                <option value="{{ lote.id }}"
+                                        data-lote="{{ lote.lote }}"
+                                        data-etiqueta="{{ etiqueta }}"
+                                        data-estado="{{ grupo.estado }}"
+                                        data-prefijo="{{ grupo.prefijo }}"
+                                        data-fecha="{{ lote.fecha or '' }}"
+                                        data-variedad="{{ lote.variedad or '' }}"
+                                        {% if lote_inicial and lote_inicial.id == lote.id %}selected{% endif %}>{{ etiqueta }}</option>
+                                {% endfor %}
+                            </optgroup>
                             {% endfor %}
                         </select>
                     </div>
