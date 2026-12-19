@@ -170,6 +170,13 @@
           </div>
         </div>
 
+        {% if m.observaciones %}
+        <div class="hp-obs hp-obs-muestra">
+          <span class="hp-obs-title">Observaciones de la muestra</span>
+          {{ m.observaciones }}
+        </div>
+        {% endif %}
+
         {% if m.fotos %}
         <div class="hp-photo-grid">
           {% for f in m.fotos %}

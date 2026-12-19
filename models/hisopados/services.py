@@ -20,7 +20,7 @@ _CAMPOS_MUESTRA_FORM = (
     'escherichia_deteccion', 'escherichia_recuento',
     'coliformes_deteccion', 'coliformes_recuento',
     'pseudomonas_deteccion', 'pseudomonas_cultivo',
-    'mohos_deteccion', 'mohos_recuento', 'hongos',
+    'mohos_deteccion', 'mohos_recuento', 'hongos', 'observaciones',
 )
 
 _RESULTADOS_DETECCION = (
@@ -298,6 +298,9 @@ def parsear_formulario(form):
         muestra['pseudomonas_cultivo'] = _texto(
             valores.get('pseudomonas_cultivo'), 200,
             f'El cultivo de Pseudomonas de la muestra {numero}', 'pseudomonas_cultivo')
+        muestra['observaciones'] = _texto(
+            valores.get('observaciones'), 400,
+            f'Las observaciones de la muestra {numero}', 'observaciones')
         muestras.append(muestra)
 
     if not muestras:
@@ -516,6 +519,7 @@ def borrador_desde_form(form, reporte_original=None):
             'coliformes_deteccion': '', 'coliformes_recuento': '',
             'pseudomonas_deteccion': '', 'pseudomonas_cultivo': '',
             'mohos_deteccion': '', 'mohos_recuento': '', 'hongos': '',
+            'observaciones': '',
         }]
     return {
         'id': reporte_original['id'] if reporte_original else None,

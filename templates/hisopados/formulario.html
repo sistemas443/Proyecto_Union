@@ -44,6 +44,11 @@
       <input type="text" name="punto" class="form-control form-control-sm" maxlength="160"
              value="{{ m.punto or '' }}" placeholder="Ej: Comederos, Jaulas, Bebederos">
     </div>
+    <div class="hp-field hp-span-12">
+      <label>Observaciones de la muestra</label>
+      <input type="text" name="observaciones" class="form-control form-control-sm" maxlength="400"
+             value="{{ m.observaciones or '' }}" placeholder="Opcional (ej: No se tomó, novedad de laboratorio)">
+    </div>
   </div>
 
   <div class="hp-lab-grid">
@@ -241,7 +246,8 @@
           'escherichia_deteccion': '', 'escherichia_recuento': '',
           'coliformes_deteccion': '', 'coliformes_recuento': '',
           'pseudomonas_deteccion': '', 'pseudomonas_cultivo': '',
-          'mohos_deteccion': '', 'mohos_recuento': '', 'hongos': ''
+          'mohos_deteccion': '', 'mohos_recuento': '', 'hongos': '',
+          'observaciones': ''
         }) }}
       </template>
     </section>

@@ -53,6 +53,7 @@ _DDL = (
         mohos_deteccion           varchar(30),
         mohos_recuento            integer CHECK (mohos_recuento IS NULL OR mohos_recuento >= 0),
         hongos                    varchar(300),
+        observaciones             varchar(400),
         eliminado_por             integer REFERENCES usuarios(id),
         eliminado_en              timestamptz
     )
@@ -302,7 +303,7 @@ def listar_muestras(id_reporte):
                    escherichia_deteccion, escherichia_recuento,
                    coliformes_deteccion, coliformes_recuento,
                    pseudomonas_deteccion, pseudomonas_cultivo,
-                   mohos_deteccion, mohos_recuento, hongos
+                   mohos_deteccion, mohos_recuento, hongos, observaciones
             FROM hisopados_muestras
             WHERE id_reporte = %s AND eliminado_en IS NULL
             ORDER BY orden, id
@@ -393,7 +394,7 @@ _CAMPOS_MUESTRA = (
     'escherichia_deteccion', 'escherichia_recuento',
     'coliformes_deteccion', 'coliformes_recuento',
     'pseudomonas_deteccion', 'pseudomonas_cultivo',
-    'mohos_deteccion', 'mohos_recuento', 'hongos',
+    'mohos_deteccion', 'mohos_recuento', 'hongos', 'observaciones',
 )
 
 
@@ -540,7 +541,7 @@ def listar_mediciones_consolidado(filtros=None):
                m.escherichia_deteccion, m.escherichia_recuento,
                m.coliformes_deteccion, m.coliformes_recuento,
                m.pseudomonas_deteccion, m.pseudomonas_cultivo,
-               m.mohos_deteccion, m.mohos_recuento, m.hongos,
+               m.mohos_deteccion, m.mohos_recuento, m.hongos, m.observaciones,
                (SELECT COUNT(*) FROM hisopados_fotos f
                  WHERE f.id_muestra = m.id AND f.eliminado_en IS NULL)::int AS total_fotos
         FROM hisopados_reportes r

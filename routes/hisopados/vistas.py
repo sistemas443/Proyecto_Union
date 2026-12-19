@@ -47,6 +47,7 @@ def _muestra_vacia(key='n_1'):
         'coliformes_deteccion': '', 'coliformes_recuento': '',
         'pseudomonas_deteccion': '', 'pseudomonas_cultivo': '',
         'mohos_deteccion': '', 'mohos_recuento': '', 'hongos': '',
+        'observaciones': '',
     }
 
 
