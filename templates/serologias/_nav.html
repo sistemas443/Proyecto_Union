@@ -1,0 +1,24 @@
+<nav class="ser-tabs" aria-label="Secciones del módulo de Serologías">
+  <a class="ser-tab {{ 'is-active' if tab_activa == 'listado' }}"
+     href="{{ url_for('serologias.listado') }}">
+    <i class='bx bx-list-ul'></i><span>Listado</span>
+  </a>
+
+  <button type="button" class="ser-tab ser-tab-lecturas"
+          data-bs-toggle="modal" data-bs-target="#serModalLecturas"
+          aria-controls="serModalLecturas"
+          aria-label="Abrir Lecturas y Parámetros"
+          title="Abrir Lecturas / Parámetros">
+    <i class='bx bx-book-open'></i><span>Lecturas / Parámetros</span>
+  </button>
+
+  <span class="ser-tab is-disabled" aria-disabled="true" title="Disponible en Fase 2">
+    <i class='bx bx-line-chart'></i><span>Curvas</span><em>Próxima fase</em>
+  </span>
+  <span class="ser-tab is-disabled" aria-disabled="true" title="Disponible en Fase 3">
+    <i class='bx bx-bar-chart-alt-2'></i><span>Histogramas</span><em>Próxima fase</em>
+  </span>
+  <span class="ser-tab is-disabled" aria-disabled="true" title="Disponible en Fase 4">
+    <i class='bx bx-cog'></i><span>Catálogos</span><em>Próxima fase</em>
+  </span>
+</nav>

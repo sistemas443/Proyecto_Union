@@ -55,6 +55,7 @@ TABLAS_CON_ID_LOTE = {
     'clasificacion_produccion': ('id', 'id_lote'),
     'primera_semana': ('id', 'id_lote'),
     'primera_semana_dia2': ('id', 'id_lote'),
+    'serologia_medicion': ('id', 'id_lote'),
 }
 
 

@@ -1,0 +1,187 @@
+<!-- Modal reutilizable: Lecturas / Parámetros (estructura fiel de la hoja Lecturas) -->
+<div class="modal fade ser-modal ser-modal-lecturas" id="serModalLecturas" tabindex="-1"
+     aria-labelledby="serModalLecturasTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header ser-modal-header">
+        <div>
+          <span class="ser-modal-kicker">Parámetros de lectura · Hoja Lecturas</span>
+          <h2 class="modal-title" id="serModalLecturasTitulo">Lecturas / Parámetros</h2>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+
+      <div class="modal-body ser-modal-body ser-lecturas-body">
+        <div class="ser-lecturas-excel-scroll" role="region" aria-label="Hoja Lecturas de Serologías" tabindex="0">
+          <div class="ser-lecturas-hoja">
+
+            <section class="ser-lecturas-niveles-excel" aria-labelledby="serLecturasNivelesTitulo">
+              <h3 class="ser-lecturas-sr-only" id="serLecturasNivelesTitulo">Interpretación de resultados / niveles de protección</h3>
+
+              <article class="ser-lecturas-nivel-excel ser-lecturas-nivel-bajo">
+                <div class="ser-lecturas-grafico">
+                  <img src="{{ url_for('static', filename='img/serologias/lecturas_nivel_bajo.png') }}"
+                       alt="Histograma de referencia de títulos bajos, con barras concentradas entre 0 y 2"
+                       width="550" height="267">
+                </div>
+                <div class="ser-lecturas-nivel-texto">
+                  <p>Nivel bajo de protección o no hay vacuna, mala vacunación?</p>
+                </div>
+              </article>
+
+              <article class="ser-lecturas-nivel-excel ser-lecturas-nivel-bueno">
+                <div class="ser-lecturas-grafico">
+                  <img src="{{ url_for('static', filename='img/serologias/lecturas_nivel_bueno.png') }}"
+                       alt="Histograma de referencia de títulos altos, con barras concentradas entre 8 y 10"
+                       width="727" height="363">
+                </div>
+                <div class="ser-lecturas-nivel-texto">
+                  <p>Buena protección, buena vacunación</p>
+                </div>
+              </article>
+
+              <article class="ser-lecturas-nivel-excel ser-lecturas-nivel-alto">
+                <div class="ser-lecturas-grafico">
+                  <img src="{{ url_for('static', filename='img/serologias/lecturas_nivel_alto.png') }}"
+                       alt="Gráfico de referencia de muestras versus dilución, con barras entre 256 y 4096"
+                       width="756" height="292">
+                </div>
+                <div class="ser-lecturas-nivel-texto">
+                  <p>Demasiadas vacunas o reto de campo por enfermedad</p>
+                </div>
+              </article>
+            </section>
+
+            <section class="ser-lecturas-bloque-ab" aria-labelledby="serLecturasMuestreoTitulo">
+              <h3 class="ser-lecturas-sr-only" id="serLecturasMuestreoTitulo">Observaciones y equivalencias de kits ELISA</h3>
+
+              <table class="ser-lecturas-tabla-excel ser-lecturas-obs">
+                <colgroup>
+                  <col style="width:51.1%">
+                  <col style="width:48.9%">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th colspan="2" class="ser-lecturas-verde">OBSERVACIONES</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colspan="2">Toma de sueros al momento de un reto: se presentan títulos bajos</td>
+                  </tr>
+                  <tr>
+                    <td colspan="2">Toma de sueros después de pasado un reto: se presentan títulos altos</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="ser-lecturas-tabla-excel ser-lecturas-kits">
+                <colgroup>
+                  <col style="width:51.1%">
+                  <col style="width:48.9%">
+                </colgroup>
+                <tbody>
+                  <tr>
+                    <th colspan="2" class="ser-lecturas-verde">SEROLOGÍAS EN SERVET CORESPONDEN A:</th>
+                  </tr>
+                  <tr>
+                    <th scope="row">Newcastle y Bronquitis</th>
+                    <td>Kit de Idexx</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Ms, Mg, Laringo, Gumboroy Pneumovirus:</th>
+                    <td>Kit de Biocheck</td>
+                  </tr>
+                  <tr>
+                    <th colspan="2" class="ser-lecturas-verde">SEROLOGÍAS EN CEVA</th>
+                  </tr>
+                  <tr>
+                    <th scope="row">Laringo</th>
+                    <td>Kit de IDEVET</td>
+                  </tr>
+                  <tr class="ser-lecturas-fila-vacia" aria-hidden="true">
+                    <td></td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+
+            <section class="ser-lecturas-tabla-labs-wrap" aria-labelledby="serLecturasKitsTitulo">
+              <h3 class="ser-lecturas-sr-only" id="serLecturasKitsTitulo">Tabla de laboratorios y kits por enfermedad</h3>
+              <table class="ser-lecturas-tabla-labs">
+                <caption class="ser-lecturas-sr-only">Laboratorios y kits ELISA por enfermedad</caption>
+                <colgroup>
+                  <col style="width:25%">
+                  <col style="width:22%">
+                  <col style="width:24%">
+                  <col style="width:13%">
+                  <col style="width:16%">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">ENFERMEDAD</th>
+                    <th scope="col">SERVET</th>
+                    <th scope="col">ANIMED</th>
+                    <th scope="col">UNAL</th>
+                    <th scope="col">BIOARA</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">NEWCASTLE</th>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                    <td>ID.VET (HOM IDEX)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">BROQUITIS</th>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                    <td>ID.VET (HOM IDEX)</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">LARINGOTRAQUEITIS</th>
+                    <td>BIOCHECK</td>
+                    <td>BIOCHECK</td>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">MS</th>
+                    <td>BIOCHECK</td>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">MG</th>
+                    <td>BIOCHECK</td>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                    <td>IDEX</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">PNEUMOVIRUS</th>
+                    <td>BIOCHECK</td>
+                    <td>IDEX</td>
+                    <td class="ser-lecturas-na" title="Valor original N/A resaltado en la hoja">N/A</td>
+                    <td>ID.VET</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+
+          </div>
+        </div>
+
+        <p class="ser-lecturas-fuente">
+          <i class='bx bx-info-circle'></i>
+          <span>Contenido transcrito de la hoja <strong>Lecturas</strong> del archivo Análisis de Serologías Edad-Ave Prom.Titulos-Produccion.xlsm. Se conservan la estructura, los textos, abreviaturas y colores originales de la hoja.</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

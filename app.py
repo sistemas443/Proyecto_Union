@@ -24,6 +24,7 @@ from routes.carga_datos.vistas import carga_datos_bp
 from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Humano
 from routes.gestion_ambiental.vistas import gestion_ambiental_bp  # NUEVO: Gestion Ambiental
 from routes.necropsias.api import necropsias_bp  # NUEVO: Necropsias y mortalidad (API)
+from routes.serologias.vistas import serologias_bp  # Serologías (Análisis Edad-Ave / Títulos-Producción)
 
 # --- INICIO DEL FILTRO INFALIBLE PARA OCULTAR GET ---
 class ManejadorSilencioso(werkzeug.serving.WSGIRequestHandler):
@@ -307,6 +308,7 @@ def create_app():
     app.register_blueprint(talento_humano_bp)      # NUEVO: Talento Humano
     app.register_blueprint(gestion_ambiental_bp)   # NUEVO: Gestion Ambiental (master_ga)
     app.register_blueprint(necropsias_bp)          # NUEVO: Necropsias y mortalidad
+    app.register_blueprint(serologias_bp)          # Serologías (Análisis Edad-Ave / Títulos-Producción)
 
     # --- CANDADO GLOBAL: el rol Gestion Ambiental solo puede navegar su modulo ---
     @app.before_request
