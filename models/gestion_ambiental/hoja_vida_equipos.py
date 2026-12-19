@@ -17,7 +17,7 @@ RAIZ_EQUIPOS = os.path.join(
 
 ORDEN_AREAS = [
     'Oficina', 'Laboratorio', 'PTAP', 'Mortalidad', 'Jardinería',
-    'Invernadero', 'Producción',
+    'Invernadero',
 ]
 
 

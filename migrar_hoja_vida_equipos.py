@@ -1,29 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Migra la hoja de vida de equipos a tablas consolidadas en master_ga.
+"""Migra la hoja de vida de equipos de Gestion Ambiental a tablas consolidadas.
 
-Fuentes:
-- Tablas existentes de AppSheet "Hoja de vida" por área:
+Fuente:
+- Tablas existentes de AppSheet "Hoja de vida" por area:
   general_equipos_* / general_crear_* / general_mantenimiento_*.
-- Libro AppSheet "CONTROL EQUIPOS DE SISTEMAS":
-  respaldos/appsheet_necropsias/HOJA_VIDA_EQUIPOS.xlsx
-  (hojas HOJA_DE_VIDA_EQUIPOS, CREAR_PRODUCTO y MANTENIMIENTOS).
+
+El libro AppSheet `HOJA_VIDA_EQUIPOS.xlsx` corresponde a Produccion y no se
+incluye en este modulo de Gestion Ambiental (no pertenece a la misma area).
 
 El script es idempotente: recrea las tablas consolidadas y vuelve a cargar
-toda la información existente.
+toda la informacion existente, conservando las fotos subidas al modulo.
 """
-import os
 import re
-import unicodedata
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-import pandas as pd
-
 from models.base import get_ga_connection
-
-BASE = os.path.dirname(os.path.abspath(__file__))
-XLSX = os.path.join(BASE, 'respaldos', 'appsheet_necropsias',
-                    'HOJA_VIDA_EQUIPOS.xlsx')
 
 TABLAS_DDL = [
     """
@@ -174,7 +166,7 @@ def numero(valor):
 def fecha(valor):
     if valor is None:
         return None
-    if isinstance(valor, (datetime, pd.Timestamp)):
+    if isinstance(valor, datetime):
         return valor.date()
     if isinstance(valor, date):
         return valor
@@ -301,111 +293,6 @@ def migrar_legacy(cur):
     return total_eq, total_mt
 
 
-def col(row, *nombres):
-    mapa = {str(k).strip().lower(): v for k, v in row.items()}
-    for nombre in nombres:
-        if nombre.strip().lower() in mapa:
-            return mapa[nombre.strip().lower()]
-    return None
-
-
-def migrar_xlsx(cur):
-    if not os.path.exists(XLSX):
-        print('  No existe el libro AppSheet:', XLSX)
-        return 0, 0
-    libro = pd.read_excel(XLSX, sheet_name=None, header=0, dtype=str,
-                          keep_default_na=False)
-    productos_df = libro.get('CREAR_PRODUCTO')
-    if productos_df is not None:
-        productos_df.columns = [str(c).strip() for c in productos_df.columns]
-    productos = {}
-    if productos_df is not None:
-        for _, row in productos_df.iterrows():
-            pid = txt(col(row, 'ID_PRODUCTO'))
-            if pid:
-                productos[pid] = row
-
-    equipos_df = libro.get('HOJA_DE_VIDA_EQUIPOS')
-    total_eq = 0
-    if equipos_df is not None:
-        equipos_df.columns = [str(c).strip() for c in equipos_df.columns]
-        for idx, row in equipos_df.iterrows():
-            id_eq = txt(col(row, 'Id-REGISTRO', 'Id_REGISTRO'))
-            if not id_eq:
-                id_eq = 'ID-REGISTRO-%d' % (idx + 1)
-            id_prod = txt(col(row, 'ID-EQUIPO'))
-            prod = productos.get(id_prod)
-            if prod is None:
-                prod = {}
-            nombre = (txt(col(row, 'NOMBRE_EQUIPO')) or
-                      txt(col(prod, 'NOMBRE_PRODUCTO')))
-            fecha_adq = (fecha(col(row, 'FECHA_DE_ADQUISICION')) or
-                         fecha(col(row, 'Fecha de adquisicion')))
-            precio = numero(col(row, 'PRECIO'))
-            if precio is None:
-                precio = numero(col(prod, 'PRECIO'))
-            insertar_equipo(cur, {
-                'id': id_eq,
-                'origen': 'AppSheet HOJA_DE_VIDA_EQUIPOS',
-                'area': 'Producción',
-                'id_origen': id_eq,
-                'id_producto': id_prod,
-                'codigo_identificacion': txt(col(row, 'CODIGO IDENTIFICACION')),
-                'nombre_equipo': nombre,
-                'marca': txt(col(row, 'MARCA')) or txt(col(prod, 'MARCA')),
-                'referencia': None,
-                'serie_modelo': txt(col(row, 'N° SERIE/MODELO')),
-                'capacidad': txt(col(row, 'CAPACIDAD')),
-                'voltaje': txt(col(row, 'VOLTAJE')),
-                'amperaje': txt(col(row, 'AMPERAJE')),
-                'fase': txt(col(row, 'FASE')),
-                'rpm_entrada_salida': (txt(col(row, 'RPM ENTRADA Y SALIDA')) or
-                                       txt(col(prod, 'RPM ENTRADA Y SALIDA'))),
-                'localizacion': txt(col(row, 'Localizacion')),
-                'proveedor': None,
-                'detalles_funcion': (txt(col(row, 'DETALLES Y FUNCION DEL EQUIPO')) or
-                                     txt(col(prod, 'DETALLES Y FUNCION DEL EQUIPO'))),
-                'especificaciones': None,
-                'repuestos_lubricantes': txt(col(prod, 'REPUESTOS Y LUBRICANTES NECESARIOS')),
-                'fallas_comunes': txt(col(prod, 'FALLAS COMUNES DE ESTE EQUIPO')),
-                'disponibilidad_manuales': txt(col(prod, 'DISPONIBILIDAD DE MANUALES')),
-                'garantia_compra': txt(col(prod, 'GARANTIA')),
-                'precio': precio,
-                'fecha_adquisicion': fecha_adq,
-                'fecha_registro': None,
-                'imagen': txt(col(row, 'IMAGEN')),
-            })
-            total_eq += 1
-
-    total_mt = 0
-    mtto_df = libro.get('MANTENIMIENTOS')
-    if mtto_df is not None and len(mtto_df):
-        mtto_df.columns = [str(c).strip() for c in mtto_df.columns]
-        for idx, row in mtto_df.iterrows():
-            id_mt = txt(col(row, 'ID-MANTENIMIENTOS'))
-            if not id_mt:
-                id_mt = 'MANTENIMIENTO-APP-%d' % (idx + 1)
-            insertar_mantenimiento(cur, {
-                'id': id_mt,
-                'origen': 'AppSheet HOJA_DE_VIDA_EQUIPOS',
-                'area': 'Producción',
-                'id_equipo': txt(col(row, 'RELA')),
-                'fecha': fecha(col(row, 'FECHA')),
-                'persona_que_realiza': txt(col(row, 'PERSONA_QUE_REALIZA')),
-                'tipo_mantenimiento': txt(col(row, 'TIPO_DE_MANTENIMIENTO')),
-                'componente_reparado': txt(col(row, 'PARTE O COMPONENTE DEL EQUIPO QUE SE REPARA')),
-                'garantia': txt(col(row, 'GARANTIA')),
-                'proximo_mantenimiento': txt(col(row, 'PROXIMO_MANTENIMIENTO')),
-                'observaciones': txt(col(row, 'OBSERVACIONES')),
-                'repuestos_usados': txt(col(row, 'REPUESTOS USADOS')),
-                'costo_reparacion': numero(col(row, 'COSTO_REPARACION')),
-                'foto_evidencia': txt(col(row, 'FOTO')),
-                'firma': txt(col(row, 'FIRMA')),
-            })
-            total_mt += 1
-    return total_eq, total_mt
-
-
 def leer_fotos_locales(cur):
     """Conserva las fotos subidas al modulo antes de reconstruir las tablas."""
     cur.execute(
@@ -429,7 +316,6 @@ def main():
         for ddl in TABLAS_DDL:
             cur.execute(ddl)
         eq_old, mt_old = migrar_legacy(cur)
-        eq_new, mt_new = migrar_xlsx(cur)
         for id_equipo, ruta_foto in fotos_locales.items():
             cur.execute(
                 """
@@ -450,8 +336,7 @@ def main():
         huerfanos = cur.fetchone()[0]
         conn.commit()
         print('Migración hoja de vida equipos completada:')
-        print('  Equipos legacy=%d | AppSheet=%d | total=%d' % (eq_old, eq_new, total_eq))
-        print('  Mantenimientos legacy=%d | AppSheet=%d | total=%d' % (mt_old, mt_new, total_mt))
+        print('  Equipos=%d | Mantenimientos=%d' % (total_eq, total_mt))
         print('  Mantenimientos sin equipo relacionado:', huerfanos)
     except Exception as error:
         conn.rollback()
