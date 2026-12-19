@@ -1,10 +1,28 @@
 {% extends 'generales/layout.html' %}
-{% block title %}Hisopado de arrastre · Lote {{ reporte.lote }} — Avícola San Martín{% endblock %}
+{% block title %}Hisopado de superficies · {{ reporte.zona_label }} — Avícola San Martín{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219b') }}">
 {% endblock %}
+
+{% macro badge_det(valor) -%}
+{% if valor == 'Se aisló' %}
+<span class="hp-badge bad">Se aisló</span>
+{% elif valor == 'No se aisló' %}
+<span class="hp-badge ok">No se aisló</span>
+{% else %}
+<span class="hp-badge neutral">Sin dato</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro recuento(valor) -%}
+{% if valor is not none %}<span class="hp-lab-number">{{ valor|miles }}</span> <span class="hp-lab-unit">UFC</span>{% else %}<span class="hp-lab-empty">—</span>{% endif %}
+{%- endmacro %}
+
+{% macro texto_valor(valor) -%}
+{% if valor %}<span class="hp-lab-text">{{ valor }}</span>{% else %}<span class="hp-lab-empty">—</span>{% endif %}
+{%- endmacro %}
 
 {% block content %}
 {% from 'necropsias/_icono.html' import nec_icono with context %}
@@ -26,13 +44,18 @@
         {{ nec_icono('procedimientos_hisopados', 'fa-solid fa-vial', 'Hisopados de arrastre') }}
       </div>
       <div>
-        <h1 class="hp-title">Hisopado de arrastre · Lote {{ reporte.lote }}</h1>
-        <p class="hp-subtitle">Reporte del {{ reporte.fecha|fecha_dmy }} · {{ reporte.total_muestras }} muestra{{ '' if reporte.total_muestras == 1 else 's' }} · {{ reporte.total_fotos }} foto{{ '' if reporte.total_fotos == 1 else 's' }}</p>
+        <h1 class="hp-title">Hisopado de superficies · {{ reporte.zona_label }}</h1>
+        <p class="hp-subtitle">
+          {{ reporte.fecha|fecha_dmy }} · {{ reporte.sede_label }} · {{ reporte.proceso }} · {{ reporte.total_muestras }} muestra{{ '' if reporte.total_muestras == 1 else 's' }} · {{ reporte.total_fotos }} foto{{ '' if reporte.total_fotos == 1 else 's' }}
+        </p>
       </div>
     </div>
     <div class="hp-actions">
       <a class="hp-btn" href="{{ url_for('hisopados.lista') }}">
         <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver
+      </a>
+      <a class="hp-btn" href="{{ url_for('hisopados.consolidado') }}">
+        <i class="fas fa-chart-column" aria-hidden="true"></i> Consolidado
       </a>
       {% if puede_editar %}
       <a class="hp-btn hp-btn-primary" href="{{ url_for('hisopados.editar', id_reporte=reporte.id) }}">
@@ -52,31 +75,29 @@
 
   <section class="hp-card">
     <div class="hp-card-head">
-      <h2 class="hp-card-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Resumen del reporte</h2>
+      <h2 class="hp-card-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Resumen del muestreo</h2>
       <span class="hp-badge {{ reporte.resultado_clase }}">{{ reporte.resultado_label }}</span>
     </div>
     <div class="hp-detail-grid">
       <div class="hp-meta-item">
-        <span class="hp-meta-label">Fecha</span>
+        <span class="hp-meta-label">Zona</span>
+        <span class="hp-meta-value">{{ reporte.zona_label }}</span>
+      </div>
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Sede</span>
+        <span class="hp-meta-value">{{ reporte.sede_label }}</span>
+      </div>
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Fecha (toma de muestra)</span>
         <span class="hp-meta-value">{{ reporte.fecha|fecha_dmy }}</span>
       </div>
       <div class="hp-meta-item">
-        <span class="hp-meta-label">Lote</span>
-        <span class="hp-meta-value">{{ reporte.lote }}</span>
-      </div>
-      <div class="hp-meta-item">
-        <span class="hp-meta-label">Galpón</span>
-        <span class="hp-meta-value">{{ reporte.galpon or '—' }}</span>
-      </div>
-      <div class="hp-meta-item">
-        <span class="hp-meta-label">Laboratorio</span>
-        <span class="hp-meta-value">{{ reporte.laboratorio or '—' }}</span>
+        <span class="hp-meta-label">Proceso / condición</span>
+        <span class="hp-meta-value">{{ reporte.proceso }}</span>
       </div>
       <div class="hp-meta-item">
         <span class="hp-meta-label">Muestras</span>
-        <span class="hp-meta-value">
-          {{ reporte.total_muestras }} ({{ reporte.positivas }} pos. · {{ reporte.negativas }} neg. · {{ reporte.pendientes }} pend.)
-        </span>
+        <span class="hp-meta-value">{{ reporte.total_muestras }}</span>
       </div>
       <div class="hp-meta-item">
         <span class="hp-meta-label">Registrado por</span>
@@ -89,17 +110,20 @@
       </div>
       {% endif %}
     </div>
-    {% if reporte.observaciones %}
-    <div class="hp-obs">
-      <span class="hp-obs-title">Observaciones generales</span>
-      {{ reporte.observaciones }}
+
+    <div class="hp-det-summary">
+      {% for clave, det in reporte.detecciones.items() %}
+      <div class="hp-det-item">
+        <span class="hp-det-label">{{ det.etiqueta }}</span>
+        <span class="hp-badge {{ det.clase }}">{{ det.texto }}</span>
+      </div>
+      {% endfor %}
     </div>
-    {% endif %}
   </section>
 
   <section class="hp-card">
     <div class="hp-card-head">
-      <h2 class="hp-card-title"><i class="fas fa-vials" aria-hidden="true"></i> Muestras ({{ reporte.total_muestras }})</h2>
+      <h2 class="hp-card-title"><i class="fas fa-vials" aria-hidden="true"></i> Mediciones ({{ reporte.total_muestras }})</h2>
     </div>
 
     {% if reporte.muestras %}
@@ -108,27 +132,44 @@
       {% set muestra_num = loop.index %}
       <article class="hp-sample-card">
         <div class="hp-sample-head">
-          <span class="hp-sample-num"><i class="fas fa-vial" aria-hidden="true"></i> Muestra {{ loop.index }}</span>
-          <span class="hp-badge {{ m.resultado_clase }}">{{ m.resultado_label }}</span>
+          <span class="hp-sample-num"><i class="fas fa-vial" aria-hidden="true"></i> Muestra {{ muestra_num }}</span>
+          <span class="hp-sample-place">
+            <i class="fas fa-location-dot" aria-hidden="true"></i> {{ m.lugar }}{% if m.punto %} · {{ m.punto }}{% endif %}
+          </span>
         </div>
-        <div class="hp-sample-info">
-          <div class="hp-meta-item">
-            <span class="hp-meta-label">Sitio / punto de muestreo</span>
-            <span class="hp-meta-value">{{ m.sitio }}</span>
+
+        <div class="hp-lab-grid hp-lab-grid-detalle">
+          <div class="hp-lab-group">
+            <div class="hp-lab-title">Salmonella</div>
+            <div class="hp-lab-result"><span>Detección de Salmonella en superficies</span>{{ badge_det(m.salmonella_deteccion) }}</div>
+            <div class="hp-lab-result"><span>Salmonella (recuento)</span>{{ recuento(m.salmonella_recuento) }}</div>
           </div>
-          {% if m.serotipo %}
-          <div class="hp-meta-item">
-            <span class="hp-meta-label">Agente / serotipo</span>
-            <span class="hp-meta-value">{{ m.serotipo }}</span>
+          <div class="hp-lab-group">
+            <div class="hp-lab-title">Escherichia coli</div>
+            <div class="hp-lab-result"><span>Escherichia coli</span>{{ badge_det(m.escherichia_deteccion) }}</div>
+            <div class="hp-lab-result"><span>Recuento de Escherichia coli en superficies</span>{{ recuento(m.escherichia_recuento) }}</div>
           </div>
-          {% endif %}
-          {% if m.observaciones %}
-          <div class="hp-meta-item">
-            <span class="hp-meta-label">Observaciones</span>
-            <span class="hp-meta-value">{{ m.observaciones }}</span>
+          <div class="hp-lab-group">
+            <div class="hp-lab-title">Coliformes</div>
+            <div class="hp-lab-result"><span>Coliformes</span>{{ badge_det(m.coliformes_deteccion) }}</div>
+            <div class="hp-lab-result"><span>Recuento de coliformes totales en superficies</span>{{ recuento(m.coliformes_recuento) }}</div>
           </div>
-          {% endif %}
+          <div class="hp-lab-group">
+            <div class="hp-lab-title">Pseudomonas</div>
+            <div class="hp-lab-result"><span>Pseudomonas</span>{{ badge_det(m.pseudomonas_deteccion) }}</div>
+            <div class="hp-lab-result"><span>Cultivo de Pseudomonas</span>{{ texto_valor(m.pseudomonas_cultivo) }}</div>
+          </div>
+          <div class="hp-lab-group">
+            <div class="hp-lab-title">Mohos y levaduras</div>
+            <div class="hp-lab-result"><span>Mohos y levaduras</span>{{ badge_det(m.mohos_deteccion) }}</div>
+            <div class="hp-lab-result"><span>Recuento de Mohos y levaduras</span>{{ recuento(m.mohos_recuento) }}</div>
+          </div>
+          <div class="hp-lab-group">
+            <div class="hp-lab-title">Hongos</div>
+            <div class="hp-lab-result hp-lab-result-block"><span>Cultivo de hongos / hongos</span>{{ texto_valor(m.hongos) }}</div>
+          </div>
         </div>
+
         {% if m.fotos %}
         <div class="hp-photo-grid">
           {% for f in m.fotos %}

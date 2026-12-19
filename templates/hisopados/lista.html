@@ -3,7 +3,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219b') }}">
 {% endblock %}
 
 {% block content %}
@@ -25,12 +25,15 @@
       </div>
       <div>
         <h1 class="hp-title">Hisopados de arrastre</h1>
-        <p class="hp-subtitle">Registro y consulta de hisopados de arrastre por lote, con muestras, resultados y fotos.</p>
+        <p class="hp-subtitle">Galpones (Lourdes y Vargas), Anaconda y Clasificadora: registro, historial y consolidado de resultados.</p>
       </div>
     </div>
     <div class="hp-actions">
       <a class="hp-btn" href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">
         <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver
+      </a>
+      <a class="hp-btn" href="{{ url_for('hisopados.consolidado') }}">
+        <i class="fas fa-chart-column" aria-hidden="true"></i> Consolidado
       </a>
       {% if puede_editar %}
       <a class="hp-btn hp-btn-primary" href="{{ url_for('hisopados.nuevo') }}">
@@ -42,20 +45,20 @@
 
   <div class="hp-stats">
     <div class="hp-stat">
-      <span class="hp-stat-label">Reportes</span>
+      <span class="hp-stat-label">Reportes / jornadas</span>
       <strong class="hp-stat-value">{{ resumen.total_reportes }}</strong>
     </div>
     <div class="hp-stat">
-      <span class="hp-stat-label">Muestras</span>
+      <span class="hp-stat-label">Tomas de muestra</span>
       <strong class="hp-stat-value">{{ resumen.total_muestras }}</strong>
     </div>
     <div class="hp-stat is-bad">
-      <span class="hp-stat-label">Reportes con positivo</span>
-      <strong class="hp-stat-value">{{ resumen.reportes_positivos }}</strong>
+      <span class="hp-stat-label">Muestras con Salmonella</span>
+      <strong class="hp-stat-value">{{ resumen.muestras_salmonella }}</strong>
     </div>
     <div class="hp-stat is-warn">
-      <span class="hp-stat-label">Reportes pendientes</span>
-      <strong class="hp-stat-value">{{ resumen.reportes_pendientes }}</strong>
+      <span class="hp-stat-label">Muestras con Mohos / levaduras</span>
+      <strong class="hp-stat-value">{{ resumen.muestras_mohos }}</strong>
     </div>
   </div>
 
@@ -64,26 +67,42 @@
       <div class="hp-field">
         <label for="hpQ">Buscar</label>
         <input type="search" id="hpQ" name="q" value="{{ filtros.q }}" class="form-control form-control-sm"
-               placeholder="Lote, galpón o laboratorio">
+               placeholder="Lugar, punto o proceso">
       </div>
       <div class="hp-field">
-        <label for="hpLote">Lote</label>
-        <select id="hpLote" name="lote" class="form-select form-select-sm">
-          <option value="">Todos los lotes</option>
-          {% for l in lotes %}
-          <option value="{{ l.id }}" {% if filtros.id_lote|string == l.id|string %}selected{% endif %}>
-            {{ l.lote }}{% if l.variedad %} · {{ l.variedad }}{% endif %}
-          </option>
+        <label for="hpZonaF">Zona</label>
+        <select id="hpZonaF" name="zona" class="form-select form-select-sm">
+          <option value="">Todas</option>
+          {% for clave, info in zonas.items() %}
+          <option value="{{ clave }}" {% if filtros.zona == clave %}selected{% endif %}>{{ info.etiqueta }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="hp-field">
-        <label for="hpResultado">Resultado</label>
-        <select id="hpResultado" name="resultado" class="form-select form-select-sm">
+        <label for="hpSedeF">Sede</label>
+        <select id="hpSedeF" name="sede" class="form-select form-select-sm">
+          <option value="">Todas</option>
+          {% for clave, etiqueta in sedes.items() %}
+          <option value="{{ clave }}" {% if filtros.sede == clave %}selected{% endif %}>{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hp-field">
+        <label for="hpLugarF">Lugar</label>
+        <select id="hpLugarF" name="lugar" class="form-select form-select-sm">
           <option value="">Todos</option>
-          <option value="positivo" {% if filtros.resultado == 'positivo' %}selected{% endif %}>Positivo</option>
-          <option value="pendiente" {% if filtros.resultado == 'pendiente' %}selected{% endif %}>Pendiente</option>
-          <option value="negativo" {% if filtros.resultado == 'negativo' %}selected{% endif %}>Negativo</option>
+          {% for l in lugares %}
+          <option value="{{ l }}" {% if filtros.lugar == l %}selected{% endif %}>{{ l }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hp-field">
+        <label for="hpProcesoF">Proceso</label>
+        <select id="hpProcesoF" name="proceso" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          {% for p in procesos %}
+          <option value="{{ p }}" {% if filtros.proceso == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
         </select>
       </div>
       <div class="hp-field">
@@ -98,7 +117,7 @@
         <button type="submit" class="hp-btn hp-btn-primary hp-btn-sm">
           <i class="fas fa-filter" aria-hidden="true"></i> Filtrar
         </button>
-        {% if filtros.q or filtros.id_lote or filtros.resultado or filtros.desde or filtros.hasta %}
+        {% if filtros.q or filtros.zona or filtros.sede or filtros.lugar or filtros.proceso or filtros.desde or filtros.hasta %}
         <a class="hp-btn hp-btn-sm" href="{{ url_for('hisopados.lista') }}">Limpiar</a>
         {% endif %}
       </div>
@@ -113,15 +132,21 @@
 
     {% if reportes %}
     <div class="hp-table-wrap">
-      <table class="hp-table">
+      <table class="hp-table hp-table-amplia">
         <thead>
           <tr>
             <th>Fecha</th>
-            <th>Lote</th>
-            <th>Galpón</th>
-            <th>Laboratorio</th>
+            <th>Zona</th>
+            <th>Sede</th>
+            <th>Proceso</th>
+            <th>Lugar / sitio</th>
             <th>Muestras</th>
-            <th>Resultado</th>
+            <th>Salmonella</th>
+            <th>E. coli</th>
+            <th>Coliformes</th>
+            <th>Pseudomonas</th>
+            <th>Mohos y lev.</th>
+            <th>Hongos</th>
             <th>Fotos</th>
             <th style="text-align:right">Acciones</th>
           </tr>
@@ -130,16 +155,17 @@
           {% for r in reportes %}
           <tr>
             <td class="hp-col-fecha">{{ r.fecha|fecha_dmy }}</td>
-            <td class="hp-col-lote">{{ r.lote }}</td>
-            <td>{{ r.galpon or '—' }}</td>
-            <td>{{ r.laboratorio or '—' }}</td>
-            <td class="hp-muestras-celda">
-              <strong>{{ r.total_muestras }}</strong>
-              <span class="hp-muestras-detalle">
-                {{ r.positivas }} pos. · {{ r.negativas }} neg. · {{ r.pendientes }} pend.
-              </span>
-            </td>
-            <td><span class="hp-badge {{ r.resultado_clase }}">{{ r.resultado_label }}</span></td>
+            <td>{{ r.zona_label }}</td>
+            <td>{{ r.sede_label }}</td>
+            <td class="hp-proceso-cell">{{ r.proceso }}</td>
+            <td><span class="hp-lugar-cell" title="{{ r.lugares or '' }}">{{ r.lugares or '—' }}</span></td>
+            <td class="hp-muestras-celda"><strong>{{ r.total_muestras }}</strong></td>
+            <td><span class="hp-badge {{ r.detecciones.salmonella.clase }}" title="Muestras con Salmonella">{{ r.detecciones.salmonella.texto }}</span></td>
+            <td><span class="hp-badge {{ r.detecciones.escherichia.clase }}" title="Muestras con Escherichia coli">{{ r.detecciones.escherichia.texto }}</span></td>
+            <td><span class="hp-badge {{ r.detecciones.coliformes.clase }}" title="Muestras con coliformes">{{ r.detecciones.coliformes.texto }}</span></td>
+            <td><span class="hp-badge {{ r.detecciones.pseudomonas.clase }}" title="Muestras con Pseudomonas">{{ r.detecciones.pseudomonas.texto }}</span></td>
+            <td><span class="hp-badge {{ r.detecciones.mohos.clase }}" title="Muestras con Mohos y levaduras">{{ r.detecciones.mohos.texto }}</span></td>
+            <td><span class="hp-badge {{ r.detecciones.hongos.clase }}" title="Muestras con hongos">{{ r.detecciones.hongos.texto }}</span></td>
             <td class="hp-fotos-celda"><i class="fas fa-camera" aria-hidden="true"></i>{{ r.total_fotos }}</td>
             <td class="hp-col-acciones">
               <a class="hp-btn hp-btn-sm hp-btn-icon" href="{{ url_for('hisopados.detalle', id_reporte=r.id) }}"
@@ -163,7 +189,7 @@
       <i class="fas fa-vial" aria-hidden="true"></i>
       <strong>No hay reportes de hisopados de arrastre</strong>
       <span>
-        {% if filtros.q or filtros.id_lote or filtros.resultado or filtros.desde or filtros.hasta %}
+        {% if filtros.q or filtros.zona or filtros.sede or filtros.lugar or filtros.proceso or filtros.desde or filtros.hasta %}
         Prueba cambiando los filtros o crea un nuevo reporte.
         {% else %}
         Crea el primer reporte con el botón «Nuevo reporte».

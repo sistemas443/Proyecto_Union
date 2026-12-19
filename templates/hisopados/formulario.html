@@ -1,10 +1,26 @@
 {% extends 'generales/layout.html' %}
-{% block title %}{{ 'Editar' if es_edicion else 'Nuevo' }} hisopado de arrastre — Avícola San Martín{% endblock %}
+{% block title %}{{ 'Editar' if es_edicion else 'Nuevo' }} hisopado de superficies — Avícola San Martín{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219b') }}">
 {% endblock %}
+
+{% macro select_deteccion(nombre, valor) -%}
+<select name="{{ nombre }}" class="form-select form-select-sm">
+  <option value="">—</option>
+  <option value="Se aisló" {% if valor == 'Se aisló' %}selected{% endif %}>Se aisló</option>
+  <option value="No se aisló" {% if valor == 'No se aisló' %}selected{% endif %}>No se aisló</option>
+</select>
+{%- endmacro %}
+
+{% macro campo_numero(nombre, etiqueta, valor) -%}
+<div class="hp-field">
+  <label>{{ etiqueta }}</label>
+  <input type="number" min="0" step="1" inputmode="numeric" name="{{ nombre }}"
+         class="form-control form-control-sm" value="{{ valor if valor is not none else '' }}" placeholder="Opcional">
+</div>
+{%- endmacro %}
 
 {% macro campos_muestra(m) %}
 <div class="hp-muestra">
@@ -16,29 +32,87 @@
   </div>
   <input type="hidden" name="muestra_key" value="{{ m.key }}">
   <input type="hidden" name="muestra_id" value="{{ m.id or '' }}">
+
   <div class="hp-muestra-grid">
-    <div class="hp-field hp-span-4">
-      <label>Sitio / punto de muestreo *</label>
-      <input type="text" name="sitio" class="form-control form-control-sm" maxlength="200" required
-             value="{{ m.sitio or '' }}" placeholder="Ej: arrastre de cama, comedero, rincón">
+    <div class="hp-field hp-span-6">
+      <label>Lugar / galpón / equipo *</label>
+      <input type="text" name="lugar" class="form-control form-control-sm" maxlength="160" required
+             value="{{ m.lugar or '' }}" placeholder="Ej: Galpón 1, Anaconda 10, Mesa acumuladora">
     </div>
-    <div class="hp-field hp-span-2">
-      <label>Resultado *</label>
-      <select name="resultado" class="form-select form-select-sm" required>
-        {% for valor, etiqueta in [('pendiente', 'Pendiente'), ('negativo', 'Negativo'), ('positivo', 'Positivo')] %}
-        <option value="{{ valor }}" {% if (m.resultado or 'pendiente') == valor %}selected{% endif %}>{{ etiqueta }}</option>
-        {% endfor %}
-      </select>
+    <div class="hp-field hp-span-6">
+      <label>Toma de muestra / punto <span class="hp-requerido-punto">*</span></label>
+      <input type="text" name="punto" class="form-control form-control-sm" maxlength="160"
+             value="{{ m.punto or '' }}" placeholder="Ej: Comederos, Jaulas, Bebederos">
     </div>
-    <div class="hp-field hp-span-3">
-      <label>Agente / serotipo</label>
-      <input type="text" name="serotipo" class="form-control form-control-sm" maxlength="150"
-             value="{{ m.serotipo or '' }}" placeholder="Opcional">
+  </div>
+
+  <div class="hp-lab-grid">
+    <div class="hp-lab-group">
+      <div class="hp-lab-title">Salmonella</div>
+      <div class="hp-lab-pair">
+        <div class="hp-field">
+          <label>Detección de Salmonella en superficies</label>
+          {{ select_deteccion('salmonella_deteccion', m.salmonella_deteccion) }}
+        </div>
+        {{ campo_numero('salmonella_recuento', 'Salmonella (recuento)', m.salmonella_recuento) }}
+      </div>
     </div>
-    <div class="hp-field hp-span-3">
-      <label>Observaciones</label>
-      <input type="text" name="observacion_muestra" class="form-control form-control-sm" maxlength="500"
-             value="{{ m.observaciones or '' }}" placeholder="Opcional">
+
+    <div class="hp-lab-group">
+      <div class="hp-lab-title">Escherichia coli</div>
+      <div class="hp-lab-pair">
+        <div class="hp-field">
+          <label>Escherichia coli</label>
+          {{ select_deteccion('escherichia_deteccion', m.escherichia_deteccion) }}
+        </div>
+        {{ campo_numero('escherichia_recuento', 'Recuento de Escherichia coli en superficies', m.escherichia_recuento) }}
+      </div>
+    </div>
+
+    <div class="hp-lab-group">
+      <div class="hp-lab-title">Coliformes</div>
+      <div class="hp-lab-pair">
+        <div class="hp-field">
+          <label>Coliformes</label>
+          {{ select_deteccion('coliformes_deteccion', m.coliformes_deteccion) }}
+        </div>
+        {{ campo_numero('coliformes_recuento', 'Recuento de coliformes totales en superficies', m.coliformes_recuento) }}
+      </div>
+    </div>
+
+    <div class="hp-lab-group">
+      <div class="hp-lab-title">Pseudomonas</div>
+      <div class="hp-lab-pair">
+        <div class="hp-field">
+          <label>Pseudomonas</label>
+          {{ select_deteccion('pseudomonas_deteccion', m.pseudomonas_deteccion) }}
+        </div>
+        <div class="hp-field">
+          <label>Cultivo de Pseudomonas</label>
+          <input type="text" name="pseudomonas_cultivo" class="form-control form-control-sm" maxlength="200"
+                 value="{{ m.pseudomonas_cultivo or '' }}" placeholder="Opcional">
+        </div>
+      </div>
+    </div>
+
+    <div class="hp-lab-group">
+      <div class="hp-lab-title">Mohos y levaduras</div>
+      <div class="hp-lab-pair">
+        <div class="hp-field">
+          <label>Mohos y levaduras</label>
+          {{ select_deteccion('mohos_deteccion', m.mohos_deteccion) }}
+        </div>
+        {{ campo_numero('mohos_recuento', 'Recuento de Mohos y levaduras', m.mohos_recuento) }}
+      </div>
+    </div>
+
+    <div class="hp-lab-group">
+      <div class="hp-lab-title">Hongos</div>
+      <div class="hp-field">
+        <label>Cultivo de hongos / hongos</label>
+        <input type="text" name="hongos" class="form-control form-control-sm" maxlength="300"
+               value="{{ m.hongos or '' }}" placeholder="Ej: Saccharomyces spp, Mucor spp">
+      </div>
     </div>
   </div>
 
@@ -87,7 +161,7 @@
       </div>
       <div>
         <h1 class="hp-title">{{ 'Editar reporte de hisopado' if es_edicion else 'Nuevo reporte de hisopado' }}</h1>
-        <p class="hp-subtitle">Registra la fecha, el lote y una o varias muestras con su resultado y fotos.</p>
+        <p class="hp-subtitle">Registra la zona, sede, fecha y una o varias mediciones (galpón, Anaconda o Clasificadora).</p>
       </div>
     </div>
     <div class="hp-actions">
@@ -103,52 +177,49 @@
     </div>
   </header>
 
-  <form method="post" enctype="multipart/form-data"
+  <form method="post" enctype="multipart/form-data" id="hpFormulario"
         action="{{ url_for('hisopados.editar', id_reporte=borrador.id) if es_edicion else url_for('hisopados.nuevo') }}">
 
     <section class="hp-card">
       <div class="hp-card-head">
-        <h2 class="hp-card-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Datos del reporte</h2>
+        <h2 class="hp-card-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Datos del muestreo</h2>
       </div>
       <div class="hp-form-grid">
-        <div class="hp-field hp-span-2">
-          <label for="hpFecha">Fecha *</label>
-          <input type="date" id="hpFecha" name="fecha" class="form-control form-control-sm" required
-                 value="{{ borrador.fecha or '' }}">
-        </div>
-        <div class="hp-field hp-span-4">
-          <label for="hpLoteForm">Lote *</label>
-          <select id="hpLoteForm" name="id_lote" class="form-select form-select-sm" required>
-            <option value="">Selecciona un lote</option>
-            {% set lote_actual = borrador.id_lote|string %}
-            {% for l in lotes %}
-            <option value="{{ l.id }}" {% if lote_actual == l.id|string %}selected{% endif %}>
-              {{ l.lote }}{% if l.variedad %} · {{ l.variedad }}{% endif %}
-            </option>
+        <div class="hp-field hp-span-3">
+          <label for="hpZona">Zona / lugar de realización *</label>
+          <select id="hpZona" name="zona" class="form-select form-select-sm" required>
+            {% for clave, info in config_zonas.items() %}
+            <option value="{{ clave }}" {% if borrador.zona == clave %}selected{% endif %}>{{ info.etiqueta }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="hp-field hp-span-3">
-          <label for="hpGalpon">Galpón</label>
-          <input type="text" id="hpGalpon" name="galpon" class="form-control form-control-sm" maxlength="120"
-                 value="{{ borrador.galpon or '' }}" placeholder="Ej: Galpón 3">
+        <div class="hp-field hp-span-2">
+          <label for="hpSede">Sede</label>
+          <select id="hpSede" name="sede" class="form-select form-select-sm">
+            <option value="">—</option>
+            {% for clave, etiqueta in sedes.items() %}
+            <option value="{{ clave }}" {% if borrador.sede == clave %}selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+          </select>
         </div>
-        <div class="hp-field hp-span-3">
-          <label for="hpLaboratorio">Laboratorio</label>
-          <input type="text" id="hpLaboratorio" name="laboratorio" class="form-control form-control-sm" maxlength="150"
-                 value="{{ borrador.laboratorio or '' }}" placeholder="Opcional">
+        <div class="hp-field hp-span-2">
+          <label for="hpFecha">Fecha (toma de muestra) *</label>
+          <input type="date" id="hpFecha" name="fecha" class="form-control form-control-sm" required
+                 value="{{ borrador.fecha or '' }}">
         </div>
-        <div class="hp-field hp-span-12">
-          <label for="hpObservaciones">Observaciones generales</label>
-          <textarea id="hpObservaciones" name="observaciones" class="form-control form-control-sm" maxlength="2000"
-                    placeholder="Notas generales del muestreo (opcional)">{{ borrador.observaciones or '' }}</textarea>
+        <div class="hp-field hp-span-5">
+          <label for="hpProceso">Proceso / condición *</label>
+          <input type="text" id="hpProceso" name="proceso" class="form-control form-control-sm" maxlength="80"
+                 list="hpProcesosList" required value="{{ borrador.proceso or '' }}"
+                 placeholder="Selecciona o escribe el proceso">
+          <datalist id="hpProcesosList"></datalist>
         </div>
       </div>
     </section>
 
     <section class="hp-card">
       <div class="hp-card-head">
-        <h2 class="hp-card-title"><i class="fas fa-vials" aria-hidden="true"></i> Muestras</h2>
+        <h2 class="hp-card-title"><i class="fas fa-vials" aria-hidden="true"></i> Mediciones / muestras</h2>
         <div class="hp-actions">
           <span class="hp-card-hint">Hasta 5 fotos por muestra · JPG, PNG o WebP · máx. 5 MB c/u</span>
           <button type="button" class="hp-btn hp-btn-sm" id="hpAgregarMuestra">
@@ -164,7 +235,14 @@
       </div>
 
       <template id="hpMuestraPlantilla">
-        {{ campos_muestra({'key': '__KEY__', 'id': None, 'sitio': '', 'resultado': 'pendiente', 'serotipo': '', 'observaciones': '', 'fotos': []}) }}
+        {{ campos_muestra({
+          'key': '__KEY__', 'id': None, 'fotos': [], 'lugar': '', 'punto': '',
+          'salmonella_deteccion': '', 'salmonella_recuento': '',
+          'escherichia_deteccion': '', 'escherichia_recuento': '',
+          'coliformes_deteccion': '', 'coliformes_recuento': '',
+          'pseudomonas_deteccion': '', 'pseudomonas_cultivo': '',
+          'mohos_deteccion': '', 'mohos_recuento': '', 'hongos': ''
+        }) }}
       </template>
     </section>
 
@@ -178,9 +256,10 @@
     </div>
   </form>
 
+  <script id="hpZonasConfig" type="application/json">{{ config_zonas | tojson }}</script>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/hisopados.js', v='20261219') }}"></script>
+<script src="{{ url_for('static', filename='js/hisopados.js', v='20261219b') }}"></script>
 {% endblock %}

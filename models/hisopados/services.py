@@ -1,17 +1,36 @@
 # models/hisopados/services.py
-"""Reglas de negocio y validacion de los hisopados de arrastre."""
+"""Reglas de negocio, validacion y consolidado de hisopados de superficies."""
 import re
+from collections import defaultdict
 from datetime import date
 
 from models.base import get_db_connection
 from models.hisopados import fotos as fotos_archivo
 from models.hisopados import model
 from models.hisopados.schemas import (
-    ErrorValidacion, MAX_FOTOS_POR_MUESTRA, RESULTADOS,
-    TIPO_MUESTRA_DEFECTO,
+    AGRUPACIONES, DETECCIONES, ErrorValidacion, INDICADORES,
+    MAX_FOTOS_POR_MUESTRA, SEDES, ZONAS,
 )
 
 PATRON_FECHA = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+_CAMPOS_MUESTRA_FORM = (
+    'lugar', 'punto',
+    'salmonella_deteccion', 'salmonella_recuento',
+    'escherichia_deteccion', 'escherichia_recuento',
+    'coliformes_deteccion', 'coliformes_recuento',
+    'pseudomonas_deteccion', 'pseudomonas_cultivo',
+    'mohos_deteccion', 'mohos_recuento', 'hongos',
+)
+
+_RESULTADOS_DETECCION = (
+    ('salmonella', 'Salmonella', 'salmonella_deteccion', 'salmonella_recuento', 'sal_pos', 'sal_neg'),
+    ('escherichia', 'Escherichia coli', 'escherichia_deteccion', 'escherichia_recuento', 'esc_pos', 'esc_neg'),
+    ('coliformes', 'Coliformes', 'coliformes_deteccion', 'coliformes_recuento', 'col_pos', 'col_neg'),
+    ('pseudomonas', 'Pseudomonas', 'pseudomonas_deteccion', None, 'pse_pos', 'pse_neg'),
+    ('mohos', 'Mohos y levaduras', 'mohos_deteccion', 'mohos_recuento', 'moh_pos', 'moh_neg'),
+    ('hongos', 'Hongos', 'hongos', None, 'hon_pos', 'hon_neg'),
+)
 
 
 def _limpiar_texto(valor):
@@ -51,44 +70,114 @@ def _entero_positivo(valor, mensaje, campo):
     return numero
 
 
-def _clase_resultado(resultado):
-    if resultado == 'positivo':
-        return 'bad'
-    if resultado == 'negativo':
-        return 'ok'
-    return 'warn'
+def _recuento(valor, etiqueta, campo):
+    texto = _limpiar_texto(valor)
+    if not texto:
+        return None
+    texto = texto.replace(' ', '')
+    if not re.match(r'^\d+$', texto):
+        raise ErrorValidacion(
+            f'{etiqueta} debe ser un número entero mayor o igual a 0.', campo)
+    return int(texto)
 
 
-def resultado_general(reporte):
-    """Resultado consolidado del reporte a partir de sus muestras."""
-    positivas = int(reporte.get('positivas') or 0)
-    pendientes = int(reporte.get('pendientes') or 0)
-    total = int(reporte.get('total_muestras') or 0)
-    if positivas > 0:
-        return 'positivo', 'Positivo', 'bad'
-    if total == 0 or pendientes > 0:
-        return 'pendiente', 'Pendiente', 'warn'
-    return 'negativo', 'Negativo', 'ok'
+def _deteccion(valor, etiqueta, campo):
+    texto = _limpiar_texto(valor)
+    if not texto:
+        return None
+    if texto not in DETECCIONES:
+        raise ErrorValidacion(
+            f'{etiqueta} debe ser "Se aisló" o "No se aisló".', campo)
+    return texto
 
 
-def listar_lotes():
-    return model.listar_lotes()
+def _zona_etiqueta(zona):
+    return (ZONAS.get(zona or '') or {}).get('etiqueta', zona or '—')
+
+
+def _sede_etiqueta(sede):
+    if not sede:
+        return '—'
+    return SEDES.get(sede, sede)
+
+
+def etiqueta_zona(zona):
+    return _zona_etiqueta(zona)
+
+
+def etiqueta_sede(sede):
+    return _sede_etiqueta(sede)
+
+
+def _resumen_deteccion(pos, neg, total):
+    pos = int(pos or 0)
+    neg = int(neg or 0)
+    total = int(total or 0)
+    sin_dato = max(0, total - pos - neg)
+    if pos > 0:
+        return {
+            'clase': 'bad',
+            'texto': f'{pos}/{total} Se aisló',
+            'pos': pos, 'neg': neg, 'sin_dato': sin_dato,
+        }
+    if total > 0 and neg >= total:
+        return {
+            'clase': 'ok',
+            'texto': 'No se aisló',
+            'pos': pos, 'neg': neg, 'sin_dato': sin_dato,
+        }
+    if neg > 0:
+        return {
+            'clase': 'neutral',
+            'texto': f'{neg}/{total} No se aisló',
+            'pos': pos, 'neg': neg, 'sin_dato': sin_dato,
+        }
+    return {
+        'clase': 'neutral',
+        'texto': 'Sin dato',
+        'pos': pos, 'neg': neg, 'sin_dato': sin_dato,
+    }
+
+
+def _resumen_detecciones_filas(filas):
+    total = len(filas)
+    salida = {}
+    for clave, etiqueta, campo_det, campo_rec, _pk, _nk in _RESULTADOS_DETECCION:
+        pos = neg = 0
+        for fila in filas:
+            estado = _positivo_fila(fila, clave)
+            if estado is True:
+                pos += 1
+            elif estado is False:
+                neg += 1
+        resumen = _resumen_deteccion(pos, neg, total)
+        if clave == 'hongos' and pos > 0:
+            resumen['texto'] = f'{pos}/{total} Con hongos'
+        salida[clave] = {
+            'etiqueta': etiqueta,
+            **resumen,
+        }
+    return salida
 
 
 def listar_reportes(filtros=None):
     filtros = filtros or {}
     limpios = {}
-    if filtros.get('id_lote'):
-        try:
-            id_lote = int(str(filtros['id_lote']).strip())
-            if id_lote > 0:
-                limpios['id_lote'] = id_lote
-        except (TypeError, ValueError):
-            pass
-    if filtros.get('q'):
-        q = _limpiar_texto(filtros['q'])
-        if q:
-            limpios['q'] = q[:100]
+    zona = _limpiar_texto(filtros.get('zona')).lower()
+    if zona in ZONAS:
+        limpios['zona'] = zona
+    sede = _limpiar_texto(filtros.get('sede')).upper()
+    if sede in SEDES:
+        limpios['sede'] = sede
+    proceso = _limpiar_texto(filtros.get('proceso'))
+    if proceso:
+        limpios['proceso'] = proceso[:80]
+    lugar = _limpiar_texto(filtros.get('lugar'))
+    if lugar:
+        limpios['lugar'] = lugar[:160]
+    q = _limpiar_texto(filtros.get('q'))
+    if q:
+        limpios['q'] = q[:100]
     for clave in ('desde', 'hasta'):
         valor = _limpiar_texto(filtros.get(clave))
         if valor and PATRON_FECHA.match(valor):
@@ -96,57 +185,76 @@ def listar_reportes(filtros=None):
                 limpios[clave] = date.fromisoformat(valor).isoformat()
             except ValueError:
                 pass
-    resultado_filtro = _limpiar_texto(filtros.get('resultado')).lower()
-    if resultado_filtro not in RESULTADOS:
-        resultado_filtro = ''
 
     reportes = model.listar_reportes(limpios)
-    salida = []
-    for reporte in reportes:
-        clave, etiqueta, clase = resultado_general(reporte)
-        if resultado_filtro and clave != resultado_filtro:
-            continue
-        reporte['resultado_general'] = clave
-        reporte['resultado_label'] = etiqueta
-        reporte['resultado_clase'] = clase
-        salida.append(reporte)
-    return salida
+    for r in reportes:
+        total = int(r.get('total_muestras') or 0)
+        resumen_hongos = _resumen_deteccion(r.get('hon_pos'), r.get('hon_neg'), total)
+        if int(r.get('hon_pos') or 0) > 0:
+            resumen_hongos['texto'] = f"{int(r.get('hon_pos'))}/{total} Con hongos"
+        r['detecciones'] = {
+            'salmonella': _resumen_deteccion(r.get('sal_pos'), r.get('sal_neg'), total),
+            'escherichia': _resumen_deteccion(r.get('esc_pos'), r.get('esc_neg'), total),
+            'coliformes': _resumen_deteccion(r.get('col_pos'), r.get('col_neg'), total),
+            'pseudomonas': _resumen_deteccion(r.get('pse_pos'), r.get('pse_neg'), total),
+            'mohos': _resumen_deteccion(r.get('moh_pos'), r.get('moh_neg'), total),
+            'hongos': resumen_hongos,
+        }
+        sal = r['detecciones']['salmonella']
+        if sal['pos'] > 0:
+            r['resultado_general'], r['resultado_label'], r['resultado_clase'] = (
+                'positivo', 'Con Salmonella', 'bad')
+        elif total > 0 and sal['neg'] >= total:
+            r['resultado_general'], r['resultado_label'], r['resultado_clase'] = (
+                'negativo', 'Sin Salmonella', 'ok')
+        else:
+            r['resultado_general'], r['resultado_label'], r['resultado_clase'] = (
+                'pendiente', 'Sin dato', 'warn')
+        r['zona_label'] = _zona_etiqueta(r.get('zona'))
+        r['sede_label'] = _sede_etiqueta(r.get('sede'))
+    return reportes
 
 
 def resumen_reportes(reportes):
-    total = len(reportes)
-    muestras = sum(int(r.get('total_muestras') or 0) for r in reportes)
-    positivos = sum(1 for r in reportes if r.get('resultado_general') == 'positivo')
-    pendientes = sum(1 for r in reportes if r.get('resultado_general') == 'pendiente')
     return {
-        'total_reportes': total,
-        'total_muestras': muestras,
-        'reportes_positivos': positivos,
-        'reportes_pendientes': pendientes,
+        'total_reportes': len(reportes),
+        'total_muestras': sum(int(r.get('total_muestras') or 0) for r in reportes),
+        'muestras_salmonella': sum(int(r.get('sal_pos') or 0) for r in reportes),
+        'muestras_mohos': sum(int(r.get('moh_pos') or 0) for r in reportes),
     }
 
 
-def _parsear_muestras(form):
+def parsear_formulario(form):
+    zona = _limpiar_texto(form.get('zona')).lower()
+    if zona not in ZONAS:
+        raise ErrorValidacion('Selecciona una zona válida.', 'zona')
+    sede = _limpiar_texto(form.get('sede')).upper() or None
+    if sede and sede not in SEDES:
+        raise ErrorValidacion('La sede seleccionada no es válida.', 'sede')
+    if zona == 'galpones' and not sede:
+        raise ErrorValidacion('Selecciona la sede del muestreo.', 'sede')
+    fecha = _fecha(form.get('fecha'))
+    proceso = _texto(form.get('proceso'), 80, 'El proceso', 'proceso', obligatorio=True)
+
+    arrays = {}
+    for campo in _CAMPOS_MUESTRA_FORM:
+        arrays[campo] = form.getlist(campo)
     keys = form.getlist('muestra_key')
     ids = form.getlist('muestra_id')
-    sitios = form.getlist('sitio')
-    resultados = form.getlist('resultado')
-    serotipos = form.getlist('serotipo')
-    observaciones = form.getlist('observacion_muestra')
-    total = max(len(keys), len(ids), len(sitios), len(resultados), len(serotipos), len(observaciones))
+    total = max([len(keys), len(ids)] + [len(v) for v in arrays.values()])
 
+    info_zona = ZONAS[zona]
     muestras = []
     vistos = set()
     for i in range(total):
+        valores = {
+            campo: _limpiar_texto(arrays[campo][i]) if i < len(arrays[campo]) else ''
+            for campo in _CAMPOS_MUESTRA_FORM
+        }
         key = _limpiar_texto(keys[i]) if i < len(keys) else ''
         id_bruto = _limpiar_texto(ids[i]) if i < len(ids) else ''
-        sitio_bruto = _limpiar_texto(sitios[i]) if i < len(sitios) else ''
-        resultado_bruto = _limpiar_texto(resultados[i]) if i < len(resultados) else ''
-        serotipo_bruto = _limpiar_texto(serotipos[i]) if i < len(serotipos) else ''
-        obs_bruta = _limpiar_texto(observaciones[i]) if i < len(observaciones) else ''
 
-        # Fila nueva completamente vacia: se ignora.
-        if not id_bruto and not sitio_bruto and not serotipo_bruto and not obs_bruta:
+        if not id_bruto and not any(valores[c] for c in _CAMPOS_MUESTRA_FORM):
             continue
 
         if not key:
@@ -157,44 +265,43 @@ def _parsear_muestras(form):
 
         id_muestra = None
         if id_bruto:
-            id_muestra = _entero_positivo(id_bruto, 'La referencia de una muestra no es válida.', 'muestra_id')
+            id_muestra = _entero_positivo(
+                id_bruto, 'La referencia de una muestra no es válida.', 'muestra_id')
 
         numero = len(muestras) + 1
-        sitio = _texto(sitio_bruto, 200, f'El sitio/punto de la muestra {numero}',
-                       'sitio', obligatorio=True)
-        resultado = (resultado_bruto or 'pendiente').lower()
-        if resultado not in RESULTADOS:
-            raise ErrorValidacion(f'El resultado de la muestra {numero} no es válido.', 'resultado')
-        serotipo = _texto(serotipo_bruto, 150, f'El agente/serotipo de la muestra {numero}', 'serotipo')
-        observacion = _texto(obs_bruta, 500, f'La observación de la muestra {numero}', 'observacion')
+        lugar = _texto(
+            valores['lugar'], 160,
+            f'{info_zona["lugar_label"]} de la muestra {numero}',
+            'lugar', obligatorio=True)
+        punto = _texto(
+            valores['punto'], 160,
+            f'{info_zona["punto_label"]} de la muestra {numero}', 'punto',
+            obligatorio=bool(info_zona.get('punto_obligatorio')))
 
-        muestras.append({
+        muestra = {
             'key': key,
             'id': id_muestra,
-            'sitio': sitio,
-            'resultado': resultado,
-            'serotipo': serotipo,
-            'observaciones': observacion,
-            'tipo_muestra': TIPO_MUESTRA_DEFECTO,
-        })
+            'lugar': lugar,
+            'punto': punto,
+        }
+        for clave, etiqueta, campo_det, campo_rec, _pk, _nk in _RESULTADOS_DETECCION:
+            if campo_det == 'hongos':
+                muestra['hongos'] = _texto(
+                    valores.get('hongos'), 300,
+                    f'El cultivo de hongos de la muestra {numero}', 'hongos')
+                continue
+            muestra[campo_det] = _deteccion(
+                valores.get(campo_det), f'{etiqueta} de la muestra {numero}', campo_det)
+            if campo_rec:
+                muestra[campo_rec] = _recuento(
+                    valores.get(campo_rec), f'El recuento de {etiqueta} de la muestra {numero}', campo_rec)
+        muestra['pseudomonas_cultivo'] = _texto(
+            valores.get('pseudomonas_cultivo'), 200,
+            f'El cultivo de Pseudomonas de la muestra {numero}', 'pseudomonas_cultivo')
+        muestras.append(muestra)
 
     if not muestras:
         raise ErrorValidacion('Agrega al menos una muestra al reporte.', 'muestras')
-    return muestras
-
-
-def parsear_formulario(form):
-    """Valida la cabecera y las muestras enviadas por el formulario."""
-    fecha = _fecha(form.get('fecha'))
-    id_lote = _entero_positivo(form.get('id_lote'), 'Selecciona un lote válido.', 'id_lote')
-    lote = model.obtener_lote(id_lote)
-    if not lote:
-        raise ErrorValidacion('El lote seleccionado no existe.', 'id_lote')
-
-    galpon = _texto(form.get('galpon'), 120, 'El galpón', 'galpon')
-    laboratorio = _texto(form.get('laboratorio'), 150, 'El laboratorio', 'laboratorio')
-    observaciones = _texto(form.get('observaciones'), 2000, 'Las observaciones generales', 'observaciones')
-    muestras = _parsear_muestras(form)
 
     eliminar_fotos = []
     for valor in form.getlist('eliminar_foto'):
@@ -206,12 +313,10 @@ def parsear_formulario(form):
             continue
 
     cabecera = {
-        'id_lote': lote['id'],
-        'lote': lote['lote'],
+        'zona': zona,
+        'sede': sede,
         'fecha': fecha,
-        'galpon': galpon,
-        'laboratorio': laboratorio,
-        'observaciones': observaciones,
+        'proceso': proceso,
     }
     return cabecera, muestras, eliminar_fotos
 
@@ -231,7 +336,6 @@ def _archivos_por_muestra(files, muestras):
 
 
 def crear_reporte(form, files, usuario_id, usuario_nombre=None):
-    """Crea un reporte con sus muestras y fotos en una sola transaccion."""
     cabecera, muestras, _ = parsear_formulario(form)
     archivos_por = _archivos_por_muestra(files, muestras)
 
@@ -259,7 +363,6 @@ def crear_reporte(form, files, usuario_id, usuario_nombre=None):
 
 
 def actualizar_reporte(id_reporte, form, files, usuario_id, usuario_nombre=None):
-    """Actualiza cabecera, muestras y fotos de un reporte existente."""
     if not model.obtener_reporte(id_reporte):
         raise ErrorValidacion('El reporte no existe o fue eliminado.')
 
@@ -284,8 +387,7 @@ def actualizar_reporte(id_reporte, form, files, usuario_id, usuario_nombre=None)
         model.actualizar_reporte(cur, id_reporte, {**cabecera, 'usuario_id': usuario_id})
         model.eliminar_fotos_por_ids(cur, id_reporte, eliminar_fotos, usuario_id)
 
-        ids_eliminar = ids_actuales - set(ids_enviados)
-        for id_muestra in ids_eliminar:
+        for id_muestra in (ids_actuales - set(ids_enviados)):
             model.eliminar_muestra(cur, id_muestra, id_reporte, usuario_id)
 
         for orden, muestra in enumerate(muestras, start=1):
@@ -336,7 +438,6 @@ def eliminar_reporte(id_reporte, usuario_id, motivo=None):
 
 
 def obtener_reporte(id_reporte):
-    """Reporte completo con muestras y fotos agrupadas."""
     cabecera = model.obtener_reporte(id_reporte)
     if not cabecera:
         return None
@@ -345,30 +446,26 @@ def obtener_reporte(id_reporte):
     fotos_por_muestra = {}
     for foto in fotos:
         fotos_por_muestra.setdefault(foto['id_muestra'], []).append(foto)
-
-    positivas = negativas = pendientes = 0
     for muestra in muestras:
         muestra['fotos'] = fotos_por_muestra.get(muestra['id'], [])
-        resultado = (muestra.get('resultado') or 'pendiente').lower()
-        muestra['resultado_label'] = RESULTADOS.get(resultado, 'Pendiente')
-        muestra['resultado_clase'] = _clase_resultado(resultado)
-        if resultado == 'positivo':
-            positivas += 1
-        elif resultado == 'negativo':
-            negativas += 1
-        else:
-            pendientes += 1
 
     cabecera['muestras'] = muestras
     cabecera['total_muestras'] = len(muestras)
-    cabecera['positivas'] = positivas
-    cabecera['negativas'] = negativas
-    cabecera['pendientes'] = pendientes
     cabecera['total_fotos'] = len(fotos)
-    clave, etiqueta, clase = resultado_general(cabecera)
-    cabecera['resultado_general'] = clave
-    cabecera['resultado_label'] = etiqueta
-    cabecera['resultado_clase'] = clase
+    cabecera['detecciones'] = _resumen_detecciones_filas(muestras)
+    cabecera['zona_label'] = _zona_etiqueta(cabecera.get('zona'))
+    cabecera['sede_label'] = _sede_etiqueta(cabecera.get('sede'))
+
+    sal = cabecera['detecciones']['salmonella']
+    if sal['pos'] > 0:
+        cabecera['resultado_general'], cabecera['resultado_label'], cabecera['resultado_clase'] = (
+            'positivo', 'Con Salmonella', 'bad')
+    elif muestras and sal['neg'] >= len(muestras):
+        cabecera['resultado_general'], cabecera['resultado_label'], cabecera['resultado_clase'] = (
+            'negativo', 'Sin Salmonella', 'ok')
+    else:
+        cabecera['resultado_general'], cabecera['resultado_label'], cabecera['resultado_clase'] = (
+            'pendiente', 'Sin dato', 'warn')
     return cabecera
 
 
@@ -382,55 +479,291 @@ def reporte_para_edicion(id_reporte):
 
 
 def borrador_desde_form(form, reporte_original=None):
-    """Conserva lo digitado cuando el guardado falla por validacion."""
     fotos_por_muestra = {}
     if reporte_original:
         for muestra in reporte_original.get('muestras') or []:
             fotos_por_muestra[int(muestra['id'])] = muestra.get('fotos') or []
 
-    id_lote_bruto = _limpiar_texto(form.get('id_lote'))
-    id_lote = int(id_lote_bruto) if id_lote_bruto.isdigit() else id_lote_bruto
-
     keys = form.getlist('muestra_key')
     ids = form.getlist('muestra_id')
-    sitios = form.getlist('sitio')
-    resultados = form.getlist('resultado')
-    serotipos = form.getlist('serotipo')
-    observaciones = form.getlist('observacion_muestra')
-    total = max(len(keys), len(ids), len(sitios), len(resultados), len(serotipos), len(observaciones))
+    arrays = {campo: form.getlist(campo) for campo in _CAMPOS_MUESTRA_FORM}
+    total = max([len(keys), len(ids)] + [len(v) for v in arrays.values()])
     muestras = []
     for i in range(total):
         key = _limpiar_texto(keys[i]) if i < len(keys) else f'fila_{i + 1}'
         if not key:
             key = f'fila_{i + 1}'
         id_bruto = _limpiar_texto(ids[i]) if i < len(ids) else ''
-        resultado = (_limpiar_texto(resultados[i]) if i < len(resultados) else 'pendiente').lower()
-        if resultado not in RESULTADOS:
-            resultado = 'pendiente'
-        sitio = _limpiar_texto(sitios[i]) if i < len(sitios) else ''
-        serotipo = _limpiar_texto(serotipos[i]) if i < len(serotipos) else ''
-        obs = _limpiar_texto(observaciones[i]) if i < len(observaciones) else ''
         id_muestra = int(id_bruto) if id_bruto.isdigit() else None
-        muestras.append({
+        muestra = {
             'key': key,
             'id': id_muestra,
-            'sitio': sitio,
-            'resultado': resultado,
-            'serotipo': serotipo,
-            'observaciones': obs,
             'fotos': fotos_por_muestra.get(id_muestra, []) if id_muestra else [],
-        })
+        }
+        for campo in _CAMPOS_MUESTRA_FORM:
+            valores = arrays[campo]
+            muestra[campo] = _limpiar_texto(valores[i]) if i < len(valores) else ''
+        for campo in ('salmonella_deteccion', 'escherichia_deteccion', 'coliformes_deteccion',
+                      'pseudomonas_deteccion', 'mohos_deteccion'):
+            if muestra[campo] not in DETECCIONES:
+                muestra[campo] = ''
+        muestras.append(muestra)
     if not muestras:
         muestras = [{
-            'key': 'n_1', 'id': None, 'sitio': '', 'resultado': 'pendiente',
-            'serotipo': '', 'observaciones': '', 'fotos': [],
+            'key': 'n_1', 'id': None, 'fotos': [], 'lugar': '', 'punto': '',
+            'salmonella_deteccion': '', 'salmonella_recuento': '',
+            'escherichia_deteccion': '', 'escherichia_recuento': '',
+            'coliformes_deteccion': '', 'coliformes_recuento': '',
+            'pseudomonas_deteccion': '', 'pseudomonas_cultivo': '',
+            'mohos_deteccion': '', 'mohos_recuento': '', 'hongos': '',
         }]
     return {
         'id': reporte_original['id'] if reporte_original else None,
+        'zona': _limpiar_texto(form.get('zona')) or 'galpones',
+        'sede': _limpiar_texto(form.get('sede')),
         'fecha': _limpiar_texto(form.get('fecha')),
-        'id_lote': id_lote,
-        'galpon': _limpiar_texto(form.get('galpon')),
-        'laboratorio': _limpiar_texto(form.get('laboratorio')),
-        'observaciones': _limpiar_texto(form.get('observaciones')),
+        'proceso': _limpiar_texto(form.get('proceso')),
         'muestras': muestras,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Consolidado y comparativas por zona / lugar
+# ---------------------------------------------------------------------------
+
+def _positivo_fila(fila, clave):
+    if clave == 'hongos':
+        texto = _limpiar_texto(fila.get('hongos')).lower()
+        if not texto:
+            return None
+        if texto.startswith('no se aisl') or texto in ('negativo', 'ausencia', 'no'):
+            return False
+        return True
+    if clave == 'pseudomonas':
+        det = fila.get('pseudomonas_deteccion')
+        if det == 'Se aisló':
+            return True
+        if det == 'No se aisló':
+            return False
+        cultivo = _limpiar_texto(fila.get('pseudomonas_cultivo')).lower()
+        if not cultivo:
+            return None
+        if cultivo.startswith('no se aisl') or cultivo in ('negativo', 'ausencia', 'no'):
+            return False
+        return True
+
+    campo_det = {
+        'salmonella': 'salmonella_deteccion',
+        'escherichia': 'escherichia_deteccion',
+        'coliformes': 'coliformes_deteccion',
+        'mohos': 'mohos_deteccion',
+    }[clave]
+    campo_rec = {
+        'salmonella': 'salmonella_recuento',
+        'escherichia': 'escherichia_recuento',
+        'coliformes': 'coliformes_recuento',
+        'mohos': 'mohos_recuento',
+    }[clave]
+    det = fila.get(campo_det)
+    rec = fila.get(campo_rec)
+    if det == 'Se aisló' or (rec is not None and rec > 0):
+        return True
+    if det == 'No se aisló' or rec == 0:
+        return False
+    return None
+
+
+def _valor_indicador(fila, indicador):
+    if indicador.endswith('_pos'):
+        clave = indicador[:-4]
+        estado = _positivo_fila(fila, clave)
+        return None if estado is None else (1.0 if estado else 0.0)
+    valor = fila.get(indicador)
+    if valor is None:
+        return None
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+def _promedio(valores):
+    utiles = [v for v in valores if v is not None]
+    if not utiles:
+        return None
+    return round(sum(utiles) / len(utiles), 1)
+
+
+def _clave_grupo(fila, agrupar):
+    if agrupar == 'zona':
+        return _zona_etiqueta(fila.get('zona'))
+    if agrupar == 'lugar':
+        return _limpiar_texto(fila.get('lugar')) or 'Sin lugar'
+    if agrupar == 'sede':
+        return _sede_etiqueta(fila.get('sede'))
+    return _limpiar_texto(fila.get('proceso')) or 'Sin proceso'
+
+
+def _estadisticas_grupo(filas, indicador):
+    n = len(filas)
+    resumen = {'muestras': n}
+    for clave, _etiqueta, _det, _rec, _pk, _nk in _RESULTADOS_DETECCION:
+        pos = neg = 0
+        for fila in filas:
+            estado = _positivo_fila(fila, clave)
+            if estado is True:
+                pos += 1
+            elif estado is False:
+                neg += 1
+        base = pos + neg
+        resumen[f'{clave}_pos'] = pos
+        resumen[f'{clave}_pct'] = round(pos * 100.0 / base, 1) if base else None
+    resumen['prom_coliformes'] = _promedio([f.get('coliformes_recuento') for f in filas])
+    resumen['prom_mohos'] = _promedio([f.get('mohos_recuento') for f in filas])
+    resumen['prom_salmonella'] = _promedio([f.get('salmonella_recuento') for f in filas])
+    resumen['prom_escherichia'] = _promedio([f.get('escherichia_recuento') for f in filas])
+    resumen['valor_indicador'] = _promedio([_valor_indicador(f, indicador) for f in filas])
+    if indicador.endswith('_pos') and resumen['valor_indicador'] is not None:
+        resumen['valor_indicador'] = round(resumen['valor_indicador'] * 100.0, 1)
+    return resumen
+
+
+def consolidado(filtros=None):
+    filtros = filtros or {}
+    limpios = {}
+    zona = _limpiar_texto(filtros.get('zona')).lower()
+    if zona in ZONAS:
+        limpios['zona'] = zona
+    sede = _limpiar_texto(filtros.get('sede')).upper()
+    if sede in SEDES:
+        limpios['sede'] = sede
+    proceso = _limpiar_texto(filtros.get('proceso'))
+    if proceso:
+        limpios['proceso'] = proceso[:80]
+    lugar = _limpiar_texto(filtros.get('lugar'))
+    if lugar:
+        limpios['lugar'] = lugar[:160]
+    for clave in ('desde', 'hasta'):
+        valor = _limpiar_texto(filtros.get(clave))
+        if valor and PATRON_FECHA.match(valor):
+            try:
+                limpios[clave] = date.fromisoformat(valor).isoformat()
+            except ValueError:
+                pass
+
+    indicadores_validos = {k for k, _l, _t, _u in INDICADORES}
+    indicador = _limpiar_texto(filtros.get('indicador'))
+    if indicador not in indicadores_validos:
+        indicador = 'coliformes_recuento'
+    agrupar = _limpiar_texto(filtros.get('agrupar')).lower()
+    if agrupar not in AGRUPACIONES:
+        agrupar = 'zona'
+
+    filas = model.listar_mediciones_consolidado(limpios)
+    info_ind = next((x for x in INDICADORES if x[0] == indicador), INDICADORES[0])
+    _, ind_etiqueta, ind_tipo, ind_unidad = info_ind
+
+    # Estadísticas generales
+    total = len(filas)
+    det_total = _resumen_detecciones_filas(filas)
+    resumen_general = {
+        'muestras': total,
+        'reportes': len({f['id_reporte'] for f in filas}),
+        'salmonella_pct': det_total['salmonella']['pos'] * 100.0 / max(1, det_total['salmonella']['pos'] + det_total['salmonella']['neg'])
+        if (det_total['salmonella']['pos'] + det_total['salmonella']['neg']) else None,
+        'prom_coliformes': _promedio([f.get('coliformes_recuento') for f in filas]),
+        'prom_mohos': _promedio([f.get('mohos_recuento') for f in filas]),
+        'detecciones': det_total,
+    }
+    if resumen_general['salmonella_pct'] is not None:
+        resumen_general['salmonella_pct'] = round(resumen_general['salmonella_pct'], 1)
+
+    # Agrupación principal
+    grupos = defaultdict(list)
+    for fila in filas:
+        grupos[_clave_grupo(fila, agrupar)].append(fila)
+    tabla = []
+    for nombre, items in grupos.items():
+        est = _estadisticas_grupo(items, indicador)
+        est['grupo'] = nombre
+        tabla.append(est)
+    tabla.sort(key=lambda x: (
+        x['valor_indicador'] is None,
+        -(x['valor_indicador'] or 0),
+        -x['muestras'],
+        x['grupo'].lower(),
+    ))
+
+    categorias = [r['grupo'] for r in tabla]
+    valores = [r['valor_indicador'] for r in tabla]
+    if ind_tipo == 'porcentaje':
+        valores_hover = [None if v is None else f'{v:.1f} %' for v in valores]
+    else:
+        valores_hover = [None if v is None else f'{v:,.1f}'.replace(',', '.') + ' ' + ind_unidad for v in valores]
+
+    # Evolución temporal por grupo (máximo 10 series)
+    fechas = sorted({str(f['fecha'])[:10] for f in filas})
+    conteo_grupos = sorted(grupos.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    grupos_serie = [nombre for nombre, _ in conteo_grupos[:10]]
+    por_fecha_grupo = defaultdict(list)
+    for fila in filas:
+        fecha_txt = str(fila['fecha'])[:10]
+        por_fecha_grupo[(fecha_txt, _clave_grupo(fila, agrupar))].append(fila)
+    series = []
+    for nombre in grupos_serie:
+        vals = []
+        for fecha_txt in fechas:
+            items = por_fecha_grupo.get((fecha_txt, nombre), [])
+            if not items:
+                vals.append(None)
+                continue
+            est = _estadisticas_grupo(items, indicador)
+            vals.append(est['valor_indicador'])
+        series.append({'nombre': nombre, 'valores': vals})
+
+    # Opciones para filtros
+    opciones = {
+        'zonas': [{'valor': k, 'etiqueta': v['etiqueta']} for k, v in ZONAS.items()],
+        'sedes': [{'valor': k, 'etiqueta': v} for k, v in SEDES.items()],
+        'lugares': model.lugares_distintos(),
+        'procesos': model.procesos_distintos(),
+        'indicadores': [{'valor': k, 'etiqueta': l} for k, l, _t, _u in INDICADORES],
+        'agrupaciones': [{'valor': k, 'etiqueta': v} for k, v in AGRUPACIONES.items()],
+    }
+
+    return {
+        'filtros': {
+            'zona': zona if zona in ZONAS else '',
+            'sede': sede if sede in SEDES else '',
+            'lugar': lugar,
+            'proceso': proceso,
+            'desde': _limpiar_texto(filtros.get('desde')),
+            'hasta': _limpiar_texto(filtros.get('hasta')),
+            'indicador': indicador,
+            'agrupar': agrupar,
+        },
+        'opciones': opciones,
+        'indicador': {
+            'clave': indicador, 'etiqueta': ind_etiqueta,
+            'tipo': ind_tipo, 'unidad': ind_unidad,
+        },
+        'agrupacion': agrupar,
+        'agrupacion_etiqueta': AGRUPACIONES[agrupar],
+        'resumen': resumen_general,
+        'tabla': tabla,
+        'graficos': {
+            'barras': {
+                'categorias': categorias,
+                'valores': valores,
+                'valores_hover': valores_hover,
+                'unidad': ind_unidad,
+                'titulo': f'{ind_etiqueta} por {AGRUPACIONES[agrupar].lower()}',
+            },
+            'lineas': {
+                'fechas': fechas,
+                'series': series,
+                'unidad': ind_unidad,
+                'titulo': f'Evolución de {ind_etiqueta.lower()} por fecha',
+            },
+        },
     }

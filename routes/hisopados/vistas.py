@@ -1,5 +1,5 @@
 # routes/hisopados/vistas.py
-"""Pantallas del modulo de hisopados de arrastre."""
+"""Pantallas del modulo de hisopados de superficies."""
 from datetime import date
 
 from flask import (
@@ -9,7 +9,7 @@ from flask import (
 
 from models.hisopados import model, services
 from models.hisopados.fotos import CARPETA_SUBIDAS
-from models.hisopados.schemas import ErrorValidacion
+from models.hisopados.schemas import ErrorValidacion, SEDES, ZONAS
 from routes.hisopados import (
     hisopados_bp, puede_editar, puede_eliminar,
 )
@@ -19,8 +19,10 @@ from routes.routes import login_requerido
 def _filtros_listado():
     return {
         'q': (request.args.get('q') or '').strip(),
-        'id_lote': (request.args.get('lote') or '').strip(),
-        'resultado': (request.args.get('resultado') or '').strip().lower(),
+        'zona': (request.args.get('zona') or '').strip().lower(),
+        'sede': (request.args.get('sede') or '').strip().upper(),
+        'lugar': (request.args.get('lugar') or '').strip(),
+        'proceso': (request.args.get('proceso') or '').strip(),
         'desde': (request.args.get('desde') or '').strip(),
         'hasta': (request.args.get('hasta') or '').strip(),
     }
@@ -29,10 +31,22 @@ def _filtros_listado():
 def _contexto_formulario(borrador, es_edicion):
     return {
         'borrador': borrador,
-        'lotes': services.listar_lotes(),
         'es_edicion': es_edicion,
+        'config_zonas': ZONAS,
+        'sedes': SEDES,
         'puede_editar': puede_editar(),
         'puede_eliminar': puede_eliminar(),
+    }
+
+
+def _muestra_vacia(key='n_1'):
+    return {
+        'key': key, 'id': None, 'fotos': [], 'lugar': '', 'punto': '',
+        'salmonella_deteccion': '', 'salmonella_recuento': '',
+        'escherichia_deteccion': '', 'escherichia_recuento': '',
+        'coliformes_deteccion': '', 'coliformes_recuento': '',
+        'pseudomonas_deteccion': '', 'pseudomonas_cultivo': '',
+        'mohos_deteccion': '', 'mohos_recuento': '', 'hongos': '',
     }
 
 
@@ -45,8 +59,11 @@ def lista():
         'hisopados/lista.html',
         reportes=reportes,
         resumen=services.resumen_reportes(reportes),
-        lotes=services.listar_lotes(),
         filtros=filtros,
+        zonas=ZONAS,
+        sedes=SEDES,
+        lugares=model.lugares_distintos(),
+        procesos=model.procesos_distintos(),
         puede_editar=puede_editar(),
         puede_eliminar=puede_eliminar(),
     )
@@ -57,7 +74,7 @@ def lista():
 @login_requerido
 def nuevo():
     if not puede_editar():
-        flash('No tienes permisos para registrar hisopados de arrastre.', 'warning')
+        flash('No tienes permisos para registrar hisopados de superficies.', 'warning')
         return redirect(url_for('hisopados.lista'))
 
     if request.method == 'POST':
@@ -78,15 +95,11 @@ def nuevo():
     else:
         borrador = {
             'id': None,
+            'zona': 'galpones',
+            'sede': '',
             'fecha': date.today().isoformat(),
-            'id_lote': '',
-            'galpon': '',
-            'laboratorio': '',
-            'observaciones': '',
-            'muestras': [{
-                'key': 'n_1', 'id': None, 'sitio': '', 'resultado': 'pendiente',
-                'serotipo': '', 'observaciones': '', 'fotos': [],
-            }],
+            'proceso': ZONAS['galpones']['procesos'][0],
+            'muestras': [_muestra_vacia('n_1')],
         }
 
     return render_template(
@@ -115,7 +128,7 @@ def detalle(id_reporte):
 @login_requerido
 def editar(id_reporte):
     if not puede_editar():
-        flash('No tienes permisos para editar hisopados de arrastre.', 'warning')
+        flash('No tienes permisos para editar hisopados de superficies.', 'warning')
         return redirect(url_for('hisopados.lista'))
 
     reporte_original = services.obtener_reporte(id_reporte)
@@ -169,6 +182,21 @@ def eliminar(id_reporte):
     else:
         flash('El reporte ya no existe o fue eliminado.', 'warning')
     return redirect(url_for('hisopados.lista'))
+
+
+@hisopados_bp.route('/proceso-seguimiento-lotes/hisopados-arrastre/consolidado')
+@login_requerido
+def consolidado():
+    filtros = {
+        clave: (request.args.get(clave) or '').strip()
+        for clave in ('zona', 'sede', 'lugar', 'proceso', 'desde', 'hasta', 'indicador', 'agrupar')
+    }
+    datos = services.consolidado(filtros)
+    return render_template(
+        'hisopados/consolidado.html',
+        datos=datos,
+        filtros=datos['filtros'],
+    )
 
 
 @hisopados_bp.route('/proceso-seguimiento-lotes/hisopados-arrastre/foto/<int:id_foto>')

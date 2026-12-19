@@ -1,5 +1,5 @@
 # models/hisopados/model.py
-"""Consultas SQL y esquema del modulo de hisopados de arrastre."""
+"""Consultas SQL y esquema del modulo de hisopados de superficies."""
 import psycopg2.extras
 
 from models.base import get_db_connection
@@ -10,12 +10,12 @@ _DDL = (
     """
     CREATE TABLE IF NOT EXISTS hisopados_reportes (
         id                 serial PRIMARY KEY,
-        id_lote            integer NOT NULL REFERENCES cabecera_lotes(id) ON DELETE RESTRICT,
-        lote               varchar(30) NOT NULL,
+        zona               varchar(20) NOT NULL
+                           CHECK (zona IN ('galpones', 'anaconda', 'clasificadora')),
+        sede               varchar(20)
+                           CHECK (sede IS NULL OR sede IN ('LOURDES', 'VARGAS')),
         fecha              date NOT NULL,
-        galpon             varchar(120),
-        laboratorio        varchar(150),
-        observaciones      text,
+        proceso            varchar(80) NOT NULL,
         creado_por         integer REFERENCES usuarios(id),
         creado_en          timestamptz NOT NULL DEFAULT now(),
         editado_por        integer REFERENCES usuarios(id),
@@ -31,28 +31,40 @@ _DDL = (
         WHERE eliminado_en IS NULL
     """,
     """
-    CREATE INDEX IF NOT EXISTS ix_hisopados_reportes_lote
-        ON hisopados_reportes (id_lote)
+    CREATE INDEX IF NOT EXISTS ix_hisopados_reportes_zona
+        ON hisopados_reportes (zona, sede)
         WHERE eliminado_en IS NULL
     """,
     """
     CREATE TABLE IF NOT EXISTS hisopados_muestras (
-        id                 serial PRIMARY KEY,
-        id_reporte         integer NOT NULL REFERENCES hisopados_reportes(id) ON DELETE CASCADE,
-        orden              smallint NOT NULL DEFAULT 1 CHECK (orden BETWEEN 1 AND 500),
-        tipo_muestra       varchar(120) NOT NULL DEFAULT 'Hisopado de arrastre',
-        sitio              varchar(200) NOT NULL,
-        resultado          varchar(12) NOT NULL DEFAULT 'pendiente'
-                           CHECK (resultado IN ('positivo', 'negativo', 'pendiente')),
-        serotipo           varchar(150),
-        observaciones      text,
-        eliminado_por      integer REFERENCES usuarios(id),
-        eliminado_en       timestamptz
+        id                        serial PRIMARY KEY,
+        id_reporte                integer NOT NULL REFERENCES hisopados_reportes(id) ON DELETE CASCADE,
+        orden                     smallint NOT NULL DEFAULT 1 CHECK (orden BETWEEN 1 AND 500),
+        lugar                     varchar(160) NOT NULL,
+        punto                     varchar(160),
+        salmonella_deteccion      varchar(30),
+        salmonella_recuento       integer CHECK (salmonella_recuento IS NULL OR salmonella_recuento >= 0),
+        escherichia_deteccion     varchar(30),
+        escherichia_recuento      integer CHECK (escherichia_recuento IS NULL OR escherichia_recuento >= 0),
+        coliformes_deteccion      varchar(30),
+        coliformes_recuento       integer CHECK (coliformes_recuento IS NULL OR coliformes_recuento >= 0),
+        pseudomonas_deteccion     varchar(30),
+        pseudomonas_cultivo       varchar(200),
+        mohos_deteccion           varchar(30),
+        mohos_recuento            integer CHECK (mohos_recuento IS NULL OR mohos_recuento >= 0),
+        hongos                    varchar(300),
+        eliminado_por             integer REFERENCES usuarios(id),
+        eliminado_en              timestamptz
     )
     """,
     """
     CREATE INDEX IF NOT EXISTS ix_hisopados_muestras_reporte
         ON hisopados_muestras (id_reporte)
+        WHERE eliminado_en IS NULL
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS ix_hisopados_muestras_lugar
+        ON hisopados_muestras (lugar)
         WHERE eliminado_en IS NULL
     """,
     """
@@ -108,68 +120,113 @@ def asegurar_esquema():
         conn.close()
 
 
-def listar_lotes():
-    """Lotes disponibles para asociar a un reporte."""
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-    try:
-        cur.execute("""
-            SELECT id, lote, variedad, fecha_recepcion
-            FROM cabecera_lotes
-            WHERE lote IS NOT NULL AND TRIM(lote) <> ''
-            ORDER BY lote
-        """)
-        return [dict(fila) for fila in cur.fetchall()]
-    finally:
-        cur.close()
-        conn.close()
-
-
-def obtener_lote(id_lote):
-    """Datos basicos de un lote."""
-    conn = get_db_connection()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-    try:
-        cur.execute(
-            "SELECT id, lote, variedad FROM cabecera_lotes WHERE id = %s",
-            (id_lote,),
-        )
-        fila = cur.fetchone()
-        return dict(fila) if fila else None
-    finally:
-        cur.close()
-        conn.close()
+def _filtros_reporte_sql(filtros, where, params, alias_r='r', alias_m=None):
+    if filtros.get('zona'):
+        where.append(f"{alias_r}.zona = %s")
+        params.append(filtros['zona'])
+    if filtros.get('sede'):
+        where.append(f"{alias_r}.sede = %s")
+        params.append(filtros['sede'])
+    if filtros.get('proceso'):
+        where.append(f"{alias_r}.proceso = %s")
+        params.append(filtros['proceso'])
+    if filtros.get('lugar'):
+        if alias_m:
+            where.append(f"{alias_m}.lugar = %s")
+        else:
+            where.append(f"""EXISTS (
+                SELECT 1 FROM hisopados_muestras ml
+                WHERE ml.id_reporte = {alias_r}.id AND ml.eliminado_en IS NULL
+                  AND ml.lugar = %s
+            )""")
+        params.append(filtros['lugar'])
+    if filtros.get('q'):
+        like = f"%{filtros['q']}%"
+        if alias_m:
+            where.append(f"""(
+                {alias_r}.proceso ILIKE %s
+                OR {alias_m}.lugar ILIKE %s
+                OR COALESCE({alias_m}.punto, '') ILIKE %s
+            )""")
+        else:
+            where.append(f"""(
+                {alias_r}.proceso ILIKE %s OR EXISTS (
+                    SELECT 1 FROM hisopados_muestras mq
+                    WHERE mq.id_reporte = {alias_r}.id AND mq.eliminado_en IS NULL
+                      AND (mq.lugar ILIKE %s OR COALESCE(mq.punto, '') ILIKE %s)
+                )
+            )""")
+        params.extend([like, like, like])
+    if filtros.get('desde'):
+        where.append(f"{alias_r}.fecha >= %s")
+        params.append(filtros['desde'])
+    if filtros.get('hasta'):
+        where.append(f"{alias_r}.fecha <= %s")
+        params.append(filtros['hasta'])
 
 
 def listar_reportes(filtros=None):
-    """Reportes activos con conteo de muestras y fotos."""
+    """Reportes activos con conteo de muestras y aislamientos."""
     filtros = filtros or {}
     where = ["r.eliminado_en IS NULL"]
     params = []
-    if filtros.get('id_lote'):
-        where.append("r.id_lote = %s")
-        params.append(filtros['id_lote'])
-    if filtros.get('q'):
-        like = f"%{filtros['q']}%"
-        where.append(
-            "(r.lote ILIKE %s OR COALESCE(r.galpon, '') ILIKE %s "
-            "OR COALESCE(r.laboratorio, '') ILIKE %s)"
-        )
-        params.extend([like, like, like])
-    if filtros.get('desde'):
-        where.append("r.fecha >= %s")
-        params.append(filtros['desde'])
-    if filtros.get('hasta'):
-        where.append("r.fecha <= %s")
-        params.append(filtros['hasta'])
+    _filtros_reporte_sql(filtros, where, params)
 
     sql = f"""
         WITH agg AS (
             SELECT m.id_reporte,
                    COUNT(*) AS total_muestras,
-                   COUNT(*) FILTER (WHERE m.resultado = 'positivo') AS positivas,
-                   COUNT(*) FILTER (WHERE m.resultado = 'negativo') AS negativas,
-                   COUNT(*) FILTER (WHERE m.resultado = 'pendiente') AS pendientes
+                   COUNT(*) FILTER (
+                       WHERE m.salmonella_deteccion = 'Se aisló'
+                          OR COALESCE(m.salmonella_recuento, 0) > 0
+                   ) AS sal_pos,
+                   COUNT(*) FILTER (
+                       WHERE m.salmonella_deteccion = 'No se aisló'
+                          OR (m.salmonella_deteccion IS NULL AND m.salmonella_recuento = 0)
+                   ) AS sal_neg,
+                   COUNT(*) FILTER (
+                       WHERE m.escherichia_deteccion = 'Se aisló'
+                          OR COALESCE(m.escherichia_recuento, 0) > 0
+                   ) AS esc_pos,
+                   COUNT(*) FILTER (
+                       WHERE m.escherichia_deteccion = 'No se aisló'
+                          OR (m.escherichia_deteccion IS NULL AND m.escherichia_recuento = 0)
+                   ) AS esc_neg,
+                   COUNT(*) FILTER (
+                       WHERE m.coliformes_deteccion = 'Se aisló'
+                          OR COALESCE(m.coliformes_recuento, 0) > 0
+                   ) AS col_pos,
+                   COUNT(*) FILTER (
+                       WHERE m.coliformes_deteccion = 'No se aisló'
+                          OR (m.coliformes_deteccion IS NULL AND m.coliformes_recuento = 0)
+                   ) AS col_neg,
+                   COUNT(*) FILTER (
+                       WHERE m.pseudomonas_deteccion = 'Se aisló'
+                          OR (NULLIF(TRIM(COALESCE(m.pseudomonas_cultivo, '')), '') IS NOT NULL
+                              AND LOWER(TRIM(m.pseudomonas_cultivo)) NOT LIKE 'no se aisl%%'
+                              AND LOWER(TRIM(m.pseudomonas_cultivo)) <> 'negativo')
+                   ) AS pse_pos,
+                   COUNT(*) FILTER (
+                       WHERE m.pseudomonas_deteccion = 'No se aisló'
+                          OR LOWER(TRIM(COALESCE(m.pseudomonas_cultivo, ''))) LIKE 'no se aisl%%'
+                   ) AS pse_neg,
+                   COUNT(*) FILTER (
+                       WHERE m.mohos_deteccion = 'Se aisló'
+                          OR COALESCE(m.mohos_recuento, 0) > 0
+                   ) AS moh_pos,
+                   COUNT(*) FILTER (
+                       WHERE m.mohos_deteccion = 'No se aisló'
+                          OR (m.mohos_deteccion IS NULL AND m.mohos_recuento = 0)
+                   ) AS moh_neg,
+                   COUNT(*) FILTER (
+                       WHERE NULLIF(TRIM(COALESCE(m.hongos, '')), '') IS NOT NULL
+                         AND LOWER(TRIM(m.hongos)) NOT LIKE 'no se aisl%%'
+                   ) AS hon_pos,
+                   COUNT(*) FILTER (
+                       WHERE LOWER(TRIM(COALESCE(m.hongos, ''))) LIKE 'no se aisl%%'
+                   ) AS hon_neg,
+                   STRING_AGG(DISTINCT NULLIF(TRIM(m.lugar), ''), ', '
+                              ORDER BY NULLIF(TRIM(m.lugar), '')) AS lugares
             FROM hisopados_muestras m
             WHERE m.eliminado_en IS NULL
             GROUP BY m.id_reporte
@@ -184,9 +241,19 @@ def listar_reportes(filtros=None):
         )
         SELECT r.*, u.nombre_completo AS creado_por_nombre,
                COALESCE(a.total_muestras, 0)::int AS total_muestras,
-               COALESCE(a.positivas, 0)::int AS positivas,
-               COALESCE(a.negativas, 0)::int AS negativas,
-               COALESCE(a.pendientes, 0)::int AS pendientes,
+               COALESCE(a.sal_pos, 0)::int AS sal_pos,
+               COALESCE(a.sal_neg, 0)::int AS sal_neg,
+               COALESCE(a.esc_pos, 0)::int AS esc_pos,
+               COALESCE(a.esc_neg, 0)::int AS esc_neg,
+               COALESCE(a.col_pos, 0)::int AS col_pos,
+               COALESCE(a.col_neg, 0)::int AS col_neg,
+               COALESCE(a.pse_pos, 0)::int AS pse_pos,
+               COALESCE(a.pse_neg, 0)::int AS pse_neg,
+               COALESCE(a.moh_pos, 0)::int AS moh_pos,
+               COALESCE(a.moh_neg, 0)::int AS moh_neg,
+               COALESCE(a.hon_pos, 0)::int AS hon_pos,
+               COALESCE(a.hon_neg, 0)::int AS hon_neg,
+               COALESCE(a.lugares, '') AS lugares,
                COALESCE(fo.total_fotos, 0)::int AS total_fotos
         FROM hisopados_reportes r
         LEFT JOIN agg a ON a.id_reporte = r.id
@@ -206,7 +273,6 @@ def listar_reportes(filtros=None):
 
 
 def obtener_reporte(id_reporte):
-    """Cabecera activa de un reporte con datos de usuario."""
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
@@ -227,13 +293,16 @@ def obtener_reporte(id_reporte):
 
 
 def listar_muestras(id_reporte):
-    """Muestras activas de un reporte."""
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         cur.execute("""
-            SELECT id, id_reporte, orden, tipo_muestra, sitio, resultado,
-                   serotipo, observaciones
+            SELECT id, id_reporte, orden, lugar, punto,
+                   salmonella_deteccion, salmonella_recuento,
+                   escherichia_deteccion, escherichia_recuento,
+                   coliformes_deteccion, coliformes_recuento,
+                   pseudomonas_deteccion, pseudomonas_cultivo,
+                   mohos_deteccion, mohos_recuento, hongos
             FROM hisopados_muestras
             WHERE id_reporte = %s AND eliminado_en IS NULL
             ORDER BY orden, id
@@ -245,7 +314,6 @@ def listar_muestras(id_reporte):
 
 
 def fotos_de_reporte(id_reporte):
-    """Fotos activas de todas las muestras de un reporte."""
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
@@ -268,12 +336,12 @@ def fotos_de_reporte(id_reporte):
 def insertar_reporte(cur, datos):
     cur.execute("""
         INSERT INTO hisopados_reportes
-            (id_lote, lote, fecha, galpon, laboratorio, observaciones, creado_por)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
+            (zona, sede, fecha, proceso, creado_por)
+        VALUES (%s, %s, %s, %s, %s)
         RETURNING id
     """, (
-        datos['id_lote'], datos['lote'], datos['fecha'], datos['galpon'],
-        datos['laboratorio'], datos['observaciones'], datos['usuario_id'],
+        datos['zona'], datos['sede'], datos['fecha'], datos['proceso'],
+        datos['usuario_id'],
     ))
     return cur.fetchone()[0]
 
@@ -281,15 +349,13 @@ def insertar_reporte(cur, datos):
 def actualizar_reporte(cur, id_reporte, datos):
     cur.execute("""
         UPDATE hisopados_reportes
-        SET id_lote = %s, lote = %s, fecha = %s, galpon = %s,
-            laboratorio = %s, observaciones = %s,
+        SET zona = %s, sede = %s, fecha = %s, proceso = %s,
             editado_por = %s, editado_en = now()
         WHERE id = %s AND eliminado_en IS NULL
         RETURNING id
     """, (
-        datos['id_lote'], datos['lote'], datos['fecha'], datos['galpon'],
-        datos['laboratorio'], datos['observaciones'], datos['usuario_id'],
-        id_reporte,
+        datos['zona'], datos['sede'], datos['fecha'], datos['proceso'],
+        datos['usuario_id'], id_reporte,
     ))
     fila = cur.fetchone()
     if not fila:
@@ -321,30 +387,36 @@ def eliminar_reporte(cur, id_reporte, usuario_id, motivo=None):
     return True
 
 
+_CAMPOS_MUESTRA = (
+    'lugar', 'punto',
+    'salmonella_deteccion', 'salmonella_recuento',
+    'escherichia_deteccion', 'escherichia_recuento',
+    'coliformes_deteccion', 'coliformes_recuento',
+    'pseudomonas_deteccion', 'pseudomonas_cultivo',
+    'mohos_deteccion', 'mohos_recuento', 'hongos',
+)
+
+
 def insertar_muestra(cur, id_reporte, datos, orden):
-    cur.execute("""
-        INSERT INTO hisopados_muestras
-            (id_reporte, orden, tipo_muestra, sitio, resultado, serotipo, observaciones)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
-        RETURNING id
-    """, (
-        id_reporte, orden, datos['tipo_muestra'], datos['sitio'],
-        datos['resultado'], datos['serotipo'], datos['observaciones'],
-    ))
+    columnas = ', '.join(_CAMPOS_MUESTRA)
+    placeholders = ', '.join(['%s'] * len(_CAMPOS_MUESTRA))
+    valores = [datos.get(c) for c in _CAMPOS_MUESTRA]
+    cur.execute(
+        f"INSERT INTO hisopados_muestras (id_reporte, orden, {columnas}) "
+        f"VALUES (%s, %s, {placeholders}) RETURNING id",
+        [id_reporte, orden] + valores,
+    )
     return cur.fetchone()[0]
 
 
 def actualizar_muestra(cur, id_muestra, id_reporte, datos, orden):
-    cur.execute("""
-        UPDATE hisopados_muestras
-        SET orden = %s, tipo_muestra = %s, sitio = %s, resultado = %s,
-            serotipo = %s, observaciones = %s
-        WHERE id = %s AND id_reporte = %s AND eliminado_en IS NULL
-        RETURNING id
-    """, (
-        orden, datos['tipo_muestra'], datos['sitio'], datos['resultado'],
-        datos['serotipo'], datos['observaciones'], id_muestra, id_reporte,
-    ))
+    asignaciones = ', '.join(f"{c} = %s" for c in _CAMPOS_MUESTRA)
+    valores = [datos.get(c) for c in _CAMPOS_MUESTRA]
+    cur.execute(
+        f"UPDATE hisopados_muestras SET orden = %s, {asignaciones} "
+        "WHERE id = %s AND id_reporte = %s AND eliminado_en IS NULL RETURNING id",
+        [orden] + valores + [id_muestra, id_reporte],
+    )
     fila = cur.fetchone()
     if not fila:
         raise ValueError('La muestra no pertenece al reporte o fue eliminada.')
@@ -416,6 +488,72 @@ def obtener_foto_activa(id_foto):
         """, (id_foto,))
         fila = cur.fetchone()
         return dict(fila) if fila else None
+    finally:
+        cur.close()
+        conn.close()
+
+
+def lugares_distintos():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT DISTINCT m.lugar
+            FROM hisopados_muestras m
+            JOIN hisopados_reportes r ON r.id = m.id_reporte
+            WHERE m.eliminado_en IS NULL AND r.eliminado_en IS NULL
+              AND NULLIF(TRIM(m.lugar), '') IS NOT NULL
+            ORDER BY m.lugar
+        """)
+        return [fila[0] for fila in cur.fetchall()]
+    finally:
+        cur.close()
+        conn.close()
+
+
+def procesos_distintos():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT DISTINCT proceso
+            FROM hisopados_reportes
+            WHERE eliminado_en IS NULL AND NULLIF(TRIM(proceso), '') IS NOT NULL
+            ORDER BY proceso
+        """)
+        return [fila[0] for fila in cur.fetchall()]
+    finally:
+        cur.close()
+        conn.close()
+
+
+def listar_mediciones_consolidado(filtros=None):
+    """Todas las muestras activas con su cabecera para el consolidado."""
+    filtros = filtros or {}
+    where = ["r.eliminado_en IS NULL", "m.eliminado_en IS NULL"]
+    params = []
+    _filtros_reporte_sql(filtros, where, params, alias_r='r', alias_m='m')
+    sql = f"""
+        SELECT r.id AS id_reporte, r.zona, r.sede, r.fecha, r.proceso,
+               m.id, m.orden, m.lugar, m.punto,
+               m.salmonella_deteccion, m.salmonella_recuento,
+               m.escherichia_deteccion, m.escherichia_recuento,
+               m.coliformes_deteccion, m.coliformes_recuento,
+               m.pseudomonas_deteccion, m.pseudomonas_cultivo,
+               m.mohos_deteccion, m.mohos_recuento, m.hongos,
+               (SELECT COUNT(*) FROM hisopados_fotos f
+                 WHERE f.id_muestra = m.id AND f.eliminado_en IS NULL)::int AS total_fotos
+        FROM hisopados_reportes r
+        JOIN hisopados_muestras m
+          ON m.id_reporte = r.id AND m.eliminado_en IS NULL
+        WHERE {' AND '.join(where)}
+        ORDER BY r.fecha ASC, r.id ASC, m.orden ASC, m.id ASC
+    """
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        cur.execute(sql, params)
+        return [dict(fila) for fila in cur.fetchall()]
     finally:
         cur.close()
         conn.close()
