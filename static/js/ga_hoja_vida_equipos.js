@@ -17,6 +17,16 @@
   var mantenimientos = Array.isArray(datos.mantenimientos) ? datos.mantenimientos : [];
   var resumen = datos.resumen || {};
   var STATIC = window.HVE_STATIC_URL || '/static/';
+  var FOTO_PLACEHOLDER = STATIC + 'img/equipos/sin_foto.svg';
+
+  /* Los modales se mueven a <body> para que ningun ancestro con
+     animacion/transform los convierta en fixed relativo a la pagina. */
+  ['hveModalEquipo', 'hveModalMantenimiento'].forEach(function (idModal) {
+    var modalNodo = document.getElementById(idModal);
+    if (modalNodo && modalNodo.parentElement !== document.body) {
+      document.body.appendChild(modalNodo);
+    }
+  });
 
   var equiposPorId = {};
   equipos.forEach(function (equipo) { equiposPorId[equipo.id] = equipo; });
@@ -116,11 +126,11 @@
   }
 
   function miniaturaEquipo(equipo) {
-    if (equipo.imagen_url) {
-      return '<span class="hve-thumb"><img src="' + esc(STATIC + equipo.imagen_url) +
-        '" alt="" loading="lazy" onerror="this.remove()"></span>';
-    }
-    return '<span class="hve-thumb" aria-hidden="true"><i class="bx bx-cube"></i></span>';
+    var origen = equipo.imagen_url ? STATIC + equipo.imagen_url : FOTO_PLACEHOLDER;
+    var clase = equipo.imagen_url ? '' : ' class="is-placeholder"';
+    return '<span class="hve-thumb"><img src="' + esc(origen) + '" alt=""' + clase +
+      ' loading="lazy" data-placeholder="' + esc(FOTO_PLACEHOLDER) +
+      '" onerror="this.onerror=null;this.src=this.dataset.placeholder"></span>';
   }
 
   function celdaEquipo(equipo, conMiniatura) {
@@ -463,16 +473,31 @@
 
   function renderEquipoDetalle(equipo) {
     var html = '';
+    var tieneFoto = !!equipo.imagen_url;
+    var origenFoto = tieneFoto ? STATIC + equipo.imagen_url : FOTO_PLACEHOLDER;
+    var estadoFoto = tieneFoto ? 'Foto registrada en la hoja de vida.' : 'Este equipo todavía no tiene foto asignada.';
 
-    if (equipo.imagen_url) {
-      html += '<div class="hve-detail-hero">' +
-        '<img src="' + esc(STATIC + equipo.imagen_url) + '" alt="Imagen de ' +
-        esc(equipo.nombre) + '" loading="lazy" onerror="this.remove()">' +
-        '</div>';
-    } else if (equipo.imagen_ref) {
-      html += '<p class="hve-ref-note">Imagen referenciada en AppSheet: ' +
-        '<code>' + esc(equipo.imagen_ref) + '</code></p>';
-    }
+    html += '<div class="hve-detail-hero">' +
+      '<div class="hve-detail-photo' + (tieneFoto ? '' : ' is-empty') + '">' +
+      '<img src="' + esc(origenFoto) + '" alt="Foto de ' + esc(equipo.nombre) +
+      '" loading="lazy" data-placeholder="' + esc(FOTO_PLACEHOLDER) +
+      '" onerror="this.onerror=null;this.src=this.dataset.placeholder">' +
+      '</div>' +
+      '<div class="hve-detail-hero-note">' +
+      '<p>' + esc(estadoFoto) + '</p>' +
+      '<label class="ga-btn ga-btn-sm hve-foto-upload">' +
+      '<i class="bx bx-upload" aria-hidden="true"></i>' +
+      '<span>' + (tieneFoto ? 'Cambiar foto' : 'Subir foto') + '</span>' +
+      '<input type="file" accept="image/jpeg,image/png,image/webp" data-hve-foto-input hidden>' +
+      '</label>' +
+      '<span class="hve-foto-status" id="hveFotoEstado" role="status"></span>' +
+      (equipo.imagen_ref &&
+       String(equipo.imagen_ref).indexOf('uploads/ga/equipos/') !== 0
+        ? '<p class="hve-ref-note">Referencia de imagen en AppSheet: <code>' +
+          esc(equipo.imagen_ref) + '</code></p>'
+        : '') +
+      '</div>' +
+      '</div>';
 
     var campos = [
       ['C\u00f3digo de identificaci\u00f3n', equipo.codigo],
@@ -556,6 +581,59 @@
     return html;
   }
 
+  function mostrarEstadoFoto(cuerpo, mensaje, esError) {
+    var estado = cuerpo ? cuerpo.querySelector('#hveFotoEstado') : null;
+    if (!estado) return;
+    estado.textContent = mensaje || '';
+    estado.classList.toggle('is-error', !!esError);
+  }
+
+  function enlazarSubidaFoto(equipo, cuerpo) {
+    if (!cuerpo) return;
+    var input = cuerpo.querySelector('[data-hve-foto-input]');
+    if (!input) return;
+    input.addEventListener('change', function () {
+      var archivo = input.files && input.files[0];
+      if (!archivo) return;
+      if (archivo.size > 5 * 1024 * 1024) {
+        mostrarEstadoFoto(cuerpo, 'La imagen debe pesar máximo 5 MB.', true);
+        input.value = '';
+        return;
+      }
+      mostrarEstadoFoto(cuerpo, 'Subiendo foto\u2026', false);
+      var datos = new FormData();
+      datos.append('foto', archivo);
+      var plantilla = window.HVE_FOTO_URL ||
+        '/ga/api/hoja-vida-equipos/__ID__/foto';
+      var url = plantilla.replace('__ID__', encodeURIComponent(equipo.id));
+      fetch(url, {
+        method: 'POST',
+        body: datos,
+        credentials: 'same-origin'
+      }).then(function (respuesta) {
+        return respuesta.json().catch(function () { return {}; }).then(function (json) {
+          return { ok: respuesta.ok, json: json };
+        });
+      }).then(function (resultado) {
+        if (!resultado.ok || !resultado.json || resultado.json.status !== 'ok') {
+          mostrarEstadoFoto(cuerpo,
+            (resultado.json && resultado.json.msg) || 'No se pudo subir la foto.',
+            true);
+          return;
+        }
+        equipo.imagen_url = resultado.json.imagen_url;
+        equipo.imagen_ref = resultado.json.imagen_ref || resultado.json.imagen_url;
+        cuerpo.innerHTML = renderEquipoDetalle(equipo);
+        enlazarSubidaFoto(equipo, cuerpo);
+        mostrarEstadoFoto(cuerpo, 'Foto actualizada.', false);
+        renderEquipos();
+        renderPlan();
+      }).catch(function () {
+        mostrarEstadoFoto(cuerpo, 'Error de conexión al subir la foto.', true);
+      });
+    });
+  }
+
   function abrirEquipo(id) {
     var equipo = equiposPorId[String(id)];
     if (!equipo || !window.bootstrap) return;
@@ -568,7 +646,10 @@
     if (kicker) {
       kicker.textContent = [equipo.area, equipo.codigo].filter(Boolean).join(' \u00b7 ') || 'Equipo';
     }
-    if (cuerpo) cuerpo.innerHTML = renderEquipoDetalle(equipo);
+    if (cuerpo) {
+      cuerpo.innerHTML = renderEquipoDetalle(equipo);
+      enlazarSubidaFoto(equipo, cuerpo);
+    }
     window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
   }
 

@@ -238,53 +238,55 @@
       No hay mantenimientos que coincidan con los filtros seleccionados.
     </div>
   </section>
-
-  <div class="modal fade hve-modal" id="hveModalEquipo" tabindex="-1"
-       aria-labelledby="hveModalEquipoTitulo" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content">
-        <div class="modal-header">
-          <div class="hve-modal-heading">
-            <span class="hve-modal-kicker" id="hveModalEquipoArea"></span>
-            <h2 class="modal-title" id="hveModalEquipoTitulo">Equipo</h2>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body" id="hveModalEquipoBody"></div>
-        <div class="modal-footer">
-          <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">Cerrar</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal fade hve-modal" id="hveModalMantenimiento" tabindex="-1"
-       aria-labelledby="hveModalMantenimientoTitulo" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content">
-        <div class="modal-header">
-          <div class="hve-modal-heading">
-            <span class="hve-modal-kicker" id="hveModalMantenimientoKicker"></span>
-            <h2 class="modal-title" id="hveModalMantenimientoTitulo">Mantenimiento</h2>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body" id="hveModalMantenimientoBody"></div>
-        <div class="modal-footer">
-          <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">Cerrar</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   {% endif %}
 </div>
+
+{% if not datos.error %}
+<div class="modal fade hve-modal" id="hveModalEquipo" tabindex="-1"
+     aria-labelledby="hveModalEquipoTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="hve-modal-heading">
+          <span class="hve-modal-kicker" id="hveModalEquipoArea"></span>
+          <h2 class="modal-title" id="hveModalEquipoTitulo">Equipo</h2>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="hveModalEquipoBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade hve-modal" id="hveModalMantenimiento" tabindex="-1"
+     aria-labelledby="hveModalMantenimientoTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="hve-modal-heading">
+          <span class="hve-modal-kicker" id="hveModalMantenimientoKicker"></span>
+          <h2 class="modal-title" id="hveModalMantenimientoTitulo">Mantenimiento</h2>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="hveModalMantenimientoBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script id="hveDatos" type="application/json">{{ datos|tojson }}</script>
 <script>
   window.HVE_STATIC_URL = {{ static_url|tojson }};
+  window.HVE_FOTO_URL = {{ url_for('gestion_ambiental.api_hoja_vida_equipo_foto', equipo_id='__ID__')|tojson }};
 </script>
 <script src="{{ url_for('static', filename='js/ga_hoja_vida_equipos.js') }}" defer></script>
 {% endblock %}

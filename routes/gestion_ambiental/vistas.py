@@ -15,11 +15,15 @@ aplicativos de AppSheet (base `master_ga`).
 """
 
 import calendar
+import os
+import re
+import uuid
 from datetime import date, timedelta
 from functools import wraps
 
 from flask import (
     Blueprint,
+    current_app,
     flash,
     jsonify,
     redirect,
@@ -443,6 +447,94 @@ def general_modulo(modulo):
             (info['nombre'], None),
         ),
     )
+
+
+EXTENSIONES_FOTO_EQUIPO = ('.jpg', '.jpeg', '.png', '.webp')
+MAX_BYTES_FOTO_EQUIPO = 5 * 1024 * 1024
+
+
+def _tipo_imagen_bytes(datos):
+    """Detecta el formato real de una imagen por su firma binaria."""
+    if datos.startswith(b'\xff\xd8\xff'):
+        return 'jpg'
+    if datos.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png'
+    if len(datos) >= 12 and datos.startswith(b'RIFF') and datos[8:12] == b'WEBP':
+        return 'webp'
+    return None
+
+
+@gestion_ambiental_bp.route(
+    '/ga/api/hoja-vida-equipos/<equipo_id>/foto', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_hoja_vida_equipo_foto(equipo_id):
+    """Guarda o reemplaza la foto de un equipo de la hoja de vida."""
+    archivo = request.files.get('foto')
+    if archivo is None or not (archivo.filename or '').strip():
+        return jsonify({
+            'status': 'error',
+            'msg': 'Selecciona una imagen para el equipo.',
+        }), 400
+
+    extension = os.path.splitext(archivo.filename)[1].lower()
+    if extension not in EXTENSIONES_FOTO_EQUIPO:
+        return jsonify({
+            'status': 'error',
+            'msg': 'Formato no permitido. Usa JPG, PNG o WEBP.',
+        }), 400
+
+    datos = archivo.read(MAX_BYTES_FOTO_EQUIPO + 1)
+    if not datos or len(datos) > MAX_BYTES_FOTO_EQUIPO:
+        return jsonify({
+            'status': 'error',
+            'msg': 'La imagen debe pesar como máximo 5 MB.',
+        }), 400
+
+    tipo_real = _tipo_imagen_bytes(datos)
+    extension_tipo = 'jpg' if extension == '.jpeg' else extension.lstrip('.')
+    if not tipo_real or tipo_real != extension_tipo:
+        return jsonify({
+            'status': 'error',
+            'msg': 'El archivo no corresponde a una imagen JPG, PNG o WEBP válida.',
+        }), 400
+
+    id_limpio = re.sub(r'[^A-Za-z0-9_-]+', '_', equipo_id)[:80] or 'equipo'
+    nombre = 'equipo_%s_%s.%s' % (id_limpio, uuid.uuid4().hex[:8], tipo_real)
+    carpeta = os.path.join(
+        current_app.static_folder, 'uploads', 'ga', 'equipos')
+    os.makedirs(carpeta, exist_ok=True)
+    destino = os.path.join(carpeta, nombre)
+    with open(destino, 'wb') as salida:
+        salida.write(datos)
+
+    ruta_publica = 'uploads/ga/equipos/' + nombre
+    try:
+        actualizados = hoja_vida_equipos.actualizar_foto(
+            equipo_id, ruta_publica)
+    except Exception:
+        try:
+            os.remove(destino)
+        except OSError:
+            pass
+        raise
+
+    if not actualizados:
+        try:
+            os.remove(destino)
+        except OSError:
+            pass
+        return jsonify({
+            'status': 'error',
+            'msg': 'El equipo no existe.',
+        }), 404
+
+    return jsonify({
+        'status': 'ok',
+        'msg': 'Foto actualizada.',
+        'imagen_url': ruta_publica,
+        'imagen_ref': ruta_publica,
+    })
 
 
 # --- Compatibilidad con las rutas anteriores de General -------------------

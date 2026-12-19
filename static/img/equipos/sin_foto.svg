@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-label="Equipo sin foto">
+  <defs>
+    <linearGradient id="hveFondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fdf4e3"/>
+      <stop offset="1" stop-color="#f0dfbe"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#hveFondo)"/>
+  <g fill="none" stroke="#96650b" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">
+    <rect x="200" y="165" width="240" height="160" rx="22"/>
+    <path d="M245 165l22-30h106l22 30"/>
+    <circle cx="320" cy="245" r="42"/>
+  </g>
+  <text x="320" y="382" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="600" fill="#96650b" opacity="0.8">Foto pendiente</text>
+</svg>

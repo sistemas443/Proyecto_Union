@@ -241,6 +241,32 @@ def cargar_hoja_vida():
     }
 
 
+def actualizar_foto(equipo_id, ruta_publica):
+    """Actualiza la ruta de la foto de un equipo. Devuelve filas afectadas."""
+    conn = get_ga_connection()
+    try:
+        cur = conn.cursor()
+        try:
+            cur.execute(
+                """
+                UPDATE general_hoja_vida_equipos
+                SET imagen = %s, actualizado_en = CURRENT_TIMESTAMP
+                WHERE id = %s
+                """,
+                (ruta_publica, equipo_id),
+            )
+            actualizados = cur.rowcount
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+        return actualizados
+    finally:
+        conn.close()
+
+
 def resumen_hoja_vida():
     """Conteos breves para la tarjeta de General."""
     conn = get_ga_connection()

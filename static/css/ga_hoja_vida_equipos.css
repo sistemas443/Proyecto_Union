@@ -1,3 +1,43 @@
+/* Tokens para los modales, que viven fuera de .ga-page para que la
+   animacion de la pagina no los posicione dentro de su propio contenedor. */
+.hve-modal {
+  --ga-brand: #96650b;
+  --ga-brand-dark: #7a5208;
+  --ga-brand-soft: #fdf4e3;
+  --ga-ink: #1b1f23;
+  --ga-ink-2: #4f5a63;
+  --ga-ink-3: #6a737c;
+  --ga-line: #e2e5e3;
+  --ga-line-strong: #cdd3cf;
+  --ga-ok: #1c7a4d;
+  --ga-ok-soft: #e6f3ec;
+  --ga-warn: #a3600a;
+  --ga-warn-soft: #fdf1e0;
+  --ga-bad: #b3261e;
+  --ga-bad-soft: #fbeae9;
+  --ga-none: #7c868f;
+  --ga-none-soft: #eef0f1;
+}
+
+[data-bs-theme="dark"] .hve-modal {
+  --ga-brand: #e0b055;
+  --ga-brand-dark: #c99a3f;
+  --ga-brand-soft: #2e2617;
+  --ga-ink: #e8edf3;
+  --ga-ink-2: #b6c0ca;
+  --ga-ink-3: #8d979f;
+  --ga-line: #313a44;
+  --ga-line-strong: #414c57;
+  --ga-ok: #52b98a;
+  --ga-ok-soft: #16301f;
+  --ga-warn: #e0a24a;
+  --ga-warn-soft: #322512;
+  --ga-bad: #e07a70;
+  --ga-bad-soft: #35191a;
+  --ga-none: #8d979f;
+  --ga-none-soft: #232a31;
+}
+
 /* ============================================================
    Gestion Ambiental - Hoja de vida de equipos (General)
    Usa los tokens de .ga-page definidos en ga.css.
@@ -473,16 +513,20 @@
 .hve-detail-hero {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 16px;
   align-items: flex-start;
   margin-bottom: 16px;
 }
 
-.hve-detail-hero img {
-  max-width: 260px;
-  max-height: 180px;
-  width: auto;
-  height: auto;
+.hve-detail-photo {
+  flex: 0 0 auto;
+}
+
+.hve-detail-photo img {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: 180px;
   border-radius: 10px;
   border: 1px solid var(--ga-line);
   object-fit: cover;
@@ -495,6 +539,34 @@
   font-size: 0.82rem;
   color: var(--ga-ink-2);
   line-height: 1.5;
+}
+
+.hve-detail-hero-note p {
+  margin: 0 0 10px;
+}
+
+.hve-foto-upload {
+  cursor: pointer;
+  display: inline-flex;
+  margin-bottom: 6px;
+}
+
+.hve-foto-upload input {
+  display: none;
+}
+
+.hve-foto-status {
+  display: block;
+  min-height: 18px;
+  margin: 2px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ga-ok);
+  overflow-wrap: anywhere;
+}
+
+.hve-foto-status.is-error {
+  color: var(--ga-bad);
 }
 
 .hve-ref-note {

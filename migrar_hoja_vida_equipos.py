@@ -406,14 +406,38 @@ def migrar_xlsx(cur):
     return total_eq, total_mt
 
 
+def leer_fotos_locales(cur):
+    """Conserva las fotos subidas al modulo antes de reconstruir las tablas."""
+    cur.execute(
+        "SELECT to_regclass('public.general_hoja_vida_equipos')")
+    if not cur.fetchone()[0]:
+        return {}
+    cur.execute(
+        """
+        SELECT id, imagen FROM general_hoja_vida_equipos
+        WHERE imagen LIKE 'uploads/ga/equipos/%%'
+        """
+    )
+    return {fila[0]: fila[1] for fila in cur.fetchall()}
+
+
 def main():
     conn = get_ga_connection()
     cur = conn.cursor()
     try:
+        fotos_locales = leer_fotos_locales(cur)
         for ddl in TABLAS_DDL:
             cur.execute(ddl)
         eq_old, mt_old = migrar_legacy(cur)
         eq_new, mt_new = migrar_xlsx(cur)
+        for id_equipo, ruta_foto in fotos_locales.items():
+            cur.execute(
+                """
+                UPDATE general_hoja_vida_equipos SET imagen = %s
+                WHERE id = %s
+                """,
+                (ruta_foto, id_equipo),
+            )
         cur.execute('SELECT COUNT(*) FROM general_hoja_vida_equipos')
         total_eq = cur.fetchone()[0]
         cur.execute('SELECT COUNT(*) FROM general_hoja_vida_mantenimientos')
