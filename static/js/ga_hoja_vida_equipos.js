@@ -516,10 +516,7 @@
       ['Amperaje', equipo.amperaje],
       ['Fase', equipo.fase],
       ['RPM entrada / salida', equipo.rpm],
-      ['Disponibilidad de manuales', equipo.disponibilidad_manuales],
-      ['ID de origen en AppSheet', equipo.id_origen],
-      ['ID de producto en AppSheet', equipo.id_producto],
-      ['Origen del registro', equipo.origen]
+      ['Disponibilidad de manuales', equipo.disponibilidad_manuales]
     ];
     var items = campos.map(function (campo) {
       return itemDetalle(campo[0], campo[1]);
@@ -565,8 +562,7 @@
       ['Costo de reparaci\u00f3n',
         (mtto.costo_reparacion === null || mtto.costo_reparacion === undefined)
           ? null : fmtMoneda(mtto.costo_reparacion)],
-      ['Repuestos usados', mtto.repuestos_usados],
-      ['Origen del registro', mtto.origen]
+      ['Repuestos usados', mtto.repuestos_usados]
     ];
     var items = campos.map(function (campo) {
       return itemDetalle(campo[0], campo[1]);
