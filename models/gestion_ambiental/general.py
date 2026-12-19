@@ -36,12 +36,6 @@ LINEAS_GENERAL = {
         'sede': 'vargas',
         'icono': 'bx-buildings',
         'temas': {
-            'agua': {
-                'nombre': 'Parámetros del agua',
-                'descripcion': 'Cloro, pH, hierro, laboratorio y consumo de agua por ave.',
-                'icono': 'bx-water',
-                'activo': True,
-            },
             'mortalidad': {
                 'nombre': 'Mortalidad producción',
                 'descripcion': 'Aves muertas y porcentaje de mortalidad del ciclo.',
@@ -111,23 +105,6 @@ SECCIONES_GENERAL = {
 # Submódulos por tema. Cada entrada sin `hijos` abre un tablero; con `hijos`
 # abre una página de módulos.
 SUBMODULOS_POR_TEMA = {
-    ('produccion', 'agua'): [
-        {
-            'clave': 'consumo',
-            'nombre': 'Consumo agua',
-            'descripcion': 'Consumo promedio de agua por ave.',
-            'icono': 'bx-droplet',
-            'hijos': [
-                {
-                    'clave': 'domestica',
-                    'nombre': 'Consumo prom. de agua doméstica producción',
-                    'descripcion': 'Consumo promedio diario de agua doméstica de la planta (m³/día).',
-                    'icono': 'bx-water',
-                    'indicadores': ['g_consumo_agua_domestica_prod'],
-                },
-            ],
-        },
-    ],
     ('levante', 'agua'): [
         {
             'clave': 'consumo',
@@ -812,22 +789,6 @@ INDICADORES_GENERAL = [
              'en el contador de lavandería (diferencia entre lecturas).',
     ),
 
-    # ------------------------------------------------------------------
-    # Consumo de agua
-    # ------------------------------------------------------------------
-    _gind(
-        'g_consumo_agua_domestica_prod',
-        'Consumo prom. de agua doméstica producción',
-        'Consumo agua doméstica', 'consumo', 'm³/día', 2, (0, 100000), 'informativo',
-        fuente_unica='vargas_consumo_agua',
-        modo='consumo_domestico_mensual',
-        col_fecha='fecha_registro', col_medidor='contador_agua_domestico_oficinas',
-        col_id='vargas_id',
-        sedes=('vargas',), tema='agua', granularidad='mes',
-        etiqueta_y='Consumo promedio (m³/día)',
-        nota='Promedio mensual del consumo diario de agua doméstica/oficinas '
-             '(diferencia entre lecturas del contador).',
-    ),
     # Serie consolidada que hoy consume Levante (migración histórica).
     _gind(
         'g_consumo_agua_ave', 'Consumo de agua por ave', 'Consumo agua',
