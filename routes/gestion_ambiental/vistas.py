@@ -34,6 +34,7 @@ from models.gestion_ambiental import services
 from models.gestion_ambiental.consultas import anios_con_datos
 from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
+from models.gestion_ambiental import hoja_vida_equipos
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
     MODULOS_HUB,
@@ -333,7 +334,14 @@ def general_consolidados():
     modulos = []
     for info in MODULOS_GENERAL:
         fuentes = info['fuentes']
-        if not fuentes:
+        if info['clave'] == 'hoja-vida-equipos':
+            try:
+                resumen = hoja_vida_equipos.resumen_hoja_vida()
+                meta = '%d equipos · %d mantenimientos' % (
+                    resumen['equipos'], resumen['mantenimientos'])
+            except Exception:
+                meta = 'Datos consolidados'
+        elif not fuentes:
             meta = 'En construcción'
         elif len(fuentes) == 1:
             meta = '1 fuente · consolidado pendiente'
@@ -372,6 +380,41 @@ def general_modulo(modulo):
     if not info:
         return redirect(
             url_for('gestion_ambiental.general_consolidados'), code=302)
+
+    if clave == 'hoja-vida-equipos':
+        try:
+            datos = hoja_vida_equipos.cargar_hoja_vida()
+        except Exception as error:
+            datos = {
+                'error': str(error),
+                'equipos': [],
+                'mantenimientos': [],
+                'resumen': {
+                    'total_equipos': 0,
+                    'total_mantenimientos': 0,
+                    'total_areas': 0,
+                    'areas': [],
+                    'inversion_total': 0,
+                    'costo_mantenimientos': 0,
+                    'preventivos': 0,
+                    'correctivos': 0,
+                    'otros_mantenimientos': 0,
+                    'equipos_con_mantenimiento': 0,
+                    'equipos_sin_mantenimiento': 0,
+                    'equipos_con_plan': 0,
+                },
+            }
+        return render_template(
+            'gestion_ambiental/hoja_vida_equipos.html',
+            modulo=info,
+            datos=datos,
+            static_url=url_for('static', filename=''),
+            migas=_migas(
+                ('Módulos', url_for('gestion_ambiental.inicio')),
+                ('General', url_for('gestion_ambiental.general_consolidados')),
+                (info['nombre'], None),
+            ),
+        )
 
     fuentes = []
     for fuente in info['fuentes']:

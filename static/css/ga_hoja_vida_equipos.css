@@ -1,0 +1,676 @@
+/* ============================================================
+   Gestion Ambiental - Hoja de vida de equipos (General)
+   Usa los tokens de .ga-page definidos en ga.css.
+   ============================================================ */
+
+.hve-page {
+  --hve-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
+}
+
+.hve-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Resumen ---------- */
+.hve-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.hve-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--ga-line);
+  border-radius: var(--ga-radius);
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--ga-brand) 4%, transparent);
+  box-shadow: var(--hve-shadow);
+  min-width: 0;
+}
+
+.hve-kpi-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ga-ink-3);
+}
+
+.hve-kpi-head i {
+  font-size: 1rem;
+  color: var(--ga-brand);
+  flex: 0 0 auto;
+}
+
+.hve-kpi-value {
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ga-ink);
+}
+
+.hve-kpi-money {
+  font-size: clamp(1.05rem, 1.65vw, 1.32rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hve-kpi-sub {
+  font-size: 0.76rem;
+  color: var(--ga-ink-2);
+  line-height: 1.3;
+}
+
+/* ---------- Pestanas ---------- */
+.hve-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 24px;
+  border-bottom: 1px solid var(--ga-line);
+}
+
+.hve-tab {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--ga-ink-2);
+  font-size: 0.86rem;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 11px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease,
+    background 140ms ease;
+}
+
+.hve-tab i {
+  font-size: 1.05rem;
+}
+
+.hve-tab:hover {
+  color: var(--ga-brand);
+  background: color-mix(in srgb, var(--ga-brand) 5%, transparent);
+}
+
+.hve-tab.is-active {
+  color: var(--ga-brand);
+  border-bottom-color: var(--ga-brand);
+}
+
+.hve-tab:focus-visible,
+.hve-action-btn:focus-visible,
+.hve-table tbody tr:focus-visible {
+  outline: 2px solid var(--ga-brand);
+  outline-offset: 2px;
+}
+
+.hve-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ga-brand-soft);
+  color: var(--ga-brand);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.hve-panel {
+  display: none;
+  margin-top: 14px;
+}
+
+.hve-panel.is-active {
+  display: block;
+}
+
+/* ---------- Filtros ---------- */
+.hve-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hve-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 280px;
+  min-width: 210px;
+  margin: 0;
+}
+
+.hve-search > i {
+  position: absolute;
+  left: 12px;
+  font-size: 1.08rem;
+  color: var(--ga-ink-3);
+  pointer-events: none;
+}
+
+.hve-search input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--ga-line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ga-ink);
+  padding: 0 14px 0 36px;
+  font-size: 0.83rem;
+  outline: none;
+}
+
+.hve-search input::placeholder {
+  color: var(--ga-ink-3);
+}
+
+.hve-search input:focus-visible {
+  border-color: var(--ga-brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ga-brand) 20%, transparent);
+}
+
+.hve-toolbar .ga-select {
+  max-width: 220px;
+}
+
+.hve-count {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ga-ink-3);
+  white-space: nowrap;
+}
+
+/* ---------- Tablas ---------- */
+.hve-table-wrap {
+  border: 1px solid var(--ga-line);
+  border-radius: var(--ga-radius);
+  max-height: 66vh;
+  overflow: auto;
+  background: transparent;
+}
+
+.hve-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.81rem;
+  min-width: 860px;
+}
+
+.hve-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ga-nav);
+  color: #f4f1ec;
+  text-align: left;
+  font-size: 0.66rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  padding: 9px 11px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--ga-line-strong);
+}
+
+.hve-table td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--ga-line);
+  color: var(--ga-ink-2);
+  vertical-align: middle;
+  line-height: 1.35;
+}
+
+.hve-table tbody tr {
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.hve-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.hve-table tbody tr:hover {
+  background: color-mix(in srgb, var(--ga-brand) 7%, transparent);
+}
+
+.hve-table tbody tr:focus-visible {
+  background: color-mix(in srgb, var(--ga-brand) 8%, transparent);
+}
+
+.hve-table .hve-col-accion {
+  width: 42px;
+  text-align: right;
+}
+
+.hve-equipo-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 190px;
+}
+
+.hve-thumb {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 9px;
+  border: 1px solid var(--ga-line);
+  background: color-mix(in srgb, var(--ga-brand) 9%, transparent);
+  color: var(--ga-brand);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 1.15rem;
+}
+
+.hve-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hve-equipo-text {
+  min-width: 0;
+}
+
+.hve-equipo-name {
+  display: block;
+  color: var(--ga-ink);
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.hve-equipo-code {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.69rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  color: var(--ga-ink-3);
+}
+
+.hve-cell-main {
+  display: block;
+  color: var(--ga-ink);
+}
+
+.hve-cell-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: var(--ga-ink-3);
+}
+
+.hve-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  line-height: 1.55;
+}
+
+.hve-tag-area {
+  background: color-mix(in srgb, var(--ga-brand) 12%, transparent);
+  color: var(--ga-brand);
+}
+
+.hve-tag-preventivo,
+.hve-tag-con-plan {
+  background: var(--ga-ok-soft);
+  color: var(--ga-ok);
+}
+
+.hve-tag-correctivo {
+  background: var(--ga-bad-soft);
+  color: var(--ga-bad);
+}
+
+.hve-tag-otro,
+.hve-tag-sin-mantenimiento {
+  background: var(--ga-none-soft);
+  color: var(--ga-none);
+}
+
+.hve-tag-sin-programar {
+  background: var(--ga-warn-soft);
+  color: var(--ga-warn);
+}
+
+.hve-mtto-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  color: var(--ga-ink);
+}
+
+.hve-mtto-count small {
+  display: block;
+  font-weight: 500;
+  color: var(--ga-ink-3);
+  font-size: 0.7rem;
+}
+
+.hve-muted {
+  color: var(--ga-ink-3);
+}
+
+.hve-action-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--ga-line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ga-ink-2);
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease,
+    background 120ms ease;
+}
+
+.hve-action-btn:hover {
+  border-color: var(--ga-brand);
+  color: var(--ga-brand);
+  background: var(--ga-brand-soft);
+}
+
+.hve-empty {
+  margin-top: 10px;
+  padding: 30px 18px;
+  border: 1px dashed var(--ga-line-strong);
+  border-radius: var(--ga-radius);
+  color: var(--ga-ink-3);
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+/* ---------- Modales ---------- */
+.hve-modal .modal-content {
+  border: 1px solid var(--ga-line);
+  border-radius: 16px;
+  background: var(--bs-body-bg);
+  color: var(--ga-ink);
+}
+
+.hve-modal .modal-header {
+  align-items: flex-start;
+  gap: 12px;
+  border-bottom: 1px solid var(--ga-line);
+  padding: 16px 20px;
+}
+
+.hve-modal .modal-footer {
+  border-top: 1px solid var(--ga-line);
+  padding: 10px 20px;
+}
+
+.hve-modal .modal-body {
+  padding: 18px 20px 22px;
+}
+
+.hve-modal-heading {
+  min-width: 0;
+}
+
+.hve-modal-kicker {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ga-brand);
+}
+
+.hve-modal .modal-title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ga-ink);
+  overflow-wrap: anywhere;
+}
+
+.hve-detail-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.hve-detail-hero img {
+  max-width: 260px;
+  max-height: 180px;
+  width: auto;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--ga-line);
+  object-fit: cover;
+  background: var(--ga-brand-soft);
+}
+
+.hve-detail-hero-note {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--ga-ink-2);
+  line-height: 1.5;
+}
+
+.hve-ref-note {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  color: var(--ga-ink-3);
+  overflow-wrap: anywhere;
+}
+
+.hve-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px 18px;
+}
+
+.hve-detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hve-detail-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ga-ink-3);
+}
+
+.hve-detail-value {
+  font-size: 0.84rem;
+  color: var(--ga-ink);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.hve-detail-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ga-line);
+}
+
+.hve-detail-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hve-detail-section h4 {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ga-ink-3);
+}
+
+.hve-prose {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ga-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hve-mtto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hve-mtto-card {
+  border: 1px solid var(--ga-line);
+  border-radius: 10px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--ga-ink) 2.5%, transparent);
+}
+
+.hve-mtto-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hve-mtto-date {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ga-ink);
+}
+
+.hve-mtto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 14px;
+}
+
+.hve-evidencia-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.hve-evidencia {
+  border: 1px solid var(--ga-line);
+  border-radius: 10px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--ga-ink) 2.5%, transparent);
+}
+
+.hve-evidencia span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ga-ink-3);
+}
+
+.hve-evidencia img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 8px;
+  border: 1px solid var(--ga-line);
+  background: var(--bs-body-bg);
+}
+
+.hve-evidencia code {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--ga-ink-3);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 768px) {
+  .hve-toolbar {
+    align-items: stretch;
+  }
+
+  .hve-toolbar .ga-select {
+    max-width: none;
+    flex: 1 1 150px;
+  }
+
+  .hve-count {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .hve-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 9px 10px 10px;
+    font-size: 0.8rem;
+  }
+
+  .hve-tab-badge {
+    display: none;
+  }
+
+  .hve-table-wrap {
+    max-height: 60vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hve-tab,
+  .hve-table tbody tr,
+  .hve-action-btn {
+    transition: none;
+  }
+}

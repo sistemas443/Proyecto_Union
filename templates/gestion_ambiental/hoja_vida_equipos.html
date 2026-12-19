@@ -1,0 +1,290 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Hoja de vida equipos · General — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga_hoja_vida_equipos.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page hve-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>General</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>{{ modulo.descripcion }}</span>
+        {% if not datos.error %}
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>{{ datos.resumen.total_equipos }} equipos</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>{{ datos.resumen.total_mantenimientos }} mantenimientos</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Datos migrados de AppSheet</span>
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      <a class="ga-btn ga-btn-sm"
+         href="{{ url_for('gestion_ambiental.general_consolidados') }}"
+         title="Volver a General">
+        <i class='bx bx-arrow-back' aria-hidden="true"></i>
+        <span>Volver</span>
+      </a>
+    </div>
+  </header>
+
+  {% if datos.error %}
+  <div class="ga-alert" role="alert">
+    <strong>No se pudo cargar la hoja de vida de equipos</strong>
+    <p>{{ datos.error }}</p>
+  </div>
+  {% else %}
+
+  <section class="hve-kpis" aria-label="Resumen de la hoja de vida de equipos">
+    <article class="hve-kpi">
+      <span class="hve-kpi-head"><i class='bx bx-cube' aria-hidden="true"></i> Equipos registrados</span>
+      <strong class="hve-kpi-value" id="hveKpiEquipos">{{ datos.resumen.total_equipos }}</strong>
+      <span class="hve-kpi-sub" id="hveKpiEquiposSub">{{ datos.resumen.total_areas }} áreas</span>
+    </article>
+    <article class="hve-kpi">
+      <span class="hve-kpi-head"><i class='bx bx-wrench' aria-hidden="true"></i> Mantenimientos</span>
+      <strong class="hve-kpi-value" id="hveKpiMantenimientos">{{ datos.resumen.total_mantenimientos }}</strong>
+      <span class="hve-kpi-sub" id="hveKpiMantenimientosSub">
+        {{ datos.resumen.preventivos }} preventivos · {{ datos.resumen.correctivos }} correctivos
+      </span>
+    </article>
+    <article class="hve-kpi">
+      <span class="hve-kpi-head"><i class='bx bx-calendar-check' aria-hidden="true"></i> Con plan de mantenimiento</span>
+      <strong class="hve-kpi-value" id="hveKpiPlan">{{ datos.resumen.equipos_con_plan }}</strong>
+      <span class="hve-kpi-sub" id="hveKpiPlanSub">
+        {{ datos.resumen.equipos_con_mantenimiento }} con historial · {{ datos.resumen.equipos_sin_mantenimiento }} sin historial
+      </span>
+    </article>
+    <article class="hve-kpi">
+      <span class="hve-kpi-head"><i class='bx bx-dollar-circle' aria-hidden="true"></i> Inversión en equipos</span>
+      <strong class="hve-kpi-value hve-kpi-money" id="hveKpiInversion">{{ datos.resumen.inversion_total }}</strong>
+      <span class="hve-kpi-sub" id="hveKpiInversionSub">Valor de adquisición registrado</span>
+    </article>
+    <article class="hve-kpi">
+      <span class="hve-kpi-head"><i class='bx bx-receipt' aria-hidden="true"></i> Costo de mantenimientos</span>
+      <strong class="hve-kpi-value hve-kpi-money" id="hveKpiCosto">{{ datos.resumen.costo_mantenimientos }}</strong>
+      <span class="hve-kpi-sub">Repuestos y reparaciones registradas</span>
+    </article>
+  </section>
+
+  <div class="hve-tabs" role="tablist" aria-label="Bloques de la hoja de vida de equipos">
+    <button type="button" class="hve-tab is-active" role="tab" aria-selected="true"
+            aria-controls="hvePanelInventario" id="hveTabInventario" data-hve-tab="inventario">
+      <i class='bx bx-list-ul' aria-hidden="true"></i>
+      <span>Inventario de equipos</span>
+      <span class="hve-tab-badge">{{ datos.resumen.total_equipos }}</span>
+    </button>
+    <button type="button" class="hve-tab" role="tab" aria-selected="false"
+            aria-controls="hvePanelPlan" id="hveTabPlan" data-hve-tab="plan">
+      <i class='bx bx-calendar-check' aria-hidden="true"></i>
+      <span>Plan de mantenimiento</span>
+      <span class="hve-tab-badge">{{ datos.resumen.total_equipos }}</span>
+    </button>
+    <button type="button" class="hve-tab" role="tab" aria-selected="false"
+            aria-controls="hvePanelHistorial" id="hveTabHistorial" data-hve-tab="historial">
+      <i class='bx bx-history' aria-hidden="true"></i>
+      <span>Historial de intervenciones</span>
+      <span class="hve-tab-badge">{{ datos.resumen.total_mantenimientos }}</span>
+    </button>
+  </div>
+
+  <section class="hve-panel is-active" id="hvePanelInventario" role="tabpanel"
+           aria-labelledby="hveTabInventario">
+    <div class="hve-toolbar">
+      <label class="hve-search" for="hveBuscarEquipo">
+        <i class='bx bx-search' aria-hidden="true"></i>
+        <input type="search" id="hveBuscarEquipo" autocomplete="off"
+               placeholder="Buscar por equipo, código, marca, serie o ubicación">
+      </label>
+      <select id="hveFiltroArea" class="ga-select" aria-label="Filtrar inventario por área">
+        <option value="">Todas las áreas</option>
+        {% for area in datos.resumen.areas %}
+        <option value="{{ area }}">{{ area }}</option>
+        {% endfor %}
+      </select>
+      <select id="hveFiltroEstado" class="ga-select" aria-label="Filtrar inventario por estado">
+        <option value="">Todos los estados</option>
+        <option value="con_mantenimiento">Con mantenimientos</option>
+        <option value="sin_mantenimiento">Sin mantenimientos</option>
+        <option value="con_plan">Con próximo mantenimiento</option>
+      </select>
+      <button type="button" class="ga-btn ga-btn-sm" id="hveLimpiarEquipos">
+        <i class='bx bx-reset' aria-hidden="true"></i>
+        <span>Limpiar</span>
+      </button>
+      <span class="hve-count" id="hveCountEquipos">{{ datos.resumen.total_equipos }} equipos</span>
+    </div>
+
+    <div class="hve-table-wrap" id="hveEquiposWrap">
+      <table class="hve-table" id="hveTablaEquipos">
+        <thead>
+          <tr>
+            <th scope="col">Equipo</th>
+            <th scope="col">Área</th>
+            <th scope="col">Marca / Referencia</th>
+            <th scope="col">Serie / Modelo</th>
+            <th scope="col">Ubicación</th>
+            <th scope="col">Adquisición</th>
+            <th scope="col">Mantenimientos</th>
+            <th scope="col"><span class="hve-sr">Ver detalle</span></th>
+          </tr>
+        </thead>
+        <tbody id="hveEquiposBody"></tbody>
+      </table>
+    </div>
+    <div class="hve-empty" id="hveEquiposVacio" hidden>
+      No hay equipos que coincidan con los filtros seleccionados.
+    </div>
+  </section>
+
+  <section class="hve-panel" id="hvePanelPlan" role="tabpanel"
+           aria-labelledby="hveTabPlan" hidden>
+    <div class="hve-toolbar">
+      <label class="hve-search" for="hveBuscarPlan">
+        <i class='bx bx-search' aria-hidden="true"></i>
+        <input type="search" id="hveBuscarPlan" autocomplete="off"
+               placeholder="Buscar equipo, código o responsable">
+      </label>
+      <select id="hvePlanArea" class="ga-select" aria-label="Filtrar plan por área">
+        <option value="">Todas las áreas</option>
+        {% for area in datos.resumen.areas %}
+        <option value="{{ area }}">{{ area }}</option>
+        {% endfor %}
+      </select>
+      <select id="hvePlanEstado" class="ga-select" aria-label="Filtrar plan por estado">
+        <option value="">Todos los estados</option>
+        <option value="con_plan">Con próximo mantenimiento</option>
+        <option value="sin_programar">Sin próximo mantenimiento</option>
+        <option value="sin_mantenimiento">Sin mantenimientos</option>
+      </select>
+      <span class="hve-count" id="hveCountPlan">{{ datos.resumen.total_equipos }} equipos</span>
+    </div>
+
+    <div class="hve-table-wrap" id="hvePlanWrap">
+      <table class="hve-table" id="hveTablaPlan">
+        <thead>
+          <tr>
+            <th scope="col">Equipo</th>
+            <th scope="col">Área</th>
+            <th scope="col">Último mantenimiento</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Próximo mantenimiento</th>
+            <th scope="col">Responsable</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="hve-sr">Ver detalle</span></th>
+          </tr>
+        </thead>
+        <tbody id="hvePlanBody"></tbody>
+      </table>
+    </div>
+    <div class="hve-empty" id="hvePlanVacio" hidden>
+      No hay equipos que coincidan con los filtros seleccionados.
+    </div>
+  </section>
+
+  <section class="hve-panel" id="hvePanelHistorial" role="tabpanel"
+           aria-labelledby="hveTabHistorial" hidden>
+    <div class="hve-toolbar">
+      <label class="hve-search" for="hveBuscarHistorial">
+        <i class='bx bx-search' aria-hidden="true"></i>
+        <input type="search" id="hveBuscarHistorial" autocomplete="off"
+               placeholder="Buscar equipo, persona, componente u observación">
+      </label>
+      <select id="hveHistArea" class="ga-select" aria-label="Filtrar historial por área">
+        <option value="">Todas las áreas</option>
+        {% for area in datos.resumen.areas %}
+        <option value="{{ area }}">{{ area }}</option>
+        {% endfor %}
+      </select>
+      <select id="hveHistTipo" class="ga-select" aria-label="Filtrar historial por tipo">
+        <option value="">Todos los tipos</option>
+      </select>
+      <span class="hve-count" id="hveCountHistorial">{{ datos.resumen.total_mantenimientos }} mantenimientos</span>
+    </div>
+
+    <div class="hve-table-wrap" id="hveHistorialWrap">
+      <table class="hve-table" id="hveTablaHistorial">
+        <thead>
+          <tr>
+            <th scope="col">Fecha</th>
+            <th scope="col">Equipo</th>
+            <th scope="col">Área</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Componente / Actividad</th>
+            <th scope="col">Realizado por</th>
+            <th scope="col">Costo</th>
+            <th scope="col">Próximo</th>
+            <th scope="col"><span class="hve-sr">Ver detalle</span></th>
+          </tr>
+        </thead>
+        <tbody id="hveHistorialBody"></tbody>
+      </table>
+    </div>
+    <div class="hve-empty" id="hveHistorialVacio" hidden>
+      No hay mantenimientos que coincidan con los filtros seleccionados.
+    </div>
+  </section>
+
+  <div class="modal fade hve-modal" id="hveModalEquipo" tabindex="-1"
+       aria-labelledby="hveModalEquipoTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="hve-modal-heading">
+            <span class="hve-modal-kicker" id="hveModalEquipoArea"></span>
+            <h2 class="modal-title" id="hveModalEquipoTitulo">Equipo</h2>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" id="hveModalEquipoBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade hve-modal" id="hveModalMantenimiento" tabindex="-1"
+       aria-labelledby="hveModalMantenimientoTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="hve-modal-heading">
+            <span class="hve-modal-kicker" id="hveModalMantenimientoKicker"></span>
+            <h2 class="modal-title" id="hveModalMantenimientoTitulo">Mantenimiento</h2>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" id="hveModalMantenimientoBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="hveDatos" type="application/json">{{ datos|tojson }}</script>
+<script>
+  window.HVE_STATIC_URL = {{ static_url|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/ga_hoja_vida_equipos.js') }}" defer></script>
+{% endblock %}
