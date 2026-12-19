@@ -282,6 +282,82 @@
   html[data-bs-theme="dark"] .rd-sync-toast{ background:#1f2b24; color:#a7e3c1; border-color:#2f5a44; }
   html[data-bs-theme="dark"] .rd-sync-toast.warn{ background:#2e2717; color:#f3c76b; border-color:#6b5424; }
   html[data-bs-theme="dark"] .rd-sync-toast.error{ background:#2e1b1b; color:#f0a6a6; border-color:#6b2f2f; }
+
+  /* --- Otros: venta de aves (celda y modales) --- */
+  .rd-otras-btn{
+    width:100%; display:inline-flex; align-items:center; justify-content:flex-end; gap:5px;
+    min-height:26px; padding:.18rem .35rem; border:1px solid transparent; border-radius:6px;
+    background:transparent; color:inherit; font:inherit; font-weight:600; cursor:pointer;
+    font-variant-numeric:tabular-nums;
+  }
+  .rd-otras-btn:hover{ background:rgba(31,78,121,.08); border-color:var(--rd-border); }
+  .rd-otras-btn:focus-visible{ outline:none; border-color:#1f3b5c; box-shadow:0 0 0 2px rgba(31,78,121,.15); }
+  .rd-otras-btn i{ font-size:.68rem; color:var(--rd-muted); opacity:.75; }
+  .rd-otras-btn.rd-otras-vacio .rd-otras-val{ color:var(--rd-muted); font-weight:500; }
+  .rd-otras-btn.con-ventas{ color:#1f4e79; }
+  .rd-otras-btn.con-ventas i{ color:#2f8f5b; opacity:1; }
+  html[data-bs-theme="dark"] .rd-otras-btn.con-ventas{ color:#9dc8ef; }
+  html[data-bs-theme="dark"] .rd-otras-btn.con-ventas i{ color:#6dd39d; }
+  .rd-otras-badge{
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:16px; height:16px; padding:0 4px; border-radius:999px;
+    background:#1f6f4a; color:#fff; font-size:.58rem; font-weight:800; line-height:1;
+  }
+  html[data-bs-theme="dark"] .rd-otras-badge{ background:#2f6f52; }
+
+  #modalVentasAves, #modalConsolidadoVentas{
+    --va-border:#dfe4ec; --va-muted:#8b97a5; --va-txt:#1f2937; --va-surface:#ffffff;
+    --va-soft:#f7f9fc;
+  }
+  html[data-bs-theme="dark"] #modalVentasAves, html[data-bs-theme="dark"] #modalConsolidadoVentas{
+    --va-border:#38424d; --va-muted:#8b97a5; --va-txt:#e8edf3; --va-surface:#1e242b; --va-soft:#232b34;
+  }
+  #modalVentasAves .modal-content, #modalConsolidadoVentas .modal-content{
+    background:var(--va-surface); color:var(--va-txt); border-radius:14px;
+  }
+  .va-venta-row{
+    display:grid; grid-template-columns:minmax(150px,1.4fr) 90px minmax(110px,1fr) 34px;
+    gap:.5rem; align-items:end; padding:.55rem; margin-bottom:.45rem;
+    border:1px solid var(--va-border); border-radius:9px; background:var(--va-soft);
+  }
+  .va-venta-row label{
+    font-size:.62rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+    color:var(--va-muted); margin-bottom:2px; display:block;
+  }
+  .va-venta-row .btn-quitar{ height:31px; padding:0; font-weight:800; line-height:1; }
+  .va-vacio{
+    font-size:.8rem; color:var(--va-muted); padding:.7rem .3rem; text-align:center;
+    border:1px dashed var(--va-border); border-radius:8px; margin-bottom:.45rem;
+  }
+  .va-clientes-panel{
+    margin-top:.9rem; padding:.7rem; border:1px solid var(--va-border);
+    border-radius:10px; background:var(--va-soft);
+  }
+  .va-cliente-row{
+    display:grid; grid-template-columns:minmax(130px,1fr) auto auto auto auto;
+    gap:.4rem; align-items:center; margin-bottom:.4rem;
+  }
+  .va-cons-tabla thead th{
+    font-size:.66rem; text-transform:uppercase; letter-spacing:.04em; color:var(--va-muted);
+    border-bottom:1px solid var(--va-border);
+  }
+  .va-cons-dia th{
+    background:#eef3f9; color:#1a202c; font-size:.8rem; padding-top:.45rem; padding-bottom:.45rem;
+    border-top:1px solid #dfe4ec;
+  }
+  .va-cons-dia .va-cons-total-dia{ color:#1f4e79; white-space:nowrap; }
+  .va-cons-cliente{ padding-left:1.1rem !important; }
+  .va-cons-resumen{ display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.7rem; }
+  .va-cons-kpi{ flex:1 1 130px; border:1px solid var(--va-border); border-radius:9px; padding:.45rem .65rem; background:var(--va-soft); }
+  .va-cons-kpi span{ display:block; font-size:.62rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:var(--va-muted); }
+  .va-cons-kpi strong{ font-size:1.05rem; font-variant-numeric:tabular-nums; }
+  html[data-bs-theme="dark"] .va-cons-dia th{ background:#232b34; color:#e8edf3; border-color:#38424d; }
+  html[data-bs-theme="dark"] .va-cons-dia .va-cons-total-dia{ color:#9dc8ef; }
+  html[data-bs-theme="dark"] .va-cons-dia .va-cons-total-dia{ color:#9dc8ef; }
+  @media (max-width:576px){
+    .va-venta-row{ grid-template-columns:1fr 76px 1fr 32px; }
+    .va-cliente-row{ grid-template-columns:1fr auto; }
+  }
 </style>
 
 {% macro val(d, campo) -%}
@@ -347,6 +423,12 @@
        title="Exportar el mes a PDF">
       <i class="fas fa-file-pdf"></i> PDF
     </a>
+    {% endif %}
+    {% if ventas_habilitadas %}
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnConsolidadoVentas"
+            title="Consolidado de ventas de aves por día">
+      <i class="fas fa-chart-bar"></i> Consolidado ventas
+    </button>
     {% endif %}
   </form>
 </div>
@@ -467,8 +549,25 @@
           <td class="rd-sep"><input class="rd-in rd-muertas" data-tipo="int" data-fecha="{{ fila.fecha }}"
                      data-campo="muertas" inputmode="numeric" placeholder="0"
                      value="{{ val(d, 'muertas') }}"></td>
+          {% set venta_dia = ventas_mes.get(fila.fecha) if ventas_mes else none %}
+          {% set otras_val = val(d, 'otras') %}
+          {% if ventas_habilitadas %}
+          <td class="rd-otras-celda">
+            <button type="button"
+                    class="rd-otras-btn{% if venta_dia %} con-ventas{% endif %}{% if not otras_val %} rd-otras-vacio{% endif %}"
+                    data-fecha="{{ fila.fecha }}"
+                    data-otras="{{ otras_val or '0' }}"
+                    aria-label="Otros del {{ fila.dia }}: {{ otras_val or '0' }} aves. Registrar o ver venta de aves"
+                    title="{% if venta_dia %}{{ venta_dia.lineas }} venta(s) · {{ '{:,.0f}'.format(venta_dia.aves | float) }} aves registradas. {% endif %}Clic para registrar o ver la venta de aves">
+              <span class="rd-otras-val">{{ otras_val or '0' }}</span>
+              {% if venta_dia %}<span class="rd-otras-badge">{{ venta_dia.lineas }}</span>{% endif %}
+              <i class="fas fa-comment-dots" aria-hidden="true"></i>
+            </button>
+          </td>
+          {% else %}
           <td><input class="rd-in" data-tipo="int" data-fecha="{{ fila.fecha }}" data-campo="otras"
-                     inputmode="numeric" placeholder="0" value="{{ val(d, 'otras') }}"></td>
+                     inputmode="numeric" placeholder="0" value="{{ otras_val }}"></td>
+          {% endif %}
 
           <td class="rd-saldo rd-sep" data-fecha="{{ fila.fecha }}">{{ "{:,.0f}".format(fila.saldo | float) }}</td>
 
@@ -651,6 +750,116 @@
   <p class="mb-0 mt-3 text-muted">Selecciona un lote para ver su reporte diario.</p>
 </div>
 {% endif %}
+
+{% if ventas_habilitadas %}
+<!-- Modal: Otros · Venta de aves -->
+<div class="modal fade" id="modalVentasAves" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h6 class="modal-title fw-bold mb-0"><i class="fas fa-comment-dots me-1"></i> Otros · Venta de aves</h6>
+          <small class="text-muted" id="vaFechaTxt"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+          <div>
+            <label class="form-label small fw-semibold mb-1" for="vaOtras">Aves en “Otros” del día</label>
+            <input type="number" min="0" step="1" inputmode="numeric" class="form-control form-control-sm"
+                   id="vaOtras" style="width:130px;">
+          </div>
+          <label class="form-check d-inline-flex align-items-center gap-2 mb-1">
+            <input class="form-check-input mt-0" type="checkbox" id="vaAutoOtras">
+            <span class="form-check-label small">Usar la suma de aves vendidas como Otros</span>
+          </label>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-2">
+          <strong class="small text-uppercase text-muted">Ventas / comentarios del día</strong>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAdminClientes">
+              <i class="fas fa-users"></i> Administrar clientes
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" id="btnAgregarVenta">
+              <i class="fas fa-plus"></i> Agregar venta
+            </button>
+          </div>
+        </div>
+        <div id="vaVentasLista"></div>
+
+        <div id="vaClientesPanel" class="va-clientes-panel" hidden>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="small text-uppercase text-muted">Clientes de venta de aves</strong>
+            <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="btnCerrarClientes">Ocultar</button>
+          </div>
+          <div class="d-flex gap-2 mb-2">
+            <input type="text" class="form-control form-control-sm" id="vaNuevoCliente" maxlength="150"
+                   placeholder="Nombre del nuevo cliente" autocomplete="off">
+            <button type="button" class="btn btn-sm btn-primary" id="btnCrearCliente">
+              <i class="fas fa-user-plus"></i> Agregar
+            </button>
+          </div>
+          <div id="vaClientesLista"></div>
+          <div class="small text-muted mt-1">Los clientes inactivos no se ofrecen para ventas nuevas, pero se conservan en el histórico.</div>
+        </div>
+
+        <div class="alert alert-danger py-2 mt-3 mb-0 d-none" id="vaError" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="me-auto small text-muted" id="vaTotalTxt"></span>
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btnGuardarVentas">
+          <i class="fas fa-save"></i> Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Consolidado de ventas de aves -->
+<div class="modal fade" id="modalConsolidadoVentas" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h6 class="modal-title fw-bold mb-0"><i class="fas fa-chart-bar me-1"></i> Consolidado de ventas de aves</h6>
+          <small class="text-muted">Ventas registradas en la columna Otros, por día</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+          <div>
+            <label class="form-label small fw-semibold mb-1" for="cvMes">Mes</label>
+            <input type="month" class="form-control form-control-sm" id="cvMes" value="{{ mes_valor }}" style="width: 160px;">
+          </div>
+          <div>
+            <label class="form-label small fw-semibold mb-1" for="cvLote">Lote</label>
+            <select class="form-select form-select-sm" id="cvLote" style="width: 210px;">
+              <option value="">Todos los lotes</option>
+              {% for grupo in lotes_agrupados %}
+              {% for l in grupo.lotes %}
+              <option value="{{ l.nombre }}" {% if lote_seleccionado == l.nombre %}selected{% endif %}>LOTE {{ l.nombre }}</option>
+              {% endfor %}
+              {% endfor %}
+            </select>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="btnVerConsolidado">
+            <i class="fas fa-rotate"></i> Consultar
+          </button>
+        </div>
+        <div id="cvResumen" class="va-cons-resumen"></div>
+        <div id="cvCuerpo"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -660,6 +869,11 @@
   const API_PROCESOS = "{{ url_for('reporte_diario.guardar_procesos_api') }}";
   const API_PROCESO_CREAR = "{{ url_for('reporte_diario.crear_proceso_api') }}";
   const LOTE = "{{ lote_seleccionado }}";
+  const MES_ACTUAL = "{{ mes_valor }}";
+  const API_VENTAS = "{{ url_for('reporte_diario.ventas_dia_api') }}";
+  const API_VENTAS_CLIENTES = "{{ url_for('reporte_diario.ventas_clientes_api') }}";
+  const API_VENTAS_CLIENTE = "{{ url_for('reporte_diario.venta_cliente_item', id_cliente=0) }}".replace(/0$/, '');
+  const API_VENTAS_CONSOLIDADO = "{{ url_for('reporte_diario.ventas_consolidado_api') }}";
   const PROCESOS_CATALOGO = {{ procesos_catalogo | tojson }};
   const PROC_COLORES = {};
   PROCESOS_CATALOGO.forEach(function (p) { PROC_COLORES[p.nombre] = p.color; });
@@ -738,6 +952,32 @@
     document.querySelectorAll('input.rd-muertas').forEach(revisarModulos);
   }
 
+  function actualizarResumenGuardado(data) {
+    avisarDiario(data.diario);
+
+    Object.entries(data.saldos || {}).forEach(([f, s]) => {
+      const c = document.querySelector('td.rd-saldo[data-fecha="' + f + '"]');
+      if (c) c.textContent = fmt(s);
+    });
+
+    const t = data.totales || {};
+    set('kpi-muertes', fmt(t.total));
+    set('kpi-muertes-dias', '(' + (t.dias || 0) + ((t.dias === 1) ? ' día' : ' días') + ')');
+    set('kpi-porc', Number(t.porc_mort || 0).toFixed(2) + ' %');
+    set('kpi-saldo-fin', fmt(t.saldo_final));
+    set('tot-produccion', fmt(t.produccion));
+    set('tot-alimento', fmt(t.alimento));
+    set('tot-muertas', fmt(t.total));
+    set('tot-otras', fmt(t.otras));
+    set('tot-saldo', fmt(t.saldo_final));
+    set('tot-agua', fmt(t.agua));
+    set('tot-silo', fmt(t.silo));
+    set('tot-m1', fmt(t.m1));
+    set('tot-m2', fmt(t.m2));
+    set('tot-m3', fmt(t.m3));
+    set('tot-m4', fmt(t.m4));
+  }
+
   async function guardar(el) {
     const fecha = el.dataset.fecha;
     const campo = el.dataset.campo;
@@ -764,29 +1004,7 @@
       el.classList.add('rd-ok');
       setTimeout(() => el.classList.remove('rd-ok'), 1200);
 
-      avisarDiario(data.diario);
-
-      Object.entries(data.saldos || {}).forEach(([f, s]) => {
-        const c = document.querySelector('td.rd-saldo[data-fecha="' + f + '"]');
-        if (c) c.textContent = fmt(s);
-      });
-
-      const t = data.totales || {};
-      set('kpi-muertes', fmt(t.total));
-      set('kpi-muertes-dias', '(' + (t.dias || 0) + ((t.dias === 1) ? ' día' : ' días') + ')');
-      set('kpi-porc', Number(t.porc_mort || 0).toFixed(2) + ' %');
-      set('kpi-saldo-fin', fmt(t.saldo_final));
-      set('tot-produccion', fmt(t.produccion));
-      set('tot-alimento', fmt(t.alimento));
-      set('tot-muertas', fmt(t.total));
-      set('tot-otras', fmt(t.otras));
-      set('tot-saldo', fmt(t.saldo_final));
-      set('tot-agua', fmt(t.agua));
-      set('tot-silo', fmt(t.silo));
-      set('tot-m1', fmt(t.m1));
-      set('tot-m2', fmt(t.m2));
-      set('tot-m3', fmt(t.m3));
-      set('tot-m4', fmt(t.m4));
+      actualizarResumenGuardado(data);
 
       if (campo === 'desinfeccion') {
         actualizarProducto();
@@ -1392,6 +1610,561 @@
   const btnHoy = document.getElementById('btnHoy');
   if (btnHoy) btnHoy.addEventListener('click', irAHoy);
   if (filaHoy) setTimeout(irAHoy, 250);
+
+  // ==========================================================
+  // Otros: venta de aves (celda clicable) y consolidado
+  // ==========================================================
+  function escHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function confirmarAccion(titulo, texto) {
+    if (typeof window.Swal === 'undefined') {
+      return Promise.resolve(window.confirm(texto || titulo));
+    }
+    return window.Swal.fire({
+      title: titulo,
+      text: texto,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, continuar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#2c3e50',
+      cancelButtonColor: '#8b97a5',
+      customClass: { container: 'swal-desenfoque' }
+    }).then(function (r) { return !!r.isConfirmed; });
+  }
+
+  const modalVentasEl = document.getElementById('modalVentasAves');
+  if (modalVentasEl) {
+    const vaFechaTxt = document.getElementById('vaFechaTxt');
+    const vaOtrasInput = document.getElementById('vaOtras');
+    const vaAutoChk = document.getElementById('vaAutoOtras');
+    const vaVentasLista = document.getElementById('vaVentasLista');
+    const vaTotalTxt = document.getElementById('vaTotalTxt');
+    const vaErrorEl = document.getElementById('vaError');
+    const vaClientesPanel = document.getElementById('vaClientesPanel');
+    const vaNuevoCliente = document.getElementById('vaNuevoCliente');
+    const vaClientesLista = document.getElementById('vaClientesLista');
+    const btnGuardarVentas = document.getElementById('btnGuardarVentas');
+
+    let vaFecha = null;
+    let vaVentas = [];
+    let vaClientes = [];
+    let vaAuto = true;
+    let vaGuardando = false;
+
+    function vaMostrarError(msg) {
+      if (!vaErrorEl) return;
+      if (!msg) {
+        vaErrorEl.textContent = '';
+        vaErrorEl.classList.add('d-none');
+        return;
+      }
+      vaErrorEl.textContent = msg;
+      vaErrorEl.classList.remove('d-none');
+    }
+
+    function vaSumaAves() {
+      return vaVentas.reduce(function (s, v) {
+        return s + (parseInt(String(v.aves == null ? '' : v.aves).replace(/[^\d]/g, ''), 10) || 0);
+      }, 0);
+    }
+
+    function vaSincronizarOtras() {
+      const suma = vaSumaAves();
+      if (vaAutoChk) vaAutoChk.checked = vaAuto;
+      if (vaAuto) {
+        if (vaOtrasInput) {
+          vaOtrasInput.value = suma;
+          vaOtrasInput.disabled = true;
+        }
+      } else if (vaOtrasInput) {
+        vaOtrasInput.disabled = false;
+      }
+      if (vaTotalTxt) {
+        vaTotalTxt.textContent = vaVentas.length
+          ? (vaVentas.length + (vaVentas.length === 1 ? ' venta' : ' ventas') +
+             ' · ' + fmt(suma) + ' aves' + (vaAuto ? '' : ' (Otros del día: ' + fmt(vaOtrasInput ? vaOtrasInput.value : 0) + ')'))
+          : 'Sin ventas registradas este día';
+      }
+    }
+
+    function vaOpcionesCliente(seleccionado) {
+      const idSel = seleccionado ? String(seleccionado) : '';
+      // Solo se ofrecen clientes activos; un cliente inactivo solo permanece
+      // visible si ya está asignado a una venta de este día.
+      const lista = vaClientes.filter(function (c) {
+        return c.activo || String(c.id) === idSel;
+      });
+      if (idSel && !lista.some(function (c) { return String(c.id) === idSel; })) {
+        const v = vaVentas.find(function (x) { return String(x.id_cliente) === idSel; });
+        if (v) lista.push({ id: idSel, nombre: v.cliente || ('Cliente #' + idSel), activo: false });
+      }
+      let html = '<option value="">Selecciona cliente…</option>';
+      lista.forEach(function (c) {
+        const sel = String(c.id) === idSel ? ' selected' : '';
+        const inactivo = c.activo ? '' : ' (inactivo)';
+        html += '<option value="' + escHtml(c.id) + '"' + sel + '>' + escHtml(c.nombre) + inactivo + '</option>';
+      });
+      return html;
+    }
+
+    function vaRenderVentas() {
+      if (!vaVentasLista) return;
+      if (!vaVentas.length) {
+        vaVentasLista.innerHTML = '<div class="va-vacio">Aún no hay ventas capturadas para este día. Usa “Agregar venta”.</div>';
+        vaSincronizarOtras();
+        return;
+      }
+      let html = '';
+      vaVentas.forEach(function (v, idx) {
+        html += '' +
+          '<div class="va-venta-row" data-idx="' + idx + '">' +
+            '<div>' +
+              '<label>Cliente</label>' +
+              '<select class="form-select form-select-sm va-cliente">' +
+                vaOpcionesCliente(v.id_cliente) +
+              '</select>' +
+            '</div>' +
+            '<div>' +
+              '<label>N° de aves</label>' +
+              '<input type="text" inputmode="numeric" class="form-control form-control-sm va-aves" value="' + escHtml(v.aves) + '" placeholder="0">' +
+            '</div>' +
+            '<div>' +
+              '<label>N° de remisión</label>' +
+              '<input type="text" class="form-control form-control-sm va-remision" maxlength="60" value="' + escHtml(v.remision || '') + '" placeholder="Opcional">' +
+            '</div>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger btn-quitar" title="Quitar esta venta" aria-label="Quitar esta venta">✕</button>' +
+          '</div>';
+      });
+      vaVentasLista.innerHTML = html;
+      vaSincronizarOtras();
+    }
+
+    function vaRenderClientes() {
+      if (!vaClientesLista) return;
+      if (!vaClientes.length) {
+        vaClientesLista.innerHTML = '<div class="va-vacio">Todavía no hay clientes. Agrega el primero arriba.</div>';
+        return;
+      }
+      let html = '';
+      vaClientes.forEach(function (c) {
+        html += '' +
+          '<div class="va-cliente-row" data-id="' + escHtml(c.id) + '">' +
+            '<input type="text" class="form-control form-control-sm va-cli-nombre" maxlength="150" value="' + escHtml(c.nombre) + '">' +
+            '<span class="badge ' + (c.activo ? 'text-bg-success' : 'text-bg-secondary') + ' va-cli-estado">' + (c.activo ? 'Activo' : 'Inactivo') + '</span>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary va-cli-guardar" title="Guardar nombre">Renombrar</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary va-cli-toggle">' + (c.activo ? 'Desactivar' : 'Activar') + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline-danger va-cli-eliminar" title="Eliminar cliente">✕</button>' +
+          '</div>';
+      });
+      vaClientesLista.innerHTML = html;
+    }
+
+    async function vaCargar(fecha) {
+      vaMostrarError('');
+      const res = await fetch(API_VENTAS + '?lote=' + encodeURIComponent(LOTE) + '&fecha=' + encodeURIComponent(fecha));
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar las ventas');
+      vaVentas = (data.ventas || []).map(function (v) {
+        return { id_cliente: v.id_cliente, aves: v.aves, remision: v.remision || '', cliente: v.cliente };
+      });
+      vaClientes = data.clientes || [];
+      const suma = vaSumaAves();
+      // Auto por defecto si las ventas cuadran con Otros o si no hay nada capturado.
+      vaAuto = (vaVentas.length > 0) ? (suma === Number(data.otras || 0))
+                                     : (Number(data.otras || 0) === 0);
+      if (vaOtrasInput) vaOtrasInput.value = vaAuto ? suma : Number(data.otras || 0);
+      vaRenderVentas();
+      vaRenderClientes();
+    }
+
+    async function vaAbrir(fecha) {
+      vaFecha = fecha;
+      vaVentas = [];
+      vaClientes = [];
+      vaAuto = true;
+      if (vaFechaTxt) vaFechaTxt.textContent = 'Fecha: ' + fecha;
+      if (vaClientesPanel) vaClientesPanel.hidden = true;
+      if (vaOtrasInput) vaOtrasInput.value = '';
+      vaMostrarError('');
+      if (vaVentasLista) vaVentasLista.innerHTML = '<div class="va-vacio">Cargando ventas…</div>';
+      bootstrap.Modal.getOrCreateInstance(modalVentasEl).show();
+      try {
+        await vaCargar(fecha);
+      } catch (e) {
+        if (vaVentasLista) vaVentasLista.innerHTML = '';
+        vaMostrarError(e.message);
+      }
+    }
+
+    document.querySelectorAll('.rd-otras-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { vaAbrir(btn.dataset.fecha); });
+    });
+
+    if (vaOtrasInput) {
+      vaOtrasInput.addEventListener('input', function () {
+        vaOtrasInput.value = vaOtrasInput.value.replace(/[^\d]/g, '');
+        vaSincronizarOtras();
+      });
+    }
+    if (vaAutoChk) {
+      vaAutoChk.addEventListener('change', function () {
+        vaAuto = vaAutoChk.checked;
+        if (vaAuto && vaOtrasInput) vaOtrasInput.value = vaSumaAves();
+        vaSincronizarOtras();
+      });
+    }
+
+    const btnAgregarVenta = document.getElementById('btnAgregarVenta');
+    if (btnAgregarVenta) {
+      btnAgregarVenta.addEventListener('click', function () {
+        vaVentas.push({ id_cliente: '', aves: '', remision: '' });
+        vaRenderVentas();
+        const filas = vaVentasLista ? vaVentasLista.querySelectorAll('.va-venta-row') : [];
+        const ult = filas[filas.length - 1];
+        if (ult) {
+          const sel = ult.querySelector('.va-cliente');
+          if (sel) sel.focus();
+        }
+      });
+    }
+
+    if (vaVentasLista) {
+      vaVentasLista.addEventListener('input', function (ev) {
+        const row = ev.target.closest('.va-venta-row');
+        if (!row) return;
+        const idx = parseInt(row.dataset.idx, 10);
+        const v = vaVentas[idx];
+        if (!v) return;
+        if (ev.target.classList.contains('va-aves')) {
+          ev.target.value = ev.target.value.replace(/[^\d]/g, '');
+          v.aves = ev.target.value;
+          vaSincronizarOtras();
+        } else if (ev.target.classList.contains('va-remision')) {
+          v.remision = ev.target.value;
+        }
+      });
+      vaVentasLista.addEventListener('change', function (ev) {
+        const row = ev.target.closest('.va-venta-row');
+        if (!row) return;
+        const idx = parseInt(row.dataset.idx, 10);
+        const v = vaVentas[idx];
+        if (!v) return;
+        if (ev.target.classList.contains('va-cliente')) {
+          v.id_cliente = ev.target.value;
+        }
+      });
+      vaVentasLista.addEventListener('click', function (ev) {
+        const btn = ev.target.closest('.btn-quitar');
+        if (!btn) return;
+        const row = btn.closest('.va-venta-row');
+        const idx = row ? parseInt(row.dataset.idx, 10) : -1;
+        if (idx < 0) return;
+        vaVentas.splice(idx, 1);
+        vaRenderVentas();
+      });
+    }
+
+    // --- Administrar clientes ---
+    const btnAdminClientes = document.getElementById('btnAdminClientes');
+    const btnCerrarClientes = document.getElementById('btnCerrarClientes');
+    if (btnAdminClientes && vaClientesPanel) {
+      btnAdminClientes.addEventListener('click', function () {
+        vaClientesPanel.hidden = !vaClientesPanel.hidden;
+        if (!vaClientesPanel.hidden) {
+          vaRenderClientes();
+          if (vaNuevoCliente) setTimeout(function () { vaNuevoCliente.focus(); }, 60);
+        }
+      });
+    }
+    if (btnCerrarClientes && vaClientesPanel) {
+      btnCerrarClientes.addEventListener('click', function () { vaClientesPanel.hidden = true; });
+    }
+
+    async function vaCrearCliente() {
+      const nombre = (vaNuevoCliente ? vaNuevoCliente.value : '').trim();
+      if (!nombre) { vaMostrarError('Escribe el nombre del nuevo cliente'); return; }
+      vaMostrarError('');
+      try {
+        const res = await fetch(API_VENTAS_CLIENTES, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre: nombre })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo crear el cliente');
+        const creado = data.cliente;
+        const existente = vaClientes.find(function (c) { return c.id === creado.id; });
+        if (existente) {
+          existente.nombre = creado.nombre;
+          existente.activo = creado.activo;
+        } else {
+          vaClientes.push(creado);
+        }
+        vaClientes.sort(function (a, b) {
+          return String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' });
+        });
+        if (vaNuevoCliente) vaNuevoCliente.value = '';
+        vaRenderClientes();
+        vaRenderVentas();
+      } catch (e) {
+        vaMostrarError(e.message);
+      }
+    }
+
+    const btnCrearCliente = document.getElementById('btnCrearCliente');
+    if (btnCrearCliente) btnCrearCliente.addEventListener('click', vaCrearCliente);
+    if (vaNuevoCliente) {
+      vaNuevoCliente.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); vaCrearCliente(); }
+      });
+    }
+
+    async function vaActualizarCliente(id, cambios) {
+      vaMostrarError('');
+      const res = await fetch(API_VENTAS_CLIENTE + encodeURIComponent(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cambios)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo guardar el cliente');
+      const c = vaClientes.find(function (x) { return x.id === id; });
+      if (c && data.cliente) {
+        c.nombre = data.cliente.nombre;
+        c.activo = data.cliente.activo;
+      }
+      vaClientes.sort(function (a, b) {
+        return String(a.nombre).localeCompare(String(b.nombre), 'es', { sensitivity: 'base' });
+      });
+      vaRenderClientes();
+      vaRenderVentas();
+    }
+
+    if (vaClientesLista) {
+      vaClientesLista.addEventListener('click', async function (ev) {
+        const row = ev.target.closest('.va-cliente-row');
+        if (!row) return;
+        const id = parseInt(row.dataset.id, 10);
+        const c = vaClientes.find(function (x) { return x.id === id; });
+        if (!c) return;
+
+        if (ev.target.closest('.va-cli-guardar')) {
+          const inp = row.querySelector('.va-cli-nombre');
+          const nombre = (inp ? inp.value : '').trim();
+          if (!nombre) { vaMostrarError('El nombre del cliente no puede quedar vacío'); return; }
+          if (nombre === c.nombre) return;
+          try { await vaActualizarCliente(id, { nombre: nombre }); }
+          catch (e) { vaMostrarError(e.message); }
+        } else if (ev.target.closest('.va-cli-toggle')) {
+          try { await vaActualizarCliente(id, { activo: !c.activo }); }
+          catch (e) { vaMostrarError(e.message); }
+        } else if (ev.target.closest('.va-cli-eliminar')) {
+          const ok = await confirmarAccion('¿Eliminar el cliente?',
+            'Se eliminará "' + c.nombre + '". Solo es posible si no tiene ventas registradas.');
+          if (!ok) return;
+          vaMostrarError('');
+          try {
+            const res = await fetch(API_VENTAS_CLIENTE + encodeURIComponent(id), { method: 'DELETE' });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo eliminar el cliente');
+            vaClientes = vaClientes.filter(function (x) { return x.id !== id; });
+            vaRenderClientes();
+            vaRenderVentas();
+          } catch (e) {
+            vaMostrarError(e.message);
+          }
+        }
+      });
+      vaClientesLista.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter') return;
+        if (!ev.target.classList.contains('va-cli-nombre')) return;
+        ev.preventDefault();
+        const btn = ev.target.closest('.va-cliente-row').querySelector('.va-cli-guardar');
+        if (btn) btn.click();
+      });
+    }
+
+    async function vaGuardar() {
+      if (vaGuardando || !vaFecha) return;
+      vaMostrarError('');
+      const salida = [];
+      for (let i = 0; i < vaVentas.length; i++) {
+        const v = vaVentas[i];
+        const cliente = String(v.id_cliente == null ? '' : v.id_cliente).trim();
+        const aves = parseInt(String(v.aves == null ? '' : v.aves).replace(/[^\d]/g, ''), 10) || 0;
+        const remision = String(v.remision == null ? '' : v.remision).trim();
+        // Ignora líneas completamente vacías.
+        if (!cliente && !aves && !remision) continue;
+        if (!cliente) { vaMostrarError('Selecciona el cliente de la línea ' + (i + 1)); return; }
+        if (aves <= 0) { vaMostrarError('El número de aves de la línea ' + (i + 1) + ' debe ser mayor que 0'); return; }
+        salida.push({ id_cliente: cliente, aves: aves, remision: remision });
+      }
+
+      const suma = salida.reduce(function (s, v) { return s + v.aves; }, 0);
+      let otras;
+      if (vaAuto) {
+        otras = suma;
+      } else {
+        const txt = String(vaOtrasInput ? vaOtrasInput.value : '').replace(/[^\d]/g, '');
+        otras = txt ? parseInt(txt, 10) : 0;
+      }
+
+      vaGuardando = true;
+      if (btnGuardarVentas) btnGuardarVentas.disabled = true;
+      try {
+        const res = await fetch(API_VENTAS, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lote: LOTE, fecha: vaFecha, ventas: salida, otras: otras })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudieron guardar las ventas');
+
+        // Actualizar la celda de Otros del día.
+        const cell = document.querySelector('.rd-otras-btn[data-fecha="' + vaFecha + '"]');
+        if (cell) {
+          const valSpan = cell.querySelector('.rd-otras-val');
+          if (valSpan) valSpan.textContent = data.otras;
+          cell.dataset.otras = data.otras;
+          cell.classList.toggle('rd-otras-vacio', !Number(data.otras));
+          const nVentas = (data.ventas || []).length;
+          cell.classList.toggle('con-ventas', nVentas > 0);
+          let badge = cell.querySelector('.rd-otras-badge');
+          if (nVentas > 0) {
+            if (!badge) {
+              badge = document.createElement('span');
+              badge.className = 'rd-otras-badge';
+              const icon = cell.querySelector('i');
+              if (icon) cell.insertBefore(badge, icon); else cell.appendChild(badge);
+            }
+            badge.textContent = nVentas;
+          } else if (badge) {
+            badge.remove();
+          }
+          const avesTxt = Number(data.total_aves || 0).toLocaleString('es-MX');
+          cell.title = (nVentas ? nVentas + ' venta(s) · ' + avesTxt + ' aves registradas. ' : '') +
+            'Clic para registrar o ver la venta de aves';
+          cell.setAttribute('aria-label',
+            'Otros del día: ' + data.otras + ' aves. Registrar o ver venta de aves');
+        }
+
+        actualizarResumenGuardado(data);
+        bootstrap.Modal.getInstance(modalVentasEl).hide();
+      } catch (e) {
+        vaMostrarError(e.message);
+      } finally {
+        vaGuardando = false;
+        if (btnGuardarVentas) btnGuardarVentas.disabled = false;
+      }
+    }
+
+    if (btnGuardarVentas) btnGuardarVentas.addEventListener('click', vaGuardar);
+    modalVentasEl.addEventListener('hidden.bs.modal', function () {
+      vaMostrarError('');
+      vaFecha = null;
+    });
+  }
+
+  // --- Consolidado de ventas de aves por día ---
+  const modalConsolidadoEl = document.getElementById('modalConsolidadoVentas');
+  const btnConsolidadoVentas = document.getElementById('btnConsolidadoVentas');
+  if (modalConsolidadoEl && btnConsolidadoVentas) {
+    const cvMes = document.getElementById('cvMes');
+    const cvLote = document.getElementById('cvLote');
+    const cvResumen = document.getElementById('cvResumen');
+    const cvCuerpo = document.getElementById('cvCuerpo');
+    const btnVerConsolidado = document.getElementById('btnVerConsolidado');
+
+    async function cargarConsolidado() {
+      const mes = cvMes ? cvMes.value : MES_ACTUAL;
+      const lote = cvLote ? cvLote.value : '';
+      if (!mes) {
+        cvCuerpo.innerHTML = '<div class="alert alert-warning py-2 mb-0">Selecciona el mes a consultar.</div>';
+        return;
+      }
+      cvResumen.innerHTML = '';
+      cvCuerpo.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin me-2"></i>Consultando ventas…</div>';
+      try {
+        const qs = 'mes=' + encodeURIComponent(mes) + '&lote=' + encodeURIComponent(lote);
+        const res = await fetch(API_VENTAS_CONSOLIDADO + '?' + qs);
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo consultar el consolidado');
+
+        const t = data.totales || {};
+        cvResumen.innerHTML = '' +
+          '<div class="va-cons-kpi"><span>Total de aves vendidas</span><strong>' + fmt(t.aves) + '</strong></div>' +
+          '<div class="va-cons-kpi"><span>Días con ventas</span><strong>' + fmt((data.dias || []).length) + '</strong></div>' +
+          '<div class="va-cons-kpi"><span>Clientes</span><strong>' + fmt(t.clientes) + '</strong></div>' +
+          '<div class="va-cons-kpi"><span>Ventas registradas</span><strong>' + fmt(t.lineas) + '</strong></div>';
+
+        const dias = data.dias || [];
+        if (!dias.length) {
+          cvCuerpo.innerHTML = '<div class="alert alert-secondary py-3 mb-0 text-center">' +
+            'No hay ventas de aves registradas para ' + escHtml(data.mes_nombre || mes) + ' de ' + escHtml(String(mes).slice(0, 4)) +
+            (lote ? ' en el lote ' + escHtml(lote) : '') + '.</div>';
+          return;
+        }
+
+        const mostrarLote = !lote;
+        let html = '<div class="table-responsive"><table class="table table-sm va-cons-tabla align-middle mb-0"><thead><tr>' +
+          '<th>Cliente</th>' +
+          (mostrarLote ? '<th>Lote</th>' : '') +
+          '<th>N° de remisión</th>' +
+          '<th class="text-end">Aves</th>' +
+          '</tr></thead><tbody>';
+
+        dias.forEach(function (dia) {
+          html += '<tr class="va-cons-dia"><th colspan="' + (mostrarLote ? 4 : 3) + '">' +
+            '<div class="d-flex justify-content-between align-items-center gap-2">' +
+              '<span><i class="far fa-calendar me-1"></i>' + escHtml(dia.fecha_txt) + '</span>' +
+              '<span class="va-cons-total-dia">Total del día: ' + fmt(dia.total_aves) + ' aves</span>' +
+            '</div></th></tr>';
+          (dia.ventas || []).forEach(function (v) {
+            html += '<tr>' +
+              '<td class="va-cons-cliente fw-semibold">' + escHtml(v.cliente) + '</td>' +
+              (mostrarLote ? '<td>LOTE ' + escHtml(v.lote) + '</td>' : '') +
+              '<td>' + (v.remision ? escHtml(v.remision) : '<span class="text-muted">—</span>') + '</td>' +
+              '<td class="text-end fw-semibold" style="font-variant-numeric:tabular-nums;">' + fmt(v.aves) + '</td>' +
+            '</tr>';
+          });
+        });
+        html += '</tbody></table></div>';
+
+        const porCliente = data.por_cliente || [];
+        if (porCliente.length) {
+          html += '<h6 class="small text-uppercase text-muted fw-bold mt-4 mb-2">Totales por cliente</h6>' +
+            '<div class="table-responsive"><table class="table table-sm va-cons-tabla align-middle mb-0"><thead><tr>' +
+            '<th>Cliente</th><th class="text-end">Ventas</th><th class="text-end">Aves</th>' +
+            '</tr></thead><tbody>';
+          porCliente.forEach(function (c) {
+            html += '<tr>' +
+              '<td class="fw-semibold">' + escHtml(c.cliente) + '</td>' +
+              '<td class="text-end">' + fmt(c.lineas) + '</td>' +
+              '<td class="text-end fw-semibold" style="font-variant-numeric:tabular-nums;">' + fmt(c.aves) + '</td>' +
+            '</tr>';
+          });
+          html += '</tbody></table></div>';
+        }
+        cvCuerpo.innerHTML = html;
+      } catch (e) {
+        cvCuerpo.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + escHtml(e.message) + '</div>';
+      }
+    }
+
+    btnConsolidadoVentas.addEventListener('click', function () {
+      if (cvMes && !cvMes.value) cvMes.value = MES_ACTUAL;
+      bootstrap.Modal.getOrCreateInstance(modalConsolidadoEl).show();
+      cargarConsolidado();
+    });
+    if (btnVerConsolidado) btnVerConsolidado.addEventListener('click', cargarConsolidado);
+    if (cvLote) cvLote.addEventListener('change', cargarConsolidado);
+    if (cvMes) cvMes.addEventListener('change', cargarConsolidado);
+  }
 })();
 </script>
 {% endblock %}
