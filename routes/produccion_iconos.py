@@ -36,6 +36,7 @@ CLAVES = {
     'procedimientos_digestivo_s12',
     'procedimientos_luxometria',
     'procedimientos_histopatologias',
+    'procedimientos_hisopados',
 }
 
 PERMITIDOS = {

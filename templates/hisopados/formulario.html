@@ -1,0 +1,186 @@
+{% extends 'generales/layout.html' %}
+{% block title %}{{ 'Editar' if es_edicion else 'Nuevo' }} hisopado de arrastre — Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219') }}">
+{% endblock %}
+
+{% macro campos_muestra(m) %}
+<div class="hp-muestra">
+  <div class="hp-muestra-head">
+    <span class="hp-muestra-num">Muestra</span>
+    <button type="button" class="hp-muestra-quitar" title="Quitar esta muestra">
+      <i class="fas fa-times" aria-hidden="true"></i> Quitar
+    </button>
+  </div>
+  <input type="hidden" name="muestra_key" value="{{ m.key }}">
+  <input type="hidden" name="muestra_id" value="{{ m.id or '' }}">
+  <div class="hp-muestra-grid">
+    <div class="hp-field hp-span-4">
+      <label>Sitio / punto de muestreo *</label>
+      <input type="text" name="sitio" class="form-control form-control-sm" maxlength="200" required
+             value="{{ m.sitio or '' }}" placeholder="Ej: arrastre de cama, comedero, rincón">
+    </div>
+    <div class="hp-field hp-span-2">
+      <label>Resultado *</label>
+      <select name="resultado" class="form-select form-select-sm" required>
+        {% for valor, etiqueta in [('pendiente', 'Pendiente'), ('negativo', 'Negativo'), ('positivo', 'Positivo')] %}
+        <option value="{{ valor }}" {% if (m.resultado or 'pendiente') == valor %}selected{% endif %}>{{ etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="hp-field hp-span-3">
+      <label>Agente / serotipo</label>
+      <input type="text" name="serotipo" class="form-control form-control-sm" maxlength="150"
+             value="{{ m.serotipo or '' }}" placeholder="Opcional">
+    </div>
+    <div class="hp-field hp-span-3">
+      <label>Observaciones</label>
+      <input type="text" name="observacion_muestra" class="form-control form-control-sm" maxlength="500"
+             value="{{ m.observaciones or '' }}" placeholder="Opcional">
+    </div>
+  </div>
+
+  {% if m.fotos %}
+  <div class="hp-fotos-existentes">
+    {% for f in m.fotos %}
+    <div class="hp-foto-existente">
+      <a href="{{ url_for('hisopados.ver_foto', id_foto=f.id) }}" target="_blank" rel="noopener">
+        <img src="{{ url_for('hisopados.ver_foto', id_foto=f.id) }}" alt="Foto de la muestra" loading="lazy">
+      </a>
+      <label class="hp-foto-eliminar">
+        <input type="checkbox" name="eliminar_foto" value="{{ f.id }}"> Eliminar
+      </label>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="hp-field hp-fotos-campo">
+    <label>Fotos de la muestra</label>
+    <input type="file" name="fotos_{{ m.key }}" class="form-control form-control-sm hp-file"
+           accept="image/jpeg,image/png,image/webp" multiple>
+    <span class="hp-fotos-preview"></span>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+<div class="ga-page hp-page">
+
+  <nav class="hp-breadcrumb" aria-label="Ubicación">
+    <span>Producción</span>
+    <span>/</span>
+    <a href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">Procedimientos Lotes</a>
+    <span>/</span>
+    <a href="{{ url_for('hisopados.lista') }}">Hisopados de arrastre</a>
+    <span>/</span>
+    <span>{{ 'Editar reporte' if es_edicion else 'Nuevo reporte' }}</span>
+  </nav>
+
+  <header class="hp-head">
+    <div class="hp-head-main">
+      <div class="hp-head-icon">
+        {{ nec_icono('procedimientos_hisopados', 'fa-solid fa-vial', 'Hisopados de arrastre') }}
+      </div>
+      <div>
+        <h1 class="hp-title">{{ 'Editar reporte de hisopado' if es_edicion else 'Nuevo reporte de hisopado' }}</h1>
+        <p class="hp-subtitle">Registra la fecha, el lote y una o varias muestras con su resultado y fotos.</p>
+      </div>
+    </div>
+    <div class="hp-actions">
+      {% if es_edicion %}
+      <a class="hp-btn" href="{{ url_for('hisopados.detalle', id_reporte=borrador.id) }}">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver
+      </a>
+      {% else %}
+      <a class="hp-btn" href="{{ url_for('hisopados.lista') }}">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver
+      </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <form method="post" enctype="multipart/form-data"
+        action="{{ url_for('hisopados.editar', id_reporte=borrador.id) if es_edicion else url_for('hisopados.nuevo') }}">
+
+    <section class="hp-card">
+      <div class="hp-card-head">
+        <h2 class="hp-card-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Datos del reporte</h2>
+      </div>
+      <div class="hp-form-grid">
+        <div class="hp-field hp-span-2">
+          <label for="hpFecha">Fecha *</label>
+          <input type="date" id="hpFecha" name="fecha" class="form-control form-control-sm" required
+                 value="{{ borrador.fecha or '' }}">
+        </div>
+        <div class="hp-field hp-span-4">
+          <label for="hpLoteForm">Lote *</label>
+          <select id="hpLoteForm" name="id_lote" class="form-select form-select-sm" required>
+            <option value="">Selecciona un lote</option>
+            {% set lote_actual = borrador.id_lote|string %}
+            {% for l in lotes %}
+            <option value="{{ l.id }}" {% if lote_actual == l.id|string %}selected{% endif %}>
+              {{ l.lote }}{% if l.variedad %} · {{ l.variedad }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="hp-field hp-span-3">
+          <label for="hpGalpon">Galpón</label>
+          <input type="text" id="hpGalpon" name="galpon" class="form-control form-control-sm" maxlength="120"
+                 value="{{ borrador.galpon or '' }}" placeholder="Ej: Galpón 3">
+        </div>
+        <div class="hp-field hp-span-3">
+          <label for="hpLaboratorio">Laboratorio</label>
+          <input type="text" id="hpLaboratorio" name="laboratorio" class="form-control form-control-sm" maxlength="150"
+                 value="{{ borrador.laboratorio or '' }}" placeholder="Opcional">
+        </div>
+        <div class="hp-field hp-span-12">
+          <label for="hpObservaciones">Observaciones generales</label>
+          <textarea id="hpObservaciones" name="observaciones" class="form-control form-control-sm" maxlength="2000"
+                    placeholder="Notas generales del muestreo (opcional)">{{ borrador.observaciones or '' }}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="hp-card">
+      <div class="hp-card-head">
+        <h2 class="hp-card-title"><i class="fas fa-vials" aria-hidden="true"></i> Muestras</h2>
+        <div class="hp-actions">
+          <span class="hp-card-hint">Hasta 5 fotos por muestra · JPG, PNG o WebP · máx. 5 MB c/u</span>
+          <button type="button" class="hp-btn hp-btn-sm" id="hpAgregarMuestra">
+            <i class="fas fa-plus" aria-hidden="true"></i> Agregar muestra
+          </button>
+        </div>
+      </div>
+
+      <div class="hp-muestras" id="hpMuestras">
+        {% for m in borrador.muestras %}
+        {{ campos_muestra(m) }}
+        {% endfor %}
+      </div>
+
+      <template id="hpMuestraPlantilla">
+        {{ campos_muestra({'key': '__KEY__', 'id': None, 'sitio': '', 'resultado': 'pendiente', 'serotipo': '', 'observaciones': '', 'fotos': []}) }}
+      </template>
+    </section>
+
+    <div class="hp-form-actions">
+      <a class="hp-btn" href="{{ url_for('hisopados.detalle', id_reporte=borrador.id) if es_edicion else url_for('hisopados.lista') }}">
+        Cancelar
+      </a>
+      <button type="submit" class="hp-btn hp-btn-primary">
+        <i class="fas fa-save" aria-hidden="true"></i> {{ 'Guardar cambios' if es_edicion else 'Guardar reporte' }}
+      </button>
+    </div>
+  </form>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/hisopados.js', v='20261219') }}"></script>
+{% endblock %}

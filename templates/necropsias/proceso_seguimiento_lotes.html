@@ -66,6 +66,17 @@
       <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
     </a>
 
+    <a class="ga-sede-card" href="{{ url_for('hisopados.lista') }}">
+      <div class="ga-sede-icon">
+        {{ nec_icono('procedimientos_hisopados', 'fa-solid fa-vial', 'Hisopados de arrastre') }}
+      </div>
+      <span class="ga-sede-body">
+        <span class="ga-sede-name">Hisopados de arrastre</span>
+        <span class="ga-sede-meta">Registro de muestras, resultados, fotos e historial</span>
+      </span>
+      <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
+    </a>
+
     <div class="ga-sede-card is-disabled" aria-disabled="true">
       <div class="ga-sede-icon">
         {{ nec_icono('procedimientos_luxometria', 'bx-sun', 'Tomas de luxometría de galpones') }}

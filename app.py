@@ -24,6 +24,7 @@ from routes.carga_datos.vistas import carga_datos_bp
 from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Humano
 from routes.gestion_ambiental.vistas import gestion_ambiental_bp  # NUEVO: Gestion Ambiental
 from routes.necropsias.api import necropsias_bp  # NUEVO: Necropsias y mortalidad (API)
+from routes.hisopados.vistas import hisopados_bp  # Hisopados de arrastre (Procedimientos Lotes)
 
 # --- INICIO DEL FILTRO INFALIBLE PARA OCULTAR GET ---
 class ManejadorSilencioso(werkzeug.serving.WSGIRequestHandler):
@@ -307,6 +308,7 @@ def create_app():
     app.register_blueprint(talento_humano_bp)      # NUEVO: Talento Humano
     app.register_blueprint(gestion_ambiental_bp)   # NUEVO: Gestion Ambiental (master_ga)
     app.register_blueprint(necropsias_bp)          # NUEVO: Necropsias y mortalidad
+    app.register_blueprint(hisopados_bp)           # Hisopados de arrastre (Procedimientos Lotes)
 
     # --- CANDADO GLOBAL: el rol Gestion Ambiental solo puede navegar su modulo ---
     @app.before_request
@@ -363,6 +365,12 @@ def create_app():
         asegurar_esquema()
     except Exception as error:
         print(f'[DIGESTIVO] No se pudo verificar el esquema: {error}')
+
+    try:
+        from models.hisopados.model import asegurar_esquema as asegurar_esquema_hisopados
+        asegurar_esquema_hisopados()
+    except Exception as error:
+        print(f'[HISOPADOS] No se pudo verificar el esquema: {error}')
 
     return app
 

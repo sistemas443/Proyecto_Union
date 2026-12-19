@@ -1,0 +1,156 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Hisopado de arrastre · Lote {{ reporte.lote }} — Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219') }}">
+{% endblock %}
+
+{% block content %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
+<div class="ga-page hp-page">
+
+  <nav class="hp-breadcrumb" aria-label="Ubicación">
+    <span>Producción</span>
+    <span>/</span>
+    <a href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">Procedimientos Lotes</a>
+    <span>/</span>
+    <a href="{{ url_for('hisopados.lista') }}">Hisopados de arrastre</a>
+    <span>/</span>
+    <span>Reporte #{{ reporte.id }}</span>
+  </nav>
+
+  <header class="hp-head">
+    <div class="hp-head-main">
+      <div class="hp-head-icon">
+        {{ nec_icono('procedimientos_hisopados', 'fa-solid fa-vial', 'Hisopados de arrastre') }}
+      </div>
+      <div>
+        <h1 class="hp-title">Hisopado de arrastre · Lote {{ reporte.lote }}</h1>
+        <p class="hp-subtitle">Reporte del {{ reporte.fecha|fecha_dmy }} · {{ reporte.total_muestras }} muestra{{ '' if reporte.total_muestras == 1 else 's' }} · {{ reporte.total_fotos }} foto{{ '' if reporte.total_fotos == 1 else 's' }}</p>
+      </div>
+    </div>
+    <div class="hp-actions">
+      <a class="hp-btn" href="{{ url_for('hisopados.lista') }}">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver
+      </a>
+      {% if puede_editar %}
+      <a class="hp-btn hp-btn-primary" href="{{ url_for('hisopados.editar', id_reporte=reporte.id) }}">
+        <i class="fas fa-pen" aria-hidden="true"></i> Editar
+      </a>
+      {% endif %}
+      {% if puede_eliminar %}
+      <form method="post" action="{{ url_for('hisopados.eliminar', id_reporte=reporte.id) }}" class="hp-delete-inline"
+            onsubmit="return confirm('¿Eliminar este reporte de hisopado?');">
+        <button type="submit" class="hp-btn hp-btn-danger">
+          <i class="fas fa-trash" aria-hidden="true"></i> Eliminar
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="hp-card">
+    <div class="hp-card-head">
+      <h2 class="hp-card-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Resumen del reporte</h2>
+      <span class="hp-badge {{ reporte.resultado_clase }}">{{ reporte.resultado_label }}</span>
+    </div>
+    <div class="hp-detail-grid">
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Fecha</span>
+        <span class="hp-meta-value">{{ reporte.fecha|fecha_dmy }}</span>
+      </div>
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Lote</span>
+        <span class="hp-meta-value">{{ reporte.lote }}</span>
+      </div>
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Galpón</span>
+        <span class="hp-meta-value">{{ reporte.galpon or '—' }}</span>
+      </div>
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Laboratorio</span>
+        <span class="hp-meta-value">{{ reporte.laboratorio or '—' }}</span>
+      </div>
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Muestras</span>
+        <span class="hp-meta-value">
+          {{ reporte.total_muestras }} ({{ reporte.positivas }} pos. · {{ reporte.negativas }} neg. · {{ reporte.pendientes }} pend.)
+        </span>
+      </div>
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Registrado por</span>
+        <span class="hp-meta-value">{{ reporte.creado_por_nombre or '—' }}</span>
+      </div>
+      {% if reporte.editado_en %}
+      <div class="hp-meta-item">
+        <span class="hp-meta-label">Última edición</span>
+        <span class="hp-meta-value">{{ reporte.editado_por_nombre or '—' }} · {{ reporte.editado_en|fecha_dmy }}</span>
+      </div>
+      {% endif %}
+    </div>
+    {% if reporte.observaciones %}
+    <div class="hp-obs">
+      <span class="hp-obs-title">Observaciones generales</span>
+      {{ reporte.observaciones }}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="hp-card">
+    <div class="hp-card-head">
+      <h2 class="hp-card-title"><i class="fas fa-vials" aria-hidden="true"></i> Muestras ({{ reporte.total_muestras }})</h2>
+    </div>
+
+    {% if reporte.muestras %}
+    <div class="hp-samples">
+      {% for m in reporte.muestras %}
+      {% set muestra_num = loop.index %}
+      <article class="hp-sample-card">
+        <div class="hp-sample-head">
+          <span class="hp-sample-num"><i class="fas fa-vial" aria-hidden="true"></i> Muestra {{ loop.index }}</span>
+          <span class="hp-badge {{ m.resultado_clase }}">{{ m.resultado_label }}</span>
+        </div>
+        <div class="hp-sample-info">
+          <div class="hp-meta-item">
+            <span class="hp-meta-label">Sitio / punto de muestreo</span>
+            <span class="hp-meta-value">{{ m.sitio }}</span>
+          </div>
+          {% if m.serotipo %}
+          <div class="hp-meta-item">
+            <span class="hp-meta-label">Agente / serotipo</span>
+            <span class="hp-meta-value">{{ m.serotipo }}</span>
+          </div>
+          {% endif %}
+          {% if m.observaciones %}
+          <div class="hp-meta-item">
+            <span class="hp-meta-label">Observaciones</span>
+            <span class="hp-meta-value">{{ m.observaciones }}</span>
+          </div>
+          {% endif %}
+        </div>
+        {% if m.fotos %}
+        <div class="hp-photo-grid">
+          {% for f in m.fotos %}
+          <a class="hp-photo" href="{{ url_for('hisopados.ver_foto', id_foto=f.id) }}" target="_blank" rel="noopener"
+             title="Abrir foto {{ loop.index }} de la muestra {{ muestra_num }}">
+            <img src="{{ url_for('hisopados.ver_foto', id_foto=f.id) }}" alt="Foto de la muestra" loading="lazy">
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <span class="hp-no-photos">Sin fotos adjuntas.</span>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="hp-empty">
+      <i class="fas fa-vial" aria-hidden="true"></i>
+      <strong>Este reporte no tiene muestras activas.</strong>
+    </div>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}
