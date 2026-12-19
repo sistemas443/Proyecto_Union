@@ -180,6 +180,7 @@
   }
   .hist-grafica-head p { margin: 3px 0 0; font-size: .76rem; color: var(--ga-ink-3); }
   .hist-unidades { display: flex; padding: 4px; gap: 4px; background: var(--ga-none-soft); border-radius: 999px; }
+  .hist-unidades.is-oculto { display: none; }
   .hist-unidades button {
     border: 0; background: transparent; color: var(--ga-ink-2);
     border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: .82rem;
@@ -821,6 +822,8 @@
   var estado = { contador: datos.contadores[0].clave, unidad: 'l' };
   var grafico = null;
   var refsActuales = null;
+  var unidadActual = 'litros';
+  var decimalesActual = 0;
 
   // Líneas de referencia (promedio histórico, máximo y mínimo) dibujadas
   // sobre las barras, sin depender de plugins externos.
@@ -881,8 +884,8 @@
     return datos.contadores[0];
   }
 
-  function unidadTexto() { return estado.unidad === 'l' ? 'litros' : 'm³'; }
-  function decimales() { return estado.unidad === 'l' ? 0 : 2; }
+  function unidadTexto() { return unidadActual; }
+  function decimales() { return decimalesActual; }
 
   function formato(valor) {
     if (valor === null || valor === undefined) return '\u2014';
@@ -918,8 +921,20 @@
 
   function pintar() {
     var serie = actual();
-    var valores = estado.unidad === 'l' ? serie.l : serie.m3;
-    refsActuales = estado.unidad === 'l' ? serie.refs.l : serie.refs.m3;
+    var unidadPropia = !!serie.unidad;
+    var valores = unidadPropia ? (serie.m3 || [])
+      : (estado.unidad === 'l' ? serie.l : serie.m3);
+    unidadActual = unidadPropia ? serie.unidad
+      : (estado.unidad === 'l' ? 'litros' : 'm³');
+    decimalesActual = unidadPropia
+      ? (typeof serie.decimales === 'number' ? serie.decimales : 2)
+      : (estado.unidad === 'l' ? 0 : 2);
+    refsActuales = unidadPropia ? (serie.refs && serie.refs.m3)
+      : (estado.unidad === 'l' ? serie.refs.l : serie.refs.m3);
+    var bloqueUnidades = document.querySelector('.hist-unidades');
+    if (bloqueUnidades) {
+      bloqueUnidades.classList.toggle('is-oculto', unidadPropia);
+    }
     var validos = valores.filter(function (v) {
       return v !== null && v !== undefined;
     });

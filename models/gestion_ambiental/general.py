@@ -113,13 +113,6 @@ SUBMODULOS_POR_TEMA = {
             'icono': 'bx-droplet',
             'hijos': [
                 {
-                    'clave': 'ave',
-                    'nombre': 'Consumo prom. de agua ave/día levante',
-                    'descripcion': 'Consumo promedio diario de agua por ave.',
-                    'icono': 'bx-droplet',
-                    'indicadores': ['g_consumo_agua_ave'],
-                },
-                {
                     'clave': 'domestica',
                     'nombre': 'Consumo prom. de agua doméstica levante',
                     'descripcion': 'Consumo promedio diario de agua doméstica medido en lavandería (m³/día).',
@@ -789,17 +782,6 @@ INDICADORES_GENERAL = [
              'en el contador de lavandería (diferencia entre lecturas).',
     ),
 
-    # Serie consolidada que hoy consume Levante (migración histórica).
-    _gind(
-        'g_consumo_agua_ave', 'Consumo de agua por ave', 'Consumo agua',
-        'consumo', 'mL/ave/día', 2, (0, 10000), 'informativo',
-        fuente_unica='general_consumo_prom_agua_ave_dia',
-        col_fecha='fecha', col_valor='promedio_consumo_ml_ave',
-        sedes=('lourdes',), granularidad='mes',
-        etiqueta_y='Consumo promedio mL/ave/día',
-        nota='Consumo promedio diario de agua por ave. Se alimenta del último '
-             'lote de migración histórica.',
-    ),
 ]
 
 INDICADORES_GENERAL_POR_ID = {i['id']: i for i in INDICADORES_GENERAL}

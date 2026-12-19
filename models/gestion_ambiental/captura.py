@@ -462,11 +462,26 @@ def promedios_mensuales(sede, desde=None, hasta=None):
 
     conn = get_ga_connection()
     cur = conn.cursor()
+    aves_por_mes = {}
     try:
         cur.execute(
             f'{cte} SELECT {", ".join(seleccion)} FROM base '
             f'ORDER BY {fecha}')
         filas = cur.fetchall()
+        if sede == 'lourdes':
+            cur.execute("""
+                SELECT to_char(date_trunc('month', fecha), 'YYYY-MM') AS mes,
+                       AVG(numero_aves_final) AS aves
+                FROM lourdes_consumo_agua
+                WHERE fecha IS NOT NULL
+                  AND fecha <= CURRENT_DATE
+                  AND numero_aves_final IS NOT NULL
+                  AND numero_aves_final > 0
+                GROUP BY 1
+            """)
+            for mes, aves in cur.fetchall():
+                if aves is not None and float(aves) > 0:
+                    aves_por_mes[mes] = float(aves)
     finally:
         cur.close()
         conn.close()
@@ -550,6 +565,36 @@ def promedios_mensuales(sede, desde=None, hasta=None):
             refs[clave]['referencia_texto'] = 'Referencia 60 Millones mL'
     refs_todos = refs_de(todos_valores)
 
+    # Consumo promedio diario de agua de aves por ave (mL/ave/día) en Levante:
+    # (galpón 1 + galpón 2) / número promedio de aves del mes.
+    ave_valores = []
+    refs_ave = None
+    if sede == 'lourdes':
+        galpon_1 = valores_por_contador.get('galpon_1', [])
+        galpon_2 = valores_por_contador.get('galpon_2', [])
+        for idx, mes in enumerate(meses_ordenados):
+            aves = aves_por_mes.get(mes)
+            g1 = galpon_1[idx] if idx < len(galpon_1) else None
+            g2 = galpon_2[idx] if idx < len(galpon_2) else None
+            if not aves or (g1 is None and g2 is None):
+                ave_valores.append(None)
+                continue
+            total_galpones = (g1 or 0.0) + (g2 or 0.0)
+            ml_ave = total_galpones * 1000000.0 / aves
+            ave_valores.append(round(ml_ave, 2) if ml_ave > 0 else None)
+        # Descarta picos imposibles de captura (mismo criterio de mediana
+        # que usan los contadores) para no distorsionar la escala.
+        positivos = sorted(v for v in ave_valores if v is not None and v > 0)
+        if positivos:
+            medio = len(positivos) // 2
+            mediana = (positivos[medio] if len(positivos) % 2
+                       else (positivos[medio - 1] + positivos[medio]) / 2)
+            ave_valores = [
+                v if v is not None and v <= mediana * 10 else None
+                for v in ave_valores
+            ]
+        refs_ave = refs_de(ave_valores)
+
     def mes_en_rango(mes):
         anio, numero = mes.split('-')
         inicio_mes = date(int(anio), int(numero), 1)
@@ -577,6 +622,16 @@ def promedios_mensuales(sede, desde=None, hasta=None):
             titulo_grafica = 'Consumo agua ave'
         series[clave] = {'clave': clave, 'titulo': titulo_grafica,
                          'm3': [], 'l': [], 'refs': refs[clave]}
+    if sede == 'lourdes':
+        series['ave_dia'] = {
+            'clave': 'ave_dia',
+            'titulo': 'Agua ave/día',
+            'unidad': 'mL/ave/día',
+            'decimales': 2,
+            'm3': [],
+            'l': [],
+            'refs': {'m3': refs_ave['m3']},
+        }
     meses = []
     for idx, mes in enumerate(meses_ordenados):
         if not mes_en_rango(mes):
@@ -589,11 +644,16 @@ def promedios_mensuales(sede, desde=None, hasta=None):
         total = todos_valores[idx]
         series['todos']['m3'].append(total)
         series['todos']['l'].append(round(total * 1000, 2) if total is not None else None)
+        if sede == 'lourdes':
+            series['ave_dia']['m3'].append(ave_valores[idx])
 
+    salida = ([series['todos']] +
+              [series[clave] for clave, _titulo, _sufijo in contadores])
+    if sede == 'lourdes':
+        salida.append(series['ave_dia'])
     return {
         'meses': meses,
-        'contadores': ([series['todos']] +
-                       [series[clave] for clave, _titulo, _sufijo in contadores]),
+        'contadores': salida,
     }
 
 
