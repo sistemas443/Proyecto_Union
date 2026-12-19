@@ -1,11 +1,9 @@
 // static/js/hisopados_consolidado.js
-// Graficas comparativas del consolidado de hisopados con Plotly.
+// Indicadores y evolución por variable y por zona en el consolidado de hisopados.
 (function () {
   'use strict';
 
   var raw = document.getElementById('hpConsolidadoDatos');
-  var contBarras = document.getElementById('hpChartBarras');
-  var contLineas = document.getElementById('hpChartLineas');
   if (!raw || !window.Plotly) return;
 
   var datos;
@@ -16,97 +14,153 @@
     return;
   }
 
-  var colores = ['#b5761a', '#1f6f8b', '#2f9b69', '#b02a37', '#7c5cbf', '#c9961b', '#4f7cac', '#8a5a00', '#3b7a57', '#9b4d6b'];
+  var variables = datos.variables || [];
+  var zonasInfo = datos.zonas || {};
+  var ordenZonas = ['galpones', 'anaconda', 'clasificadora'];
+  var coloresZona = {
+    galpones: '#b5761a',
+    anaconda: '#1f6f8b',
+    clasificadora: '#2f9b69',
+  };
   var textoEje = '#4f5a63';
   var grilla = '#e2e6eb';
   var fuente = 'Segoe UI, system-ui, -apple-system, Arial, sans-serif';
   var config = { responsive: true, displaylogo: false };
 
-  function sinDatos(cont, texto) {
-    if (cont) cont.innerHTML = '<div class="hp-empty-chart">' + texto + '</div>';
+  function nombreZona(clave) {
+    return (zonasInfo[clave] && zonasInfo[clave].etiqueta) || clave;
   }
 
-  // 1) Comparativa por zona / lugar / sede / proceso
-  var barras = datos.barras || {};
-  var categorias = (barras.categorias || []).slice().reverse();
-  var valores = (barras.valores || []).slice().reverse();
-  var hover = (barras.valores_hover || []).slice().reverse();
-
-  if (contBarras) {
-    if (!categorias.length) {
-      sinDatos(contBarras, 'No hay datos para los filtros seleccionados.');
-    } else {
-      var altura = Math.max(320, categorias.length * 36 + 120);
-      var trazaBarras = [{
-        type: 'bar',
-        orientation: 'h',
-        x: valores,
-        y: categorias,
-        text: hover,
-        textposition: 'auto',
-        marker: { color: '#b5761a' },
-        hovertemplate: '%{y}<br>%{text}<extra></extra>',
-      }];
-      var layoutBarras = {
-        title: { text: '' },
-        paper_bgcolor: 'rgba(0,0,0,0)',
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { family: fuente, size: 12, color: textoEje },
-        margin: { l: 10, r: 34, t: 24, b: 42 },
-        height: altura,
-        xaxis: {
-          title: { text: barras.unidad || '', font: { size: 11 } },
-          gridcolor: grilla,
-          zeroline: false,
-          rangemode: 'tozero',
-        },
-        yaxis: { automargin: true, tickfont: { size: 11 } },
-        hoverlabel: { bgcolor: '#ffffff', bordercolor: '#b5761a', font: { family: fuente, size: 12, color: '#1f2430' } },
-      };
-      Plotly.newPlot(contBarras, trazaBarras, layoutBarras, config);
-    }
+  function sinDatos(cont) {
+    cont.innerHTML = '<div class="hp-empty-chart">Sin datos para los filtros seleccionados.</div>';
   }
 
-  // 2) Evolución por fecha
-  var lineas = datos.lineas || {};
-  var fechas = lineas.fechas || [];
-  var series = lineas.series || [];
-  if (contLineas) {
-    if (!fechas.length || !series.length) {
-      sinDatos(contLineas, 'No hay datos para los filtros seleccionados.');
-    } else {
-      var trazasLineas = series.map(function (s, i) {
-        return {
-          type: 'scatter',
-          mode: 'lines+markers',
-          name: s.nombre,
-          x: fechas,
-          y: s.valores,
-          connectgaps: false,
-          line: { width: 2.4, color: colores[i % colores.length] },
-          marker: { size: 6, color: colores[i % colores.length] },
-          hovertemplate: '%{fullData.name}<br>%{x|%d/%m/%Y}<br>%{y}<extra></extra>',
-        };
+  function layoutBase(metric) {
+    var esPct = metric === 'porcentaje';
+    return {
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { family: fuente, size: 12, color: textoEje },
+      margin: { l: 56, r: 18, t: 12, b: 62 },
+      height: 330,
+      xaxis: {
+        type: 'date',
+        tickformat: '%d/%m/%Y',
+        gridcolor: grilla,
+        zeroline: false,
+      },
+      yaxis: {
+        title: { text: esPct ? '% muestras positivas' : 'UFC (promedio)', font: { size: 11 } },
+        gridcolor: grilla,
+        zeroline: false,
+        rangemode: 'tozero',
+        tickformat: ',.0f',
+        range: esPct ? [0, 100] : undefined,
+      },
+      legend: { orientation: 'h', y: -0.28, x: 0, font: { size: 10.5 } },
+      hovermode: 'closest',
+      hoverlabel: {
+        bgcolor: '#ffffff',
+        bordercolor: '#b5761a',
+        font: { family: fuente, size: 12, color: '#1f2430' },
+      },
+    };
+  }
+
+  function formatoNumero(valor) {
+    if (valor === null || valor === undefined || valor === '') return '—';
+    return Number(valor).toLocaleString('es-CO', { maximumFractionDigits: 1 });
+  }
+
+  function formatoPct(valor) {
+    if (valor === null || valor === undefined || valor === '') return '—';
+    return Number(valor).toFixed(1).replace('.', ',') + ' %';
+  }
+
+  function actualizarResumenZonas(variable, metric) {
+    var card = document.querySelector('.hp-var-card[data-variable="' + variable.clave + '"]');
+    if (!card) return;
+    var usarPromedio = metric === 'promedio' && variable.tiene_recuento;
+    card.querySelectorAll('.hp-var-zone[data-zona]').forEach(function (caja) {
+      var n = parseInt(caja.dataset.n || '0', 10);
+      if (!n) return;
+      var valorEl = caja.querySelector('.hp-var-zone-val');
+      var subEl = caja.querySelector('.hp-var-zone-sub');
+      if (!valorEl || !subEl) return;
+      var muestras = n + (n === 1 ? ' muestra' : ' muestras');
+      if (usarPromedio && caja.dataset.prom !== '') {
+        valorEl.textContent = formatoNumero(caja.dataset.prom) + ' UFC';
+        subEl.textContent = formatoPct(caja.dataset.pct) + ' positivas · ' + muestras;
+      } else {
+        valorEl.textContent = formatoPct(caja.dataset.pct);
+        var detalle = '';
+        if (variable.tiene_recuento && caja.dataset.prom !== '') {
+          detalle = 'Prom. ' + formatoNumero(caja.dataset.prom) + ' UFC · ';
+        }
+        subEl.textContent = detalle + muestras;
+      }
+    });
+  }
+
+  function pintarVariable(variable, metric) {
+    actualizarResumenZonas(variable, metric);
+    var cont = document.getElementById('hpVarChart-' + variable.clave);
+    if (!cont) return;
+    var fechas = variable.fechas || [];
+    var series = (variable.series && variable.series[metric]) || {};
+    var trazas = [];
+    ordenZonas.forEach(function (zona) {
+      var valores = series[zona];
+      if (!Array.isArray(valores)) return;
+      // Solo los puntos con dato de esta zona, para unir su propia secuencia
+      // cronológica sin cortar la línea en fechas de otras zonas.
+      var xZona = [];
+      var yZona = [];
+      fechas.forEach(function (fecha, indice) {
+        var valor = valores[indice];
+        if (valor !== null && valor !== undefined) {
+          xZona.push(fecha);
+          yZona.push(valor);
+        }
       });
-      var layoutLineas = {
-        title: { text: '' },
-        paper_bgcolor: 'rgba(0,0,0,0)',
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { family: fuente, size: 12, color: textoEje },
-        margin: { l: 56, r: 20, t: 24, b: 58 },
-        height: 380,
-        xaxis: { type: 'date', tickformat: '%d/%m/%Y', gridcolor: grilla, zeroline: false },
-        yaxis: {
-          title: { text: lineas.unidad || '', font: { size: 11 } },
-          gridcolor: grilla,
-          zeroline: false,
-          rangemode: 'tozero',
-        },
-        legend: { orientation: 'h', y: -0.24, x: 0, font: { size: 10.5 } },
-        hovermode: 'closest',
-        hoverlabel: { bgcolor: '#ffffff', bordercolor: '#b5761a', font: { family: fuente, size: 12, color: '#1f2430' } },
-      };
-      Plotly.newPlot(contLineas, trazasLineas, layoutLineas, config);
+      if (!yZona.length) return;
+      var color = coloresZona[zona] || '#b5761a';
+      var fmt = metric === 'porcentaje' ? '%{y:.1f} %' : '%{y:,.1f} UFC';
+      trazas.push({
+        type: 'scatter',
+        mode: 'lines+markers',
+        name: nombreZona(zona),
+        x: xZona,
+        y: yZona,
+        line: { width: 2.4, color: color },
+        marker: { size: 6, color: color },
+        hovertemplate: '%{fullData.name}<br>%{x|%d/%m/%Y}<br>' + fmt + '<extra></extra>',
+      });
+    });
+
+    if (!trazas.length) {
+      sinDatos(cont);
+      return;
     }
+    var layout = layoutBase(metric);
+    if (layout.yaxis.range === undefined) delete layout.yaxis.range;
+    Plotly.react(cont, trazas, layout, config);
   }
+
+  variables.forEach(function (variable) {
+    var cont = document.getElementById('hpVarChart-' + variable.clave);
+    if (!cont) return;
+    var botones = document.querySelectorAll('.hp-metric-btn[data-var="' + variable.clave + '"]');
+    var metricInicial = variable.default_metric || 'porcentaje';
+
+    botones.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        botones.forEach(function (otro) { otro.classList.remove('active'); });
+        btn.classList.add('active');
+        pintarVariable(variable, btn.dataset.metric);
+      });
+    });
+
+    pintarVariable(variable, metricInicial);
+  });
 })();

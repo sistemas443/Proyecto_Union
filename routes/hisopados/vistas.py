@@ -190,7 +190,7 @@ def eliminar(id_reporte):
 def consolidado():
     filtros = {
         clave: (request.args.get(clave) or '').strip()
-        for clave in ('zona', 'sede', 'lugar', 'proceso', 'desde', 'hasta', 'indicador', 'agrupar')
+        for clave in ('zona', 'sede', 'lugar', 'proceso', 'desde', 'hasta')
     }
     datos = services.consolidado(filtros)
     return render_template(

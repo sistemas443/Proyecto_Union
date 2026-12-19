@@ -32,6 +32,23 @@ _RESULTADOS_DETECCION = (
     ('hongos', 'Hongos', 'hongos', None, 'hon_pos', 'hon_neg'),
 )
 
+# Variables del consolidado: (clave, etiqueta visible, tiene recuento numerico)
+VARIABLES_CONSOLIDADO = (
+    ('salmonella', 'Salmonella', True),
+    ('escherichia', 'Escherichia coli', True),
+    ('coliformes', 'Coliformes', True),
+    ('pseudomonas', 'Pseudomonas', False),
+    ('mohos', 'Mohos y levaduras', True),
+    ('hongos', 'Hongos', False),
+)
+
+_RECUENTO_POR_VARIABLE = {
+    'salmonella': 'salmonella_recuento',
+    'escherichia': 'escherichia_recuento',
+    'coliformes': 'coliformes_recuento',
+    'mohos': 'mohos_recuento',
+}
+
 
 def _limpiar_texto(valor):
     texto = str(valor if valor is not None else '')
@@ -598,6 +615,30 @@ def _promedio(valores):
     return round(sum(utiles) / len(utiles), 1)
 
 
+def _conteo_positivos(filas, clave):
+    pos = neg = 0
+    for fila in filas:
+        estado = _positivo_fila(fila, clave)
+        if estado is True:
+            pos += 1
+        elif estado is False:
+            neg += 1
+    return pos, neg
+
+
+def _pct_positivas(filas, clave):
+    pos, neg = _conteo_positivos(filas, clave)
+    base = pos + neg
+    return round(pos * 100.0 / base, 1) if base else None
+
+
+def _promedio_recuento(filas, clave):
+    campo = _RECUENTO_POR_VARIABLE.get(clave)
+    if not campo:
+        return None
+    return _promedio([fila.get(campo) for fila in filas])
+
+
 def _clave_grupo(fila, agrupar):
     if agrupar == 'zona':
         return _zona_etiqueta(fila.get('zona'))
@@ -633,6 +674,7 @@ def _estadisticas_grupo(filas, indicador):
 
 
 def consolidado(filtros=None):
+    """Consolidado: un indicador por variable y evolucion por zona/fecha."""
     filtros = filtros or {}
     limpios = {}
     zona = _limpiar_texto(filtros.get('zona')).lower()
@@ -655,84 +697,64 @@ def consolidado(filtros=None):
             except ValueError:
                 pass
 
-    indicadores_validos = {k for k, _l, _t, _u in INDICADORES}
-    indicador = _limpiar_texto(filtros.get('indicador'))
-    if indicador not in indicadores_validos:
-        indicador = 'coliformes_recuento'
-    agrupar = _limpiar_texto(filtros.get('agrupar')).lower()
-    if agrupar not in AGRUPACIONES:
-        agrupar = 'zona'
-
     filas = model.listar_mediciones_consolidado(limpios)
-    info_ind = next((x for x in INDICADORES if x[0] == indicador), INDICADORES[0])
-    _, ind_etiqueta, ind_tipo, ind_unidad = info_ind
-
-    # Estadísticas generales
-    total = len(filas)
-    det_total = _resumen_detecciones_filas(filas)
-    resumen_general = {
-        'muestras': total,
-        'reportes': len({f['id_reporte'] for f in filas}),
-        'salmonella_pct': det_total['salmonella']['pos'] * 100.0 / max(1, det_total['salmonella']['pos'] + det_total['salmonella']['neg'])
-        if (det_total['salmonella']['pos'] + det_total['salmonella']['neg']) else None,
-        'prom_coliformes': _promedio([f.get('coliformes_recuento') for f in filas]),
-        'prom_mohos': _promedio([f.get('mohos_recuento') for f in filas]),
-        'detecciones': det_total,
-    }
-    if resumen_general['salmonella_pct'] is not None:
-        resumen_general['salmonella_pct'] = round(resumen_general['salmonella_pct'], 1)
-
-    # Agrupación principal
-    grupos = defaultdict(list)
-    for fila in filas:
-        grupos[_clave_grupo(fila, agrupar)].append(fila)
-    tabla = []
-    for nombre, items in grupos.items():
-        est = _estadisticas_grupo(items, indicador)
-        est['grupo'] = nombre
-        tabla.append(est)
-    tabla.sort(key=lambda x: (
-        x['valor_indicador'] is None,
-        -(x['valor_indicador'] or 0),
-        -x['muestras'],
-        x['grupo'].lower(),
-    ))
-
-    categorias = [r['grupo'] for r in tabla]
-    valores = [r['valor_indicador'] for r in tabla]
-    if ind_tipo == 'porcentaje':
-        valores_hover = [None if v is None else f'{v:.1f} %' for v in valores]
-    else:
-        valores_hover = [None if v is None else f'{v:,.1f}'.replace(',', '.') + ' ' + ind_unidad for v in valores]
-
-    # Evolución temporal por grupo (máximo 10 series)
     fechas = sorted({str(f['fecha'])[:10] for f in filas})
-    conteo_grupos = sorted(grupos.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-    grupos_serie = [nombre for nombre, _ in conteo_grupos[:10]]
-    por_fecha_grupo = defaultdict(list)
-    for fila in filas:
-        fecha_txt = str(fila['fecha'])[:10]
-        por_fecha_grupo[(fecha_txt, _clave_grupo(fila, agrupar))].append(fila)
-    series = []
-    for nombre in grupos_serie:
-        vals = []
-        for fecha_txt in fechas:
-            items = por_fecha_grupo.get((fecha_txt, nombre), [])
-            if not items:
-                vals.append(None)
-                continue
-            est = _estadisticas_grupo(items, indicador)
-            vals.append(est['valor_indicador'])
-        series.append({'nombre': nombre, 'valores': vals})
 
-    # Opciones para filtros
+    variables = []
+    for clave, etiqueta, tiene_recuento in VARIABLES_CONSOLIDADO:
+        por_zonas = {}
+        series_pct = {}
+        series_prom = {}
+        for zona_clave in ZONAS:
+            filas_zona = [f for f in filas if f.get('zona') == zona_clave]
+            pos, neg = _conteo_positivos(filas_zona, clave)
+            por_zonas[zona_clave] = {
+                'n': len(filas_zona),
+                'positivas': pos,
+                'negativas': neg,
+                'con_dato': pos + neg,
+                'pct': _pct_positivas(filas_zona, clave),
+                'promedio': _promedio_recuento(filas_zona, clave) if tiene_recuento else None,
+            }
+            valores_pct = []
+            valores_prom = []
+            for fecha_txt in fechas:
+                items = [f for f in filas_zona if str(f['fecha'])[:10] == fecha_txt]
+                valores_pct.append(_pct_positivas(items, clave) if items else None)
+                valores_prom.append(
+                    _promedio_recuento(items, clave) if (items and tiene_recuento) else None)
+            series_pct[zona_clave] = valores_pct
+            if tiene_recuento:
+                series_prom[zona_clave] = valores_prom
+
+        con_datos = any(por_zonas[z]['n'] > 0 for z in ZONAS)
+        variables.append({
+            'clave': clave,
+            'etiqueta': etiqueta,
+            'tiene_recuento': tiene_recuento,
+            'por_zonas': por_zonas,
+            'fechas': fechas,
+            'series': {
+                'porcentaje': series_pct,
+                'promedio': series_prom if tiene_recuento else {},
+            },
+            'default_metric': 'porcentaje',
+            'con_datos': con_datos,
+        })
+
+    zonas_presentes = {f.get('zona') for f in filas if f.get('zona') in ZONAS}
+    resumen_general = {
+        'muestras': len(filas),
+        'reportes': len({f['id_reporte'] for f in filas}),
+        'zonas_con_datos': len(zonas_presentes),
+        'variables_con_datos': sum(1 for v in variables if v['con_datos']),
+    }
+
     opciones = {
         'zonas': [{'valor': k, 'etiqueta': v['etiqueta']} for k, v in ZONAS.items()],
         'sedes': [{'valor': k, 'etiqueta': v} for k, v in SEDES.items()],
         'lugares': model.lugares_distintos(),
         'procesos': model.procesos_distintos(),
-        'indicadores': [{'valor': k, 'etiqueta': l} for k, l, _t, _u in INDICADORES],
-        'agrupaciones': [{'valor': k, 'etiqueta': v} for k, v in AGRUPACIONES.items()],
     }
 
     return {
@@ -743,31 +765,10 @@ def consolidado(filtros=None):
             'proceso': proceso,
             'desde': _limpiar_texto(filtros.get('desde')),
             'hasta': _limpiar_texto(filtros.get('hasta')),
-            'indicador': indicador,
-            'agrupar': agrupar,
         },
         'opciones': opciones,
-        'indicador': {
-            'clave': indicador, 'etiqueta': ind_etiqueta,
-            'tipo': ind_tipo, 'unidad': ind_unidad,
-        },
-        'agrupacion': agrupar,
-        'agrupacion_etiqueta': AGRUPACIONES[agrupar],
+        'zonas': ZONAS,
         'resumen': resumen_general,
-        'tabla': tabla,
-        'graficos': {
-            'barras': {
-                'categorias': categorias,
-                'valores': valores,
-                'valores_hover': valores_hover,
-                'unidad': ind_unidad,
-                'titulo': f'{ind_etiqueta} por {AGRUPACIONES[agrupar].lower()}',
-            },
-            'lineas': {
-                'fechas': fechas,
-                'series': series,
-                'unidad': ind_unidad,
-                'titulo': f'Evolución de {ind_etiqueta.lower()} por fecha',
-            },
-        },
+        'variables': variables,
+        'fechas': fechas,
     }

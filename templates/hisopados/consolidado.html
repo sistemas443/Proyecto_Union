@@ -3,7 +3,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219b') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219c') }}">
 {% endblock %}
 
 {% macro pct(v) -%}
@@ -34,7 +34,7 @@
       </div>
       <div>
         <h1 class="hp-title">Consolidado de hisopados</h1>
-        <p class="hp-subtitle">Evalúa las mediciones por zona, sede, lugar o proceso y compara los resultados entre sitios.</p>
+        <p class="hp-subtitle">Un indicador por cada variable evaluada y su comportamiento en el tiempo por zona: Galpones, Anaconda y Clasificadora.</p>
       </div>
     </div>
     <div class="hp-actions">
@@ -93,22 +93,6 @@
         <label for="hcHasta">Hasta</label>
         <input type="date" id="hcHasta" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
       </div>
-      <div class="hp-field">
-        <label for="hcAgrupar">Agrupar comparativa por</label>
-        <select id="hcAgrupar" name="agrupar" class="form-select form-select-sm">
-          {% for o in datos.opciones.agrupaciones %}
-          <option value="{{ o.valor }}" {% if filtros.agrupar == o.valor %}selected{% endif %}>{{ o.etiqueta }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="hp-field">
-        <label for="hcIndicador">Indicador de las gráficas</label>
-        <select id="hcIndicador" name="indicador" class="form-select form-select-sm">
-          {% for o in datos.opciones.indicadores %}
-          <option value="{{ o.valor }}" {% if filtros.indicador == o.valor %}selected{% endif %}>{{ o.etiqueta }}</option>
-          {% endfor %}
-        </select>
-      </div>
       <div class="hp-filters-actions">
         <button type="submit" class="hp-btn hp-btn-primary hp-btn-sm">
           <i class="fas fa-filter" aria-hidden="true"></i> Actualizar
@@ -123,92 +107,78 @@
       <span class="hp-stat-label">Muestras filtradas</span>
       <strong class="hp-stat-value">{{ datos.resumen.muestras }}</strong>
     </div>
-    <div class="hp-stat {{ 'is-bad' if datos.resumen.salmonella_pct and datos.resumen.salmonella_pct > 0 else 'is-ok' }}">
-      <span class="hp-stat-label">Muestras con Salmonella</span>
-      <strong class="hp-stat-value">{{ pct(datos.resumen.salmonella_pct) }}</strong>
+    <div class="hp-stat">
+      <span class="hp-stat-label">Reportes / jornadas</span>
+      <strong class="hp-stat-value">{{ datos.resumen.reportes }}</strong>
     </div>
     <div class="hp-stat">
-      <span class="hp-stat-label">Promedio coliformes totales</span>
-      <strong class="hp-stat-value">{{ num(datos.resumen.prom_coliformes) }}</strong>
+      <span class="hp-stat-label">Variables con datos</span>
+      <strong class="hp-stat-value">{{ datos.resumen.variables_con_datos }} / {{ datos.variables|length }}</strong>
     </div>
     <div class="hp-stat">
-      <span class="hp-stat-label">Promedio Mohos y levaduras</span>
-      <strong class="hp-stat-value">{{ num(datos.resumen.prom_mohos) }}</strong>
+      <span class="hp-stat-label">Zonas con datos</span>
+      <strong class="hp-stat-value">{{ datos.resumen.zonas_con_datos }} / {{ datos.zonas|length }}</strong>
     </div>
   </div>
 
-  <div class="hp-card">
-    <div class="hp-card-head">
-      <h2 class="hp-card-title"><i class="fas fa-table" aria-hidden="true"></i> Comparativa por {{ datos.agrupacion_etiqueta|lower }}</h2>
-      <span class="hp-card-hint">{{ datos.resumen.reportes }} reporte{{ '' if datos.resumen.reportes == 1 else 's' }} · {{ datos.resumen.muestras }} toma{{ '' if datos.resumen.muestras == 1 else 's' }} de muestra</span>
-    </div>
-    {% if datos.tabla %}
-    <div class="hp-table-wrap">
-      <table class="hp-table hp-table-consolidado">
-        <thead>
-          <tr>
-            <th>{{ datos.agrupacion_etiqueta }}</th>
-            <th>Muestras</th>
-            <th>% Salmonella</th>
-            <th>% E. coli</th>
-            <th>% Coliformes</th>
-            <th>% Pseudomonas</th>
-            <th>% Mohos y lev.</th>
-            <th>Prom. coliformes</th>
-            <th>Prom. Mohos y lev.</th>
-            <th class="hp-indicador-col">{{ datos.indicador.etiqueta }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for r in datos.tabla %}
-          <tr>
-            <td class="hp-col-lote">{{ r.grupo }}</td>
-            <td>{{ r.muestras }}</td>
-            <td>{{ pct(r.salmonella_pct) }}</td>
-            <td>{{ pct(r.escherichia_pct) }}</td>
-            <td>{{ pct(r.coliformes_pct) }}</td>
-            <td>{{ pct(r.pseudomonas_pct) }}</td>
-            <td>{{ pct(r.mohos_pct) }}</td>
-            <td>{{ num(r.prom_coliformes) }}</td>
-            <td>{{ num(r.prom_mohos) }}</td>
-            <td class="hp-indicador-col">{{ pct(r.valor_indicador) if datos.indicador.tipo == 'porcentaje' else num(r.valor_indicador) }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="hp-empty">
-      <i class="fas fa-chart-column" aria-hidden="true"></i>
-      <strong>No hay mediciones para los filtros seleccionados.</strong>
-      <span>Cambia los filtros o registra nuevos hisopados para ver la comparativa.</span>
-    </div>
-    {% endif %}
-  </div>
-
-  <div class="hp-charts">
-    <section class="hp-card">
-      <div class="hp-chart-head">
-        <h2 class="hp-card-title"><i class="fas fa-chart-simple" aria-hidden="true"></i> {{ datos.graficos.barras.titulo }}</h2>
-        <span class="hp-chart-note">Promedio de las mediciones filtradas</span>
+  <div class="hp-vars-consolidado">
+    {% for v in datos.variables %}
+    <section class="hp-card hp-var-card" data-variable="{{ v.clave }}">
+      <div class="hp-var-head">
+        <div>
+          <h2 class="hp-card-title"><i class="fas fa-chart-line" aria-hidden="true"></i> {{ v.etiqueta }}</h2>
+          <span class="hp-card-hint">
+            {% if v.fechas %}{{ v.fechas|length }} fecha{{ '' if v.fechas|length == 1 else 's' }} evaluada{{ '' if v.fechas|length == 1 else 's' }}{% else %}Sin fechas en los filtros{% endif %}
+          </span>
+        </div>
+        <div class="hp-var-tools">
+          {% if v.tiene_recuento %}
+          <div class="hp-metric-toggle" role="group" aria-label="Métrica de {{ v.etiqueta }}">
+            <button type="button" class="hp-metric-btn {{ 'active' if v.default_metric == 'porcentaje' }}"
+                    data-var="{{ v.clave }}" data-metric="porcentaje">% positivas</button>
+            <button type="button" class="hp-metric-btn"
+                    data-var="{{ v.clave }}" data-metric="promedio">Recuento prom.</button>
+          </div>
+          {% else %}
+          <span class="hp-metric-static">% de muestras positivas</span>
+          {% endif %}
+        </div>
       </div>
-      <div id="hpChartBarras" class="hp-chart"></div>
-    </section>
 
-    <section class="hp-card">
-      <div class="hp-chart-head">
-        <h2 class="hp-card-title"><i class="fas fa-chart-line" aria-hidden="true"></i> {{ datos.graficos.lineas.titulo }}</h2>
-        <span class="hp-chart-note">Comparativa por fecha de toma de muestra</span>
+      <div class="hp-var-zones">
+        {% for zona_clave, zona_info in datos.zonas.items() %}
+        {% set z = v.por_zonas[zona_clave] %}
+        <div class="hp-var-zone {{ 'is-empty' if z.n == 0 }}"
+             data-zona="{{ zona_clave }}"
+             data-n="{{ z.n }}"
+             data-pct="{{ '' if z.pct is none else z.pct }}"
+             data-prom="{{ '' if z.promedio is none else z.promedio }}"
+             data-pos="{{ z.positivas }}"
+             data-con-dato="{{ z.con_dato }}">
+          <span class="hp-var-zone-name">{{ zona_info.etiqueta }}</span>
+          {% if z.n > 0 %}
+          <strong class="hp-var-zone-val">{{ pct(z.pct) }}</strong>
+          <span class="hp-var-zone-sub">
+            {% if v.tiene_recuento %}Prom. {{ num(z.promedio) }} UFC · {% endif %}{{ z.n }} muestra{{ '' if z.n == 1 else 's' }}
+          </span>
+          {% else %}
+          <strong class="hp-var-zone-val">—</strong>
+          <span class="hp-var-zone-sub">Sin datos</span>
+          {% endif %}
+        </div>
+        {% endfor %}
       </div>
-      <div id="hpChartLineas" class="hp-chart"></div>
+
+      <div class="hp-var-chart" id="hpVarChart-{{ v.clave }}"></div>
     </section>
+    {% endfor %}
   </div>
 
-  <script id="hpConsolidadoDatos" type="application/json">{{ datos.graficos | tojson }}</script>
+  <script id="hpConsolidadoDatos" type="application/json">{{ {'variables': datos.variables, 'zonas': datos.zonas} | tojson }}</script>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
-<script src="{{ url_for('static', filename='js/hisopados_consolidado.js', v='20261219b') }}"></script>
+<script src="{{ url_for('static', filename='js/hisopados_consolidado.js', v='20261219c') }}"></script>
 {% endblock %}
