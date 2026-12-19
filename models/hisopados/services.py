@@ -32,22 +32,80 @@ _RESULTADOS_DETECCION = (
     ('hongos', 'Hongos', 'hongos', None, 'hon_pos', 'hon_neg'),
 )
 
-# Variables del consolidado: (clave, etiqueta visible, tiene recuento numerico)
+# Variables del consolidado y como se reporta cada una en el laboratorio.
 VARIABLES_CONSOLIDADO = (
-    ('salmonella', 'Salmonella', True),
-    ('escherichia', 'Escherichia coli', True),
-    ('coliformes', 'Coliformes', True),
-    ('pseudomonas', 'Pseudomonas', False),
-    ('mohos', 'Mohos y levaduras', True),
-    ('hongos', 'Hongos', False),
+    {
+        'clave': 'salmonella',
+        'etiqueta': 'Salmonella',
+        'deteccion': 'salmonella_deteccion',
+        'recuento': 'salmonella_recuento',
+        'positivo_label': 'Positivo / Se aisló',
+        'negativo_label': 'Negativo / No se aisló',
+        'positivo_resumen': 'positivas',
+        'negativo_resumen': 'negativas',
+        'alias_observacion': ('salmonella',),
+    },
+    {
+        'clave': 'escherichia',
+        'etiqueta': 'Escherichia coli',
+        'deteccion': 'escherichia_deteccion',
+        'recuento': 'escherichia_recuento',
+        'positivo_label': 'Positivo / Se aisló',
+        'negativo_label': 'Negativo / No se aisló',
+        'positivo_resumen': 'positivas',
+        'negativo_resumen': 'negativas',
+        'alias_observacion': ('escherichia', 'e. coli', 'e.coli'),
+    },
+    {
+        'clave': 'coliformes',
+        'etiqueta': 'Coliformes',
+        'deteccion': 'coliformes_deteccion',
+        'recuento': 'coliformes_recuento',
+        'positivo_label': 'Positivo / Se aisló',
+        'negativo_label': 'Negativo / No se aisló',
+        'positivo_resumen': 'positivas',
+        'negativo_resumen': 'negativas',
+        'alias_observacion': ('coliformes',),
+    },
+    {
+        'clave': 'pseudomonas',
+        'etiqueta': 'Pseudomonas',
+        'deteccion': 'pseudomonas_deteccion',
+        'cultivo': 'pseudomonas_cultivo',
+        'positivo_label': 'Se aisló',
+        'negativo_label': 'No se aisló',
+        'positivo_resumen': 'positivas',
+        'negativo_resumen': 'negativas',
+        'alias_observacion': ('pseudomonas',),
+    },
+    {
+        'clave': 'mohos',
+        'etiqueta': 'Mohos y levaduras',
+        'deteccion': 'mohos_deteccion',
+        'recuento': 'mohos_recuento',
+        'positivo_label': 'Positivo / Se aisló',
+        'negativo_label': 'Negativo / No se aisló',
+        'positivo_resumen': 'positivas',
+        'negativo_resumen': 'negativas',
+        'alias_observacion': ('mohos',),
+    },
+    {
+        'clave': 'hongos',
+        'etiqueta': 'Hongos',
+        'texto': 'hongos',
+        'positivo_label': 'Con hongos',
+        'negativo_label': 'No se aisló',
+        'positivo_resumen': 'con hongos',
+        'negativo_resumen': 'no se aisló',
+        'alias_observacion': ('hongos',),
+    },
 )
 
-_RECUENTO_POR_VARIABLE = {
-    'salmonella': 'salmonella_recuento',
-    'escherichia': 'escherichia_recuento',
-    'coliformes': 'coliformes_recuento',
-    'mohos': 'mohos_recuento',
-}
+_ALIAS_OBSERVACION_TODOS = tuple(
+    alias
+    for _meta in VARIABLES_CONSOLIDADO
+    for alias in _meta.get('alias_observacion', ())
+)
 
 
 def _limpiar_texto(valor):
@@ -615,28 +673,64 @@ def _promedio(valores):
     return round(sum(utiles) / len(utiles), 1)
 
 
-def _conteo_positivos(filas, clave):
-    pos = neg = 0
-    for fila in filas:
-        estado = _positivo_fila(fila, clave)
-        if estado is True:
-            pos += 1
-        elif estado is False:
-            neg += 1
-    return pos, neg
+def _formato_entero(valor):
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        return str(valor)
+    return f'{numero:,}'.replace(',', '.')
 
 
-def _pct_positivas(filas, clave):
-    pos, neg = _conteo_positivos(filas, clave)
-    base = pos + neg
-    return round(pos * 100.0 / base, 1) if base else None
+def _observacion_variable(fila, meta):
+    obs = _limpiar_texto(fila.get('observaciones'))
+    if not obs:
+        return ''
+    low = obs.lower()
+    if any(alias in low for alias in meta.get('alias_observacion', ())):
+        return obs
+    if any(alias in low for alias in _ALIAS_OBSERVACION_TODOS):
+        return ''
+    return obs
 
 
-def _promedio_recuento(filas, clave):
-    campo = _RECUENTO_POR_VARIABLE.get(clave)
-    if not campo:
-        return None
-    return _promedio([fila.get(campo) for fila in filas])
+def _evento_resultado(fila, meta):
+    """Resultado especifico de una muestra para una variable, tal como se reporta."""
+    clave = meta['clave']
+    estado_bool = _positivo_fila(fila, clave)
+    if estado_bool is True:
+        estado = 'positivo'
+    elif estado_bool is False:
+        estado = 'negativo'
+    else:
+        estado = 'sin_dato'
+
+    partes = []
+    if meta.get('texto'):
+        texto = _limpiar_texto(fila.get(meta['texto']))
+        if texto:
+            partes.append(texto)
+    else:
+        deteccion = _limpiar_texto(fila.get(meta['deteccion'])) if meta.get('deteccion') else ''
+        if deteccion:
+            partes.append(deteccion)
+        cultivo = _limpiar_texto(fila.get(meta['cultivo'])) if meta.get('cultivo') else ''
+        if cultivo:
+            partes.append(cultivo)
+        recuento = fila.get(meta['recuento']) if meta.get('recuento') else None
+        if recuento is not None:
+            partes.append(f'{_formato_entero(recuento)} UFC')
+
+    return {
+        'fecha': str(fila['fecha'])[:10],
+        'zona': fila.get('zona'),
+        'sede': _sede_etiqueta(fila.get('sede')) if fila.get('sede') else '',
+        'proceso': _limpiar_texto(fila.get('proceso')),
+        'lugar': _limpiar_texto(fila.get('lugar')),
+        'punto': _limpiar_texto(fila.get('punto')),
+        'estado': estado,
+        'valor': ' · '.join(partes) if partes else 'Sin dato',
+        'observacion': _observacion_variable(fila, meta),
+    }
 
 
 def _clave_grupo(fila, agrupar):
@@ -674,7 +768,7 @@ def _estadisticas_grupo(filas, indicador):
 
 
 def consolidado(filtros=None):
-    """Consolidado: un indicador por variable y evolucion por zona/fecha."""
+    """Consolidado: resultados especificos fecha a fecha por variable y zona."""
     filtros = filtros or {}
     limpios = {}
     zona = _limpiar_texto(filtros.get('zona')).lower()
@@ -701,44 +795,31 @@ def consolidado(filtros=None):
     fechas = sorted({str(f['fecha'])[:10] for f in filas})
 
     variables = []
-    for clave, etiqueta, tiene_recuento in VARIABLES_CONSOLIDADO:
+    for meta in VARIABLES_CONSOLIDADO:
+        eventos = [_evento_resultado(fila, meta) for fila in filas]
         por_zonas = {}
-        series_pct = {}
-        series_prom = {}
         for zona_clave in ZONAS:
-            filas_zona = [f for f in filas if f.get('zona') == zona_clave]
-            pos, neg = _conteo_positivos(filas_zona, clave)
+            items = [e for e in eventos if e.get('zona') == zona_clave]
+            positivas = sum(1 for e in items if e['estado'] == 'positivo')
+            negativas = sum(1 for e in items if e['estado'] == 'negativo')
             por_zonas[zona_clave] = {
-                'n': len(filas_zona),
-                'positivas': pos,
-                'negativas': neg,
-                'con_dato': pos + neg,
-                'pct': _pct_positivas(filas_zona, clave),
-                'promedio': _promedio_recuento(filas_zona, clave) if tiene_recuento else None,
+                'n': len(items),
+                'positivas': positivas,
+                'negativas': negativas,
+                'sin_dato': len(items) - positivas - negativas,
+                'con_dato': positivas + negativas,
             }
-            valores_pct = []
-            valores_prom = []
-            for fecha_txt in fechas:
-                items = [f for f in filas_zona if str(f['fecha'])[:10] == fecha_txt]
-                valores_pct.append(_pct_positivas(items, clave) if items else None)
-                valores_prom.append(
-                    _promedio_recuento(items, clave) if (items and tiene_recuento) else None)
-            series_pct[zona_clave] = valores_pct
-            if tiene_recuento:
-                series_prom[zona_clave] = valores_prom
-
-        con_datos = any(por_zonas[z]['n'] > 0 for z in ZONAS)
+        con_datos = any(por_zonas[z]['con_dato'] > 0 for z in ZONAS)
         variables.append({
-            'clave': clave,
-            'etiqueta': etiqueta,
-            'tiene_recuento': tiene_recuento,
+            'clave': meta['clave'],
+            'etiqueta': meta['etiqueta'],
+            'positivo_label': meta['positivo_label'],
+            'negativo_label': meta['negativo_label'],
+            'positivo_resumen': meta['positivo_resumen'],
+            'negativo_resumen': meta['negativo_resumen'],
             'por_zonas': por_zonas,
-            'fechas': fechas,
-            'series': {
-                'porcentaje': series_pct,
-                'promedio': series_prom if tiene_recuento else {},
-            },
-            'default_metric': 'porcentaje',
+            'resultados': eventos,
+            'total_muestras': len(eventos),
             'con_datos': con_datos,
         })
 

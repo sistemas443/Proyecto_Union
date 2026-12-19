@@ -3,16 +3,8 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219c') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219d') }}">
 {% endblock %}
-
-{% macro pct(v) -%}
-{% if v is none %}—{% else %}{{ '%.1f'|format(v)|replace('.', ',') }} %{% endif %}
-{%- endmacro %}
-
-{% macro num(v) -%}
-{% if v is none %}—{% else %}{{ v|miles(1) }}{% endif %}
-{%- endmacro %}
 
 {% block content %}
 <div class="ga-page hp-page">
@@ -34,7 +26,7 @@
       </div>
       <div>
         <h1 class="hp-title">Consolidado de hisopados</h1>
-        <p class="hp-subtitle">Un indicador por cada variable evaluada y su comportamiento en el tiempo por zona: Galpones, Anaconda y Clasificadora.</p>
+        <p class="hp-subtitle">Resultados específicos reportados fecha a fecha por variable y zona: se aisló, no se aisló, recuentos o cultivo, según cómo lo reporte el laboratorio.</p>
       </div>
     </div>
     <div class="hp-actions">
@@ -112,7 +104,7 @@
       <strong class="hp-stat-value">{{ datos.resumen.reportes }}</strong>
     </div>
     <div class="hp-stat">
-      <span class="hp-stat-label">Variables con datos</span>
+      <span class="hp-stat-label">Variables reportadas</span>
       <strong class="hp-stat-value">{{ datos.resumen.variables_con_datos }} / {{ datos.variables|length }}</strong>
     </div>
     <div class="hp-stat">
@@ -128,21 +120,16 @@
         <div>
           <h2 class="hp-card-title"><i class="fas fa-chart-line" aria-hidden="true"></i> {{ v.etiqueta }}</h2>
           <span class="hp-card-hint">
-            {% if v.fechas %}{{ v.fechas|length }} fecha{{ '' if v.fechas|length == 1 else 's' }} evaluada{{ '' if v.fechas|length == 1 else 's' }}{% else %}Sin fechas en los filtros{% endif %}
+            {% if v.con_datos %}
+              Resultados por fecha · pasa el cursor por cada punto para ver el valor reportado · vacíos = Sin dato
+            {% elif v.total_muestras %}
+              Solo hay muestras sin dato para esta variable en los filtros seleccionados
+            {% else %}
+              Sin muestras para los filtros seleccionados
+            {% endif %}
           </span>
         </div>
-        <div class="hp-var-tools">
-          {% if v.tiene_recuento %}
-          <div class="hp-metric-toggle" role="group" aria-label="Métrica de {{ v.etiqueta }}">
-            <button type="button" class="hp-metric-btn {{ 'active' if v.default_metric == 'porcentaje' }}"
-                    data-var="{{ v.clave }}" data-metric="porcentaje">% positivas</button>
-            <button type="button" class="hp-metric-btn"
-                    data-var="{{ v.clave }}" data-metric="promedio">Recuento prom.</button>
-          </div>
-          {% else %}
-          <span class="hp-metric-static">% de muestras positivas</span>
-          {% endif %}
-        </div>
+        <span class="hp-metric-static">Valores reportados</span>
       </div>
 
       <div class="hp-var-zones">
@@ -151,15 +138,16 @@
         <div class="hp-var-zone {{ 'is-empty' if z.n == 0 }}"
              data-zona="{{ zona_clave }}"
              data-n="{{ z.n }}"
-             data-pct="{{ '' if z.pct is none else z.pct }}"
-             data-prom="{{ '' if z.promedio is none else z.promedio }}"
              data-pos="{{ z.positivas }}"
-             data-con-dato="{{ z.con_dato }}">
+             data-neg="{{ z.negativas }}"
+             data-sin="{{ z.sin_dato }}">
           <span class="hp-var-zone-name">{{ zona_info.etiqueta }}</span>
           {% if z.n > 0 %}
-          <strong class="hp-var-zone-val">{{ pct(z.pct) }}</strong>
+          <strong class="hp-var-zone-val">
+            {{ z.positivas }} <span class="hp-var-zone-unit">{{ v.positivo_resumen }}</span>
+          </strong>
           <span class="hp-var-zone-sub">
-            {% if v.tiene_recuento %}Prom. {{ num(z.promedio) }} UFC · {% endif %}{{ z.n }} muestra{{ '' if z.n == 1 else 's' }}
+            {{ z.negativas }} {{ v.negativo_resumen }} · {{ z.sin_dato }} sin dato
           </span>
           {% else %}
           <strong class="hp-var-zone-val">—</strong>
@@ -180,5 +168,5 @@
 
 {% block scripts %}
 <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
-<script src="{{ url_for('static', filename='js/hisopados_consolidado.js', v='20261219c') }}"></script>
+<script src="{{ url_for('static', filename='js/hisopados_consolidado.js', v='20261219d') }}"></script>
 {% endblock %}

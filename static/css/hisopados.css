@@ -674,6 +674,12 @@
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
+.hp-var-zone-unit {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ga-ink-3);
+  letter-spacing: 0;
+}
 .hp-var-zone-sub {
   font-size: 0.66rem;
   color: var(--ga-ink-3);
