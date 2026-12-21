@@ -125,12 +125,21 @@
     return '<span class="hve-tag hve-tag-' + info.clase + '">' + info.texto + '</span>';
   }
 
-  function miniaturaEquipo(equipo) {
-    var origen = equipo.imagen_url ? STATIC + equipo.imagen_url : FOTO_PLACEHOLDER;
-    var clase = equipo.imagen_url ? '' : ' class="is-placeholder"';
-    return '<span class="hve-thumb"><img src="' + esc(origen) + '" alt=""' + clase +
+  function origenFotoEquipo(equipo) {
+    return equipo.imagen_url ? STATIC + equipo.imagen_url : FOTO_PLACEHOLDER;
+  }
+
+  function imagenEquipoHtml(equipo, alt, clase) {
+    return '<img src="' + esc(origenFotoEquipo(equipo)) + '" alt="' + esc(alt || '') + '"' +
+      (clase ? ' class="' + esc(clase) + '"' : '') +
       ' loading="lazy" data-placeholder="' + esc(FOTO_PLACEHOLDER) +
-      '" onerror="this.onerror=null;this.src=this.dataset.placeholder"></span>';
+      '" onerror="this.onerror=null;this.src=this.dataset.placeholder">';
+  }
+
+  function miniaturaEquipo(equipo) {
+    return '<span class="hve-thumb">' +
+      imagenEquipoHtml(equipo, '', equipo.imagen_url ? '' : 'is-placeholder') +
+      '</span>';
   }
 
   function celdaEquipo(equipo, conMiniatura) {
@@ -192,68 +201,169 @@
     poner('hveKpiCosto', fmtMoneda(resumen.costo_mantenimientos));
   }
 
-  /* ---------- Inventario ---------- */
-  var tbodyEquipos = document.getElementById('hveEquiposBody');
+  /* ---------- Inventario: zonas (iconos) y equipos de la zona ---------- */
+  var ZONAS_CONFIG = {
+    'Oficina': { titulo: 'Equipos Oficina', icono: 'bx-buildings', clase: 'oficina' },
+    'Laboratorio': { titulo: 'Equipos Laboratorio', icono: 'bx-test-tube', clase: 'laboratorio' },
+    'PTAP': { titulo: 'Equipos PTAP', icono: 'bx-droplet', clase: 'ptap' },
+    'Mortalidad': { titulo: 'Equipos Mortalidad', icono: 'bx-wrench', clase: 'mortalidad' },
+    'Jardinería': { titulo: 'Equipos Jardinería', icono: 'bx-leaf', clase: 'jardineria' },
+    'Invernadero': { titulo: 'Equipos Invernadero', icono: 'bx-home-alt', clase: 'invernadero' }
+  };
+
+  function configZona(area) {
+    return ZONAS_CONFIG[area] || {
+      titulo: 'Equipos ' + area,
+      icono: 'bx-cube',
+      clase: 'general'
+    };
+  }
+
+  var zonasVista = document.getElementById('hveZonasVista');
+  var zonasGrid = document.getElementById('hveZonasGrid');
+  var zonaDetalle = document.getElementById('hveZonaDetalle');
+  var zonaTitulo = document.getElementById('hveZonaTitulo');
+  var zonaMeta = document.getElementById('hveZonaMeta');
+  var btnVolverZonas = document.getElementById('hveVolverZonas');
+  var gridEquipos = document.getElementById('hveEquiposGrid');
   var buscarEquipo = document.getElementById('hveBuscarEquipo');
-  var filtroAreaEquipo = document.getElementById('hveFiltroArea');
   var filtroEstadoEquipo = document.getElementById('hveFiltroEstado');
   var countEquipos = document.getElementById('hveCountEquipos');
-  var wrapEquipos = document.getElementById('hveEquiposWrap');
   var vacioEquipos = document.getElementById('hveEquiposVacio');
   var btnLimpiarEquipos = document.getElementById('hveLimpiarEquipos');
+  var zonaActiva = '';
+
+  function zonasDisponibles() {
+    var areas = Array.isArray(resumen.areas) ? resumen.areas.slice() : [];
+    equipos.forEach(function (equipo) {
+      if (equipo.area && areas.indexOf(equipo.area) === -1) areas.push(equipo.area);
+    });
+    return areas.filter(Boolean);
+  }
+
+  function renderZonas() {
+    if (!zonasGrid) return;
+    zonasGrid.innerHTML = zonasDisponibles().map(function (area) {
+      var conf = configZona(area);
+      var lista = equipos.filter(function (equipo) { return equipo.area === area; });
+      var conFoto = lista.filter(function (equipo) { return !!equipo.imagen_url; }).length;
+      return '<button type="button" class="hve-zona-card" data-hve-zona="' + esc(area) + '">' +
+        '<span class="hve-zona-art hve-zona-' + esc(conf.clase) + '" aria-hidden="true">' +
+        '<span class="hve-zona-clip"></span>' +
+        '<span class="hve-zona-icon"><i class="bx ' + esc(conf.icono) + '"></i></span>' +
+        '</span>' +
+        '<span class="hve-zona-name">' + esc(conf.titulo) + '</span>' +
+        '<span class="hve-zona-meta">' + fmtEntero(lista.length) + ' equipos \u00b7 ' +
+        fmtEntero(conFoto) + ' con foto</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function renderZonaMeta(area) {
+    if (!zonaMeta) return;
+    var lista = equipos.filter(function (equipo) { return equipo.area === area; });
+    var conFoto = lista.filter(function (equipo) { return !!equipo.imagen_url; }).length;
+    zonaMeta.textContent = fmtEntero(lista.length) + ' equipos \u00b7 ' +
+      fmtEntero(conFoto) + ' con foto';
+  }
+
+  function tarjetaEquipo(equipo) {
+    var conf = configZona(equipo.area);
+    var marca = [equipo.marca, equipo.referencia].filter(Boolean).join(' \u00b7 ');
+    var lineaUbicacion = equipo.localizacion
+      ? '<span class="hve-equipo-linea"><i class="bx bx-map" aria-hidden="true"></i> ' +
+        esc(equipo.localizacion) + '</span>'
+      : '';
+    var badgeMant = equipo.mantenimientos_count
+      ? '<span class="hve-mtto-pill"><i class="bx bx-wrench" aria-hidden="true"></i>' +
+        fmtEntero(equipo.mantenimientos_count) + ' mant.</span>'
+      : '<span class="hve-mtto-pill"><i class="bx bx-minus-circle" aria-hidden="true"></i>Sin mant.</span>';
+    var badgePlan = equipo.estado_mantenimiento === 'con_plan'
+      ? '<span class="hve-tag hve-tag-con-plan">Con plan</span>'
+      : '';
+    return '<button type="button" class="hve-equipo-card" data-hve-equipo="' + esc(equipo.id) +
+      '" aria-label="Ver hoja de vida de ' + esc(equipo.nombre) + '">' +
+      '<span class="hve-equipo-foto' + (equipo.imagen_url ? '' : ' is-empty') + '">' +
+      imagenEquipoHtml(equipo, 'Foto de ' + equipo.nombre) +
+      '</span>' +
+      '<span class="hve-equipo-info">' +
+      '<span class="hve-equipo-code">' + esc(equipo.codigo || conf.titulo) + '</span>' +
+      '<span class="hve-equipo-nombre">' + esc(equipo.nombre) + '</span>' +
+      (marca ? '<span class="hve-equipo-linea">' + esc(marca) + '</span>' : '') +
+      lineaUbicacion +
+      '<span class="hve-equipo-footer">' + badgeMant + badgePlan + '</span>' +
+      '</span>' +
+      '</button>';
+  }
 
   function renderEquipos() {
-    if (!tbodyEquipos) return;
+    if (!gridEquipos) return;
+    if (!zonaActiva) {
+      gridEquipos.innerHTML = '';
+      if (vacioEquipos) vacioEquipos.hidden = true;
+      return;
+    }
     var consulta = buscarEquipo ? buscarEquipo.value : '';
-    var area = filtroAreaEquipo ? filtroAreaEquipo.value : '';
     var estado = filtroEstadoEquipo ? filtroEstadoEquipo.value : '';
     var q = normalizar(consulta);
-
-    var lista = equipos.filter(function (equipo) {
-      if (area && equipo.area !== area) return false;
+    var base = equipos.filter(function (equipo) { return equipo.area === zonaActiva; });
+    var lista = base.filter(function (equipo) {
       if (estado === 'con_mantenimiento' && !equipo.mantenimientos_count) return false;
       if (estado === 'sin_mantenimiento' && equipo.mantenimientos_count) return false;
       if (estado === 'con_plan' && equipo.estado_mantenimiento !== 'con_plan') return false;
       if (q) {
         var contenido = normalizar([
           equipo.nombre, equipo.codigo, equipo.marca, equipo.referencia,
-          equipo.serie, equipo.localizacion, equipo.proveedor, equipo.area,
-          equipo.origen
+          equipo.serie, equipo.localizacion, equipo.proveedor, equipo.area
         ].join(' '));
         if (contenido.indexOf(q) === -1) return false;
       }
       return true;
     });
 
-    tbodyEquipos.innerHTML = lista.map(function (equipo) {
-      return '<tr data-hve-equipo="' + esc(equipo.id) + '" tabindex="0">' +
-        '<td>' + celdaEquipo(equipo, true) + '</td>' +
-        '<td>' + etiquetaArea(equipo.area) + '</td>' +
-        '<td>' + marcaReferencia(equipo) + '</td>' +
-        '<td>' + (equipo.serie ? esc(equipo.serie) : '<span class="hve-muted">\u2014</span>') + '</td>' +
-        '<td>' + (equipo.localizacion ? esc(equipo.localizacion) : '<span class="hve-muted">\u2014</span>') + '</td>' +
-        '<td>' + (equipo.fecha_adquisicion ? esc(fechaCorta(equipo.fecha_adquisicion)) : '<span class="hve-muted">\u2014</span>') + '</td>' +
-        '<td>' + celdaMantenimientosEquipo(equipo) + '</td>' +
-        '<td class="hve-col-accion">' + botonVer('Ver hoja de vida de ' + equipo.nombre, 'data-hve-ver-equipo', equipo.id) + '</td>' +
-        '</tr>';
-    }).join('');
-
+    gridEquipos.innerHTML = lista.map(tarjetaEquipo).join('');
     if (countEquipos) {
-      countEquipos.textContent = lista.length === equipos.length
-        ? fmtEntero(equipos.length) + ' equipos'
-        : fmtEntero(lista.length) + ' de ' + fmtEntero(equipos.length) + ' equipos';
+      countEquipos.textContent = lista.length === base.length
+        ? fmtEntero(base.length) + ' equipos'
+        : fmtEntero(lista.length) + ' de ' + fmtEntero(base.length) + ' equipos';
     }
-    if (wrapEquipos) wrapEquipos.hidden = lista.length === 0;
+    gridEquipos.hidden = lista.length === 0;
     if (vacioEquipos) vacioEquipos.hidden = lista.length > 0;
   }
 
+  function abrirZona(area) {
+    zonaActiva = area;
+    var conf = configZona(area);
+    if (zonasVista) zonasVista.hidden = true;
+    if (zonaDetalle) zonaDetalle.hidden = false;
+    if (zonaTitulo) zonaTitulo.textContent = conf.titulo;
+    renderZonaMeta(area);
+    if (buscarEquipo) buscarEquipo.value = '';
+    if (filtroEstadoEquipo) filtroEstadoEquipo.value = '';
+    renderEquipos();
+  }
+
+  function volverZonas() {
+    zonaActiva = '';
+    if (zonaDetalle) zonaDetalle.hidden = true;
+    if (zonasVista) zonasVista.hidden = false;
+    if (gridEquipos) gridEquipos.innerHTML = '';
+    renderZonas();
+  }
+
+  if (zonasGrid) {
+    zonasGrid.addEventListener('click', function (evento) {
+      var card = evento.target.closest('[data-hve-zona]');
+      if (!card) return;
+      abrirZona(card.getAttribute('data-hve-zona'));
+    });
+  }
+  if (btnVolverZonas) btnVolverZonas.addEventListener('click', volverZonas);
   if (buscarEquipo) buscarEquipo.addEventListener('input', renderEquipos);
-  if (filtroAreaEquipo) filtroAreaEquipo.addEventListener('change', renderEquipos);
   if (filtroEstadoEquipo) filtroEstadoEquipo.addEventListener('change', renderEquipos);
   if (btnLimpiarEquipos) {
     btnLimpiarEquipos.addEventListener('click', function () {
       if (buscarEquipo) buscarEquipo.value = '';
-      if (filtroAreaEquipo) filtroAreaEquipo.value = '';
       if (filtroEstadoEquipo) filtroEstadoEquipo.value = '';
       renderEquipos();
     });
@@ -623,6 +733,8 @@
         enlazarSubidaFoto(equipo, cuerpo);
         mostrarEstadoFoto(cuerpo, 'Foto actualizada.', false);
         renderEquipos();
+        renderZonas();
+        if (zonaActiva) renderZonaMeta(zonaActiva);
         renderPlan();
       }).catch(function () {
         mostrarEstadoFoto(cuerpo, 'Error de conexión al subir la foto.', true);
@@ -666,14 +778,14 @@
     window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
   }
 
-  function enlazarFilas(tbody, atributo, accion) {
-    if (!tbody) return;
-    tbody.addEventListener('click', function (evento) {
-      var fila = evento.target.closest('tr[' + atributo + ']');
-      if (!fila) return;
-      accion(fila.getAttribute(atributo));
+  function enlazarFilas(contenedor, atributo, accion) {
+    if (!contenedor) return;
+    contenedor.addEventListener('click', function (evento) {
+      var item = evento.target.closest('[' + atributo + ']');
+      if (!item || !contenedor.contains(item)) return;
+      accion(item.getAttribute(atributo));
     });
-    tbody.addEventListener('keydown', function (evento) {
+    contenedor.addEventListener('keydown', function (evento) {
       if (evento.key !== 'Enter' && evento.key !== ' ') return;
       var fila = evento.target.closest('tr[' + atributo + ']');
       if (!fila || evento.target !== fila) return;
@@ -682,7 +794,7 @@
     });
   }
 
-  enlazarFilas(tbodyEquipos, 'data-hve-equipo', abrirEquipo);
+  enlazarFilas(gridEquipos, 'data-hve-equipo', abrirEquipo);
   enlazarFilas(tbodyPlan, 'data-hve-equipo', abrirEquipo);
   enlazarFilas(tbodyHistorial, 'data-hve-mtto', abrirMantenimiento);
 
@@ -721,7 +833,7 @@
   /* ---------- Inicio ---------- */
   actualizarResumen();
   llenarTiposHistorial();
-  renderEquipos();
+  renderZonas();
   renderPlan();
   renderHistorial();
 })();

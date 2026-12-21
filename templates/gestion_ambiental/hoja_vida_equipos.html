@@ -104,50 +104,50 @@
 
   <section class="hve-panel is-active" id="hvePanelInventario" role="tabpanel"
            aria-labelledby="hveTabInventario">
-    <div class="hve-toolbar">
-      <label class="hve-search" for="hveBuscarEquipo">
-        <i class='bx bx-search' aria-hidden="true"></i>
-        <input type="search" id="hveBuscarEquipo" autocomplete="off"
-               placeholder="Buscar por equipo, código, marca, serie o ubicación">
-      </label>
-      <select id="hveFiltroArea" class="ga-select" aria-label="Filtrar inventario por área">
-        <option value="">Todas las áreas</option>
-        {% for area in datos.resumen.areas %}
-        <option value="{{ area }}">{{ area }}</option>
-        {% endfor %}
-      </select>
-      <select id="hveFiltroEstado" class="ga-select" aria-label="Filtrar inventario por estado">
-        <option value="">Todos los estados</option>
-        <option value="con_mantenimiento">Con mantenimientos</option>
-        <option value="sin_mantenimiento">Sin mantenimientos</option>
-        <option value="con_plan">Con próximo mantenimiento</option>
-      </select>
-      <button type="button" class="ga-btn ga-btn-sm" id="hveLimpiarEquipos">
-        <i class='bx bx-reset' aria-hidden="true"></i>
-        <span>Limpiar</span>
-      </button>
-      <span class="hve-count" id="hveCountEquipos">{{ datos.resumen.total_equipos }} equipos</span>
+    <div class="hve-zonas-vista" id="hveZonasVista">
+      <div class="hve-zonas-head">
+        <p class="hve-zonas-hint">Selecciona una zona para ver sus equipos</p>
+        <span class="hve-count" id="hveZonasCount">{{ datos.resumen.total_equipos }} equipos · {{ datos.resumen.total_areas }} zonas</span>
+      </div>
+      <div class="hve-zonas-grid" id="hveZonasGrid"></div>
     </div>
 
-    <div class="hve-table-wrap" id="hveEquiposWrap">
-      <table class="hve-table" id="hveTablaEquipos">
-        <thead>
-          <tr>
-            <th scope="col">Equipo</th>
-            <th scope="col">Área</th>
-            <th scope="col">Marca / Referencia</th>
-            <th scope="col">Serie / Modelo</th>
-            <th scope="col">Ubicación</th>
-            <th scope="col">Adquisición</th>
-            <th scope="col">Mantenimientos</th>
-            <th scope="col"><span class="hve-sr">Ver detalle</span></th>
-          </tr>
-        </thead>
-        <tbody id="hveEquiposBody"></tbody>
-      </table>
-    </div>
-    <div class="hve-empty" id="hveEquiposVacio" hidden>
-      No hay equipos que coincidan con los filtros seleccionados.
+    <div class="hve-zona-detalle" id="hveZonaDetalle" hidden>
+      <div class="hve-zona-cabecera">
+        <button type="button" class="ga-btn ga-btn-sm" id="hveVolverZonas">
+          <i class='bx bx-arrow-back' aria-hidden="true"></i>
+          <span>Zonas</span>
+        </button>
+        <div class="hve-zona-cabecera-text">
+          <span class="hve-zona-cabecera-kicker">Zona seleccionada</span>
+          <h2 class="hve-zona-cabecera-titulo" id="hveZonaTitulo">Zona</h2>
+        </div>
+        <span class="hve-zona-cabecera-meta" id="hveZonaMeta"></span>
+      </div>
+
+      <div class="hve-toolbar">
+        <label class="hve-search" for="hveBuscarEquipo">
+          <i class='bx bx-search' aria-hidden="true"></i>
+          <input type="search" id="hveBuscarEquipo" autocomplete="off"
+                 placeholder="Buscar en esta zona por equipo, código, marca o serie">
+        </label>
+        <select id="hveFiltroEstado" class="ga-select" aria-label="Filtrar equipos de la zona por estado">
+          <option value="">Todos los estados</option>
+          <option value="con_mantenimiento">Con mantenimientos</option>
+          <option value="sin_mantenimiento">Sin mantenimientos</option>
+          <option value="con_plan">Con próximo mantenimiento</option>
+        </select>
+        <button type="button" class="ga-btn ga-btn-sm" id="hveLimpiarEquipos">
+          <i class='bx bx-reset' aria-hidden="true"></i>
+          <span>Limpiar</span>
+        </button>
+        <span class="hve-count" id="hveCountEquipos"></span>
+      </div>
+
+      <div class="hve-equipos-grid" id="hveEquiposGrid"></div>
+      <div class="hve-empty" id="hveEquiposVacio" hidden>
+        No hay equipos que coincidan con los filtros seleccionados.
+      </div>
     </div>
   </section>
 
