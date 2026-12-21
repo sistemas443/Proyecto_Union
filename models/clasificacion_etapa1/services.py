@@ -41,15 +41,16 @@ ROL_SUPERADMIN = 'Superadmin'
 ROL_SUPERVISOR = 'Supervisor'
 ROL_LIDER = 'Líder de Clasificación'
 
+ROL_COMBINADO = 'Operador Reporte máquina y físico'
+
 ROLES_NUEVOS = (
     (ROL_SUPERVISOR, 'Clasificación: crea y diligencia el Registro principal, '
-                     'supervisa los 4 puestos y usa contingencias.'),
-    (ROL_LIDER, 'Clasificación: supervisa los 4 puestos, edita mientras está en '
+                     'supervisa los puestos y usa contingencias.'),
+    (ROL_LIDER, 'Clasificación: supervisa los puestos, edita mientras está en '
                 'proceso, desbloquea responsable, anula y elimina registros.'),
     ('Operador Pre producción', 'Clasificación: operador del puesto Pre producción.'),
     ('Operador Post producción', 'Clasificación: operador del puesto Post producción.'),
-    ('Operador Reporte máquina', 'Clasificación: operador del puesto Reporte máquina.'),
-    ('Operador Total huevo físico', 'Clasificación: operador del puesto Total huevo físico.'),
+    (ROL_COMBINADO, 'Clasificación: operador de Reporte máquina y Total huevo físico.'),
 )
 
 CATEGORIAS = ('jumbo', 'extra', 'aa', 'a', 'b', 'c')
@@ -84,20 +85,24 @@ MODULOS = {
     'maquina': {
         'label': 'Reporte máquina',
         'tabla': 'clasificacion_maquina',
-        'rol': 'Operador Reporte máquina',
+        'rol': ROL_COMBINADO,
         'orden': 3,
     },
     'fisico': {
         'label': 'Total huevo físico',
         'tabla': 'clasificacion_fisico',
-        'rol': 'Operador Total huevo físico',
+        'rol': ROL_COMBINADO,
         'orden': 4,
     },
 }
-MODULO_POR_ROL = {info['rol']: key for key, info in MODULOS.items()}
+# Un rol de operador puede tener uno o varios módulos asignados.
+MODULOS_POR_ROL = {}
+for _clave, _info in sorted(MODULOS.items(), key=lambda kv: kv[1]['orden']):
+    MODULOS_POR_ROL.setdefault(_info['rol'], []).append(_clave)
+
 ROLES_TOTALES = (ROL_SUPERADMIN, ROL_SUPERVISOR, ROL_LIDER)
-ROLES_CLASIFICACION = set(ROLES_TOTALES) | set(MODULO_POR_ROL)
-ROLES_OPERADORES = set(MODULO_POR_ROL)
+ROLES_CLASIFICACION = set(ROLES_TOTALES) | set(MODULOS_POR_ROL)
+ROLES_OPERADORES = set(MODULOS_POR_ROL)
 
 
 class ClasificacionError(Exception):
@@ -347,6 +352,24 @@ def asegurar_esquema():
                     "INSERT INTO roles (nombre, descripcion) VALUES (%s, %s)",
                     (nombre, descripcion),
                 )
+        # Migración: los roles separados de Reporte máquina y Total huevo físico
+        # se unificaron en un solo rol. Si existían usuarios con esos roles o
+        # quedaron los roles huérfanos, se reasignan y se eliminan.
+        cur.execute(
+            "SELECT id FROM roles WHERE nombre = %s", (ROL_COMBINADO,)
+        )
+        fila_combinado = cur.fetchone()
+        if fila_combinado:
+            id_combinado = fila_combinado[0]
+            for viejo in ('Operador Reporte máquina', 'Operador Total huevo físico'):
+                cur.execute("SELECT id FROM roles WHERE nombre = %s", (viejo,))
+                fila_vieja = cur.fetchone()
+                if fila_vieja:
+                    cur.execute(
+                        "UPDATE usuarios SET rol_id = %s WHERE rol_id = %s",
+                        (id_combinado, fila_vieja[0]),
+                    )
+                    cur.execute("DELETE FROM roles WHERE id = %s", (fila_vieja[0],))
         conn.commit()
     except Exception:
         conn.rollback()
@@ -369,7 +392,13 @@ def es_operador(rol):
 
 
 def modulo_de_rol(rol):
-    return MODULO_POR_ROL.get(rol)
+    modulos = MODULOS_POR_ROL.get(rol) or []
+    return modulos[0] if modulos else None
+
+
+def modulos_de_rol(rol):
+    """Lista ordenada de módulos que puede diligenciar el rol."""
+    return list(MODULOS_POR_ROL.get(rol) or [])
 
 
 def listar_lotes():
@@ -878,8 +907,8 @@ def guardar_modulo(usuario, modulo, registro_id, datos, foto_panel=None):
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         if rol in ROLES_OPERADORES:
-            if MODULO_POR_ROL[rol] != modulo:
-                raise PermisoError('Tu usuario solo puede diligenciar su propio módulo.')
+            if modulo not in MODULOS_POR_ROL.get(rol, []):
+                raise PermisoError('Tu usuario solo puede diligenciar los módulos asignados a su rol.')
             cur.execute(
                 "SELECT * FROM clasificacion_registro WHERE estado = 'ACTIVO' LIMIT 1 FOR UPDATE"
             )

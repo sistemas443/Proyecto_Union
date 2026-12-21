@@ -18,8 +18,25 @@
     </div>
   </div>
 
+  {% if modulos_permitidos|length > 1 %}
+  <nav class="cl-tabs">
+    {% for key, label in modulos_permitidos %}
+    <a class="{{ 'active' if modulo == key }}"
+       href="{{ url_for('clasificacion.registro_clasificacion', vista=key) }}">
+      <small>Módulo asignado{% if registro and registro.modulos_data.get(key) %} · <span class="ok">✓ guardado</span>{% endif %}</small>{{ label }}
+    </a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
   <div class="cl-note blue">
-    <b>Usuario del puesto {{ modulo_info.label }}:</b> solo ves este módulo y exclusivamente el registro activo que creó el Supervisor o el Líder.
+    <b>Usuario del puesto:</b> solo ves
+    {% if modulos_permitidos|length > 1 %}
+      tus módulos asignados (<b>{{ modulos_permitidos|map('last')|join(' y ') }}</b>)
+    {% else %}
+      el módulo <b>{{ modulo_info.label }}</b>
+    {% endif %}
+    y exclusivamente el registro activo que creó el Supervisor o el Líder.
     No puedes cambiar de lote ni de registro. Si no existe un registro activo, verás un aviso y no podrás capturar.
   </div>
 

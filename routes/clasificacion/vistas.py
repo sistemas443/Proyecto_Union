@@ -76,17 +76,21 @@ def registro_clasificacion():
         flash('Acceso denegado. Este módulo es exclusivo del personal de clasificación.', 'error')
         return redirect(url_for('main.pantalla_principal'))
 
-    # ---- Operadores: solo su módulo y solo el registro activo ----
-    modulo_operador = etapa1.modulo_de_rol(rol)
-    if modulo_operador:
+    # ---- Operadores: solo sus módulos asignados y solo el registro activo ----
+    modulos_operador = etapa1.modulos_de_rol(rol)
+    if modulos_operador:
+        vista = request.args.get('vista') or modulos_operador[0]
+        if vista not in modulos_operador:
+            vista = modulos_operador[0]
         activo = etapa1.get_registro_activo()
-        datos = activo['modulos_data'].get(modulo_operador) if activo else None
+        datos = activo['modulos_data'].get(vista) if activo else None
         return render_template(
             'clasificacion/operador.html',
             usuario=usuario,
             rol=rol,
-            modulo=modulo_operador,
-            modulo_info=etapa1.MODULOS[modulo_operador],
+            modulo=vista,
+            modulo_info=etapa1.MODULOS[vista],
+            modulos_permitidos=[(k, etapa1.MODULOS[k]['label']) for k in modulos_operador],
             registro=activo,
             datos=datos,
             editable=(activo is not None and datos is None),
@@ -235,11 +239,17 @@ def guardar_modulo(modulo):
         )
         flash(f'Módulo {etapa1.MODULOS[modulo]["label"]} guardado correctamente.', 'success')
         if etapa1.es_operador(usuario['rol']):
+            vista = modulo if modulo in etapa1.modulos_de_rol(usuario['rol']) else None
+            if vista:
+                return redirect(url_for('clasificacion.registro_clasificacion', vista=vista))
             return redirect(url_for('clasificacion.registro_clasificacion'))
         return _volver_principal(resultado['registro_id'], modulo)
     except etapa1.ClasificacionError as error:
         flash(str(error), 'error')
         if etapa1.es_operador(usuario['rol']):
+            vista = modulo if modulo in etapa1.modulos_de_rol(usuario['rol']) else None
+            if vista:
+                return redirect(url_for('clasificacion.registro_clasificacion', vista=vista))
             return redirect(url_for('clasificacion.registro_clasificacion'))
         return _volver_principal(registro_id, modulo)
 

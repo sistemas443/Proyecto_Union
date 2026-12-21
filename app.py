@@ -336,7 +336,7 @@ def create_app():
         roles_clasificacion = (
             'Supervisor', 'Líder de Clasificación',
             'Operador Pre producción', 'Operador Post producción',
-            'Operador Reporte máquina', 'Operador Total huevo físico',
+            'Operador Reporte máquina y físico',
         )
         if rol not in roles_clasificacion:
             return None

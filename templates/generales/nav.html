@@ -103,7 +103,7 @@
         </ul>
 
         <!-- ROLES: CLASIFICACIÓN ETAPA 1 - solo su módulo -->
-        {% elif session.get('user_rol') in ('Supervisor', 'Líder de Clasificación', 'Operador Pre producción', 'Operador Post producción', 'Operador Reporte máquina', 'Operador Total huevo físico') %}
+        {% elif session.get('user_rol') in ('Supervisor', 'Líder de Clasificación', 'Operador Pre producción', 'Operador Post producción', 'Operador Reporte máquina y físico') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
           <li class="nav-item dropdown">
