@@ -1,78 +1,616 @@
 {% extends 'generales/layout.html' %}
-
-{% block title %}Registro de clasificación — Avícola San Martín{% endblock %}
-
-{% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
-<style>
-  .reg-miga{display:flex;align-items:center;gap:6px;font-size:.78rem;
-    color:var(--ga-ink-3);margin-bottom:14px}
-  .reg-miga a{color:var(--ga-ink-3);text-decoration:none}
-  .reg-miga b{color:var(--ga-ink)}
-  .reg-miga i{font-size:1rem;color:var(--ga-line-strong)}
-  .reg-panel{margin-top:24px;background:#fff;border:1px solid var(--ga-line);
-    border-radius:14px;padding:26px 24px}
-  .reg-estado{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;
-    border-radius:999px;background:var(--ga-warn-soft);color:var(--ga-warn);
-    font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-  .reg-panel h2{margin:14px 0 6px;font-size:1.15rem;font-weight:650;
-    color:var(--ga-ink)}
-  .reg-panel p{margin:0 0 16px;color:var(--ga-ink-3);font-size:.86rem}
-  .reg-lista{margin:0;padding:0;list-style:none;display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-  .reg-lista li{display:flex;align-items:flex-start;gap:9px;padding:11px 12px;
-    border:1px solid var(--ga-line);border-radius:10px;background:#fbfbfa;
-    font-size:.82rem;color:var(--ga-ink-2)}
-  .reg-lista i{color:var(--ga-brand);font-size:1.05rem;margin-top:1px}
-  .reg-nota{margin-top:18px;padding:12px 14px;border-radius:10px;
-    background:var(--ga-brand-soft);border:1px solid #e7cfca;
-    color:var(--ga-ink-2);font-size:.8rem}
-</style>
-{% endblock %}
-
+{% block title %}Registro de clasificación — Clasificación de huevo{% endblock %}
+{% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
 {% block content %}
-<div class="ga-page">
+{% set rid = registro.id if registro else None %}
+{% set mods = registro.modulos_data if registro else {} %}
 
-  <div class="reg-miga">
-    <span>Clasificación</span>
-    <i class='bx bx-chevron-right'></i>
-    <b>Registro de clasificación</b>
-  </div>
+<div class="cl-page">
+  <div class="cl-crumb"><span>Clasificación</span> › <b>Registro de clasificación</b></div>
 
-  <header class="ga-head">
+  <div class="cl-head">
     <div>
-      <h1 class="ga-title">Registro de clasificación</h1>
-      <p class="ga-subtitle">
-        Módulo del área de clasificación · en análisis para su migración desde AppSheet
-      </p>
+      <h1>Registro de clasificación</h1>
+      <p>Etapa 1 · Registro principal y 4 puestos de trabajo (Pre, Post, Reporte máquina y Total huevo físico)</p>
     </div>
-  </header>
-
-  <div class="reg-panel">
-    <span class="reg-estado"><i class='bx bx-time-five'></i> En análisis</span>
-    <h2>Pendiente de acceso a la aplicación AppSheet</h2>
-    <p>
-      Con el acceso temporal a la cuenta se hará el levantamiento del módulo y la
-      propuesta de modelo en PostgreSQL. Se revisará:
-    </p>
-    <ul class="reg-lista">
-      <li><i class='bx bx-table'></i><span>Tablas, columnas y tipos de datos</span></li>
-      <li><i class='bx bx-edit'></i><span>Formularios y flujo de captura</span></li>
-      <li><i class='bx bx-math'></i><span>Fórmulas, columnas calculadas y validaciones</span></li>
-      <li><i class='bx bx-show'></i><span>Vistas, filtros, agrupaciones y permisos</span></li>
-      <li><i class='bx bx-data'></i><span>Volumen de registros e histórico</span></li>
-      <li><i class='bx bx-link'></i><span>Relaciones con lotes, clasificación y consolidados</span></li>
-    </ul>
-    <div class="reg-nota">
-      <i class='bx bx-info-circle'></i>
-      Mientras el módulo se analiza, esta opción queda habilitada en el menú.
-      Cuando el levantamiento esté listo, aquí se publicará la vista funcional migrada.
+    <div class="cl-head-right">
+      <span class="cl-role {{ rol_badge[1] }}">{{ rol_badge[0] }}</span>
+      {% if registro_activo %}
+      <span class="cl-chip">Activo: RP-{{ '%05d'|format(registro_activo.id) }} · Lote {{ registro_activo.lote }}</span>
+      {% else %}
+      <span class="cl-chip">Sin lote activo</span>
+      {% endif %}
+      {% if registro_activo and registro_activo.estado == 'INCOMPLETO' %}
+      <span class="cl-badge red">Anterior incompleto</span>
+      {% endif %}
     </div>
   </div>
+
+  <nav class="cl-tabs">
+    <a class="{{ 'active' if vista == 'principal' }}"
+       href="{{ url_for('clasificacion.registro_clasificacion', vista='principal', registro_id=rid) }}">
+      <small>1 · Crea el registro</small>Registro principal
+    </a>
+    {% for key, info in modulos_ordenados %}
+    <a class="{{ 'active' if vista == key }}"
+       href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=rid) }}">
+      <small>Puesto {{ info.orden }}{% if registro and registro.modulos_data.get(key) %} · <span class="ok">✓</span>{% endif %}</small>{{ info.label }}
+    </a>
+    {% endfor %}
+    <a class="{{ 'active' if vista == 'historial' }}"
+       href="{{ url_for('clasificacion.registro_clasificacion', vista='historial') }}">
+      <small>Control</small>Historial
+    </a>
+  </nav>
+
+  {# ================================================================ #}
+  {# ====================== REGISTRO PRINCIPAL ====================== #}
+  {# ================================================================ #}
+  {% if vista == 'principal' %}
+
+    {% if not registro %}
+      {% if puede_crear %}
+      <div class="cl-note blue">
+        <b>No hay ningún Registro principal activo.</b> Crea el registro del lote para que aparezca automáticamente en la pantalla de los 4 operadores.
+      </div>
+      <div class="cl-layout">
+        <div class="cl-card cl-formcard">
+          <div class="cl-formhead">
+            <div>
+              <div class="title">CLASIFICACIÓN HUEVO · Crear Registro principal</div>
+              <div class="sub">El registro queda ACTIVO y visible para los operadores.</div>
+            </div>
+          </div>
+          {% include 'clasificacion/_crear_principal.html' %}
+        </div>
+        <aside class="cl-side">
+          <div class="cl-card pad">
+            <h3>Cómo funciona</h3>
+            <div class="cl-mini">
+              <p><b>1.</b> El Supervisor o el Líder crea el Registro principal con fecha y lote.</p>
+              <p><b>2.</b> El lote aparece automáticamente en la pantalla de cada operador; cada uno carga su módulo una sola vez.</p>
+              <p><b>3.</b> Los totales y la diferencia se calculan solos con las fórmulas revisadas en AppSheet.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+      {% else %}
+      <div class="cl-empty">
+        <div class="ic">📋</div>
+        <h2>No hay ningún Registro principal activo</h2>
+        <p>El Registro principal lo crea el <b>Supervisor</b> o el <b>Líder de Clasificación</b>.
+           Cuando lo creen, aparecerá aquí y en la pantalla de los operadores.</p>
+      </div>
+      {% endif %}
+
+    {% else %}
+      {# --- Registro seleccionado (activo o histórico) --- #}
+      {% if not es_activo %}
+      <div class="cl-note amber">
+        Estás viendo un registro histórico (<b>RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }}</b>), no el activo.
+        {% if registro_activo %}
+        <a href="{{ url_for('clasificacion.registro_clasificacion', vista='principal') }}" style="font-weight:700">Volver al registro activo</a>.
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="cl-statebox">
+        {% if registro.estado == 'ACTIVO' %}
+          <span class="cl-badge blue">Activo / en proceso</span>
+        {% elif registro.estado == 'COMPLETO' %}
+          <span class="cl-badge green">Completo</span>
+        {% elif registro.estado == 'INCOMPLETO' %}
+          <span class="cl-badge red">Incompleto</span>
+        {% else %}
+          <span class="cl-badge gray">Anulado</span>
+        {% endif %}
+        <span class="cl-chip">RP-{{ '%05d'|format(registro.id) }}</span>
+        <span class="cl-chip">Lote {{ registro.lote }}</span>
+        <span class="cl-chip">{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
+        <span class="cl-chip">Módulos: {{ registro.modulos_guardados }}/4</span>
+      </div>
+
+      {% if registro.estado == 'INCOMPLETO' %}
+      <div class="cl-note red">
+        <b>Registro cerrado como INCOMPLETO.</b> Faltaron datos en:
+        <b>{{ registro.faltantes_lista|join(', ') if registro.faltantes_lista else '—' }}</b>.
+        {% if registro.cerrado_por_nombre %}Cerrado por {{ registro.cerrado_por_nombre }}{% endif %}
+      </div>
+      {% endif %}
+      {% if registro.estado == 'ANULADO' %}
+      <div class="cl-note red">
+        <b>Registro anulado.</b> Motivo: {{ registro.motivo_anulacion or '—' }}
+        {% if registro.anulado_por_nombre %}· {{ registro.anulado_por_nombre }}{% endif %}
+      </div>
+      {% endif %}
+
+      <div class="cl-layout">
+        <div style="display:flex;flex-direction:column;gap:14px">
+
+          {# --- Formulario / vista del Registro principal --- #}
+          <div class="cl-card cl-formcard">
+            <div class="cl-formhead">
+              <div>
+                <div class="title">CLASIFICACIÓN HUEVO · Registro principal</div>
+                <div class="sub">
+                  {% if editable_principal %}
+                    Los campos <b>auto</b> se calculan con las fórmulas revisadas en AppSheet.
+                  {% else %}
+                    Vista de solo lectura.
+                  {% endif %}
+                </div>
+              </div>
+              {% if registro.responsable_bloqueado is defined and not editable_principal %}
+              {% endif %}
+            </div>
+
+            {% if editable_principal %}
+            <form method="post" action="{{ url_for('clasificacion.editar_registro_principal') }}" autocomplete="off">
+              <input type="hidden" name="registro_id" value="{{ registro.id }}">
+              <div class="cl-formbody">
+                <div class="cl-fg">
+                  <label>Fecha <span class="req">*</span></label>
+                  <input type="datetime-local" name="fecha" required
+                         value="{{ registro.fecha.strftime('%Y-%m-%dT%H:%M') }}">
+                </div>
+                <div class="cl-fg">
+                  <label>Lote</label>
+                  <input type="text" value="{{ registro.lote }}" readonly>
+                  <div class="help">El lote no se cambia después de crear el registro.</div>
+                </div>
+                <div class="cl-fg">
+                  <label>Total producido máquina</label>
+                  <div class="calc">
+                    <input type="text" readonly value="{{ registro.total_producido|numero_lat }}">
+                    <span class="cl-pillauto">auto</span>
+                  </div>
+                  <div class="help">Pre producción ({{ registro.pre_total|numero_lat }}) + Reporte máquina ({{ registro.maquina_total|numero_lat }}).</div>
+                </div>
+                <div class="cl-fg">
+                  <label>Total huevo en físico</label>
+                  <div class="calc">
+                    <input type="text" readonly value="{{ registro.total_huevo_fisico|numero_lat }}">
+                    <span class="cl-pillauto">auto</span>
+                  </div>
+                  <div class="help">Fórmula corregida: Jumbo + Extra + AA + A + B + C.</div>
+                </div>
+                <div class="cl-fg">
+                  <label>Diferencia vs real</label>
+                  <div class="calc">
+                    <input type="text" readonly
+                           value="{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}">
+                    <span class="cl-pillauto">auto</span>
+                  </div>
+                  <div class="help">Total producido − Total huevo en físico.</div>
+                </div>
+                <div class="cl-fg">
+                  <label>Observaciones</label>
+                  <textarea name="observaciones" rows="2">{{ registro.observaciones or '' }}</textarea>
+                </div>
+                <div class="cl-fg full">
+                  <label>Responsable</label>
+                  {% if registro.responsable_bloqueado and not registro.responsable_firma %}
+                  <div class="cl-signbox">
+                    <div class="txt">🔒 Toca para desbloquear</div>
+                    <div class="help">Solo Supervisor o Líder de Clasificación pueden desbloquear y firmar.</div>
+                  </div>
+                  {% if puede_desbloquear %}
+                  <button type="submit" form="formDesbloquear" class="cl-btn sm" style="margin-top:6px">Toca para desbloquear</button>
+                  {% endif %}
+                  {% elif registro.responsable_bloqueado %}
+                  <div class="cl-signbox">
+                    <img src="{{ registro.responsable_firma }}" alt="Firma del responsable">
+                    <div class="txt">🔒 {{ registro.responsable_nombre or 'Responsable' }} · firma bloqueada</div>
+                  </div>
+                  {% if puede_desbloquear %}
+                  <button type="submit" form="formDesbloquear" class="cl-btn sm" style="margin-top:6px">Toca para desbloquear</button>
+                  {% endif %}
+                  {% else %}
+                  <div class="cl-assigned" style="margin:0">
+                    Responsable desbloqueado. Dibuja la nueva firma y guarda; si no dibujas, se conserva la firma actual.
+                  </div>
+                  <canvas id="firmaEditar"></canvas>
+                  <input type="hidden" name="responsable_firma" id="firmaEditarInput">
+                  <div class="cl-sign-tools">
+                    <span class="help">Firma con el mouse o el dedo.</span>
+                    <button type="button" class="cl-btn sm" data-clear-sign="firmaEditar,firmaEditarInput">Limpiar firma</button>
+                  </div>
+                  {% if registro.responsable_firma %}
+                  <div class="help" style="margin-top:4px">Firma actual:</div>
+                  <img src="{{ registro.responsable_firma }}" alt="Firma actual" style="max-height:60px;margin-top:3px">
+                  {% endif %}
+                  {% endif %}
+                </div>
+              </div>
+              <div class="cl-formfoot">
+                <button type="submit" class="cl-btn primary">Guardar Registro principal</button>
+              </div>
+            </form>
+            {% if registro.responsable_bloqueado and puede_desbloquear %}
+            <form id="formDesbloquear" method="post" action="{{ url_for('clasificacion.desbloquear_responsable') }}">
+              <input type="hidden" name="registro_id" value="{{ registro.id }}">
+            </form>
+            {% endif %}
+            {% else %}
+            <div class="cl-formbody">
+              <div class="cl-fg"><label>Fecha</label><input type="text" readonly value="{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}"></div>
+              <div class="cl-fg"><label>Lote</label><input type="text" readonly value="{{ registro.lote }}"></div>
+              <div class="cl-fg">
+                <label>Total producido máquina</label>
+                <div class="calc"><input type="text" readonly value="{{ registro.total_producido|numero_lat }}"><span class="cl-pillauto">auto</span></div>
+              </div>
+              <div class="cl-fg">
+                <label>Total huevo en físico</label>
+                <div class="calc"><input type="text" readonly value="{{ registro.total_huevo_fisico|numero_lat }}"><span class="cl-pillauto">auto</span></div>
+              </div>
+              <div class="cl-fg">
+                <label>Diferencia vs real</label>
+                <div class="calc"><input type="text" readonly value="{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}"><span class="cl-pillauto">auto</span></div>
+              </div>
+              <div class="cl-fg">
+                <label>Observaciones</label>
+                <textarea readonly rows="2">{{ registro.observaciones or '' }}</textarea>
+              </div>
+              <div class="cl-fg full">
+                <label>Responsable</label>
+                {% if registro.responsable_firma %}
+                <div class="cl-signbox">
+                  <img src="{{ registro.responsable_firma }}" alt="Firma del responsable">
+                  <div class="txt">{{ registro.responsable_nombre or 'Responsable' }} · firma registrada</div>
+                </div>
+                {% else %}
+                <div class="cl-signbox"><div class="txt">Sin firma registrada</div></div>
+                {% endif %}
+              </div>
+            </div>
+            {% endif %}
+          </div>
+
+          {% if puede_anular and registro.estado != 'ANULADO' %}
+          <div class="cl-danger-zone">
+            <h3>Acciones del Líder de Clasificación</h3>
+            <form method="post" action="{{ url_for('clasificacion.anular_registro_principal') }}"
+                  class="cl-inline-form" style="margin-bottom:10px"
+                  onsubmit="return confirm('¿Anular este registro? Quedará en el historial y los operadores dejarán de verlo si era el activo.');">
+              <input type="hidden" name="registro_id" value="{{ registro.id }}">
+              <div class="cl-fg">
+                <label>Motivo de anulación</label>
+                <input type="text" name="motivo" required maxlength="300" placeholder="Escribe el motivo obligatorio">
+              </div>
+              <button type="submit" class="cl-btn danger">Anular registro</button>
+            </form>
+            <form method="post" action="{{ url_for('clasificacion.eliminar_registro_principal') }}"
+                  onsubmit="return confirm('¿Eliminar definitivamente este registro y todos sus módulos? Esta acción no se puede deshacer.');">
+              <input type="hidden" name="registro_id" value="{{ registro.id }}">
+              <button type="submit" class="cl-btn danger sm">Eliminar definitivamente</button>
+            </form>
+          </div>
+          {% endif %}
+
+          {% if auditoria %}
+          <div class="cl-card pad">
+            <h3>Auditoría reciente</h3>
+            <ul class="cl-audit">
+              {% for a in auditoria[:10] %}
+              <li><b>{{ a.accion }}</b> · {{ a.usuario_nombre or 'Sistema' }} ({{ a.usuario_rol or '—' }})
+                  · {{ a.creado_en.strftime('%d/%m/%Y %I:%M %p') }}
+                  {% if a.detalle %}— {{ a.detalle }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+        </div>
+
+        <aside class="cl-side">
+          {# --- Avance del registro --- #}
+          <div class="cl-card pad">
+            <h3>Avance del registro</h3>
+            <div class="cl-stlist">
+              {% for key, info in modulos_ordenados %}
+              {% set md = registro.modulos_data.get(key) %}
+              <a class="cl-stitem" href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=registro.id) }}">
+                <span class="dot {{ 'ok' if md else '' }}"></span>
+                <span class="nm">{{ info.label }}</span>
+                <span class="val">
+                  {% if md %}
+                    {% if key in ('pre', 'post') %}{{ md.total|numero_lat }}
+                    {% elif key == 'maquina' %}{{ md.total_producido|numero_lat }}
+                    {% else %}{{ md.total_real|numero_lat }}{% endif %}
+                  {% else %}Pendiente{% endif %}
+                </span>
+              </a>
+              {% endfor %}
+            </div>
+            <div style="margin-top:9px;font-size:10px;color:var(--cl-muted);line-height:1.5">
+              {{ registro.modulos_guardados }} de 4 puestos guardados.
+              Cálculo automático del Registro principal:
+              <b>Total producido</b> = Pre ({{ registro.pre_total|numero_lat }}) + Reporte máquina ({{ registro.maquina_total|numero_lat }}) = <b>{{ registro.total_producido|numero_lat }}</b>.
+              <br><b>Total huevo físico</b> = <b>{{ registro.total_huevo_fisico|numero_lat }}</b>
+              · <b>Diferencia</b> = <b>{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}</b>.
+            </div>
+          </div>
+
+          {# --- Cierre y nuevo Registro principal (solo si se ve el activo) --- #}
+          {% if es_activo and puede_crear %}
+          <div class="cl-closebox">
+            <h3>Cierre y nuevo Registro principal</h3>
+            {% if registro.faltantes_actuales %}
+              <div class="cl-warn" style="margin-bottom:9px">
+                ⛔ <b>Creación bloqueada.</b> Faltan datos en:
+                <b>{{ registro.faltantes_actuales|join(', ') }}</b>.
+                Debes completar los 4 puestos.
+              </div>
+              {% if es_supervisor %}
+              <div class="cl-note amber" style="margin-bottom:9px">
+                Como Supervisor puedes usar la <b>contingencia</b>: el registro actual se cerrará como
+                <b>INCOMPLETO</b> indicando los módulos faltantes y se creará el nuevo.
+              </div>
+              <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
+                    id="formCrearPrincipal" autocomplete="off"
+                    onsubmit="return confirm('¿Usar contingencia del Supervisor? El registro actual quedará INCOMPLETO con los módulos faltantes.');">
+                <input type="hidden" name="contingencia" value="1">
+                {% include 'clasificacion/_crear_principal_campos.html' %}
+                <div class="cl-formfoot" style="padding:12px 0 0;border:0">
+                  <button type="submit" class="cl-btn danger">Usar contingencia del Supervisor y crear nuevo</button>
+                </div>
+              </form>
+              {% else %}
+              <div class="cl-note soft">
+                Solo el <b>Supervisor</b> puede usar la contingencia. Debes esperar a que se completen los 4 puestos
+                o pedir al Supervisor que la use.
+              </div>
+              {% endif %}
+            {% else %}
+              <div class="cl-note green" style="margin-bottom:9px">
+                ✓ Los 4 puestos están completos. Puedes crear el nuevo Registro principal;
+                el actual se cerrará como <b>COMPLETO</b>.
+              </div>
+              <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
+                    id="formCrearPrincipal" autocomplete="off">
+                {% include 'clasificacion/_crear_principal_campos.html' %}
+                <div class="cl-formfoot" style="padding:12px 0 0;border:0">
+                  <button type="submit" class="cl-btn primary">Crear nuevo Registro principal</button>
+                </div>
+              </form>
+            {% endif %}
+          </div>
+          {% elif not registro_activo and puede_crear %}
+          <div class="cl-closebox">
+            <h3>Crear nuevo Registro principal</h3>
+            <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
+                  id="formCrearPrincipal" autocomplete="off">
+              {% include 'clasificacion/_crear_principal_campos.html' %}
+              <div class="cl-formfoot" style="padding:12px 0 0;border:0">
+                <button type="submit" class="cl-btn primary">Crear Registro principal</button>
+              </div>
+            </form>
+          </div>
+          {% endif %}
+
+          <div class="cl-card pad">
+            <h3>Reglas de esta etapa</h3>
+            <div class="cl-mini">
+              <ul>
+                <li><b>Una captura por lote/día</b> en cada módulo.</li>
+                <li>Los operadores solo ven el registro activo y no pueden cambiar de lote.</li>
+                <li>Un módulo ya guardado solo lo edita el <b>Superadmin</b> (auditado).</li>
+                <li><b>Supervisor</b> edita en proceso, desbloquea responsable y usa contingencias.</li>
+                <li><b>Líder</b> también desbloquea, anula y elimina.</li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    {% endif %}
+
+  {# ================================================================ #}
+  {# ========================== MÓDULOS ============================= #}
+  {# ================================================================ #}
+  {% elif vista in modulos %}
+    {% if not registro %}
+    <div class="cl-empty">
+      <div class="ic">⏳</div>
+      <h2>No hay ningún Registro principal activo</h2>
+      <p>{% if puede_crear %}Crea el Registro principal desde la pestaña <b>Registro principal</b> para habilitar este puesto.
+         {% else %}El Supervisor o el Líder deben crear el Registro principal.{% endif %}</p>
+    </div>
+    {% else %}
+    <div class="cl-head">
+      <div>
+        <h1>{{ modulo_info.label }}</h1>
+        <p>Puesto de trabajo del registro RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }} · {{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</p>
+      </div>
+      <div class="cl-head-right">
+        {% if registro.estado == 'ACTIVO' %}<span class="cl-badge blue">Registro activo</span>
+        {% elif registro.estado == 'COMPLETO' %}<span class="cl-badge green">Completo</span>
+        {% elif registro.estado == 'INCOMPLETO' %}<span class="cl-badge red">Incompleto</span>
+        {% else %}<span class="cl-badge gray">Anulado</span>{% endif %}
+        {% if datos_modulo %}<span class="cl-badge green">Módulo guardado</span>{% else %}<span class="cl-badge amber">Pendiente</span>{% endif %}
+      </div>
+    </div>
+
+    {% if registro.estado == 'ANULADO' %}
+    <div class="cl-note red">Este registro está anulado. Solo lectura.</div>
+    {% endif %}
+
+    {% if datos_modulo and rol != 'Superadmin' and registro.estado != 'ANULADO' %}
+    <div class="cl-note blue">
+      <b>Módulo ya guardado</b> por {{ datos_modulo.guardado_por_nombre or '—' }}
+      ({{ datos_modulo.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}).
+      Por integridad de los datos, solo el <b>Superadmin</b> puede editarlo.
+    </div>
+    {% endif %}
+    {% if editable_modulo and datos_modulo and rol == 'Superadmin' %}
+    <div class="cl-note amber">
+      <b>Edición de módulo guardado (Superadmin).</b> Cualquier cambio quedará registrado en la auditoría.
+    </div>
+    {% endif %}
+    {% if datos_modulo and registro.estado == 'ANULADO' %}
+    <div class="cl-note soft">Datos históricos del módulo (solo lectura).</div>
+    {% endif %}
+
+    {% if datos_modulo or editable_modulo %}
+    <div class="cl-card cl-formcard">
+      <div class="cl-formhead">
+        <div>
+          <div class="title">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>
+          <div class="sub">
+            {% if datos_modulo %}
+              Guardado por {{ datos_modulo.guardado_por_nombre or '—' }} · {{ datos_modulo.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}
+            {% else %}
+              Sin captura todavía.
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
+      {% include 'clasificacion/_modulo_form.html' %}
+    </div>
+    {% else %}
+    <div class="cl-empty">
+      <div class="ic">📝</div>
+      <h2>Sin datos en {{ modulo_info.label }}</h2>
+      <p>Este módulo no tiene captura en el registro seleccionado.</p>
+    </div>
+    {% endif %}
+    {% endif %}
+
+  {# ================================================================ #}
+  {# ========================== HISTORIAL =========================== #}
+  {# ================================================================ #}
+  {% elif vista == 'historial' %}
+    <div class="cl-head">
+      <div>
+        <h1>Historial de registros</h1>
+        <p>Registros de clasificación creados · el estado y los faltantes quedan etiquetados.</p>
+      </div>
+      <div class="cl-head-right"><span class="cl-chip">{{ historial|length }} registros</span></div>
+    </div>
+    <div class="cl-card">
+      {% if not historial %}
+      <div class="pad" style="color:var(--cl-muted);font-size:11.5px">Aún no hay registros de clasificación.</div>
+      {% else %}
+      <div class="cl-tablewrap">
+        <table class="cl-table">
+          <thead>
+            <tr>
+              <th>Registro</th><th>Fecha</th><th>Lote</th><th>Estado</th><th class="num">Módulos</th>
+              <th class="num">Total producido</th><th class="num">Total físico</th><th class="num">Diferencia</th>
+              <th>Faltantes / motivo</th><th>Responsable</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in historial %}
+            <tr>
+              <td><b>RP-{{ '%05d'|format(r.id) }}</b></td>
+              <td>{{ r.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+              <td><b>{{ r.lote }}</b></td>
+              <td>
+                {% if r.estado == 'ACTIVO' %}<span class="cl-badge blue">Activo</span>
+                {% elif r.estado == 'COMPLETO' %}<span class="cl-badge green">Completo</span>
+                {% elif r.estado == 'INCOMPLETO' %}<span class="cl-badge red">Incompleto</span>
+                {% else %}<span class="cl-badge gray">Anulado</span>{% endif %}
+              </td>
+              <td class="num">{{ r.modulos_guardados }}/4</td>
+              <td class="num">{{ r.total_producido|numero_lat }}</td>
+              <td class="num">{{ r.total_huevo_fisico|numero_lat }}</td>
+              <td class="num">{{ '+' if r.diferenciavsreal > 0 else '' }}{{ r.diferenciavsreal|numero_lat }}</td>
+              <td style="font-size:10px;color:var(--cl-muted)">
+                {% if r.estado == 'INCOMPLETO' and r.faltantes_lista %}Faltó: {{ r.faltantes_lista|join(', ') }}{% endif %}
+                {% if r.estado == 'ANULADO' %}Motivo: {{ r.motivo_anulacion or '—' }}{% endif %}
+              </td>
+              <td>{{ r.responsable_nombre or '—' }}</td>
+              <td><a class="cl-btn sm" href="{{ url_for('clasificacion.registro_clasificacion', vista='principal', registro_id=r.id) }}">Ver</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  {% endif %}
 
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+<script>
+(function () {
+  // ---------- Firma del responsable ----------
+  function initFirma(canvasId, hiddenId, existingData) {
+    var canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    var hidden = document.getElementById(hiddenId);
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width = 560;
+    var H = canvas.height = 130;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#1f2430';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (existingData) {
+      var img = new Image();
+      img.onload = function () { ctx.drawImage(img, 0, 0, W, H); };
+      img.src = existingData;
+    }
+    var drawing = false;
+    function pos(e) {
+      var r = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - r.left) * (canvas.width / r.width),
+        y: (e.clientY - r.top) * (canvas.height / r.height)
+      };
+    }
+    canvas.addEventListener('pointerdown', function (e) {
+      drawing = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      var p = pos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!drawing) return;
+      var p = pos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      if (hidden) hidden.value = canvas.toDataURL('image/png');
+      e.preventDefault();
+    });
+    function stop(e) {
+      if (!drawing) return;
+      drawing = false;
+      if (hidden) hidden.value = canvas.toDataURL('image/png');
+    }
+    canvas.addEventListener('pointerup', stop);
+    canvas.addEventListener('pointercancel', stop);
+    canvas.addEventListener('pointerleave', function (e) { if (drawing) stop(e); });
+  }
+
+  document.querySelectorAll('[data-clear-sign]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var parts = btn.dataset.clearSign.split(',');
+      var canvas = document.getElementById(parts[0]);
+      var hidden = document.getElementById(parts[1]);
+      if (canvas) {
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      if (hidden) hidden.value = '';
+    });
+  });
+
+  {% if editable_principal and not registro.responsable_bloqueado %}
+  initFirma('firmaEditar', 'firmaEditarInput', {{ (registro.responsable_firma or '') | tojson }});
+  {% endif %}
+
+  {% if registro_activo is not none or not registro or puede_crear %}
+  var crearCanvas = document.getElementById('firmaCrear');
+  if (crearCanvas) initFirma('firmaCrear', 'firmaCrearInput', null);
+  {% endif %}
+})();
+</script>
 {% endblock %}

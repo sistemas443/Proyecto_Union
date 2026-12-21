@@ -1,0 +1,65 @@
+{% extends 'generales/layout.html' %}
+{% block title %}{{ modulo_info.label }} — Clasificación de huevo{% endblock %}
+{% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
+{% block content %}
+<div class="cl-page">
+  <div class="cl-crumb"><span>Clasificación</span> › <b>{{ modulo_info.label }}</b></div>
+
+  <div class="cl-head">
+    <div>
+      <h1>{{ modulo_info.label }}</h1>
+      <p>Puesto de trabajo · {{ rol }}</p>
+    </div>
+    <div class="cl-head-right">
+      <span class="cl-role op">{{ rol }}</span>
+      {% if registro %}
+      <span class="cl-chip">Registro RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="cl-note blue">
+    <b>Usuario del puesto {{ modulo_info.label }}:</b> solo ves este módulo y exclusivamente el registro activo que creó el Supervisor o el Líder.
+    No puedes cambiar de lote ni de registro. Si no existe un registro activo, verás un aviso y no podrás capturar.
+  </div>
+
+  {% if not registro %}
+  <div class="cl-empty">
+    <div class="ic">⏳</div>
+    <h2>No hay ningún lote activo</h2>
+    <p>Espera a que el Supervisor o el Líder de Clasificación cree el Registro principal del lote.
+       En cuanto lo cree, aparecerá automáticamente en esta pantalla para que diligencies {{ modulo_info.label }}.</p>
+  </div>
+  {% else %}
+  <div class="cl-assigned">
+    📌 <b>Registro asignado automáticamente:</b> RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }} · {{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}
+    <span>No puedes cambiar de lote ni de registro. Si hay un error antes de guardar, lo corrige el Líder o el Supervisor; si el módulo ya está guardado, solo el Superadmin.</span>
+  </div>
+
+  {% if datos %}
+  <div class="cl-note green">
+    <b>✓ Módulo guardado.</b> Tu captura de <b>{{ modulo_info.label }}</b> quedó registrada para este lote y ya no se puede editar desde tu usuario.
+    Si hay un error, solo el <b>Superadmin</b> puede modificarla.
+  </div>
+  {% endif %}
+
+  <div class="cl-card">
+    <div class="cl-formhead">
+      <div>
+        <div class="title">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>
+        <div class="sub">
+          {% if datos %}Capturado por {{ datos.guardado_por_nombre or '—' }} · {{ datos.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}{% else %}Completa los campos y guarda una sola vez.{% endif %}
+        </div>
+      </div>
+    </div>
+    {% if modulo == 'maquina' %}
+    <div style="padding:14px 17px 0">
+      <div class="cl-note soft">Sube la foto del panel de la máquina como evidencia del total producido.</div>
+    </div>
+    {% endif %}
+    {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
+    {% include 'clasificacion/_modulo_form.html' %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

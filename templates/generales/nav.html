@@ -102,6 +102,24 @@
           </li>
         </ul>
 
+        <!-- ROLES: CLASIFICACIÓN ETAPA 1 - solo su módulo -->
+        {% elif session.get('user_rol') in ('Supervisor', 'Líder de Clasificación', 'Operador Pre producción', 'Operador Post producción', 'Operador Reporte máquina', 'Operador Total huevo físico') %}
+        {% set en_clasificacion = ep.startswith('clasificacion.') %}
+        <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle{{ ' is-current' if en_clasificacion }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="fas fa-egg"></i><span class="nav-label">Clasificación</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark">
+              <li>
+                <a class="dropdown-item{{ ' active' if ep == 'clasificacion.registro_clasificacion' }}" href="{{ url_for('clasificacion.registro_clasificacion') }}">
+                  <i class="fas fa-clipboard-list"></i> Registro de clasificación
+                </a>
+              </li>
+            </ul>
+          </li>
+        </ul>
+
         <!-- ROLES: SUPERADMIN, EDITOR, LECTOR - Ven módulos operativos + extras Superadmin -->
         {% else %}
         {% set en_produccion = ep == 'main.pantalla_principal' or ep.startswith('lotes.') or ep.startswith('calificacion_lotes.') or ep.startswith('consolidados.') or ep.startswith('diario.') or ep.startswith('semanal.') or ep.startswith('semanal_levante.') or ep.startswith('primera_semana.') or ep.startswith('reporte_diario.') or ep.startswith('necropsias.') %}

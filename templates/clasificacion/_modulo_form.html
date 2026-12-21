@@ -1,0 +1,280 @@
+{# Formulario / vista de un módulo de clasificación.
+   Espera: modulo, registro, datos (dict o None), editable (bool), accion_url,
+           categoria_label, fis_factores #}
+
+{% if modulo in ('pre', 'post') %}
+<form method="post" action="{{ accion_url }}" class="cl-modform" autocomplete="off">
+  <input type="hidden" name="registro_id" value="{{ registro.id }}">
+  <div class="cl-formbody">
+    <div class="cl-fg">
+      <label>Fecha y hora</label>
+      <input type="text" readonly value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
+    </div>
+    <div class="cl-fg">
+      <label>Lote</label>
+      <input type="text" readonly value="{{ registro.lote }}">
+    </div>
+    {% for campo, etiqueta in [('sucio','Sucio'), ('totiado','Totiado'), ('yema','Yema'), ('cascara','Cáscara')] %}
+    <div class="cl-fg">
+      <label>{{ etiqueta }}</label>
+      <input type="number" name="{{ campo }}" min="0" step="1"
+             value="{{ datos[campo] if datos else 0 }}"
+             data-cl-sum="{{ modulo }}" {% if not editable %}disabled{% endif %}>
+    </div>
+    {% endfor %}
+    <div class="cl-fg">
+      <label>Total</label>
+      <div class="calc">
+        <input type="text" id="cl-total-{{ modulo }}" readonly value="{{ datos.total if datos else 0 }}">
+        <span class="cl-pillauto">auto</span>
+      </div>
+      <div class="help">Fórmula: Sucio + Totiado + Cáscara + Yema.</div>
+    </div>
+    <div class="cl-fg full">
+      <label>Observaciones</label>
+      <textarea name="observaciones" rows="2" {% if not editable %}disabled{% endif %}>{{ datos.observaciones if datos and datos.observaciones else '' }}</textarea>
+    </div>
+  </div>
+  {% if editable %}
+  <div class="cl-formfoot">
+    <button type="submit" class="cl-btn primary">Guardar {{ 'Pre' if modulo == 'pre' else 'Post' }} producción</button>
+  </div>
+  {% endif %}
+</form>
+<script>
+(function () {
+  var mod = '{{ modulo }}';
+  function recalcular() {
+    var total = 0;
+    document.querySelectorAll('[data-cl-sum="' + mod + '"]').forEach(function (inp) {
+      total += parseInt(inp.value || '0', 10) || 0;
+    });
+    var out = document.getElementById('cl-total-' + mod);
+    if (out) out.value = total.toLocaleString('es-CO');
+  }
+  document.querySelectorAll('[data-cl-sum="' + mod + '"]').forEach(function (inp) {
+    inp.addEventListener('input', recalcular);
+  });
+  recalcular();
+})();
+</script>
+
+{% elif modulo == 'maquina' %}
+<form method="post" action="{{ accion_url }}" enctype="multipart/form-data" class="cl-modform" autocomplete="off">
+  <input type="hidden" name="registro_id" value="{{ registro.id }}">
+  <div class="cl-formbody">
+    <div class="cl-fg">
+      <label>Fecha y hora</label>
+      <input type="text" readonly value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
+    </div>
+    <div class="cl-fg">
+      <label>Lote</label>
+      <input type="text" readonly value="{{ registro.lote }}">
+    </div>
+    {% for campo, etiqueta in [('jumbo','Jumbo'), ('extra','Extra'), ('aa','AA'), ('a','A'), ('b','B'), ('c','C')] %}
+    <div class="cl-fg">
+      <label>{{ etiqueta }}</label>
+      <input type="number" name="{{ campo }}" min="0" step="1"
+             value="{{ datos[campo] if datos else 0 }}"
+             data-cl-maq {% if not editable %}disabled{% endif %}>
+    </div>
+    {% endfor %}
+    <div class="cl-fg full">
+      <label>Total producido</label>
+      <div class="calc">
+        <input type="text" id="cl-total-maquina" readonly value="{{ datos.total_producido if datos else 0 }}">
+        <span class="cl-pillauto">auto</span>
+      </div>
+      <div class="help">Fórmula: Jumbo + Extra + AA + A + B + C.</div>
+    </div>
+    <div class="cl-fg full">
+      <label>Evidencia del panel de la máquina</label>
+      {% if datos and datos.foto_panel %}
+      <div style="margin-bottom:6px">
+        <a href="{{ url_for('static', filename='uploads/clasificacion/' ~ datos.foto_panel) }}" target="_blank" rel="noopener">
+          <img src="{{ url_for('static', filename='uploads/clasificacion/' ~ datos.foto_panel) }}"
+               alt="Evidencia del panel de la máquina"
+               style="max-height:130px;max-width:100%;border-radius:8px;border:1px solid var(--cl-line)">
+        </a>
+      </div>
+      {% endif %}
+      {% if editable %}
+      <input type="file" name="foto_panel" accept="image/jpeg,image/png,image/webp">
+      <div class="help">JPG, PNG o WEBP · máximo 8 MB. Si editas y no seleccionas una nueva imagen, se conserva la actual.</div>
+      {% endif %}
+    </div>
+    <div class="cl-fg full">
+      <label>Observaciones</label>
+      <textarea name="observaciones" rows="2" {% if not editable %}disabled{% endif %}>{{ datos.observaciones if datos and datos.observaciones else '' }}</textarea>
+    </div>
+  </div>
+  {% if editable %}
+  <div class="cl-formfoot">
+    <button type="submit" class="cl-btn primary">Guardar Reporte máquina</button>
+  </div>
+  {% endif %}
+</form>
+<script>
+(function () {
+  function recalcular() {
+    var total = 0;
+    document.querySelectorAll('[data-cl-maq]').forEach(function (inp) {
+      total += parseInt(inp.value || '0', 10) || 0;
+    });
+    var out = document.getElementById('cl-total-maquina');
+    if (out) out.value = total.toLocaleString('es-CO');
+  }
+  document.querySelectorAll('[data-cl-maq]').forEach(function (inp) {
+    inp.addEventListener('input', recalcular);
+  });
+  recalcular();
+})();
+</script>
+
+{% elif modulo == 'fisico' %}
+<form method="post" action="{{ accion_url }}" class="cl-modform" autocomplete="off">
+  <input type="hidden" name="registro_id" value="{{ registro.id }}">
+  <div class="cl-subtabs" id="clFisTabs">
+    <button type="button" data-cat="resumen" class="active">Registro principal</button>
+    {% for c in categorias %}
+    <button type="button" data-cat="{{ c }}">{{ categoria_label[c] }}</button>
+    {% endfor %}
+  </div>
+
+  <div class="cl-subpane active" id="cl-fis-resumen">
+    <div class="cl-formbody" style="padding:0">
+      <div class="cl-fg">
+        <label>Fecha y hora</label>
+        <input type="text" readonly value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
+      </div>
+      <div class="cl-fg">
+        <label>Total huevo producido</label>
+        <div class="calc">
+          <input type="text" id="cl-fis-total-real" readonly value="{{ datos.total_real if datos else 0 }}">
+          <span class="cl-pillauto">auto</span>
+        </div>
+        <div class="help">Fórmula corregida: Jumbo + Extra + AA + A + B + C.</div>
+      </div>
+    </div>
+    <div id="cl-fis-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:9.8px"></div>
+  </div>
+
+  {% for c in categorias %}
+  <div class="cl-subpane" id="cl-fis-{{ c }}" data-cat-pane="{{ c }}">
+    <div class="cl-formbody" style="padding:0">
+      <div class="cl-fg">
+        <label>Cantidad de carros {{ categoria_label[c] }}</label>
+        <input type="number" name="{{ c }}_carros" min="0" step="1"
+               value="{{ datos[c ~ '_carros'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+      </div>
+      <div class="cl-fg">
+        <label>Cantidad de huevos por carro ({{ categoria_label[c] }})</label>
+        <div class="calc">
+          <input type="text" readonly id="cl-val-{{ c }}-carros" value="0">
+          <span class="cl-pillauto">auto</span>
+        </div>
+        <div class="help">Fórmula: carros × {{ fis_factores[c].carro }}.</div>
+      </div>
+      <div class="cl-fg">
+        <label>Pilas sobrantes ({{ categoria_label[c] }})</label>
+        <input type="number" name="{{ c }}_pilas" min="0" step="1"
+               value="{{ datos[c ~ '_pilas'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+      </div>
+      <div class="cl-fg">
+        <label>Cantidad de huevos por pila ({{ categoria_label[c] }})</label>
+        <div class="calc">
+          <input type="text" readonly id="cl-val-{{ c }}-pilas" value="0">
+          <span class="cl-pillauto">auto</span>
+        </div>
+        <div class="help">Fórmula: pilas × {{ fis_factores[c].pila }}.</div>
+      </div>
+      <div class="cl-fg">
+        <label>Cubetas sobrantes de huevo ({{ categoria_label[c] }})</label>
+        <input type="number" name="{{ c }}_cubetas" min="0" step="1"
+               value="{{ datos[c ~ '_cubetas'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+      </div>
+      <div class="cl-fg">
+        <label>Cantidad de huevos por cubeta ({{ categoria_label[c] }})</label>
+        <div class="calc">
+          <input type="text" readonly id="cl-val-{{ c }}-cubetas" value="0">
+          <span class="cl-pillauto">auto</span>
+        </div>
+        <div class="help">Fórmula: cubetas × {{ fis_factores[c].cubeta }}.</div>
+      </div>
+      <div class="cl-fg">
+        <label>Cantidad de huevo sobrante {{ categoria_label[c] }}</label>
+        <input type="number" name="{{ c }}_sobrante" min="0" step="1"
+               value="{{ datos[c ~ '_sobrante'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+      </div>
+      <div class="cl-fg">
+        <label>Total huevos tipo {{ categoria_label[c] }}</label>
+        <div class="calc">
+          <input type="text" readonly id="cl-val-{{ c }}-total" value="0">
+          <span class="cl-pillauto">auto</span>
+        </div>
+        <div class="help">Fórmula: carros + pilas + cubetas + huevo sobrante.</div>
+      </div>
+    </div>
+    <div class="cl-cat-total">
+      <span>Total huevos tipo {{ categoria_label[c] }}</span>
+      <span class="v" id="cl-val-{{ c }}-big">0</span>
+    </div>
+  </div>
+  {% endfor %}
+
+  {% if editable %}
+  <div class="cl-formfoot">
+    <button type="submit" class="cl-btn primary">Guardar Total huevo físico</button>
+  </div>
+  {% endif %}
+</form>
+<script>
+(function () {
+  var FACTORES = {{ fis_factores | tojson }};
+  var CATLABEL = {{ categoria_label | tojson }};
+  var CATS = {{ categorias | list | tojson }};
+  var fmt = function (n) { return (Math.round(Number(n) || 0)).toLocaleString('es-CO'); };
+  function recalcularFisico() {
+    var totalReal = 0;
+    var chips = [];
+    CATS.forEach(function (c) {
+      var carros = parseInt(document.querySelector('[name="' + c + '_carros"]').value || '0', 10) || 0;
+      var pilas = parseInt(document.querySelector('[name="' + c + '_pilas"]').value || '0', 10) || 0;
+      var cubetas = parseInt(document.querySelector('[name="' + c + '_cubetas"]').value || '0', 10) || 0;
+      var sobrante = parseInt(document.querySelector('[name="' + c + '_sobrante"]').value || '0', 10) || 0;
+      var fac = FACTORES[c];
+      var vc = carros * fac.carro, vp = pilas * fac.pila, vcu = cubetas * fac.cubeta;
+      var total = vc + vp + vcu + sobrante;
+      var set = function (id, val) { var el = document.getElementById(id); if (el) el.value = fmt(val); };
+      set('cl-val-' + c + '-carros', vc);
+      set('cl-val-' + c + '-pilas', vp);
+      set('cl-val-' + c + '-cubetas', vcu);
+      set('cl-val-' + c + '-total', total);
+      var big = document.getElementById('cl-val-' + c + '-big'); if (big) big.textContent = fmt(total);
+      totalReal += total;
+      chips.push('<span style="background:#f1f2f4;color:#495057;border-radius:999px;padding:4px 9px;font-weight:700">' +
+                 CATLABEL[c] + ' <b style="color:#8a6a1f">' + fmt(total) + '</b></span>');
+    });
+    var tr = document.getElementById('cl-fis-total-real'); if (tr) tr.value = fmt(totalReal);
+    var ch = document.getElementById('cl-fis-chips');
+    if (ch) ch.innerHTML = chips.join('') +
+      '<span style="background:#e6f3ec;color:#145c39;border-radius:999px;padding:4px 9px;font-weight:700">Total real (6 tipos) <b>' + fmt(totalReal) + '</b></span>';
+  }
+  document.querySelectorAll('[data-cl-fis]').forEach(function (inp) {
+    inp.addEventListener('input', recalcularFisico);
+  });
+  var tabs = document.getElementById('clFisTabs');
+  if (tabs) {
+    tabs.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      tabs.querySelectorAll('button').forEach(function (x) { x.classList.toggle('active', x === b); });
+      var cat = b.dataset.cat;
+      document.querySelectorAll('.cl-subpane').forEach(function (p) {
+        p.classList.toggle('active', p.id === (cat === 'resumen' ? 'cl-fis-resumen' : 'cl-fis-' + cat));
+      });
+    });
+  }
+  recalcularFisico();
+})();
+</script>
+{% endif %}

@@ -1,0 +1,30 @@
+<div class="cl-formbody">
+  <div class="cl-fg">
+    <label>Lote <span class="req">*</span></label>
+    <select name="id_lote" required>
+      <option value="">Seleccione el lote…</option>
+      {% for l in lotes %}
+      <option value="{{ l.id }}">{{ l.lote }}</option>
+      {% endfor %}
+    </select>
+    <div class="help">Mismo origen que el módulo de producción (cabecera_lotes).</div>
+  </div>
+  <div class="cl-fg">
+    <label>Fecha y hora <span class="req">*</span></label>
+    <input type="datetime-local" name="fecha" required
+           value="{{ (ahora if ahora is defined else none).strftime('%Y-%m-%dT%H:%M') if ahora is defined else '' }}">
+  </div>
+  <div class="cl-fg full">
+    <label>Observaciones</label>
+    <textarea name="observaciones" rows="2" placeholder="Opcional"></textarea>
+  </div>
+  <div class="cl-fg full">
+    <label>Responsable (firma opcional)</label>
+    <canvas id="firmaCrear"></canvas>
+    <input type="hidden" name="responsable_firma" id="firmaCrearInput">
+    <div class="cl-sign-tools">
+      <span class="help">El responsable puede firmar ahora; al guardar queda bloqueada.</span>
+      <button type="button" class="cl-btn sm" data-clear-sign="firmaCrear,firmaCrearInput">Limpiar firma</button>
+    </div>
+  </div>
+</div>

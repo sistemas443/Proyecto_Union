@@ -329,6 +329,32 @@ def create_app():
         return redirect(url_for('gestion_ambiental.inicio'))
     # ---------------------------------------------------------------------------
 
+    # --- CANDADO: roles de Clasificación (Etapa 1) solo navegan su módulo ---
+    @app.before_request
+    def _restringir_roles_clasificacion():
+        rol = session.get('user_rol')
+        roles_clasificacion = (
+            'Supervisor', 'Líder de Clasificación',
+            'Operador Pre producción', 'Operador Post producción',
+            'Operador Reporte máquina', 'Operador Total huevo físico',
+        )
+        if rol not in roles_clasificacion:
+            return None
+        endpoint = request.endpoint or ''
+        if endpoint.startswith('clasificacion.') and endpoint != 'clasificacion.clas_prod':
+            return None
+        if endpoint.startswith('static'):
+            return None
+        if endpoint in ('main.logout', 'main.login', 'main.login_page',
+                        'main.foto_usuario', 'main.estado_sesion'):
+            return None
+        if request.path == '/favicon.ico':
+            return None
+        if request.path.startswith('/api/'):
+            return {'status': 'error', 'msg': 'Acceso restringido.'}, 403
+        return redirect(url_for('clasificacion.registro_clasificacion'))
+    # ---------------------------------------------------------------------------
+
     # --- REGISTRO DE ERRORES NO ESPERADOS EN EL HISTORIAL DE AUDITORÍA ---
     registrar_errores_globales(app)
     # ------------------------------------
@@ -371,6 +397,13 @@ def create_app():
         asegurar_esquema_hisopados()
     except Exception as error:
         print(f'[HISOPADOS] No se pudo verificar el esquema: {error}')
+
+    # Etapa 1 de Clasificación de huevo: tablas y roles idempotentes
+    try:
+        from models.clasificacion_etapa1.services import asegurar_esquema as asegurar_esquema_clasificacion
+        asegurar_esquema_clasificacion()
+    except Exception as error:
+        print(f'[CLASIFICACION ETAPA 1] No se pudo verificar el esquema: {error}')
 
     return app
 
