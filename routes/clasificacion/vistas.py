@@ -130,7 +130,7 @@ def registro_clasificacion():
     auditoria = etapa1.listar_auditoria(registro['id']) if (registro and vista == 'principal') else []
 
     rol_badge = {
-        etapa1.ROL_SUPERVISOR: ('Supervisor', 'sup'),
+        etapa1.ROL_SUPERVISOR: ('Supervisor Clasificación', 'sup'),
         etapa1.ROL_LIDER: ('Líder de Clasificación', 'lider'),
         etapa1.ROL_SUPERADMIN: ('Superadmin', 'admin'),
     }.get(rol, (rol, 'sup'))

@@ -38,7 +38,7 @@ from models.base import get_db_connection
 # ---------------------------------------------------------------------------
 
 ROL_SUPERADMIN = 'Superadmin'
-ROL_SUPERVISOR = 'Supervisor'
+ROL_SUPERVISOR = 'Supervisor Clasificación'
 ROL_LIDER = 'Líder de Clasificación'
 
 ROL_COMBINADO = 'Operador Reporte máquina y físico'
@@ -346,12 +346,31 @@ def asegurar_esquema():
         for sentencia in DDL:
             cur.execute(sentencia)
         for nombre, descripcion in ROLES_NUEVOS:
-            cur.execute("SELECT 1 FROM roles WHERE nombre = %s", (nombre,))
-            if cur.fetchone() is None:
+            cur.execute("SELECT id FROM roles WHERE nombre = %s", (nombre,))
+            fila_rol = cur.fetchone()
+            if fila_rol is None:
                 cur.execute(
                     "INSERT INTO roles (nombre, descripcion) VALUES (%s, %s)",
                     (nombre, descripcion),
                 )
+            else:
+                cur.execute(
+                    "UPDATE roles SET descripcion = %s WHERE id = %s",
+                    (descripcion, fila_rol[0]),
+                )
+        # Migración: el rol "Supervisor" se renombró a "Supervisor Clasificación"
+        # para distinguirlo de supervisores de otras áreas.
+        cur.execute("SELECT id FROM roles WHERE nombre = %s", (ROL_SUPERVISOR,))
+        fila_sup = cur.fetchone()
+        if fila_sup:
+            cur.execute("SELECT id FROM roles WHERE nombre = 'Supervisor'")
+            fila_vieja_sup = cur.fetchone()
+            if fila_vieja_sup:
+                cur.execute(
+                    "UPDATE usuarios SET rol_id = %s WHERE rol_id = %s",
+                    (fila_sup[0], fila_vieja_sup[0]),
+                )
+                cur.execute("DELETE FROM roles WHERE id = %s", (fila_vieja_sup[0],))
         # Migración: los roles separados de Reporte máquina y Total huevo físico
         # se unificaron en un solo rol. Si existían usuarios con esos roles o
         # quedaron los roles huérfanos, se reasignan y se eliminan.

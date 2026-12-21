@@ -36,7 +36,7 @@
     {% else %}
       el módulo <b>{{ modulo_info.label }}</b>
     {% endif %}
-    y exclusivamente el registro activo que creó el Supervisor o el Líder.
+    y exclusivamente el registro activo que creó el Supervisor Clasificación o el Líder.
     No puedes cambiar de lote ni de registro. Si no existe un registro activo, verás un aviso y no podrás capturar.
   </div>
 
@@ -44,13 +44,13 @@
   <div class="cl-empty">
     <div class="ic">⏳</div>
     <h2>No hay ningún lote activo</h2>
-    <p>Espera a que el Supervisor o el Líder de Clasificación cree el Registro principal del lote.
+    <p>Espera a que el Supervisor Clasificación o el Líder de Clasificación cree el Registro principal del lote.
        En cuanto lo cree, aparecerá automáticamente en esta pantalla para que diligencies {{ modulo_info.label }}.</p>
   </div>
   {% else %}
   <div class="cl-assigned">
     📌 <b>Registro asignado automáticamente:</b> RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }} · {{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}
-    <span>No puedes cambiar de lote ni de registro. Si hay un error antes de guardar, lo corrige el Líder o el Supervisor; si el módulo ya está guardado, solo el Superadmin.</span>
+    <span>No puedes cambiar de lote ni de registro. Si hay un error antes de guardar, lo corrige el Líder o el Supervisor Clasificación; si el módulo ya está guardado, solo el Superadmin.</span>
   </div>
 
   {% if datos %}

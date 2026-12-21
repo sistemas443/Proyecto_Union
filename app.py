@@ -334,7 +334,7 @@ def create_app():
     def _restringir_roles_clasificacion():
         rol = session.get('user_rol')
         roles_clasificacion = (
-            'Supervisor', 'Líder de Clasificación',
+            'Supervisor Clasificación', 'Líder de Clasificación',
             'Operador Pre producción', 'Operador Post producción',
             'Operador Reporte máquina y físico',
         )

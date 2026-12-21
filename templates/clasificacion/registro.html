@@ -67,7 +67,7 @@
           <div class="cl-card pad">
             <h3>Cómo funciona</h3>
             <div class="cl-mini">
-              <p><b>1.</b> El Supervisor o el Líder crea el Registro principal con fecha y lote.</p>
+              <p><b>1.</b> El Supervisor Clasificación o el Líder crea el Registro principal con fecha y lote.</p>
               <p><b>2.</b> El lote aparece automáticamente en la pantalla de cada operador; cada uno carga su módulo una sola vez.</p>
               <p><b>3.</b> Los totales y la diferencia se calculan solos con las fórmulas revisadas en AppSheet.</p>
             </div>
@@ -78,7 +78,7 @@
       <div class="cl-empty">
         <div class="ic">📋</div>
         <h2>No hay ningún Registro principal activo</h2>
-        <p>El Registro principal lo crea el <b>Supervisor</b> o el <b>Líder de Clasificación</b>.
+        <p>El Registro principal lo crea el <b>Supervisor Clasificación</b> o el <b>Líder de Clasificación</b>.
            Cuando lo creen, aparecerá aquí y en la pantalla de los operadores.</p>
       </div>
       {% endif %}
@@ -192,7 +192,7 @@
                   {% if registro.responsable_bloqueado and not registro.responsable_firma %}
                   <div class="cl-signbox">
                     <div class="txt">🔒 Toca para desbloquear</div>
-                    <div class="help">Solo Supervisor o Líder de Clasificación pueden desbloquear y firmar.</div>
+                    <div class="help">Solo Supervisor Clasificación o Líder de Clasificación pueden desbloquear y firmar.</div>
                   </div>
                   {% if puede_desbloquear %}
                   <button type="submit" form="formDesbloquear" class="cl-btn sm" style="margin-top:6px">Toca para desbloquear</button>
@@ -342,22 +342,22 @@
               </div>
               {% if es_supervisor %}
               <div class="cl-note amber" style="margin-bottom:9px">
-                Como Supervisor puedes usar la <b>contingencia</b>: el registro actual se cerrará como
+                Como Supervisor Clasificación puedes usar la <b>contingencia</b>: el registro actual se cerrará como
                 <b>INCOMPLETO</b> indicando los módulos faltantes y se creará el nuevo.
               </div>
               <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
                     id="formCrearPrincipal" autocomplete="off"
-                    onsubmit="return confirm('¿Usar contingencia del Supervisor? El registro actual quedará INCOMPLETO con los módulos faltantes.');">
+                    onsubmit="return confirm('¿Usar contingencia del Supervisor Clasificación? El registro actual quedará INCOMPLETO con los módulos faltantes.');">
                 <input type="hidden" name="contingencia" value="1">
                 {% include 'clasificacion/_crear_principal_campos.html' %}
                 <div class="cl-formfoot" style="padding:12px 0 0;border:0">
-                  <button type="submit" class="cl-btn danger">Usar contingencia del Supervisor y crear nuevo</button>
+                  <button type="submit" class="cl-btn danger">Usar contingencia del Supervisor Clasificación y crear nuevo</button>
                 </div>
               </form>
               {% else %}
               <div class="cl-note soft">
-                Solo el <b>Supervisor</b> puede usar la contingencia. Debes esperar a que se completen los 4 puestos
-                o pedir al Supervisor que la use.
+                Solo el <b>Supervisor Clasificación</b> puede usar la contingencia. Debes esperar a que se completen los 4 puestos
+                o pedir al Supervisor Clasificación que la use.
               </div>
               {% endif %}
             {% else %}
@@ -394,7 +394,7 @@
                 <li><b>Una captura por lote/día</b> en cada módulo.</li>
                 <li>Los operadores solo ven el registro activo y no pueden cambiar de lote.</li>
                 <li>Un módulo ya guardado solo lo edita el <b>Superadmin</b> (auditado).</li>
-                <li><b>Supervisor</b> edita en proceso, desbloquea responsable y usa contingencias.</li>
+                <li><b>Supervisor Clasificación</b> edita en proceso, desbloquea responsable y usa contingencias.</li>
                 <li><b>Líder</b> también desbloquea, anula y elimina.</li>
               </ul>
             </div>
@@ -412,7 +412,7 @@
       <div class="ic">⏳</div>
       <h2>No hay ningún Registro principal activo</h2>
       <p>{% if puede_crear %}Crea el Registro principal desde la pestaña <b>Registro principal</b> para habilitar este puesto.
-         {% else %}El Supervisor o el Líder deben crear el Registro principal.{% endif %}</p>
+         {% else %}El Supervisor Clasificación o el Líder deben crear el Registro principal.{% endif %}</p>
     </div>
     {% else %}
     <div class="cl-head">

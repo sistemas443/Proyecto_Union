@@ -623,7 +623,7 @@
   {%- endmacro %}
 
   {# --- SIDEBAR LOTES (roles operativos) --- #}
-  {% if session.get('user_id') and session.get('user_rol') != 'Talento humano' and session.get('user_rol') != 'Gestion Ambiental' and session.get('user_rol') not in ('Supervisor', 'Líder de Clasificación', 'Operador Pre producción', 'Operador Post producción', 'Operador Reporte máquina y físico') %}
+  {% if session.get('user_id') and session.get('user_rol') != 'Talento humano' and session.get('user_rol') != 'Gestion Ambiental' and session.get('user_rol') not in ('Supervisor Clasificación', 'Líder de Clasificación', 'Operador Pre producción', 'Operador Post producción', 'Operador Reporte máquina y físico') %}
   {% set ep = request.endpoint or '' %}
   <div class="sidebar-rapido" role="navigation" aria-label="Menú de producción">
     <button type="button" class="sidebar-ocultar" onclick="toggleSidebarLotes(event)"
