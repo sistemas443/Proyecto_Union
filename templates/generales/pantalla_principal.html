@@ -106,7 +106,8 @@
     margin-bottom: 12px;
   }
 
-  .ini-head h2 {
+  .ini-head h2,
+  .ini-head h3 {
     margin: 0;
     font-size: .72rem;
     letter-spacing: .14em;
@@ -415,6 +416,127 @@
     color: var(--ini-tenue);
   }
 
+  .ini-subseccion { margin-top: 18px; }
+
+  .ini-lotes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .ini-destacado {
+    padding: 14px 16px;
+    background: var(--ini-tarjeta);
+    border: 1px solid var(--ini-borde);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  }
+
+  .ini-destacado-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: .67rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ini-tenue);
+  }
+
+  .ini-destacado-head i { font-size: 1rem; color: var(--ini-acento); }
+
+  .ini-destacado-lote {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+
+  .ini-destacado-lote strong {
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+    color: var(--bs-body-color);
+  }
+
+  .ini-destacado-val {
+    font-size: 1.05rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--bs-body-color);
+  }
+
+  .ini-destacado-val small {
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--ini-tenue);
+    margin-left: 4px;
+  }
+
+  .ini-destacado .ini-nota { margin-top: 4px; }
+
+  .ini-obs-card {
+    background: var(--ini-tarjeta);
+    border: 1px solid var(--ini-borde);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+    overflow: auto;
+    max-height: 320px;
+  }
+
+  .ini-obs-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .86rem;
+  }
+
+  .ini-obs-tabla th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 9px 14px;
+    text-align: left;
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    color: var(--ini-tenue);
+    background: var(--ini-tarjeta);
+    border-bottom: 1px solid var(--ini-borde);
+    white-space: nowrap;
+  }
+
+  .ini-obs-tabla td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--ini-borde);
+    vertical-align: top;
+  }
+
+  .ini-obs-tabla tbody tr:last-child td { border-bottom: 0; }
+
+  .ini-obs-fecha {
+    white-space: nowrap;
+    color: var(--ini-tenue);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ini-obs-fecha small { font-size: .68rem; }
+
+  .ini-obs-lote {
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--bs-body-color);
+  }
+
+  .ini-obs-texto { line-height: 1.45; color: var(--bs-body-color); }
+
+  @media (max-width: 620px) {
+    .ini-lotes { grid-template-columns: 1fr; }
+  }
+
   @media (max-width: 820px) {
     .ini-hero { grid-template-columns: 1fr; gap: 18px; }
   }
@@ -599,8 +721,65 @@
           </article>
         {% endfor %}
       </div>
-    {% else %}
+    {% elif resumen.get('area') != 'produccion' %}
       <p class="ini-vacio">Aún no hay indicadores cargados para tu rol.</p>
+    {% endif %}
+
+    {% if resumen.get('area') == 'produccion' and resumen.get('lotes') %}
+      <div class="ini-subseccion">
+        <div class="ini-head">
+          <h3>Lotes destacados</h3>
+          <span>Semana {{ resumen.lotes[0].semana }} · cierre {{ resumen.lotes[0].fecha_fin_txt }} · lotes activos</span>
+        </div>
+        <div class="ini-lotes">
+          {% for d in resumen.lotes %}
+            <article class="ini-destacado">
+              <div class="ini-destacado-head">
+                <span>{{ d.titulo }}</span>
+                <i class="bx {{ d.icono }}" aria-hidden="true"></i>
+              </div>
+              <div class="ini-destacado-lote">
+                <strong>Lote {{ d.lote }}</strong>
+                <span class="ini-destacado-val">{{ d.valor }}<small>{{ d.unidad }}</small></span>
+              </div>
+              <p class="ini-nota">{{ d.nota }}</p>
+            </article>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if resumen.get('area') == 'produccion' and resumen.get('observaciones') is not none %}
+      <div class="ini-subseccion">
+        <div class="ini-head">
+          <h3>Observaciones de la semana</h3>
+          <span>{{ resumen.obs_rango }} · registro Diario</span>
+        </div>
+        {% if resumen.observaciones %}
+          <div class="ini-obs-card">
+            <table class="ini-obs-tabla">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Lote</th>
+                  <th>Observación</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for o in resumen.observaciones %}
+                  <tr>
+                    <td class="ini-obs-fecha" title="{{ o.fechas_txt }}">{{ o.fecha }}{% if o.dias > 1 %}<small> · {{ o.dias }} días</small>{% endif %}</td>
+                    <td class="ini-obs-lote">{{ o.lote }}</td>
+                    <td class="ini-obs-texto">{{ o.texto }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="ini-vacio">Sin observaciones de productos adicionados o novedades registradas esta semana.</p>
+        {% endif %}
+      </div>
     {% endif %}
   </section>
 </div>
