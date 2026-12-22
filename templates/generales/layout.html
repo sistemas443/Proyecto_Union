@@ -591,7 +591,6 @@
   {% if ga_module %}
   {% include 'gestion_ambiental/_pwa_head.html' %}
   {% endif %}
-
   {% block head %}{% endblock %}
 </head>
 
@@ -1335,8 +1334,8 @@
   {% endif %}
 
   {% if ga_module %}
-  <script src="{{ url_for('static', filename='js/ga/offline.js') }}?v=1"></script>
-  <script src="{{ url_for('static', filename='js/ga/pwa.js') }}?v=1"></script>
+  <script src="{{ url_for('static', filename='js/ga/offline.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='js/ga/pwa.js') }}?v=2"></script>
   {% endif %}
 
   {% block scripts %}{% endblock %}

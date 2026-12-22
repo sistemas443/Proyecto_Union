@@ -126,7 +126,11 @@
   }
 
   function origenFotoEquipo(equipo) {
-    return equipo.imagen_url ? STATIC + equipo.imagen_url : FOTO_PLACEHOLDER;
+    if (!equipo.imagen_url) return FOTO_PLACEHOLDER;
+    if (/^(data:|blob:|https?:)/i.test(String(equipo.imagen_url))) {
+      return equipo.imagen_url;
+    }
+    return STATIC + equipo.imagen_url;
   }
 
   function imagenEquipoHtml(equipo, alt, clase) {
@@ -584,7 +588,7 @@
   function renderEquipoDetalle(equipo) {
     var html = '';
     var tieneFoto = !!equipo.imagen_url;
-    var origenFoto = tieneFoto ? STATIC + equipo.imagen_url : FOTO_PLACEHOLDER;
+    var origenFoto = origenFotoEquipo(equipo);
     var estadoFoto = tieneFoto ? 'Foto registrada en la hoja de vida.' : 'Este equipo todavía no tiene foto asignada.';
 
     html += '<div class="hve-detail-hero">' +
@@ -698,6 +702,50 @@
     if (!cuerpo) return;
     var input = cuerpo.querySelector('[data-hve-foto-input]');
     if (!input) return;
+
+    function aplicarFotoLocal(dataUrl) {
+      equipo.imagen_url = dataUrl;
+      equipo.imagen_ref = dataUrl;
+      equipo.imagen_pendiente = true;
+      cuerpo.innerHTML = renderEquipoDetalle(equipo);
+      enlazarSubidaFoto(equipo, cuerpo);
+      renderEquipos();
+      renderZonas();
+      if (zonaActiva) renderZonaMeta(zonaActiva);
+      renderPlan();
+    }
+
+    function guardarFotoOffline(archivo) {
+      if (!window.GAOffline) {
+        mostrarEstadoFoto(cuerpo, 'No hay almacenamiento offline disponible.', true);
+        return;
+      }
+      mostrarEstadoFoto(cuerpo, 'Guardando foto sin conexión…', false);
+      var lector = new FileReader();
+      lector.onload = function () {
+        var dataUrl = lector.result;
+        window.GAOffline.encolarFotoEquipo(equipo.id, {
+          data_url: dataUrl,
+          nombre: archivo.name || 'foto.jpg',
+          tipo: archivo.type || 'image/jpeg',
+          nombre_equipo: equipo.nombre
+        }).then(function () {
+          aplicarFotoLocal(dataUrl);
+          mostrarEstadoFoto(cuerpo,
+            'Foto guardada sin conexión; se enviará al recuperar internet.', false);
+        }).catch(function (error) {
+          mostrarEstadoFoto(cuerpo,
+            'No se pudo guardar la foto en el dispositivo: ' +
+            (error && error.message ? error.message : 'error de almacenamiento.'),
+            true);
+        });
+      };
+      lector.onerror = function () {
+        mostrarEstadoFoto(cuerpo, 'No se pudo leer la imagen seleccionada.', true);
+      };
+      lector.readAsDataURL(archivo);
+    }
+
     input.addEventListener('change', function () {
       var archivo = input.files && input.files[0];
       if (!archivo) return;
@@ -706,7 +754,16 @@
         input.value = '';
         return;
       }
-      mostrarEstadoFoto(cuerpo, 'Subiendo foto\u2026', false);
+      if (['image/jpeg', 'image/png', 'image/webp'].indexOf(archivo.type) === -1) {
+        mostrarEstadoFoto(cuerpo, 'Formato no permitido. Usa JPG, PNG o WEBP.', true);
+        input.value = '';
+        return;
+      }
+      if (!navigator.onLine) {
+        guardarFotoOffline(archivo);
+        return;
+      }
+      mostrarEstadoFoto(cuerpo, 'Subiendo foto…', false);
       var datos = new FormData();
       datos.append('foto', archivo);
       var plantilla = window.HVE_FOTO_URL ||
@@ -729,6 +786,7 @@
         }
         equipo.imagen_url = resultado.json.imagen_url;
         equipo.imagen_ref = resultado.json.imagen_ref || resultado.json.imagen_url;
+        equipo.imagen_pendiente = false;
         cuerpo.innerHTML = renderEquipoDetalle(equipo);
         enlazarSubidaFoto(equipo, cuerpo);
         mostrarEstadoFoto(cuerpo, 'Foto actualizada.', false);
@@ -737,7 +795,7 @@
         if (zonaActiva) renderZonaMeta(zonaActiva);
         renderPlan();
       }).catch(function () {
-        mostrarEstadoFoto(cuerpo, 'Error de conexión al subir la foto.', true);
+        guardarFotoOffline(archivo);
       });
     });
   }

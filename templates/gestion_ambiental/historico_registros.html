@@ -660,6 +660,7 @@
        data-captura-url="{{ url_for('gestion_ambiental.captura_registro', clave=modulo_clave) }}"
        data-guardar-url="{{ url_for('gestion_ambiental.api_registro_guardar', clave=modulo_clave) }}"
        data-eliminar-url="{{ url_for('gestion_ambiental.api_registro_eliminar', clave=modulo_clave) }}"
+       data-clave="{{ modulo_clave }}"
        data-static-url="{{ url_for('static', filename='') }}">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
@@ -811,7 +812,7 @@
     opcionesGalpon: {{ opciones_galpon|tojson }}
   };
 </script>
-<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261218') }}"></script>
+<script src="{{ url_for('static', filename='js/ga_historico_registros.js', v='20261222') }}"></script>
 {% endif %}
 {% if graficos_hist %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

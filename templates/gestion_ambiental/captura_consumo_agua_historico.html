@@ -1372,6 +1372,21 @@
     btnGuardar.disabled = false;
   }
 
+  function registroDesdeFila(fila) {
+    var ed = (fila && fila.edicion) || {};
+    return {
+      id: fila && fila.id !== undefined ? fila.id : null,
+      existe: true,
+      valores: ed.valores || {},
+      aves: ed.aves,
+      personas: ed.personas,
+      ganado: ed.ganado,
+      observacion: ed.observacion,
+      firma: fila ? (fila.firma_url || null) : null,
+      firma_ruta: fila ? (fila.firma_ruta || null) : null
+    };
+  }
+
   function abrir(idx) {
     var fila = datos.filas[idx];
     if (!fila) return;
@@ -1387,9 +1402,27 @@
     btnGuardar.disabled = true;
     if (btnEliminar) btnEliminar.disabled = true;
 
+    function pintarSinRed() {
+      if (!fila.edicion) {
+        cuerpo.innerHTML = '<div class="reg-cargando">' +
+          'Este registro no está guardado para edición sin conexión. ' +
+          'Ábrelo una vez con internet para poder editarlo offline.</div>';
+        btnGuardar.disabled = false;
+        return false;
+      }
+      pintar(fila, registroDesdeFila(fila));
+      return true;
+    }
+
     if (!existenteUrl) {
+      if (pintarSinRed()) return;
       cuerpo.innerHTML = '<div class="reg-cargando">' +
         'No se pudo cargar el registro.</div>';
+      return;
+    }
+
+    if (!navigator.onLine) {
+      pintarSinRed();
       return;
     }
 
@@ -1407,6 +1440,7 @@
         pintar(fila, registro);
       })
       .catch(function () {
+        if (pintarSinRed()) return;
         cuerpo.innerHTML = '<div class="reg-cargando">' +
           'No se pudo cargar el registro. Intenta de nuevo.</div>';
         btnGuardar.disabled = false;
@@ -1431,14 +1465,60 @@
     btnGuardar.innerHTML = '<span class="spinner-border spinner-border-sm" ' +
       'role="status" aria-hidden="true"></span> Guardando…';
 
+    function restaurar() {
+      btnGuardar.disabled = false;
+      btnGuardar.innerHTML = textoOriginal;
+    }
+
+    function guardarOffline() {
+      if (!window.GAOffline) {
+        restaurar();
+        mostrarError('No hay almacenamiento offline disponible.');
+        return;
+      }
+      window.GAOffline.encolarConsumoAgua(sede, payload).then(function () {
+        restaurar();
+        if (window.Swal) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Cambios guardados sin conexión',
+            html: 'El consumo de agua del <strong>' +
+              fechaLarga(payload.fecha) +
+              '</strong> se actualizará al recuperar internet.',
+            confirmButtonText: 'Entendido',
+            confirmButtonColor: '#96650b'
+          }).then(function () { modal.hide(); });
+        } else {
+          modal.hide();
+        }
+      }).catch(function (error) {
+        restaurar();
+        mostrarError('No se pudo guardar en el dispositivo: ' +
+          (error && error.message ? error.message : 'error de almacenamiento.'));
+      });
+    }
+
+    if (!navigator.onLine) {
+      guardarOffline();
+      return;
+    }
+
     fetch(guardarUrl || '/ga/api/captura/consumo-agua', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     })
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        if (data.status === 'ok') {
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          var data = {};
+          try { data = JSON.parse(txt); } catch (e) { data = {}; }
+          return { ok: res.ok, status: res.status, data: data };
+        });
+      })
+      .then(function (resultado) {
+        var data = resultado.data || {};
+        if (resultado.ok && data.status === 'ok') {
+          restaurar();
           if (window.Swal) {
             Swal.fire({
               icon: 'success',
@@ -1452,14 +1532,16 @@
           }
           return;
         }
+        if ((resultado.status === 502 || resultado.status === 503 ||
+             resultado.status === 504) && !data.msg) {
+          guardarOffline();
+          return;
+        }
+        restaurar();
         mostrarError(data.msg || 'No se pudo actualizar el registro.');
       })
       .catch(function () {
-        mostrarError('No hay conexión con el servidor.');
-      })
-      .finally(function () {
-        btnGuardar.disabled = false;
-        btnGuardar.innerHTML = textoOriginal;
+        guardarOffline();
       });
   }
 
@@ -1471,42 +1553,93 @@
     function ejecutar() {
       if (btnEliminar) btnEliminar.disabled = true;
       btnGuardar.disabled = true;
+
+      function restaurar() {
+        if (btnEliminar) btnEliminar.disabled = !idRegistroActual;
+        btnGuardar.disabled = false;
+      }
+
+      function mostrarErrorEliminar(mensaje) {
+        if (window.Swal) {
+          Swal.fire('No se pudo eliminar', mensaje || '', 'error');
+        } else {
+          window.alert(mensaje || 'No se pudo eliminar el registro.');
+        }
+      }
+
+      function eliminarOffline() {
+        if (!window.GAOffline) {
+          restaurar();
+          mostrarErrorEliminar('No hay almacenamiento offline disponible.');
+          return;
+        }
+        window.GAOffline.encolarEliminarAgua(sede, idRegistroActual)
+          .then(function () {
+            restaurar();
+            if (window.Swal) {
+              Swal.fire({
+                icon: 'success',
+                title: 'Eliminación pendiente sin conexión',
+                html: 'El registro del <strong>' +
+                  fechaLarga(fila.fecha_iso || '') +
+                  '</strong> se eliminará automáticamente al recuperar internet.',
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#96650b'
+              }).then(function () { modal.hide(); });
+            } else {
+              modal.hide();
+            }
+          })
+          .catch(function (error) {
+            restaurar();
+            mostrarErrorEliminar('No se pudo guardar en el dispositivo: ' +
+              (error && error.message ? error.message : 'error de almacenamiento.'));
+          });
+      }
+
+      if (!navigator.onLine) {
+        eliminarOffline();
+        return;
+      }
+
       fetch(eliminarUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sede: sede, id: idRegistroActual })
       })
-        .then(function (res) { return res.json(); })
-        .then(function (data) {
-          if (data.status !== 'ok') {
+        .then(function (res) {
+          return res.text().then(function (txt) {
+            var data = {};
+            try { data = JSON.parse(txt); } catch (e) { data = {}; }
+            return { ok: res.ok, status: res.status, data: data };
+          });
+        })
+        .then(function (resultado) {
+          var data = resultado.data || {};
+          if (resultado.ok && data.status === 'ok') {
+            restaurar();
             if (window.Swal) {
-              Swal.fire('No se pudo eliminar', data.msg || '', 'error');
+              Swal.fire({
+                icon: 'success',
+                title: data.msg || 'Registro eliminado',
+                timer: 1300,
+                showConfirmButton: false
+              }).then(function () { window.location.reload(); });
             } else {
-              window.alert(data.msg || 'No se pudo eliminar el registro.');
+              window.location.reload();
             }
             return;
           }
-          if (window.Swal) {
-            Swal.fire({
-              icon: 'success',
-              title: data.msg || 'Registro eliminado',
-              timer: 1300,
-              showConfirmButton: false
-            }).then(function () { window.location.reload(); });
-          } else {
-            window.location.reload();
+          if ((resultado.status === 502 || resultado.status === 503 ||
+               resultado.status === 504) && !data.msg) {
+            eliminarOffline();
+            return;
           }
+          restaurar();
+          mostrarErrorEliminar(data.msg || '');
         })
         .catch(function () {
-          if (window.Swal) {
-            Swal.fire('Error', 'No hay conexión con el servidor.', 'error');
-          } else {
-            window.alert('No hay conexión con el servidor.');
-          }
-        })
-        .finally(function () {
-          if (btnEliminar) btnEliminar.disabled = !idRegistroActual;
-          btnGuardar.disabled = false;
+          eliminarOffline();
         });
     }
 

@@ -161,7 +161,7 @@
           '<span class="ga-offline-tag ' + clase + '">' + estado + '</span>' +
         '</div>' +
         '<div class="ga-offline-meta">' +
-          '<span>Fecha: ' + esc(fechaCorta(item.fecha)) + '</span>' +
+          '<span>' + (item.fecha ? 'Fecha: ' + esc(fechaCorta(item.fecha)) : 'Accion pendiente') + '</span>' +
           '<span>Intentos: ' + esc(item.intentos || 0) + '</span>' +
         '</div>' +
         detalle +

@@ -1,7 +1,7 @@
 /* Service worker de Gestion Ambiental.
    Alcance limitado a /ga. Cachea pantallas del modulo, formularios,
    estaticos y librerias CDN; las capturas sin red se guardan en IndexedDB. */
-const VERSION = 'ga-v1';
+const VERSION = 'ga-v3';
 const CACHE = VERSION;
 const BASE = '/ga';
 

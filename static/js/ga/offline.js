@@ -1,5 +1,6 @@
 /* Cola offline de Gestion Ambiental.
-   Guarda capturas en IndexedDB y las sincroniza al volver la conexion. */
+   Guarda capturas, ediciones, eliminaciones y fotos en IndexedDB y las
+   sincroniza con el servidor al recuperar la conexion. */
 (function () {
   'use strict';
 
@@ -115,15 +116,23 @@
     }
   }
 
-  async function encolar(tipo, referencia, datos) {
+  function claveDeItem(item) {
+    if (item.clave_cola) return item.clave_cola;
+    return [item.tipo, item.referencia, item.fecha || ''].join('|');
+  }
+
+  async function encolar(tipo, referencia, datos, extra) {
     const copia = copiarDatos(datos);
-    const fecha = copia.fecha ? String(copia.fecha).slice(0, 10) : '';
+    const opciones = extra || {};
+    const fecha = opciones.sin_fecha ? '' :
+      (copia.fecha ? String(copia.fecha).slice(0, 10) : '');
+    const claveCola = opciones.clave_cola ||
+      [tipo, referencia, fecha].join('|');
     const lista = await pendientes();
     let existente = null;
     for (let i = 0; i < lista.length; i++) {
       const item = lista[i];
-      if (item.tipo === tipo && item.referencia === referencia &&
-          item.fecha === fecha && item.estado !== 'enviado') {
+      if (claveDeItem(item) === claveCola && item.estado !== 'enviado') {
         existente = item;
         break;
       }
@@ -131,10 +140,13 @@
     const ahora = new Date().toISOString();
     const item = {
       id_cliente: existente ? existente.id_cliente : uuid(),
+      clave_cola: claveCola,
       tipo: tipo,
-      referencia: referencia,
+      referencia: String(referencia || ''),
       fecha: fecha,
       datos: copia,
+      meta: Object.assign({}, (existente && existente.meta) || {},
+                          opciones.meta || {}),
       estado: 'pendiente',
       intentos: existente ? (existente.intentos || 0) : 0,
       error: null,
@@ -143,7 +155,6 @@
     };
     if (tipo === 'consumo_agua' && item.datos) item.datos.sede = referencia;
     if (existente && existente.estado === 'conflicto' && !item.datos.actualizar) {
-      // Si se vuelve a guardar la misma fecha, se reintenta como pendiente.
       item.estado = 'pendiente';
     }
     await guardarItem(item);
@@ -160,13 +171,110 @@
     return encolar('consumo_agua', String(sede || ''), copia);
   }
 
+  function encolarEliminarRegistro(clave, id) {
+    return encolar('eliminar_registro', String(clave || ''), { id: id }, {
+      clave_cola: 'eliminar_registro|' + String(clave || '') + '|' + String(id),
+      sin_fecha: true
+    });
+  }
+
+  function encolarEliminarAgua(sede, id) {
+    return encolar('eliminar_agua', String(sede || ''), { sede: sede, id: id }, {
+      clave_cola: 'eliminar_agua|' + String(sede || '') + '|' + String(id),
+      sin_fecha: true
+    });
+  }
+
+  function encolarFotoEquipo(equipoId, datosFoto) {
+    const copia = Object.assign({}, datosFoto || {}, {
+      equipo_id: String(equipoId || '')
+    });
+    const meta = {
+      nombre_equipo: copia.nombre_equipo || ''
+    };
+    return encolar('foto_equipo', String(equipoId || ''), copia, {
+      clave_cola: 'foto_equipo|' + String(equipoId || ''),
+      sin_fecha: true,
+      meta: meta
+    });
+  }
+
   function etiqueta(item) {
     if (!item) return 'Registro';
+    if (item.tipo === 'foto_equipo') {
+      const nombre = (item.meta && item.meta.nombre_equipo) ||
+        (item.datos && item.datos.nombre_equipo) || '';
+      return 'Foto de equipo' + (nombre ? ' - ' + nombre : '');
+    }
+    if (item.tipo === 'eliminar_registro') {
+      return 'Eliminar - ' + (ETIQUETAS[item.referencia] || item.referencia);
+    }
+    if (item.tipo === 'eliminar_agua') {
+      const sede = item.referencia === 'lourdes' ? 'Lourdes' : 'Vargas';
+      return 'Eliminar consumo de agua - ' + sede;
+    }
     if (item.tipo === 'consumo_agua') {
       const sede = item.referencia === 'lourdes' ? 'Lourdes' : 'Vargas';
       return 'Consumo de agua - ' + sede;
     }
     return ETIQUETAS[item.referencia] || ('Modulo ' + item.referencia);
+  }
+
+  async function leerJson(respuesta) {
+    let datos = {};
+    try { datos = await respuesta.json(); } catch (e) { datos = {}; }
+    return datos || {};
+  }
+
+  function dataUrlABlob(dataUrl) {
+    const partes = String(dataUrl || '').split(',');
+    if (partes.length < 2) return null;
+    const coincide = partes[0].match(/data:([^;]+)/);
+    const mime = coincide ? coincide[1] : 'image/jpeg';
+    const binario = atob(partes[1]);
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i++) {
+      bytes[i] = binario.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  }
+
+  async function enviarFoto(item) {
+    const datos = item.datos || {};
+    const blob = dataUrlABlob(datos.data_url);
+    if (!blob) throw new Error('La foto guardada en el dispositivo no es valida.');
+    const formulario = new FormData();
+    formulario.append('foto', blob, datos.nombre || 'foto.jpg');
+    const respuesta = await fetch(
+      '/ga/api/hoja-vida-equipos/' + encodeURIComponent(item.referencia) + '/foto',
+      { method: 'POST', body: formulario, credentials: 'same-origin' }
+    );
+    const data = await leerJson(respuesta);
+    if (respuesta.ok && data.status === 'ok') return data;
+    throw new Error(data.msg || ('No se pudo subir la foto (' + respuesta.status + ').'));
+  }
+
+  async function enviarEliminar(item) {
+    const datos = item.datos || {};
+    const esAgua = item.tipo === 'eliminar_agua';
+    const url = esAgua
+      ? '/ga/api/captura/consumo-agua/eliminar'
+      : '/ga/api/registros/' + encodeURIComponent(item.referencia) + '/eliminar';
+    const cuerpo = esAgua
+      ? { sede: item.referencia, id: datos.id }
+      : { id: datos.id };
+    const respuesta = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(cuerpo)
+    });
+    const data = await leerJson(respuesta);
+    if (respuesta.ok && data.status === 'ok') return data;
+    if (respuesta.status === 400 && /no existe|ya fue eliminado/i.test(data.msg || '')) {
+      return { status: 'ok', msg: 'El registro ya no existia.' };
+    }
+    throw new Error(data.msg || ('No se pudo eliminar (' + respuesta.status + ').'));
   }
 
   function urlDe(item, forzar) {
@@ -183,6 +291,10 @@
   }
 
   async function enviar(item, forzar) {
+    if (item.tipo === 'foto_equipo') return enviarFoto(item);
+    if (item.tipo === 'eliminar_registro' || item.tipo === 'eliminar_agua') {
+      return enviarEliminar(item);
+    }
     const envio = urlDe(item, forzar);
     const respuesta = await fetch(envio.url, {
       method: 'POST',
@@ -193,8 +305,7 @@
       credentials: 'same-origin',
       body: JSON.stringify(envio.datos)
     });
-    let datos = {};
-    try { datos = await respuesta.json(); } catch (e) { datos = {}; }
+    const datos = await leerJson(respuesta);
     if (respuesta.ok && datos && datos.status === 'ok') return datos;
     const mensaje = (datos && datos.msg) ||
       ('El servidor rechazo el registro (' + respuesta.status + ').');
@@ -278,6 +389,9 @@
   window.GAOffline = {
     encolarRegistro: encolarRegistro,
     encolarConsumoAgua: encolarConsumoAgua,
+    encolarEliminarRegistro: encolarEliminarRegistro,
+    encolarEliminarAgua: encolarEliminarAgua,
+    encolarFotoEquipo: encolarFotoEquipo,
     pendientes: pendientes,
     contar: contar,
     eliminar: eliminar,

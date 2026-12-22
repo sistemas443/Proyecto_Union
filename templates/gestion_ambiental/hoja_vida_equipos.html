@@ -288,5 +288,5 @@
   window.HVE_STATIC_URL = {{ static_url|tojson }};
   window.HVE_FOTO_URL = {{ url_for('gestion_ambiental.api_hoja_vida_equipo_foto', equipo_id='__ID__')|tojson }};
 </script>
-<script src="{{ url_for('static', filename='js/ga_hoja_vida_equipos.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/ga_hoja_vida_equipos.js', v='20261222') }}" defer></script>
 {% endblock %}

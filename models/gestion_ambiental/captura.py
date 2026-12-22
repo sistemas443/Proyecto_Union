@@ -335,16 +335,18 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
         desplazamiento = (pagina - 1) * por_pagina
 
         cur.execute(
-            f'{cte} SELECT {campos} FROM base WHERE {donde} '
+            f'{cte} SELECT {campos}, {conf["id"]} FROM base WHERE {donde} '
             f'ORDER BY {fecha} DESC, {conf["id"]} DESC '
             f'LIMIT %s OFFSET %s',
             parametros + [por_pagina, desplazamiento])
 
         filas = []
+        nombres_columnas = [col['clave'] for col in columnas]
         idx_fecha = next(
             (i for i, col in enumerate(columnas) if col['clave'] == fecha), 0)
         for registro in cur.fetchall():
             fila = {}
+            raw_cols = dict(zip(nombres_columnas, registro[:len(columnas)]))
             fecha_raw = registro[idx_fecha]
             fila['fecha_iso'] = (fecha_raw.isoformat()
                                  if hasattr(fecha_raw, 'isoformat')
@@ -367,6 +369,23 @@ def historico(sede, desde=None, hasta=None, solo_datos=True,
                     fila['firma_ruta'] = ruta or None
                 else:
                     fila[col['clave']] = _formato_historico(valor, col['tipo'])
+            def _edicion(valor):
+                return float(valor) if isinstance(valor, Decimal) else valor
+            fila['id'] = (registro[len(columnas)].isoformat()
+                          if hasattr(registro[len(columnas)], 'isoformat')
+                          else registro[len(columnas)])
+            edicion = {'valores': {}}
+            for clave_contador, col_bd, _titulo, _req in conf['contadores']:
+                edicion['valores'][clave_contador] = _edicion(
+                    raw_cols.get(col_bd))
+            edicion['aves'] = _edicion(raw_cols.get(conf['aves_col']))
+            edicion['observacion'] = raw_cols.get('observacion')
+            if sede == 'lourdes':
+                edicion['personas'] = _edicion(
+                    raw_cols.get('numero_de_personas'))
+                edicion['ganado'] = _edicion(
+                    raw_cols.get('cantidad_ganado'))
+            fila['edicion'] = edicion
             filas.append(fila)
 
         return {
