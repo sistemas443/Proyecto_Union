@@ -24,6 +24,7 @@
     </div>
   </div>
 
+  <div class="cl-tabs-wrap">
   <nav class="cl-tabs" aria-label="Opciones del registro de clasificación">
     <a class="cl-tab tone-principal {{ 'active' if vista == 'principal' }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista='principal', registro_id=rid) }}">
@@ -57,6 +58,21 @@
       {% endif %}
     </a>
   </nav>
+    {% if registro and vista != 'historial' %}
+    <div class="cl-tabs-meta">
+      {% if registro.estado == 'ACTIVO' %}
+        <span class="cl-badge blue">Activo / en proceso</span>
+      {% elif registro.estado == 'COMPLETO' %}
+        <span class="cl-badge green">Completo</span>
+      {% elif registro.estado == 'INCOMPLETO' %}
+        <span class="cl-badge red">Incompleto</span>
+      {% else %}
+        <span class="cl-badge gray">Anulado</span>
+      {% endif %}
+      <span class="cl-lote-grande">Lote {{ registro.lote }}</span>
+    </div>
+    {% endif %}
+  </div>
 
   {# ================================================================ #}
   {# ====================== REGISTRO PRINCIPAL ====================== #}
@@ -96,19 +112,6 @@
         {% endif %}
       </div>
       {% endif %}
-
-      <div class="cl-statebox">
-        {% if registro.estado == 'ACTIVO' %}
-          <span class="cl-badge blue">Activo / en proceso</span>
-        {% elif registro.estado == 'COMPLETO' %}
-          <span class="cl-badge green">Completo</span>
-        {% elif registro.estado == 'INCOMPLETO' %}
-          <span class="cl-badge red">Incompleto</span>
-        {% else %}
-          <span class="cl-badge gray">Anulado</span>
-        {% endif %}
-        <span class="cl-lote-grande">Lote {{ registro.lote }}</span>
-      </div>
 
       {% if registro.estado == 'INCOMPLETO' %}
       <div class="cl-note red">
