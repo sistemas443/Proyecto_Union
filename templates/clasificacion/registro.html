@@ -119,10 +119,7 @@
         {% else %}
           <span class="cl-badge gray">Anulado</span>
         {% endif %}
-        <span class="cl-chip">RP-{{ '%05d'|format(registro.id) }}</span>
-        <span class="cl-chip">Lote {{ registro.lote }}</span>
-        <span class="cl-chip">{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
-        <span class="cl-chip">Módulos: {{ registro.modulos_guardados }}/4</span>
+        <span class="cl-lote-grande">Lote {{ registro.lote }}</span>
       </div>
 
       {% if registro.estado == 'INCOMPLETO' %}
