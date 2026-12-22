@@ -75,24 +75,28 @@ MODULOS = {
         'tabla': 'clasificacion_pre',
         'rol': 'Operador Pre producción',
         'orden': 1,
+        'icono': 'bx-filter',
     },
     'post': {
         'label': 'Post producción',
         'tabla': 'clasificacion_post',
         'rol': 'Operador Post producción',
         'orden': 2,
+        'icono': 'bx-check-shield',
     },
     'maquina': {
         'label': 'Reporte máquina',
         'tabla': 'clasificacion_maquina',
         'rol': ROL_COMBINADO,
         'orden': 3,
+        'icono': 'bx-chip',
     },
     'fisico': {
         'label': 'Total huevo físico',
         'tabla': 'clasificacion_fisico',
         'rol': ROL_COMBINADO,
         'orden': 4,
+        'icono': 'bx-package',
     },
 }
 # Un rol de operador puede tener uno o varios módulos asignados.
@@ -549,6 +553,17 @@ def listar_registros(limite=100):
         )
         ids = [r['id'] for r in cur.fetchall()]
         return [_leer_registro_con(cur, rid) for rid in ids]
+    finally:
+        cur.close()
+        conn.close()
+
+
+def contar_registros():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT COUNT(*) FROM clasificacion_registro")
+        return int(cur.fetchone()[0])
     finally:
         cur.close()
         conn.close()

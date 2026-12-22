@@ -7,7 +7,7 @@
 
   <div class="cl-head">
     <div>
-      <h1>{{ modulo_info.label }}</h1>
+      <h1><span class="cl-head-icon" aria-hidden="true"><i class='bx {{ modulo_info.icono }}'></i></span>{{ modulo_info.label }}</h1>
       <p>Puesto de trabajo · {{ rol }}</p>
     </div>
     <div class="cl-head-right">
@@ -19,11 +19,18 @@
   </div>
 
   {% if modulos_permitidos|length > 1 %}
-  <nav class="cl-tabs">
+  <nav class="cl-tabs" aria-label="Módulos asignados">
     {% for key, label in modulos_permitidos %}
-    <a class="{{ 'active' if modulo == key }}"
+    {% set guardado = registro and registro.modulos_data.get(key) %}
+    <a class="cl-tab tone-{{ key }} {{ 'active' if modulo == key }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista=key) }}">
-      <small>Módulo asignado{% if registro and registro.modulos_data.get(key) %} · <span class="ok">✓ guardado</span>{% endif %}</small>{{ label }}
+      <span class="cl-tab-ico" aria-hidden="true"><i class='bx {{ modulos[key].icono }}'></i></span>
+      <span class="cl-tab-txt"><small>Módulo asignado</small><strong>{{ label }}</strong></span>
+      {% if guardado %}
+      <span class="cl-tab-badge ok" title="Módulo guardado"><i class='bx bx-check'></i></span>
+      {% else %}
+      <span class="cl-tab-badge pending">Pend.</span>
+      {% endif %}
     </a>
     {% endfor %}
   </nav>
@@ -44,7 +51,7 @@
   </div>
   {% endif %}
 
-  <div class="cl-card">
+  <div class="cl-card cl-formcard">
     <div class="cl-formhead">
       <div>
         <div class="title">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>

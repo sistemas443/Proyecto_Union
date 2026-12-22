@@ -91,6 +91,7 @@ def registro_clasificacion():
             modulo=vista,
             modulo_info=etapa1.MODULOS[vista],
             modulos_permitidos=[(k, etapa1.MODULOS[k]['label']) for k in modulos_operador],
+            modulos=etapa1.MODULOS,
             registro=activo,
             datos=datos,
             editable=(activo is not None and datos is None),
@@ -127,6 +128,7 @@ def registro_clasificacion():
     editable_principal = bool(registro) and etapa1.puede_editar_principal(usuario, registro)
     lotes = etapa1.listar_lotes() if vista == 'principal' else []
     historial = etapa1.listar_registros(100) if vista == 'historial' else []
+    total_historial = etapa1.contar_registros()
     auditoria = etapa1.listar_auditoria(registro['id']) if (registro and vista == 'principal') else []
 
     rol_badge = {
@@ -155,6 +157,7 @@ def registro_clasificacion():
         puede_desbloquear=rol in (etapa1.ROL_SUPERVISOR, etapa1.ROL_LIDER, etapa1.ROL_SUPERADMIN),
         lotes=lotes,
         historial=historial,
+        total_historial=total_historial,
         auditoria=auditoria,
         modulos=etapa1.MODULOS,
         modulos_ordenados=MODULOS_ORDENADOS,

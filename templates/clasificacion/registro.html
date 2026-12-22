@@ -10,7 +10,7 @@
 
   <div class="cl-head">
     <div>
-      <h1>Registro de clasificación</h1>
+      <h1><span class="cl-head-icon" aria-hidden="true"><i class='bx bx-clipboard'></i></span>Registro de clasificación</h1>
       <p>Etapa 1 · Registro principal y 4 puestos de trabajo (Pre, Post, Reporte máquina y Total huevo físico)</p>
     </div>
     <div class="cl-head-right">
@@ -26,20 +26,37 @@
     </div>
   </div>
 
-  <nav class="cl-tabs">
-    <a class="{{ 'active' if vista == 'principal' }}"
+  <nav class="cl-tabs" aria-label="Opciones del registro de clasificación">
+    <a class="cl-tab tone-principal {{ 'active' if vista == 'principal' }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista='principal', registro_id=rid) }}">
-      <small>1 · Crea el registro</small>Registro principal
+      <span class="cl-tab-ico" aria-hidden="true"><i class='bx bx-clipboard'></i></span>
+      <span class="cl-tab-txt"><small>Paso 1 · Crea el registro</small><strong>Registro principal</strong></span>
+      {% if registro %}
+      <span class="cl-tab-badge">{{ registro.modulos_guardados }}/4</span>
+      {% else %}
+      <span class="cl-tab-badge">Nuevo</span>
+      {% endif %}
     </a>
     {% for key, info in modulos_ordenados %}
-    <a class="{{ 'active' if vista == key }}"
+    {% set guardado = registro and registro.modulos_data.get(key) %}
+    <a class="cl-tab tone-{{ key }} {{ 'active' if vista == key }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=rid) }}">
-      <small>Puesto {{ info.orden }}{% if registro and registro.modulos_data.get(key) %} · <span class="ok">✓</span>{% endif %}</small>{{ info.label }}
+      <span class="cl-tab-ico" aria-hidden="true"><i class='bx {{ info.icono }}'></i></span>
+      <span class="cl-tab-txt"><small>Puesto {{ info.orden }}</small><strong>{{ info.label }}</strong></span>
+      {% if guardado %}
+      <span class="cl-tab-badge ok" title="Módulo guardado"><i class='bx bx-check'></i></span>
+      {% else %}
+      <span class="cl-tab-badge pending">Pend.</span>
+      {% endif %}
     </a>
     {% endfor %}
-    <a class="{{ 'active' if vista == 'historial' }}"
+    <a class="cl-tab tone-historial {{ 'active' if vista == 'historial' }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista='historial') }}">
-      <small>Control</small>Historial
+      <span class="cl-tab-ico" aria-hidden="true"><i class='bx bx-history'></i></span>
+      <span class="cl-tab-txt"><small>Control</small><strong>Historial</strong></span>
+      {% if total_historial is defined %}
+      <span class="cl-tab-badge">{{ total_historial }}</span>
+      {% endif %}
     </a>
   </nav>
 
@@ -383,7 +400,7 @@
     {% else %}
     <div class="cl-head">
       <div>
-        <h1>{{ modulo_info.label }}</h1>
+        <h1><span class="cl-head-icon" aria-hidden="true"><i class='bx {{ modulo_info.icono }}'></i></span>{{ modulo_info.label }}</h1>
         <p>Puesto de trabajo del registro RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }} · {{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</p>
       </div>
       <div class="cl-head-right">
