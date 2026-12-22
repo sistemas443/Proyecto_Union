@@ -447,6 +447,8 @@
         </div>
       </div>
       {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
+      {% set datos = datos_modulo %}
+      {% set editable = editable_modulo %}
       {% include 'clasificacion/_modulo_form.html' %}
     </div>
     {% else %}

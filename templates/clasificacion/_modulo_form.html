@@ -99,8 +99,8 @@
       </div>
       {% endif %}
       {% if editable %}
-      <input type="file" name="foto_panel" accept="image/jpeg,image/png,image/webp">
-      <div class="help">JPG, PNG o WEBP · máximo 8 MB. Si editas y no seleccionas una nueva imagen, se conserva la actual.</div>
+      <input type="file" name="foto_panel" accept="image/jpeg,image/png,image/webp" capture="environment">
+      <div class="help">JPG, PNG o WEBP · máximo 8 MB. En celular abre la cámara para tomar la foto del panel. Si editas y no seleccionas una nueva imagen, se conserva la actual.</div>
       {% endif %}
     </div>
     <div class="cl-fg full">
