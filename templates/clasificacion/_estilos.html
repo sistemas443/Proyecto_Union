@@ -158,6 +158,17 @@
   .cl-stitem .dot.ok{background:var(--cl-green)}
   .cl-stitem .nm{font-weight:700;color:var(--cl-ink2)}
   .cl-stitem .val{margin-left:auto;color:var(--cl-muted);font-variant-numeric:tabular-nums;font-size:10px}
+  /* Avance del registro: pendiente en naranja, diligenciado en verde */
+  .cl-stitem.is-pending{border-color:#f0c27a;background:#fff4e0;color:#8a4b00}
+  .cl-stitem.is-pending:hover{border-color:#e3a74e;background:#ffefd6;color:#7a3f00}
+  .cl-stitem.is-pending .dot{background:#f08a00;box-shadow:0 0 0 3px rgba(240,138,0,.16)}
+  .cl-stitem.is-pending .nm{color:#8a4b00}
+  .cl-stitem.is-pending .val{color:#a85500;font-weight:700}
+  .cl-stitem.is-done{border-color:#a9d6bd;background:#e9f7ef;color:#145c39}
+  .cl-stitem.is-done:hover{border-color:#84c4a1;background:#e0f4e9;color:#145c39}
+  .cl-stitem.is-done .dot{background:#1c7a4d;box-shadow:0 0 0 3px rgba(28,122,77,.14)}
+  .cl-stitem.is-done .nm{color:#145c39}
+  .cl-stitem.is-done .val{color:#145c39;font-weight:700}
   .cl-mini{font-size:10.5px;line-height:1.55;color:var(--cl-ink2)}
   .cl-mini p{margin:0 0 6px}
   .cl-mini p:last-child{margin-bottom:0}

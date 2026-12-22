@@ -311,7 +311,7 @@
             <div class="cl-stlist">
               {% for key, info in modulos_ordenados %}
               {% set md = registro.modulos_data.get(key) %}
-              <a class="cl-stitem" href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=registro.id) }}">
+              <a class="cl-stitem {{ 'is-done' if md else 'is-pending' }}" href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=registro.id) }}">
                 <span class="dot {{ 'ok' if md else '' }}"></span>
                 <span class="nm">{{ info.label }}</span>
                 <span class="val">
