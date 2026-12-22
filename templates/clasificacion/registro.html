@@ -266,28 +266,6 @@
           {% set faltan_actuales = registro.faltantes_actuales %}
           <div class="cl-closebox cl-closebox-collapsible" id="clCierreBox" data-es-supervisor="{{ '1' if es_supervisor else '0' }}">
             <h3>Cierre y nuevo Registro principal</h3>
-            <div id="clCierreIncompleto" {% if not faltan_actuales %}hidden{% endif %}>
-              <div class="cl-warn" style="margin-bottom:9px">
-                ⛔ <b>Creación bloqueada.</b> Faltan datos en:
-                <b id="clFaltantesTexto">{{ faltan_actuales|join(', ') }}</b>.
-                Debes completar los 4 puestos.
-              </div>
-              {% if es_supervisor %}
-              <div class="cl-note amber" style="margin-bottom:9px">
-                Como Supervisor Clasificación puedes usar la <b>contingencia</b>: el registro actual se cerrará como
-                <b>INCOMPLETO</b> indicando los módulos faltantes y se creará el nuevo.
-              </div>
-              {% else %}
-              <div class="cl-note soft">
-                Solo el <b>Supervisor Clasificación</b> puede usar la contingencia. Debes esperar a que se completen los 4 puestos
-                o pedir al Supervisor Clasificación que la use.
-              </div>
-              {% endif %}
-            </div>
-            <div class="cl-note green" id="clCierreCompleto" style="margin-bottom:9px" {% if faltan_actuales %}hidden{% endif %}>
-              ✓ Los 4 puestos están completos. Puedes crear el nuevo Registro principal;
-              el actual se cerrará como <b>COMPLETO</b>.
-            </div>
             <details class="cl-new-details" id="clNuevoDetails" {% if faltan_actuales and not es_supervisor %}hidden{% endif %}>
               <summary class="cl-btn cl-new-summary {{ 'danger' if (faltan_actuales and es_supervisor) else 'primary' }}" id="clNuevoResumen">
                 {% if faltan_actuales and es_supervisor %}
