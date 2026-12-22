@@ -38,7 +38,6 @@
           <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
         </div>
         <div class="title">{{ modulo_info.label }}</div>
-        {% if not datos %}<div class="sub">Completa los campos y guarda una sola vez</div>{% endif %}
       </div>
     </div>
     {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
