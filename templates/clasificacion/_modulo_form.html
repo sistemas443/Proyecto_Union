@@ -3,16 +3,16 @@
            categoria_label, fis_factores #}
 
 {% if modulo in ('pre', 'post') %}
-<form method="post" action="{{ accion_url }}" class="cl-modform" autocomplete="off">
+<form method="post" action="{{ accion_url }}" class="cl-modform" data-form-propio autocomplete="off">
   <input type="hidden" name="registro_id" value="{{ registro.id }}">
   <div class="cl-formbody">
     <div class="cl-fg">
       <label>Fecha y hora</label>
-      <input type="text" readonly value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
+      <input type="text" readonly class="cl-campo-fecha" value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
     </div>
     <div class="cl-fg">
       <label>Lote</label>
-      <input type="text" readonly value="{{ registro.lote }}">
+      <input type="text" readonly class="cl-campo-lote" value="{{ registro.lote }}">
     </div>
     {% for campo, etiqueta in [('sucio','Sucio'), ('totiado','Totiado'), ('yema','Yema'), ('cascara','Cáscara')] %}
     <div class="cl-fg">
@@ -59,16 +59,16 @@
 </script>
 
 {% elif modulo == 'maquina' %}
-<form method="post" action="{{ accion_url }}" enctype="multipart/form-data" class="cl-modform" autocomplete="off">
+<form method="post" action="{{ accion_url }}" enctype="multipart/form-data" class="cl-modform" data-form-propio autocomplete="off">
   <input type="hidden" name="registro_id" value="{{ registro.id }}">
   <div class="cl-formbody">
     <div class="cl-fg">
       <label>Fecha y hora</label>
-      <input type="text" readonly value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
+      <input type="text" readonly class="cl-campo-fecha" value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
     </div>
     <div class="cl-fg">
       <label>Lote</label>
-      <input type="text" readonly value="{{ registro.lote }}">
+      <input type="text" readonly class="cl-campo-lote" value="{{ registro.lote }}">
     </div>
     {% for campo, etiqueta in [('jumbo','Jumbo'), ('extra','Extra'), ('aa','AA'), ('a','A'), ('b','B'), ('c','C')] %}
     <div class="cl-fg">
@@ -130,7 +130,7 @@
 </script>
 
 {% elif modulo == 'fisico' %}
-<form method="post" action="{{ accion_url }}" class="cl-modform" autocomplete="off">
+<form method="post" action="{{ accion_url }}" class="cl-modform" data-form-propio autocomplete="off">
   <input type="hidden" name="registro_id" value="{{ registro.id }}">
   <div class="cl-subtabs" id="clFisTabs">
     <button type="button" data-cat="resumen" class="active">Registro principal</button>
@@ -143,7 +143,7 @@
     <div class="cl-formbody" style="padding:0">
       <div class="cl-fg">
         <label>Fecha y hora</label>
-        <input type="text" readonly value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
+        <input type="text" readonly class="cl-campo-fecha" value="{{ (datos.fecha_hora if datos and datos.fecha_hora else registro.fecha).strftime('%d/%m/%Y %I:%M %p') }}">
       </div>
       <div class="cl-fg">
         <label>Total huevo producido</label>

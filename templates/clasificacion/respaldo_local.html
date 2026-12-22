@@ -1,0 +1,294 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Respaldo local · Clasificación de huevo{% endblock %}
+{% block head %}
+{% include 'clasificacion/_estilos.html' %}
+<meta name="clasif-offline" content="respaldo">
+<style>
+  .cl-backup-page{padding-top:4px}
+  body.kiosk-operador .cl-backup-page{position:fixed;inset:0;z-index:1400;overflow:auto;
+    background:linear-gradient(180deg,#fbf7ee 0%,#f3ead8 100%);padding:14px;box-sizing:border-box}
+  .cl-bp-gate{max-width:430px;margin:34px auto;text-align:center}
+  .cl-bp-gate .cl-formbody{grid-template-columns:1fr;text-align:left}
+  .cl-bp-pin-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 18px 24px}
+  .cl-bp-pin-ico{width:58px;height:58px;border-radius:16px;background:var(--cl-gold-soft);color:var(--cl-brand);
+    display:flex;align-items:center;justify-content:center;font-size:30px;border:1px solid var(--cl-gold-line)}
+  .cl-bp-pin-wrap h2{margin:0;font-size:16px}
+  .cl-bp-pin-wrap p{margin:0;font-size:11px;color:var(--cl-muted);line-height:1.5;max-width:330px}
+  .cl-bp-pin-wrap input{width:190px;font-size:22px;letter-spacing:.3em;text-align:center;padding:10px;
+    border:1px solid #d9dee5;border-radius:10px;font-weight:800}
+  .cl-bp-pin-err{font-size:11px;color:var(--cl-red);background:var(--cl-red-soft);border:1px solid #eab7b3;
+    border-radius:8px;padding:7px 10px}
+  .cl-bp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  .cl-bp-stat{background:#fff;border:1px solid var(--cl-line);border-radius:12px;padding:11px 13px}
+  .cl-bp-stat .l{font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--cl-muted)}
+  .cl-bp-stat .v{font-size:24px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+  .cl-bp-stat.pend .v{color:#a3600a}
+  .cl-bp-stat.conf .v{color:var(--cl-red)}
+  .cl-bp-stat.ok .v{color:var(--cl-green)}
+  .cl-bp-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .cl-bp-toolbar .msg{margin-left:auto;font-size:11px;color:var(--cl-muted);font-weight:600}
+  .cl-bp-section{margin-bottom:14px}
+  .cl-bp-section h3{display:flex;align-items:center;gap:7px;margin:0 0 8px;font-size:10px;
+    text-transform:uppercase;letter-spacing:.08em;color:var(--cl-ink2);font-weight:800}
+  .cl-bp-section h3 .n{background:#eef0f2;border-radius:999px;padding:1px 8px;font-size:9px;color:#5b6570}
+  .cl-bp-empty{background:#fff;border:1px dashed #d7d2c6;border-radius:10px;padding:14px;
+    font-size:11px;color:var(--cl-muted);text-align:center}
+  .cl-bp-item{background:#fff;border:1px solid var(--cl-line);border-radius:10px;padding:10px 12px;margin-bottom:7px}
+  .cl-bp-item-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .cl-bp-item-top b{font-size:12px}
+  .cl-bp-item-meta{font-size:10.5px;color:var(--cl-muted);margin-top:3px;line-height:1.5}
+  .cl-bp-item details{margin-top:6px}
+  .cl-bp-item summary{cursor:pointer;font-size:10px;font-weight:700;color:var(--cl-brand)}
+  .cl-bp-item pre{margin:6px 0 0;background:#f7f8f9;border:1px solid #e6e9ee;border-radius:8px;padding:8px;
+    font-size:10px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
+  .cl-bp-item .err{font-size:10.5px;color:#7c1b15;background:var(--cl-red-soft);border:1px solid #eab7b3;
+    border-radius:7px;padding:6px 8px;margin-top:6px}
+  .cl-bp-https{font-size:10px;color:#6b4a0a;background:var(--cl-gold-soft);border:1px solid var(--cl-gold-line);
+    border-radius:9px;padding:8px 11px;margin-bottom:12px;line-height:1.5}
+  @media(max-width:768px){
+    .cl-bp-stats{grid-template-columns:1fr 1fr}
+    .cl-bp-toolbar .cl-btn{flex:1 1 auto}
+    .cl-bp-toolbar .msg{margin-left:0;width:100%}
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="cl-page cl-backup-page">
+  <div class="cl-head">
+    <div>
+      <h1><span class="cl-head-icon" aria-hidden="true"><i class='bx bx-hdd'></i></span>Respaldo local del dispositivo</h1>
+      <p>Capturas guardadas en este dispositivo · se conservan 30 días · se sincronizan automáticamente al volver internet.</p>
+    </div>
+    <div class="cl-head-right">
+      <span class="cl-chip" id="bpConn">En línea</span>
+      <a class="cl-btn sm" href="{{ url_for('clasificacion.registro_clasificacion') }}"><i class='bx bx-arrow-back'></i> Volver al registro</a>
+    </div>
+  </div>
+
+  <div class="cl-card cl-formcard cl-bp-gate" id="bpGate">
+    <div class="cl-bp-pin-wrap">
+      <div class="cl-bp-pin-ico"><i class='bx bx-lock-alt'></i></div>
+      <h2>Acceso con PIN de seguridad</h2>
+      <p>Ingresa el PIN de Superadmin, Supervisor o Líder para ver y exportar el respaldo local de este dispositivo.</p>
+      <input type="password" id="bpPinInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="PIN" aria-label="PIN de seguridad">
+      <div class="cl-bp-pin-err" id="bpPinError" hidden></div>
+      <button type="button" class="cl-btn primary" id="bpPinBtn">Desbloquear respaldo</button>
+    </div>
+  </div>
+
+  <div id="bpPanel" hidden>
+    <div class="cl-bp-https">
+      <b>Respaldo local:</b> la información se guarda primero en este dispositivo (IndexedDB) y se envía al servidor cuando hay conexión.
+      Si un registro cambia mientras estaba sin conexión, la captura queda en <b>conflictos</b> para revisión del Líder o Superadmin.
+    </div>
+
+    <div class="cl-bp-stats">
+      <div class="cl-bp-stat pend"><div class="l">Pendientes por sincronizar</div><div class="v" id="bpPend">0</div></div>
+      <div class="cl-bp-stat conf"><div class="l">Requieren revisión</div><div class="v" id="bpConf">0</div></div>
+      <div class="cl-bp-stat ok"><div class="l">Sincronizados (30 días)</div><div class="v" id="bpHist">0</div></div>
+      <div class="cl-bp-stat"><div class="l">Registro activo en respaldo</div><div class="v" id="bpActivo" style="font-size:15px">—</div></div>
+    </div>
+
+    <div class="cl-bp-toolbar">
+      <button type="button" class="cl-btn primary" id="bpSync"><i class='bx bx-refresh'></i> Sincronizar ahora</button>
+      <button type="button" class="cl-btn" id="bpExportJson"><i class='bx bx-download'></i> Exportar JSON</button>
+      <button type="button" class="cl-btn" id="bpExportCsv"><i class='bx bx-table'></i> Exportar CSV</button>
+      <button type="button" class="cl-btn" id="bpReload"><i class='bx bx-list-ul'></i> Actualizar</button>
+      <span class="msg" id="bpMsg"></span>
+    </div>
+
+    <div class="cl-bp-section">
+      <h3><i class='bx bx-error-circle' style="color:#b3261e"></i> Conflictos que requieren revisión <span class="n" id="bpConfN">0</span></h3>
+      <div id="bpConflictos"></div>
+    </div>
+
+    <div class="cl-bp-section">
+      <h3><i class='bx bx-time-five' style="color:#a3600a"></i> Pendientes por sincronizar <span class="n" id="bpPendN">0</span></h3>
+      <div id="bpPendientes"></div>
+    </div>
+
+    <div class="cl-bp-section">
+      <h3><i class='bx bx-check-circle' style="color:#1c7a4d"></i> Historial local sincronizado (últimos 30 días) <span class="n" id="bpHistN">0</span></h3>
+      <div id="bpHistorial"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/clasificacion/offline.js') }}"></script>
+<script>
+(function () {
+  var PIN_HASH = {{ pin_hash | tojson }};
+  var URL_PIN = {{ url_for('clasificacion.desbloquear_kiosco') | tojson }};
+  var gate = document.getElementById('bpGate');
+  var panel = document.getElementById('bpPanel');
+  var pinInput = document.getElementById('bpPinInput');
+  var pinError = document.getElementById('bpPinError');
+  var pinBtn = document.getElementById('bpPinBtn');
+  var msgEl = document.getElementById('bpMsg');
+  var MODLABEL = {pre:'Pre producción', post:'Post producción', maquina:'Reporte máquina', fisico:'Total huevo físico'};
+
+  function mostrarMsg(texto, tipo) {
+    if (!msgEl) return;
+    msgEl.textContent = texto || '';
+    msgEl.style.color = tipo === 'error' ? '#b3261e' : (tipo === 'ok' ? '#1c7a4d' : '');
+  }
+  function fechaLocal(ms) {
+    if (!ms) return '—';
+    try { return new Date(ms).toLocaleString('es-CO'); } catch (e) { return '—'; }
+  }
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function actualizarConexion() {
+    var el = document.getElementById('bpConn');
+    if (!el) return;
+    el.textContent = navigator.onLine ? 'En línea' : 'Sin conexión';
+    el.style.color = navigator.onLine ? '' : '#b3261e';
+  }
+
+  function verificarPinLocal(pin) {
+    if (!window.ClasifOffline) return;
+    ClasifOffline.sha256Hex(pin).then(function (hash) {
+      if (hash && hash === PIN_HASH) abrirPanel();
+      else { pinError.textContent = 'PIN incorrecto.'; pinError.hidden = false; pinInput.select(); }
+    });
+  }
+
+  function verificarPin() {
+    var pin = (pinInput.value || '').trim();
+    if (!pin) { pinError.textContent = 'Ingresa el PIN.'; pinError.hidden = false; return; }
+    pinError.hidden = true;
+    if (!navigator.onLine) { verificarPinLocal(pin); return; }
+    fetch(URL_PIN, {
+      method: 'POST', headers: {'Content-Type':'application/json','Accept':'application/json'},
+      body: JSON.stringify({pin: pin})
+    }).then(function (r) { return r.json().then(function (d) { return {ok:r.ok, data:d}; }); })
+      .then(function (res) {
+        if (res.ok && res.data && res.data.ok) abrirPanel();
+        else { pinError.textContent = (res.data && res.data.error) || 'PIN incorrecto.'; pinError.hidden = false; pinInput.select(); }
+      }).catch(function () { verificarPinLocal(pin); });
+  }
+
+  function abrirPanel() {
+    gate.hidden = true;
+    panel.hidden = false;
+    if (window.ClasifOffline) {
+      ClasifOffline.limpiarHistorial().catch(function(){});
+    }
+    cargarRespaldo();
+  }
+
+  function itemHtml(item, estado) {
+    var etiqueta = MODLABEL[item.modulo] || item.modulo;
+    var badge = estado === 'conflicto'
+      ? '<span class="cl-badge red">Requiere revisión</span>'
+      : (estado === 'pendiente' ? '<span class="cl-badge amber">Pendiente</span>' : '<span class="cl-badge green">Sincronizado</span>');
+    var err = item.error ? '<div class="err">' + esc(item.error) + '</div>' : '';
+    var datos = JSON.stringify(item.datos || {}, null, 2);
+    return '<div class="cl-bp-item">' +
+      '<div class="cl-bp-item-top"><b>' + esc(etiqueta) + '</b> ' + badge +
+      '<span class="cl-chip" style="margin-left:auto">Lote ' + esc(item.lote || '—') + '</span></div>' +
+      '<div class="cl-bp-item-meta">Registro #' + esc(item.registro_id) + ' · Guardado local: ' + esc(fechaLocal(item.creado_en)) +
+      (item.sincronizado_en ? ' · Sincronizado: ' + esc(fechaLocal(item.sincronizado_en)) : '') +
+      (item.usuario ? ' · Usuario: ' + esc(item.usuario) : '') + '</div>' + err +
+      '<details><summary>Ver datos capturados</summary><pre>' + esc(datos) + '</pre></details></div>';
+  }
+
+  function pintarLista(id, items, estado, textoVacio) {
+    var cont = document.getElementById(id);
+    if (!cont) return;
+    if (!items.length) {
+      cont.innerHTML = '<div class="cl-bp-empty">' + textoVacio + '</div>';
+      return;
+    }
+    cont.innerHTML = items.map(function (x) { return itemHtml(x, estado); }).join('');
+  }
+
+  function cargarRespaldo() {
+    if (!window.ClasifOffline) return;
+    ClasifOffline.limpiarHistorial().catch(function(){});
+    Promise.all([ClasifOffline.listarRespaldo(), ClasifOffline.leerEstado()]).then(function (res) {
+      var data = res[0], estado = res[1];
+      document.getElementById('bpPend').textContent = data.pendientes.length;
+      document.getElementById('bpConf').textContent = data.conflictos.length;
+      document.getElementById('bpHist').textContent = data.historial.length;
+      document.getElementById('bpPendN').textContent = data.pendientes.length;
+      document.getElementById('bpConfN').textContent = data.conflictos.length;
+      document.getElementById('bpHistN').textContent = data.historial.length;
+      var activo = '—';
+      if (estado && estado.registro) activo = 'Lote ' + estado.registro.lote;
+      document.getElementById('bpActivo').textContent = activo;
+      pintarLista('bpConflictos', data.conflictos, 'conflicto', 'No hay capturas con conflicto.');
+      pintarLista('bpPendientes', data.pendientes, 'pendiente', 'No hay capturas pendientes por sincronizar.');
+      pintarLista('bpHistorial', data.historial, 'sincronizado', 'Aún no hay capturas sincronizadas en este dispositivo.');
+    }).catch(function () { mostrarMsg('No se pudo leer el respaldo local.', 'error'); });
+  }
+
+  async function exportarCsv() {
+    var respaldo = await ClasifOffline.listarRespaldo();
+    var filas = [];
+    var encabezados = ['estado','modulo','registro_id','lote','fecha_texto','creado_en','sincronizado_en','usuario','error','datos_json'];
+    function agregar(item, estado) {
+      filas.push([
+        estado, item.modulo || '', item.registro_id || '', item.lote || '', item.fecha_texto || '',
+        item.creado_en ? new Date(item.creado_en).toISOString() : '',
+        item.sincronizado_en ? new Date(item.sincronizado_en).toISOString() : '',
+        item.usuario || '', item.error || '', JSON.stringify(item.datos || {})
+      ]);
+    }
+    respaldo.conflictos.forEach(function (x) { agregar(x, 'conflicto'); });
+    respaldo.pendientes.forEach(function (x) { agregar(x, 'pendiente'); });
+    respaldo.historial.forEach(function (x) { agregar(x, 'sincronizado'); });
+    function celda(v) {
+      var s = String(v == null ? '' : v).replace(/"/g, '""');
+      return '"' + s + '"';
+    }
+    var csv = '\ufeff' + encabezados.map(celda).join(',') + '\r\n' +
+      filas.map(function (f) { return f.map(celda).join(','); }).join('\r\n');
+    ClasifOffline.descargar('respaldo_clasificacion_' + Date.now() + '.csv', csv, 'text/csv;charset=utf-8');
+  }
+
+  function sincronizarAhora(mostrarMensajes) {
+    if (!window.ClasifOffline) return;
+    if (!navigator.onLine) {
+      if (mostrarMensajes) mostrarMsg('Sin conexión. Las capturas seguirán guardadas localmente.', 'error');
+      return;
+    }
+    if (mostrarMensajes) mostrarMsg('Sincronizando…');
+    ClasifOffline.sincronizarPendientes().then(function (r) {
+      if (mostrarMensajes) {
+        if (r.offline) mostrarMsg('Sin conexión.', 'error');
+        else if (r.conflictos) mostrarMsg('Se sincronizaron ' + r.subidos + '; ' + r.conflictos + ' requieren revisión.', 'error');
+        else mostrarMsg('Sincronización completada: ' + r.subidos + ' captura(s).', 'ok');
+      }
+      cargarRespaldo();
+    }).catch(function () { if (mostrarMensajes) mostrarMsg('No se pudo sincronizar.', 'error'); });
+  }
+
+  function iniciarPanel() {
+    actualizarConexion();
+    window.addEventListener('online', function () {
+      actualizarConexion();
+      sincronizarAhora(!!(panel && !panel.hidden));
+    });
+    window.addEventListener('offline', actualizarConexion);
+    pinBtn.addEventListener('click', verificarPin);
+    pinInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') verificarPin(); });
+    document.getElementById('bpSync').addEventListener('click', function () { sincronizarAhora(true); });
+    document.getElementById('bpReload').addEventListener('click', function () { cargarRespaldo(); mostrarMsg(''); });
+    document.getElementById('bpExportJson').addEventListener('click', function () {
+      ClasifOffline.exportarJSON().then(function (data) {
+        ClasifOffline.descargar('respaldo_clasificacion_' + Date.now() + '.json', JSON.stringify(data, null, 2), 'application/json');
+      });
+    });
+    document.getElementById('bpExportCsv').addEventListener('click', exportarCsv);
+    if (window.ClasifOffline) ClasifOffline.registrarServiceWorker();
+  }
+
+  iniciarPanel();
+})();
+</script>
+{% endblock %}

@@ -1,7 +1,15 @@
 {% extends 'generales/layout.html' %}
 {% from 'clasificacion/_icono_tab.html' import icono_tab with context %}
 {% block title %}{{ modulo_info.label }} — Clasificación de huevo{% endblock %}
-{% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
+{% block head %}
+{% include 'clasificacion/_estilos.html' %}
+<link rel="manifest" href="{{ url_for('static', filename='manifest_clasificacion.webmanifest') }}">
+<meta name="clasif-offline" content="operator">
+<meta name="theme-color" content="#97271c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clasificación">
+{% endblock %}
 {% block content %}
 {% set activo_id = registro.id if registro else 0 %}
 {% set pendientes = namespace(lista=[]) %}
@@ -19,6 +27,7 @@
     {% for key, label in modulos_permitidos %}
     {% set guardado = registro and registro.modulos_data.get(key) %}
     <a class="cl-tab tone-{{ key }} {{ 'active' if modulo == key }}"
+       data-modulo="{{ key }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista=key) }}">
       {{ icono_tab('clasif_' ~ key, modulos[key].icono, label) }}
       <span class="cl-tab-txt"><small>Módulo asignado</small><strong>{{ label }}</strong></span>
@@ -135,7 +144,7 @@
       <span class="cl-kiosk-modal-ico"><i class='bx bx-lock-alt'></i></span>
       <div>
         <h3 id="clKioskPinTitle">Acceso administrador</h3>
-        <p>Ingresa el PIN de Superadmin para salir del modo bloqueado.</p>
+        <p>Ingresa el PIN de seguridad (Superadmin, Supervisor o Líder) para salir del modo bloqueado.</p>
       </div>
       <button type="button" class="cl-kiosk-modal-close" id="clKioskPinClose" aria-label="Cerrar">×</button>
     </div>
@@ -152,6 +161,7 @@
         <a class="cl-btn gold" href="{{ url_for('main.revertir_suplantacion') }}">Salir de suplantación</a>
         {% endif %}
         <a class="cl-btn danger" href="{{ url_for('main.logout') }}">Cambiar de usuario</a>
+        <a class="cl-btn" href="{{ url_for('clasificacion.respaldo_local') }}">Respaldo local</a>
         <button type="button" class="cl-btn" id="clKioskExitFull">Salir de pantalla completa</button>
         <button type="button" class="cl-btn" id="clKioskRelock">Volver al formulario</button>
       </div>
@@ -159,20 +169,37 @@
   </div>
 </div>
 
+<div class="cl-kiosk-conn" id="clKioskConn" hidden><i class='bx bx-wifi-off'></i> Sin conexión · guardado local</div>
 <div class="cl-kiosk-alert" id="clKioskAlert" hidden></div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/clasificacion/offline.js') }}"></script>
 <script>
 (function () {
   var pagina = document.querySelector('.cl-page-operador');
   var actualId = parseInt((pagina && pagina.dataset.activoId) || '0', 10);
   var urlEstado = {{ url_for('clasificacion.estado_registro_operador') | tojson }};
   var urlPin = {{ url_for('clasificacion.desbloquear_kiosco') | tojson }};
+  var urlsOffline = [
+    {{ url_for('clasificacion.registro_clasificacion') | tojson }},
+    {% for key, label in modulos_permitidos %}{{ url_for('clasificacion.registro_clasificacion', vista=key) | tojson }},{% endfor %}
+    {{ url_for('clasificacion.respaldo_local') | tojson }}
+  ];
+  var snapshotInicial = {{ snapshot_inicial | tojson }};
+  var pinHash = {{ pin_hash | tojson }};
+  var moduloActual = {{ modulo | tojson }};
+  var usuarioNombre = {{ (session.get('user_nombre') or '') | tojson }};
+  var FACTORES_FIS = {{ fis_factores | tojson }};
+  var CATLABEL = {{ categoria_label | tojson }};
+  var CATS_FIS = {{ categorias | list | tojson }};
+  var MODLABEL = {pre:'Pre producción', post:'Post producción', maquina:'Reporte máquina', fisico:'Total huevo físico'};
+  var estadoSnapshot = snapshotInicial || null;
   var overlay = document.getElementById('kioskStartOverlay');
   var adminUnlocked = false;
   var wakeLock = null;
   var cambiando = false;
+  var redSinConexion = false;
 
   // ---------------- Escala dinamica segun el tamano real de pantalla ----------------
   function ajustarEscalaKiosco() {
@@ -286,6 +313,28 @@
   if (pinClose) pinClose.addEventListener('click', cerrarPin);
   if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) cerrarPin(); });
 
+  function abrirPanelAdmin() {
+    pinForm.hidden = true;
+    adminPanel.hidden = false;
+  }
+
+  function verificarPinLocal(pin) {
+    if (!window.ClasifOffline || !pinHash) {
+      pinError.textContent = 'No se pudo validar el PIN sin conexión.';
+      pinError.hidden = false;
+      return;
+    }
+    ClasifOffline.sha256Hex(pin).then(function (hash) {
+      if (hash && hash === pinHash) {
+        abrirPanelAdmin();
+      } else {
+        pinError.textContent = 'PIN incorrecto.';
+        pinError.hidden = false;
+        pinInput.select();
+      }
+    });
+  }
+
   if (pinForm) {
     pinForm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -293,6 +342,10 @@
       if (!pin) {
         pinError.textContent = 'Ingresa el PIN.';
         pinError.hidden = false;
+        return;
+      }
+      if (!navigator.onLine) {
+        verificarPinLocal(pin);
         return;
       }
       fetch(urlPin, {
@@ -303,16 +356,14 @@
         return r.json().then(function (d) { return { ok: r.ok, data: d }; });
       }).then(function (res) {
         if (res.ok && res.data && res.data.ok) {
-          pinForm.hidden = true;
-          adminPanel.hidden = false;
+          abrirPanelAdmin();
         } else {
           pinError.textContent = (res.data && res.data.error) || 'PIN incorrecto.';
           pinError.hidden = false;
           pinInput.select();
         }
       }).catch(function () {
-        pinError.textContent = 'No se pudo validar el PIN.';
-        pinError.hidden = false;
+        verificarPinLocal(pin);
       });
     });
   }
@@ -352,29 +403,276 @@
     } catch (e) { return []; }
   }
 
-  function swapDesdeDoc(doc) {
+  // ---------------- Respaldo local / modo sin conexion ----------------
+  function actualizarIndicadorConexion(forzado) {
+    if (typeof forzado === 'boolean') redSinConexion = forzado;
+    var offline = !navigator.onLine || redSinConexion;
+    var el = document.getElementById('clKioskConn');
+    if (el) el.hidden = !offline;
+  }
+
+  function escaparHtml(txt) {
+    return String(txt == null ? '' : txt)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function fmtNum(n) { return (Math.round(Number(n) || 0)).toLocaleString('es-CO'); }
+
+  function resumenPayload(modulo, datos) {
+    datos = datos || {};
+    function n(k) { return parseInt(datos[k] || 0, 10) || 0; }
+    if (modulo === 'pre' || modulo === 'post') {
+      return {
+        totalLabel: 'Total',
+        total: n('sucio') + n('totiado') + n('yema') + n('cascara'),
+        chips: [['Sucio', n('sucio')], ['Totiado', n('totiado')], ['Yema', n('yema')], ['Cáscara', n('cascara')]]
+      };
+    }
+    if (modulo === 'maquina') {
+      var cats = ['jumbo', 'extra', 'aa', 'a', 'b', 'c'];
+      return {
+        totalLabel: 'Total producido',
+        total: cats.reduce(function (s, c) { return s + n(c); }, 0),
+        chips: cats.map(function (c) { return [CATLABEL[c], n(c)]; })
+      };
+    }
+    if (modulo === 'fisico') {
+      var chips = [];
+      var total = 0;
+      CATS_FIS.forEach(function (c) {
+        var fac = FACTORES_FIS[c] || {carro: 0, pila: 0, cubeta: 0};
+        var t = n(c + '_carros') * fac.carro + n(c + '_pilas') * fac.pila +
+                n(c + '_cubetas') * fac.cubeta + n(c + '_sobrante');
+        total += t;
+        chips.push([CATLABEL[c], t]);
+      });
+      return {totalLabel: 'Total huevo físico', total: total, chips: chips};
+    }
+    return {totalLabel: 'Total', total: 0, chips: []};
+  }
+
+  function renderSavedLocal(modulo, reg, datos, estado, error) {
+    var paginaEl = document.querySelector('.cl-page-operador');
+    if (!paginaEl) return;
+    var card = paginaEl.querySelector('.cl-card');
+    if (!card) return;
+    var res = resumenPayload(modulo, datos);
+    var lote = (reg && reg.lote) || '';
+    var fecha = (reg && reg.fecha_texto) || '';
+    var etiquetaMod = MODLABEL[modulo] || modulo;
+    var titulo = estado === 'conflicto' ? 'GUARDADO LOCAL · REQUIERE REVISIÓN' : 'MÓDULO GUARDADO';
+    var espera = '';
+    if (estado === 'pendiente') {
+      espera = '<div class="cl-saved-wait"><span class="cl-saved-spinner"></span> Guardado en este dispositivo · Pendiente por sincronizar</div>';
+    } else if (estado === 'conflicto') {
+      espera = '<div class="cl-saved-wait conflicto"><i class="bx bx-error-circle"></i> Guardado en este dispositivo · Requiere revisión del Líder o Superadmin</div>';
+    } else {
+      espera = '<div class="cl-saved-wait"><i class="bx bx-check-circle"></i> Sincronizado con el servidor</div>';
+    }
+    var chipsHtml = res.chips.map(function (c) {
+      return '<span>' + escaparHtml(c[0]) + ' <b>' + fmtNum(c[1]) + '</b></span>';
+    }).join('');
+    var nota = estado === 'conflicto' && error
+      ? '<div class="cl-saved-note" style="color:#7c1b15"><b>Motivo:</b> ' + escaparHtml(error) + '</div>'
+      : '<div class="cl-saved-note">' + (estado === 'sincronizado'
+          ? 'Tus datos quedaron registrados. Si hay un error, solo el Superadmin puede modificarlos.'
+          : 'El respaldo local está guardado en este dispositivo y se enviará al servidor cuando haya conexión.') + '</div>';
+    var html = '<div class="cl-card cl-formcard cl-saved-card">' +
+      '<div class="cl-formhead cl-formhead-hero cl-saved-hero"><div>' +
+      '<div class="cl-formhead-meta">' +
+      '<span class="cl-formhead-fecha"><i class="bx bx-calendar"></i>' + escaparHtml(fecha) + '</span>' +
+      '<span class="cl-formhead-lote"><i class="bx bx-package"></i>Lote ' + escaparHtml(lote) + '</span>' +
+      '</div>' +
+      '<div class="cl-saved-check"><i class="bx bx-check"></i></div>' +
+      '<div class="cl-saved-title">' + titulo + '</div>' +
+      '<div class="cl-saved-sub">' + escaparHtml(etiquetaMod) + ' · Lote ' + escaparHtml(lote) + '</div>' +
+      '</div></div>' +
+      '<div class="cl-saved-body">' +
+      '<div class="cl-saved-total"><span>' + escaparHtml(res.totalLabel) + '</span><b>' + fmtNum(res.total) + '</b></div>' +
+      '<div class="cl-saved-chips">' + chipsHtml + '</div>' +
+      espera + nota +
+      '</div></div>';
+    card.outerHTML = html;
+    // Marcar la pestana del modulo como guardada
+    document.querySelectorAll('.cl-page-operador .cl-tabs a').forEach(function (a) {
+      var mod = a.dataset.modulo ||
+        ((a.getAttribute('href') || '').match(/[?&]vista=([^&]+)/) || [])[1] || '';
+      if (mod === modulo) {
+        var badge = a.querySelector('.cl-tab-badge');
+        if (badge) { badge.className = 'cl-tab-badge ok'; badge.innerHTML = '<i class="bx bx-check"></i>'; }
+      }
+    });
+    ajustarEscalaKiosco();
+  }
+
+  function aplicarSnapshotAlDOM(snap) {
+    if (!snap || !snap.registro) return;
+    var paginaEl = document.querySelector('.cl-page-operador');
+    if (!paginaEl) return;
+    actualId = Number(snap.activo_id || 0);
+    paginaEl.dataset.activoId = String(actualId);
+    paginaEl.querySelectorAll('input[name="registro_id"]').forEach(function (inp) {
+      inp.value = String(actualId);
+    });
+    paginaEl.querySelectorAll('.cl-formhead-fecha').forEach(function (el) {
+      el.innerHTML = '<i class="bx bx-calendar"></i>' + escaparHtml(snap.registro.fecha_texto || '');
+    });
+    paginaEl.querySelectorAll('.cl-formhead-lote').forEach(function (el) {
+      el.innerHTML = '<i class="bx bx-package"></i>Lote ' + escaparHtml(snap.registro.lote || '');
+    });
+    paginaEl.querySelectorAll('.cl-campo-fecha').forEach(function (inp) {
+      inp.value = snap.registro.fecha_texto || '';
+    });
+    paginaEl.querySelectorAll('.cl-campo-lote').forEach(function (inp) {
+      inp.value = snap.registro.lote || '';
+    });
+  }
+
+  function actualizarBadgesSnapshot(snap) {
+    if (!snap) return;
+    document.querySelectorAll('.cl-page-operador .cl-tabs a').forEach(function (a) {
+      var mod = a.dataset.modulo ||
+        ((a.getAttribute('href') || '').match(/[?&]vista=([^&]+)/) || [])[1] || '';
+      if (!mod) return;
+      var guardado = !!(snap.modulos && snap.modulos[mod] && snap.modulos[mod].guardado);
+      var badge = a.querySelector('.cl-tab-badge');
+      if (!badge) return;
+      if (guardado) {
+        badge.className = 'cl-tab-badge ok';
+        badge.title = 'Módulo guardado';
+        badge.innerHTML = '<i class="bx bx-check"></i>';
+      } else {
+        badge.className = 'cl-tab-badge pending';
+        badge.title = '';
+        badge.textContent = 'Pend.';
+      }
+    });
+  }
+
+  function aplicarEstadoOffline(usarSnapshotGuardado) {
+    if (!window.ClasifOffline) return Promise.resolve();
+    var offline = usarSnapshotGuardado === true;
+    return ClasifOffline.leerEstado().then(function (snap) {
+      if (!snap) return;
+      estadoSnapshot = snap;
+      var paginaEl = document.querySelector('.cl-page-operador');
+      if (!paginaEl) return;
+      if (snap.registro) aplicarSnapshotAlDOM(snap);
+      if (offline) actualizarBadgesSnapshot(snap);
+      var modulo = paginaEl.dataset.modulo;
+      var activoId = Number(snap.activo_id || 0);
+      return ClasifOffline.obtenerItemActivo(activoId, modulo).then(function (item) {
+        if (item) {
+          renderSavedLocal(modulo, snap.registro || {}, item.datos, item.estado, item.error);
+        } else if (offline && snap.modulos && snap.modulos[modulo] && snap.modulos[modulo].guardado) {
+          renderSavedLocal(modulo, snap.registro || {}, snap.modulos[modulo].datos || {}, 'sincronizado', null);
+        }
+      });
+    }).catch(function () {});
+  }
+
+  var sincronizando = false;
+  function sincronizarAlVolver() {
+    if (sincronizando || !window.ClasifOffline || !navigator.onLine) return Promise.resolve();
+    sincronizando = true;
+    return ClasifOffline.sincronizarPendientes().then(function (res) {
+      if (res && res.conflictos > 0) {
+        mostrarAlerta(res.conflictos + ' captura(s) requieren revisión del Líder o Superadmin. Consulte Respaldo local.', 'error');
+      }
+      if (res && res.offline) { actualizarIndicadorConexion(true); return null; }
+      actualizarIndicadorConexion(false);
+      return ClasifOffline.refrescarSnapshot().then(function (snap) {
+        if (!snap) {
+          actualizarIndicadorConexion(true);
+          if (res && res.subidos > 0) cargarUrl(window.location.href, false);
+          return null;
+        }
+        estadoSnapshot = snap;
+        return ClasifOffline.precachearPaginas(urlsOffline).then(function () {
+          var paginaEl = document.querySelector('.cl-page-operador');
+          var modulo = paginaEl ? paginaEl.dataset.modulo : '';
+          var nuevoId = Number(snap.activo_id || 0);
+          if (nuevoId !== actualId) {
+            cargarUrl(window.location.href, false);
+            return null;
+          }
+          return ClasifOffline.obtenerItemActivo(nuevoId, modulo).then(function (item) {
+            if (item) return aplicarEstadoOffline(true);
+            if (res && res.subidos > 0) {
+              cargarUrl(window.location.href, false);
+              return null;
+            }
+            actualizarBadgesSnapshot(snap);
+            return null;
+          });
+        });
+      });
+    }).catch(function () {}).finally(function () { sincronizando = false; });
+  }
+
+  function swapDesdeDoc(doc, opciones) {
+    opciones = opciones || {};
     var nuevo = doc.querySelector('.cl-page-operador');
     var actual = document.querySelector('.cl-page-operador');
-    if (!nuevo || !actual) { window.location.reload(); return; }
+    if (!nuevo || !actual) {
+      if (!opciones.desdeCache && navigator.onLine) window.location.reload();
+      else mostrarAlerta('No se pudo cargar la pantalla sin conexión.', 'error');
+      return false;
+    }
     actual.replaceWith(nuevo);
     actualId = parseInt(nuevo.dataset.activoId || '0', 10);
     ejecutarScripts(nuevo);
     ajustarEscalaKiosco();
+    if (opciones.desdeCache || !navigator.onLine) {
+      actualizarIndicadorConexion(true);
+      aplicarEstadoOffline(true);
+    } else if (window.ClasifOffline) {
+      ClasifOffline.precachearPaginas(urlsOffline).catch(function () {});
+      ClasifOffline.refrescarSnapshot().then(function (s) {
+        if (s) { estadoSnapshot = s; actualizarBadgesSnapshot(s); }
+      }).catch(function () {});
+    }
+    return true;
   }
 
   function cargarUrl(url, reemplazarHistorial) {
     if (cambiando) return;
     cambiando = true;
+    var esperado = '';
+    try { esperado = new URL(url, window.location.href).searchParams.get('vista') || ''; } catch (e) {}
     fetch(url, { headers: { 'X-Requested-With': 'fetch', 'Accept': 'text/html' }, cache: 'no-store' })
-      .then(function (r) { return r.text(); })
-      .then(function (html) {
-        var doc = new DOMParser().parseFromString(html, 'text/html');
-        swapDesdeDoc(doc);
-        if (reemplazarHistorial && window.history && history.replaceState) {
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var desdeCache = r.headers.get('X-Clasif-Cache') === '1';
+        return r.text().then(function (html) { return { html: html, desdeCache: desdeCache }; });
+      })
+      .then(function (res) {
+        var doc = new DOMParser().parseFromString(res.html, 'text/html');
+        var nuevo = doc.querySelector('.cl-page-operador');
+        if (!nuevo) {
+          if (res.desdeCache || !navigator.onLine) {
+            mostrarAlerta('La pantalla no está disponible sin conexión.', 'error');
+            return;
+          }
+          window.location.reload();
+          return;
+        }
+        if (esperado && nuevo.dataset.modulo && nuevo.dataset.modulo !== esperado &&
+            (res.desdeCache || !navigator.onLine)) {
+          mostrarAlerta('Ese módulo aún no está disponible sin conexión. Ábrelo una vez con internet.', 'error');
+          return;
+        }
+        if (res.desdeCache) actualizarIndicadorConexion(true);
+        if (swapDesdeDoc(doc, { desdeCache: res.desdeCache }) &&
+            reemplazarHistorial && window.history && history.replaceState) {
           try { history.replaceState({}, '', url); } catch (e) {}
         }
       })
-      .catch(function () { window.location.href = url; })
+      .catch(function () {
+        if (!navigator.onLine) actualizarIndicadorConexion(true);
+        mostrarAlerta('No se pudo cargar la pantalla. Revise la conexión.', 'error');
+      })
       .finally(function () { cambiando = false; });
   }
 
@@ -386,56 +684,191 @@
     cargarUrl(a.href, true);
   });
 
-  // Guardado del módulo por AJAX: muestra el estado guardado sin recargar
+  // Guardado local-first (con o sin conexion): respalda en IndexedDB y luego sincroniza
   document.addEventListener('submit', function (e) {
     var form = e.target.closest('.cl-page-operador form.cl-modform');
     if (!form) return;
+    if (!window.ClasifOffline) return;
     e.preventDefault();
     if (form.dataset.enviando === '1') return;
     form.dataset.enviando = '1';
     var btn = form.querySelector('button[type="submit"]');
     var textoBtn = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+
+    var paginaEl = document.querySelector('.cl-page-operador');
+    var modulo = paginaEl.dataset.modulo;
+    var registroId = parseInt(paginaEl.dataset.activoId || '0', 10);
+    if (!registroId) {
+      mostrarAlerta('No hay un lote activo para guardar. Espere al Supervisor o Líder.', 'error');
+      form.dataset.enviando = '0';
+      if (btn) { btn.disabled = false; btn.textContent = textoBtn; }
+      return;
+    }
+    var snap = estadoSnapshot || {};
+    var reg = snap.registro || {};
     var fd = new FormData(form);
-    fetch(form.action, {
-      method: 'POST', body: fd, redirect: 'follow',
-      headers: { 'X-Requested-With': 'fetch', 'Accept': 'text/html' }
-    }).then(function (r) { return r.text(); }).then(function (html) {
-      var doc = new DOMParser().parseFromString(html, 'text/html');
-      var errores = extraerErrores(doc);
-      if (errores.length) {
-        mostrarAlerta(errores.join(' '), 'error');
-        form.dataset.enviando = '0';
-        if (btn) { btn.disabled = false; btn.textContent = textoBtn; }
+    var datos = {};
+    var fotoFile = null;
+    fd.forEach(function (v, k) {
+      if (k === 'foto_panel') {
+        if (v && v.name) fotoFile = v;
+      } else if (k !== 'registro_id') {
+        datos[k] = v;
+      }
+    });
+    var item = {
+      id_cliente: ClasifOffline.uuid(),
+      registro_id: registroId,
+      lote: reg.lote || '',
+      fecha_texto: reg.fecha_texto || '',
+      modulo: modulo,
+      datos: datos,
+      foto_data: null,
+      creado_en: Date.now(),
+      estado: 'pendiente',
+      usuario: usuarioNombre
+    };
+    var regInfo = { lote: item.lote, fecha_texto: item.fecha_texto };
+
+    ClasifOffline.comprimirImagen(fotoFile).then(function (dataUrl) {
+      item.foto_data = dataUrl || null;
+      return ClasifOffline.encolar(item);
+    }).then(function () {
+      renderSavedLocal(modulo, regInfo, datos, 'pendiente', null);
+      if (!navigator.onLine) {
+        actualizarIndicadorConexion(true);
         return;
       }
-      swapDesdeDoc(doc);
+      return ClasifOffline.sincronizarItem(item).then(function (res) {
+        if (res.ok) {
+          actualizarIndicadorConexion(false);
+          renderSavedLocal(modulo, regInfo, datos, 'sincronizado', null);
+          return ClasifOffline.refrescarSnapshot().then(function (s) {
+            if (s) estadoSnapshot = s;
+            cargarUrl(window.location.href, false);
+          });
+        }
+        if (res.conflicto) {
+          actualizarIndicadorConexion(false);
+          renderSavedLocal(modulo, regInfo, datos, 'conflicto', res.motivo);
+          mostrarAlerta('Guardado localmente. Requiere revisión: ' + (res.motivo || ''), 'error');
+          return;
+        }
+        if (res.offline) {
+          actualizarIndicadorConexion(true);
+          return;
+        }
+        actualizarIndicadorConexion(false);
+        renderSavedLocal(modulo, regInfo, datos, 'pendiente', res.error || null);
+        mostrarAlerta('Guardado localmente; no se pudo enviar: ' + (res.error || 'revise la conexión'), 'error');
+      });
     }).catch(function () {
-      mostrarAlerta('No se pudo guardar. Intente de nuevo.', 'error');
+      mostrarAlerta('No se pudo guardar localmente. Intente de nuevo.', 'error');
       form.dataset.enviando = '0';
       if (btn) { btn.disabled = false; btn.textContent = textoBtn; }
     });
   });
 
-  // ---------------- Sondeo: nuevo lote activo ----------------
+  // ---------------- Sondeo: nuevo lote activo y avance de otros puestos ----------------
+  var contadorSondeo = 0;
+  function refrescarEstadoRemoto() {
+    if (!window.ClasifOffline || !navigator.onLine) return;
+    ClasifOffline.refrescarSnapshot().then(function (snap) {
+      if (!snap) { actualizarIndicadorConexion(true); return; }
+      actualizarIndicadorConexion(false);
+      estadoSnapshot = snap;
+      var nuevoId = Number(snap.activo_id || 0);
+      if (nuevoId !== actualId) {
+        cargarUrl(window.location.href, false);
+        return;
+      }
+      actualizarBadgesSnapshot(snap);
+      // Si quedo alguna captura pendiente (p. ej. la red volvió sin evento online),
+      // se reintenta la sincronizacion automaticamente.
+      ClasifOffline.listarCola().then(function (cola) {
+        if (cola && cola.some(function (x) { return x.estado === 'pendiente'; })) {
+          sincronizarAlVolver();
+        }
+      }).catch(function () {});
+    }).catch(function () { actualizarIndicadorConexion(true); });
+  }
+
   function consultarEstado() {
-    if (cambiando) return;
+    if (cambiando || !navigator.onLine) return;
     fetch(urlEstado, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (d && typeof d.activo_id !== 'undefined' && Number(d.activo_id) !== actualId) {
-          actualId = Number(d.activo_id);
+        if (!d) return;
+        if (redSinConexion) {
+          actualizarIndicadorConexion(false);
+          sincronizarAlVolver();
+        } else {
+          actualizarIndicadorConexion(false);
+        }
+        if (typeof d.activo_id !== 'undefined' && Number(d.activo_id) !== actualId) {
           cargarUrl(window.location.href, false);
         }
-      }).catch(function () {});
+      }).catch(function () { actualizarIndicadorConexion(true); });
+    contadorSondeo += 1;
+    if (contadorSondeo >= 4) {
+      contadorSondeo = 0;
+      refrescarEstadoRemoto();
+    }
   }
   setInterval(consultarEstado, 2500);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) {
       consultarEstado();
+      if (navigator.onLine) {
+        refrescarEstadoRemoto();
+        sincronizarAlVolver();
+      }
       if (document.fullscreenElement) activarWakeLock();
     }
   });
+
+  window.addEventListener('offline', function () {
+    actualizarIndicadorConexion(true);
+  });
+  window.addEventListener('online', function () {
+    actualizarIndicadorConexion(false);
+    mostrarAlerta('Conexión restablecida. Sincronizando capturas…', 'ok');
+    sincronizarAlVolver();
+  });
+
+  // ---------------- Inicializacion offline / sincronizacion ----------------
+  actualizarIndicadorConexion();
+  if (window.ClasifOffline) {
+    ClasifOffline.registrarServiceWorker();
+    if (snapshotInicial) estadoSnapshot = snapshotInicial;
+    ClasifOffline.leerEstado().then(function (existente) {
+      // Evita que una copia HTML en caché sobrescriba un respaldo más reciente.
+      var inicial = snapshotInicial || null;
+      var usarInicial = !!inicial && (
+        !existente ||
+        String(inicial.sincronizado_en || '') > String(existente.sincronizado_en || '') ||
+        (!existente.sincronizado_en && !inicial.sincronizado_en)
+      );
+      if (usarInicial) return ClasifOffline.guardarEstado(inicial);
+      return null;
+    }).catch(function () {}).then(function () {
+      return aplicarEstadoOffline(!navigator.onLine);
+    });
+    ClasifOffline.limpiarHistorial().catch(function () {});
+    if (navigator.onLine) {
+      ClasifOffline.refrescarSnapshot().then(function (snap) {
+        if (!snap) { actualizarIndicadorConexion(true); return; }
+        actualizarIndicadorConexion(false);
+        estadoSnapshot = snap;
+        actualizarBadgesSnapshot(snap);
+      }).catch(function () { actualizarIndicadorConexion(true); });
+      ClasifOffline.precachearPaginas(urlsOffline).catch(function () {});
+      sincronizarAlVolver();
+    } else {
+      actualizarIndicadorConexion(true);
+    }
+  }
 })();
 </script>
 {% endblock %}

@@ -2,6 +2,9 @@ import os
 import uuid
 import hmac
 import time
+import base64
+import hashlib
+import re
 from datetime import datetime
 
 from flask import (
@@ -32,6 +35,44 @@ def _usuario_actual():
         'nombre': session.get('user_nombre') or 'Usuario',
         'rol': session.get('user_rol') or '',
     }
+
+
+def _pin_hash():
+    pin = str(current_app.config.get('CLASIFICACION_KIOSK_PIN', '2580'))
+    return hashlib.sha256(pin.encode('utf-8')).hexdigest()
+
+
+def _guardar_evidencia_data_url(data_url):
+    """Guarda una foto de evidencia recibida como data URL (captura offline)."""
+    m = re.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', str(data_url or ''), re.S)
+    if not m:
+        raise etapa1.ValidacionError('La evidencia de la captura offline no es válida.')
+    extension = 'jpg' if m.group(1) in ('jpeg', 'jpg') else m.group(1)
+    try:
+        binario = base64.b64decode(m.group(2), validate=True)
+    except Exception:
+        raise etapa1.ValidacionError('La evidencia de la captura offline está dañada.')
+    if len(binario) > 8 * 1024 * 1024:
+        raise etapa1.ValidacionError('La imagen de evidencia no puede superar 8 MB.')
+    carpeta = os.path.join(current_app.root_path, 'static', 'uploads', 'clasificacion')
+    os.makedirs(carpeta, exist_ok=True)
+    nombre = f"{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:8]}.{extension}"
+    with open(os.path.join(carpeta, nombre), 'wb') as archivo:
+        archivo.write(binario)
+    return nombre
+
+
+def _eliminar_evidencia_archivo(nombre):
+    """Borra una evidencia recien guardada si la sincronizacion no la uso."""
+    try:
+        if not nombre:
+            return
+        carpeta = os.path.join(current_app.root_path, 'static', 'uploads', 'clasificacion')
+        ruta = os.path.join(carpeta, os.path.basename(str(nombre)))
+        if os.path.isfile(ruta):
+            os.remove(ruta)
+    except Exception:
+        pass
 
 
 def _guardar_evidencia_archivo():
@@ -100,6 +141,8 @@ def registro_clasificacion():
             categorias=etapa1.CATEGORIAS,
             categoria_label=etapa1.CATEGORIA_LABEL,
             fis_factores=etapa1.FIS_FACTORES,
+            pin_hash=_pin_hash(),
+            snapshot_inicial=etapa1.snapshot_activo(rol),
         )
 
     # ---- Supervisor / Líder / Superadmin ----
@@ -173,6 +216,78 @@ def registro_clasificacion():
 
 
 _KIOSK_PIN_INTENTOS = {}
+
+
+@clasificacion_bp.route('/clasificacion/sw.js')
+def service_worker_clasificacion():
+    """Sirve el Service Worker con alcance /clasificacion/."""
+    ruta = os.path.join(current_app.root_path, 'static', 'js', 'clasificacion', 'sw.js')
+    try:
+        with open(ruta, encoding='utf-8') as archivo:
+            contenido = archivo.read()
+    except Exception:
+        return ('', 404)
+    respuesta = current_app.response_class(contenido, mimetype='application/javascript')
+    respuesta.headers['Service-Worker-Allowed'] = '/clasificacion/'
+    respuesta.headers['Cache-Control'] = 'no-cache'
+    return respuesta
+
+
+@clasificacion_bp.route('/clasificacion/registro/offline/snapshot')
+@login_requerido
+def snapshot_offline():
+    usuario = _usuario_actual()
+    if not etapa1.rol_pertenece(usuario['rol']):
+        return jsonify(ok=False, error='No autorizado.'), 403
+    return jsonify(etapa1.snapshot_activo(usuario['rol']))
+
+
+@clasificacion_bp.route('/clasificacion/registro/offline/sincronizar', methods=['POST'])
+@login_requerido
+def sincronizar_offline():
+    usuario = _usuario_actual()
+    data = request.get_json(silent=True) or {}
+    try:
+        foto_panel = None
+        if str(data.get('modulo', '')) == 'maquina' and data.get('foto_data'):
+            foto_panel = _guardar_evidencia_data_url(data.get('foto_data'))
+        try:
+            resultado = etapa1.guardar_modulo_offline(
+                usuario,
+                str(data.get('modulo', '')),
+                data.get('registro_id'),
+                data.get('datos') or {},
+                str(data.get('id_cliente', '')),
+                foto_panel=foto_panel,
+            )
+        except Exception:
+            if foto_panel:
+                _eliminar_evidencia_archivo(foto_panel)
+            raise
+        if foto_panel and resultado.get('duplicado'):
+            # Un reintento de una captura ya sincronizada no necesita otra foto.
+            _eliminar_evidencia_archivo(foto_panel)
+        return jsonify(ok=True, duplicado=resultado['duplicado'],
+                       registro_id=resultado['registro_id'], modulo=resultado['modulo'])
+    except etapa1.ConflictoOffline as error:
+        return jsonify(ok=False, conflicto=True, motivo=str(error)), 409
+    except etapa1.ClasificacionError as error:
+        return jsonify(ok=False, error=str(error)), 400
+
+
+@clasificacion_bp.route('/clasificacion/respaldo-local')
+@login_requerido
+def respaldo_local():
+    usuario = _usuario_actual()
+    if not etapa1.rol_pertenece(usuario['rol']):
+        flash('Acceso denegado.', 'error')
+        return redirect(url_for('main.pantalla_principal'))
+    return render_template(
+        'clasificacion/respaldo_local.html',
+        usuario=usuario,
+        rol=usuario['rol'],
+        pin_hash=_pin_hash(),
+    )
 
 
 @clasificacion_bp.route('/clasificacion/kiosk/desbloquear', methods=['POST'])

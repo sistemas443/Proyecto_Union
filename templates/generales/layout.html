@@ -980,7 +980,7 @@
   </script>
 
   <!-- VIGILANTE INACTIVIDAD -->
-  {% if session.get('user_id') %}
+  {% if session.get('user_id') and not kiosk_operador %}
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       let temporizadorInactividad;

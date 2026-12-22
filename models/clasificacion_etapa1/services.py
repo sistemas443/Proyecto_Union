@@ -122,6 +122,11 @@ class PermisoError(ClasificacionError):
     pass
 
 
+class ConflictoOffline(ClasificacionError):
+    """La captura offline no pudo aplicarse porque el registro cambio."""
+    pass
+
+
 # ---------------------------------------------------------------------------
 # Utilidades
 # ---------------------------------------------------------------------------
@@ -339,6 +344,16 @@ DDL = (
     """
     CREATE INDEX IF NOT EXISTS ix_clasificacion_auditoria_registro
         ON clasificacion_auditoria (registro_id, creado_en)
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS clasificacion_offline_sync (
+        id_cliente VARCHAR(80) PRIMARY KEY,
+        registro_id INTEGER,
+        modulo VARCHAR(20),
+        usuario_id INTEGER,
+        usuario_nombre VARCHAR(150),
+        recibido_en TIMESTAMP NOT NULL DEFAULT NOW()
+    )
     """,
 )
 
@@ -590,6 +605,150 @@ def contar_registros():
     try:
         cur.execute("SELECT COUNT(*) FROM clasificacion_registro")
         return int(cur.fetchone()[0])
+    finally:
+        cur.close()
+        conn.close()
+
+
+def _json_clean(valor):
+    if hasattr(valor, 'isoformat'):
+        return valor.isoformat()
+    if isinstance(valor, dict):
+        return {k: _json_clean(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_json_clean(v) for v in valor]
+    return valor
+
+
+def snapshot_activo(rol):
+    """Copia del Registro principal activo y sus modulos para respaldo offline."""
+    activo = get_registro_activo()
+    if not activo:
+        return {'activo_id': 0, 'registro': None, 'modulos': {}}
+    modulos_rol = modulos_de_rol(rol) if rol in ROLES_OPERADORES else list(MODULOS.keys())
+    salida_mods = {}
+    for mod in modulos_rol:
+        md = activo['modulos_data'].get(mod)
+        if not md:
+            continue
+        limpio = {k: v for k, v in md.items() if k != 'foto_panel'}
+        salida_mods[mod] = {
+            'guardado': True,
+            'guardado_por': md.get('guardado_por_nombre') or '',
+            'guardado_en': _json_clean(md.get('guardado_en')),
+            'datos': _json_clean(limpio),
+        }
+    fecha = activo.get('fecha')
+    return {
+        'activo_id': activo['id'],
+        'registro': {
+            'id': activo['id'],
+            'lote': activo['lote'],
+            'fecha': _json_clean(fecha),
+            'fecha_texto': fecha.strftime('%d/%m/%Y %I:%M %p') if fecha else '',
+            'estado': activo['estado'],
+        },
+        'modulos': salida_mods,
+        'sincronizado_en': datetime.now().isoformat(timespec='seconds'),
+    }
+
+
+def guardar_modulo_offline(usuario, modulo, registro_id, datos, id_cliente,
+                           foto_panel=None):
+    """Sincroniza una captura realizada sin conexion.
+
+    Reglas:
+    - Solo operarios; el modulo debe pertenecer a su rol.
+    - Idempotente por id_cliente (no duplica si se reintenta).
+    - Solo se acepta si el Registro principal sigue ACTIVO y el modulo no ha
+      sido guardado. Si cambio algo, lanza ConflictoOffline para revision.
+    """
+    rol = usuario.get('rol')
+    if rol not in ROLES_OPERADORES:
+        raise PermisoError('Solo los operarios pueden sincronizar capturas offline.')
+    if modulo not in MODULOS_POR_ROL.get(rol, []):
+        raise PermisoError('El modulo no corresponde al rol del operario.')
+    id_cliente = (id_cliente or '').strip()
+    if not id_cliente:
+        raise ValidacionError('Falta el identificador de la captura offline.')
+    try:
+        rid = int(registro_id)
+    except (TypeError, ValueError):
+        raise ValidacionError('Registro principal no valido en la captura offline.')
+    limpio = _validar_datos_modulo(modulo, datos or {})
+    foto_panel = (foto_panel or '').strip() or None
+
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        cur.execute(
+            "SELECT registro_id, modulo FROM clasificacion_offline_sync WHERE id_cliente = %s",
+            (id_cliente,),
+        )
+        previo = cur.fetchone()
+        if previo:
+            return {'registro_id': previo['registro_id'], 'modulo': previo['modulo'],
+                    'duplicado': True}
+
+        cur.execute("SELECT * FROM clasificacion_registro WHERE id = %s FOR UPDATE", (rid,))
+        reg = cur.fetchone()
+        # Otra peticion con el mismo id_cliente pudo haber terminado mientras
+        # esta esperaba el bloqueo: se responde como duplicado, no como conflicto.
+        cur.execute(
+            "SELECT registro_id, modulo FROM clasificacion_offline_sync WHERE id_cliente = %s",
+            (id_cliente,),
+        )
+        previo = cur.fetchone()
+        if previo:
+            conn.rollback()
+            return {'registro_id': previo['registro_id'], 'modulo': previo['modulo'],
+                    'duplicado': True}
+        if not reg:
+            raise ConflictoOffline('El Registro principal ya no existe en el servidor.')
+        if reg['estado'] == 'ANULADO':
+            raise ConflictoOffline('El Registro principal fue anulado mientras el dispositivo estaba sin conexión.')
+        if reg['estado'] != 'ACTIVO':
+            raise ConflictoOffline(
+                'El Registro principal ya fue cerrado (estado ' + str(reg['estado'])
+                + ') mientras el dispositivo estaba sin conexión.'
+            )
+        tabla = MODULOS[modulo]['tabla']
+        cur.execute(f"SELECT 1 FROM {tabla} WHERE registro_id = %s FOR UPDATE", (rid,))
+        if cur.fetchone():
+            raise ConflictoOffline(
+                'El módulo ' + MODULOS[modulo]['label'] + ' ya fue guardado por otro dispositivo o usuario.'
+            )
+
+        _insert_modulo_con(cur, modulo, rid, limpio, usuario, foto_panel)
+        cur.execute(
+            """
+            INSERT INTO clasificacion_offline_sync
+                (id_cliente, registro_id, modulo, usuario_id, usuario_nombre)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (id_cliente, rid, modulo, usuario.get('id'), usuario.get('nombre')),
+        )
+        _auditar_con(
+            cur, rid, tabla, 'GUARDAR_MODULO_OFFLINE',
+            'Captura sincronizada desde modo sin conexión. id_cliente=' + id_cliente,
+            usuario,
+        )
+        conn.commit()
+        return {'registro_id': rid, 'modulo': modulo, 'duplicado': False}
+    except psycopg2.errors.UniqueViolation:
+        conn.rollback()
+        cur.execute(
+            "SELECT registro_id, modulo FROM clasificacion_offline_sync WHERE id_cliente = %s",
+            (id_cliente,),
+        )
+        previo = cur.fetchone()
+        if previo:
+            return {'registro_id': previo['registro_id'], 'modulo': previo['modulo'],
+                    'duplicado': True}
+        raise
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         cur.close()
         conn.close()
