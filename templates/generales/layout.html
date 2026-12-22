@@ -1,5 +1,7 @@
 {% set ga_module = request.blueprint == 'gestion_ambiental' %}
 {% set ga_rol_simple = ga_module and session.get('user_rol') == 'Gestion Ambiental' %}
+{% set roles_operador_clasif = ('Operador Pre producción', 'Operador Post producción', 'Operador Reporte máquina y físico') %}
+{% set kiosk_operador = request.blueprint == 'clasificacion' and session.get('user_rol') in roles_operador_clasif %}
 <!DOCTYPE html>
 <html lang="es">
 
@@ -594,12 +596,12 @@
   {% block head %}{% endblock %}
 </head>
 
-<body>
+<body{% if kiosk_operador %} class="kiosk-operador"{% endif %}>
 
-  {% include 'generales/nav.html' %}
+  {% if not kiosk_operador %}{% include 'generales/nav.html' %}{% endif %}
 
   <!-- BANNER DE SUPLANTACIÓN FLOTANTE -->
-  {% if session.get('is_impersonating') %}
+  {% if session.get('is_impersonating') and not kiosk_operador %}
   <div class="shadow-lg rounded-pill px-4 py-2 d-flex align-items-center justify-content-between"
     style="position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%); z-index: 1050; background-color: #212529; color: #ffffff; border: 2px solid #97271C;">
     <div class="text-white fw-bold d-flex align-items-center" style="font-size: 0.95rem;">
@@ -722,7 +724,7 @@
   </div>
   {% endif %}
 
-  <main class="container-fluid py-3">
+  <main class="container-fluid {% if kiosk_operador %}kiosk-main p-0{% else %}py-3{% endif %}">
     {% block content %}{% endblock %}
   </main>
 

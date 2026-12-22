@@ -3,7 +3,17 @@
 {% block title %}{{ modulo_info.label }} — Clasificación de huevo{% endblock %}
 {% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
 {% block content %}
-<div class="cl-page cl-page-operador">
+{% set activo_id = registro.id if registro else 0 %}
+{% set pendientes = namespace(lista=[]) %}
+{% if registro and modulos_permitidos|length > 1 %}
+  {% for key, label in modulos_permitidos %}
+    {% if key != modulo and not registro.modulos_data.get(key) %}
+      {% set pendientes.lista = pendientes.lista + [label] %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
+
+<div class="cl-page cl-page-operador cl-kiosk" data-activo-id="{{ activo_id }}">
   {% if modulos_permitidos|length > 1 %}
   <nav class="cl-tabs" aria-label="Módulos asignados">
     {% for key, label in modulos_permitidos %}
@@ -23,12 +33,66 @@
   {% endif %}
 
   {% if not registro %}
-  <div class="cl-empty">
-    <div class="ic">⏳</div>
-    <h2>No hay ningún lote activo</h2>
-    <p>Espera a que el Supervisor Clasificación o el Líder de Clasificación cree el Registro principal del lote.
-       En cuanto lo cree, aparecerá automáticamente en esta pantalla para que diligencies {{ modulo_info.label }}.</p>
+  <div class="cl-card cl-formcard cl-kiosk-wait">
+    <div class="cl-wait-icon"><i class='bx bx-time-five'></i></div>
+    <h2>ESPERANDO NUEVO LOTE</h2>
+    <p>Cuando el Supervisor Clasificación o el Líder cree el Registro principal, el formulario aparecerá automáticamente en esta pantalla.</p>
+    <div class="cl-wait-dots"><span></span><span></span><span></span></div>
   </div>
+
+  {% elif datos %}
+  {% set hora = datos.guardado_en if datos.guardado_en is defined and datos.guardado_en else registro.fecha %}
+  <div class="cl-card cl-formcard cl-saved-card">
+    <div class="cl-formhead cl-formhead-hero cl-saved-hero">
+      <div>
+        <div class="cl-formhead-meta">
+          <span class="cl-formhead-fecha"><i class='bx bx-calendar'></i>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
+          <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
+        </div>
+        <div class="cl-saved-check"><i class='bx bx-check'></i></div>
+        <div class="cl-saved-title">MÓDULO GUARDADO</div>
+        <div class="cl-saved-sub">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>
+      </div>
+    </div>
+    <div class="cl-saved-body">
+      {% if modulo in ('pre', 'post') %}
+      <div class="cl-saved-total"><span>Total</span><b>{{ datos.total|numero_lat }}</b></div>
+      <div class="cl-saved-chips">
+        <span>Sucio <b>{{ datos.sucio|numero_lat }}</b></span>
+        <span>Totiado <b>{{ datos.totiado|numero_lat }}</b></span>
+        <span>Yema <b>{{ datos.yema|numero_lat }}</b></span>
+        <span>Cáscara <b>{{ datos.cascara|numero_lat }}</b></span>
+      </div>
+      {% elif modulo == 'maquina' %}
+      <div class="cl-saved-total"><span>Total producido</span><b>{{ datos.total_producido|numero_lat }}</b></div>
+      <div class="cl-saved-chips">
+        <span>Jumbo <b>{{ datos.jumbo|numero_lat }}</b></span>
+        <span>Extra <b>{{ datos.extra|numero_lat }}</b></span>
+        <span>AA <b>{{ datos.aa|numero_lat }}</b></span>
+        <span>A <b>{{ datos.a|numero_lat }}</b></span>
+        <span>B <b>{{ datos.b|numero_lat }}</b></span>
+        <span>C <b>{{ datos.c|numero_lat }}</b></span>
+      </div>
+      {% elif modulo == 'fisico' %}
+      <div class="cl-saved-total"><span>Total huevo físico</span><b>{{ datos.total_real|numero_lat }}</b></div>
+      <div class="cl-saved-chips">
+        {% for c in categorias %}
+        <span>{{ categoria_label[c] }} <b>{{ datos.por_tipo[c]|numero_lat }}</b></span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if pendientes.lista|length %}
+      <div class="cl-saved-next"><i class='bx bx-right-arrow-circle'></i>
+        Tienes otro módulo pendiente: <b>{{ pendientes.lista|join(', ') }}</b>. Selecciónalo en las pestañas superiores.
+      </div>
+      {% else %}
+      <div class="cl-saved-wait"><span class="cl-saved-spinner"></span> Esperando nuevo lote…</div>
+      {% endif %}
+      <div class="cl-saved-note">Tus datos quedaron registrados. Si hay un error, solo el <b>Superadmin</b> puede modificarlos.</div>
+    </div>
+  </div>
+
   {% else %}
   <div class="cl-card cl-formcard">
     <div class="cl-formhead cl-formhead-hero">
@@ -45,28 +109,301 @@
   </div>
   {% endif %}
 </div>
+
+{# --- Capa de inicio de pantalla completa --- #}
+<div class="cl-kiosk-overlay" id="kioskStartOverlay">
+  <div class="cl-kiosk-start">
+    <img src="{{ url_for('static', filename='img/LOGO_AVICOLA_SAN_MARTIN_SAS.png') }}" alt="Avícola San Martín">
+    <span class="cl-kiosk-kicker">MODO OPERARIO · CLASIFICACIÓN</span>
+    <h2>{{ modulo_info.label }}</h2>
+    <p>Pantalla bloqueada para el registro de clasificación del lote activo.</p>
+    <button type="button" class="cl-kiosk-start-btn" id="kioskStartBtn">
+      <i class='bx bx-fullscreen'></i> Tocar para iniciar
+    </button>
+  </div>
+</div>
+
+{# --- Punto oculto de administrador (5 toques al ícono) --- #}
+<span class="cl-kiosk-hotspot" id="clKioskHotspot" aria-hidden="true" title="">
+  <img src="{{ url_for('static', filename='img/LOGO_AVICOLA_SAN_MARTIN_SAS.png') }}" alt="">
+</span>
+
+{# --- Modal PIN de Superadmin --- #}
+<div class="cl-kiosk-modal" id="clKioskPinModal" hidden>
+  <div class="cl-kiosk-modal-card" role="dialog" aria-modal="true" aria-labelledby="clKioskPinTitle">
+    <div class="cl-kiosk-modal-head">
+      <span class="cl-kiosk-modal-ico"><i class='bx bx-lock-alt'></i></span>
+      <div>
+        <h3 id="clKioskPinTitle">Acceso administrador</h3>
+        <p>Ingresa el PIN de Superadmin para salir del modo bloqueado.</p>
+      </div>
+      <button type="button" class="cl-kiosk-modal-close" id="clKioskPinClose" aria-label="Cerrar">×</button>
+    </div>
+    <form id="clKioskPinForm" autocomplete="off">
+      <input type="password" id="clKioskPinInput" inputmode="numeric" maxlength="12"
+             placeholder="PIN" aria-label="PIN de Superadmin">
+      <div class="cl-kiosk-pin-error" id="clKioskPinError" hidden></div>
+      <button type="submit" class="cl-btn primary">Desbloquear</button>
+    </form>
+    <div id="clKioskAdminPanel" hidden>
+      <p class="cl-kiosk-admin-ok"><i class='bx bx-check-circle'></i> Acceso concedido</p>
+      <div class="cl-kiosk-admin-actions">
+        {% if session.get('is_impersonating') %}
+        <a class="cl-btn gold" href="{{ url_for('main.revertir_suplantacion') }}">Salir de suplantación</a>
+        {% endif %}
+        <a class="cl-btn danger" href="{{ url_for('main.logout') }}">Cambiar de usuario</a>
+        <button type="button" class="cl-btn" id="clKioskExitFull">Salir de pantalla completa</button>
+        <button type="button" class="cl-btn" id="clKioskRelock">Volver al formulario</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cl-kiosk-alert" id="clKioskAlert" hidden></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 (function () {
-  // Cuando el Supervisor o Líder crea o cambia el Registro principal activo,
-  // la pantalla del operador se actualiza automáticamente (sin recargar a mano).
-  var actualId = {{ (registro.id if registro else 0) | tojson }};
+  var pagina = document.querySelector('.cl-page-operador');
+  var actualId = parseInt((pagina && pagina.dataset.activoId) || '0', 10);
   var urlEstado = {{ url_for('clasificacion.estado_registro_operador') | tojson }};
+  var urlPin = {{ url_for('clasificacion.desbloquear_kiosco') | tojson }};
+  var overlay = document.getElementById('kioskStartOverlay');
+  var adminUnlocked = false;
+  var wakeLock = null;
+  var cambiando = false;
+
+  // ---------------- Pantalla completa / bloqueo ----------------
+  function hideOverlay() { if (overlay) overlay.classList.add('is-hidden'); }
+  function showOverlay() { if (overlay && !adminUnlocked) overlay.classList.remove('is-hidden'); }
+
+  function pedirFullscreen() {
+    var el = document.documentElement;
+    try {
+      if (el.requestFullscreen) {
+        el.requestFullscreen().catch(function () {});
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    } catch (e) {}
+    hideOverlay();
+    activarWakeLock();
+  }
+
+  function activarWakeLock() {
+    try {
+      if ('wakeLock' in navigator && navigator.wakeLock) {
+        navigator.wakeLock.request('screen').then(function (w) { wakeLock = w; }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  var startBtn = document.getElementById('kioskStartBtn');
+  if (startBtn) startBtn.addEventListener('click', pedirFullscreen);
+
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && !adminUnlocked) showOverlay();
+  });
+
+  // ---------------- Alerta kiosco ----------------
+  var alertEl = document.getElementById('clKioskAlert');
+  var alertTimer = null;
+  function mostrarAlerta(texto, tipo) {
+    if (!alertEl) return;
+    alertEl.textContent = texto;
+    alertEl.className = 'cl-kiosk-alert ' + (tipo || 'error');
+    alertEl.hidden = false;
+    clearTimeout(alertTimer);
+    alertTimer = setTimeout(function () { alertEl.hidden = true; }, 5000);
+  }
+
+  // ---------------- Punto oculto: 5 toques -> PIN ----------------
+  var hotspot = document.getElementById('clKioskHotspot');
+  var modal = document.getElementById('clKioskPinModal');
+  var pinForm = document.getElementById('clKioskPinForm');
+  var pinInput = document.getElementById('clKioskPinInput');
+  var pinError = document.getElementById('clKioskPinError');
+  var adminPanel = document.getElementById('clKioskAdminPanel');
+  var taps = 0;
+  var tapTimer = null;
+
+  function abrirPin() {
+    if (!modal) return;
+    modal.hidden = false;
+    pinForm.hidden = false;
+    adminPanel.hidden = true;
+    pinInput.value = '';
+    pinError.hidden = true;
+    setTimeout(function () { try { pinInput.focus(); } catch (e) {} }, 60);
+  }
+  function cerrarPin() { if (modal) modal.hidden = true; }
+
+  if (hotspot) {
+    hotspot.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      taps += 1;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(function () { taps = 0; }, 2500);
+      if (taps >= 5) {
+        taps = 0;
+        abrirPin();
+      }
+    });
+  }
+  var pinClose = document.getElementById('clKioskPinClose');
+  if (pinClose) pinClose.addEventListener('click', cerrarPin);
+  if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) cerrarPin(); });
+
+  if (pinForm) {
+    pinForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pin = (pinInput.value || '').trim();
+      if (!pin) {
+        pinError.textContent = 'Ingresa el PIN.';
+        pinError.hidden = false;
+        return;
+      }
+      fetch(urlPin, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ pin: pin })
+      }).then(function (r) {
+        return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+      }).then(function (res) {
+        if (res.ok && res.data && res.data.ok) {
+          pinForm.hidden = true;
+          adminPanel.hidden = false;
+        } else {
+          pinError.textContent = (res.data && res.data.error) || 'PIN incorrecto.';
+          pinError.hidden = false;
+          pinInput.select();
+        }
+      }).catch(function () {
+        pinError.textContent = 'No se pudo validar el PIN.';
+        pinError.hidden = false;
+      });
+    });
+  }
+
+  var exitFull = document.getElementById('clKioskExitFull');
+  if (exitFull) exitFull.addEventListener('click', function () {
+    adminUnlocked = true;
+    cerrarPin();
+    try { if (document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) {}
+    hideOverlay();
+  });
+  var relock = document.getElementById('clKioskRelock');
+  if (relock) relock.addEventListener('click', function () {
+    cerrarPin();
+    if (!document.fullscreenElement) {
+      adminUnlocked = false;
+      showOverlay();
+    }
+  });
+
+  // ---------------- Reemplazo AJAX de la pantalla sin salir de fullscreen ----------------
+  function ejecutarScripts(contenedor) {
+    contenedor.querySelectorAll('script').forEach(function (old) {
+      var s = document.createElement('script');
+      if (old.src) s.src = old.src;
+      else s.textContent = old.textContent;
+      old.parentNode.replaceChild(s, old);
+    });
+  }
+
+  function extraerErrores(doc) {
+    var raw = doc.getElementById('flash-messages-data');
+    if (!raw) return [];
+    try {
+      var arr = JSON.parse(raw.textContent || '[]');
+      return arr.filter(function (x) { return x && x[0] === 'error'; }).map(function (x) { return x[1]; });
+    } catch (e) { return []; }
+  }
+
+  function swapDesdeDoc(doc) {
+    var nuevo = doc.querySelector('.cl-page-operador');
+    var actual = document.querySelector('.cl-page-operador');
+    if (!nuevo || !actual) { window.location.reload(); return; }
+    actual.replaceWith(nuevo);
+    actualId = parseInt(nuevo.dataset.activoId || '0', 10);
+    ejecutarScripts(nuevo);
+  }
+
+  function cargarUrl(url, reemplazarHistorial) {
+    if (cambiando) return;
+    cambiando = true;
+    fetch(url, { headers: { 'X-Requested-With': 'fetch', 'Accept': 'text/html' }, cache: 'no-store' })
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        swapDesdeDoc(doc);
+        if (reemplazarHistorial && window.history && history.replaceState) {
+          try { history.replaceState({}, '', url); } catch (e) {}
+        }
+      })
+      .catch(function () { window.location.href = url; })
+      .finally(function () { cambiando = false; });
+  }
+
+  // Cambio de pestaña del rol combinado sin recargar ni salir de fullscreen
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('.cl-page-operador .cl-tabs a');
+    if (!a) return;
+    e.preventDefault();
+    cargarUrl(a.href, true);
+  });
+
+  // Guardado del módulo por AJAX: muestra el estado guardado sin recargar
+  document.addEventListener('submit', function (e) {
+    var form = e.target.closest('.cl-page-operador form.cl-modform');
+    if (!form) return;
+    e.preventDefault();
+    if (form.dataset.enviando === '1') return;
+    form.dataset.enviando = '1';
+    var btn = form.querySelector('button[type="submit"]');
+    var textoBtn = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+    var fd = new FormData(form);
+    fetch(form.action, {
+      method: 'POST', body: fd, redirect: 'follow',
+      headers: { 'X-Requested-With': 'fetch', 'Accept': 'text/html' }
+    }).then(function (r) { return r.text(); }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var errores = extraerErrores(doc);
+      if (errores.length) {
+        mostrarAlerta(errores.join(' '), 'error');
+        form.dataset.enviando = '0';
+        if (btn) { btn.disabled = false; btn.textContent = textoBtn; }
+        return;
+      }
+      swapDesdeDoc(doc);
+    }).catch(function () {
+      mostrarAlerta('No se pudo guardar. Intente de nuevo.', 'error');
+      form.dataset.enviando = '0';
+      if (btn) { btn.disabled = false; btn.textContent = textoBtn; }
+    });
+  });
+
+  // ---------------- Sondeo: nuevo lote activo ----------------
   function consultarEstado() {
+    if (cambiando) return;
     fetch(urlEstado, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (d && typeof d.activo_id !== 'undefined' && d.activo_id !== actualId) {
-          window.location.reload();
+        if (d && typeof d.activo_id !== 'undefined' && Number(d.activo_id) !== actualId) {
+          actualId = Number(d.activo_id);
+          cargarUrl(window.location.href, false);
         }
-      })
-      .catch(function () {});
+      }).catch(function () {});
   }
-  setInterval(consultarEstado, 5000);
+  setInterval(consultarEstado, 2500);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) consultarEstado();
+    if (!document.hidden) {
+      consultarEstado();
+      if (document.fullscreenElement) activarWakeLock();
+    }
   });
 })();
 </script>

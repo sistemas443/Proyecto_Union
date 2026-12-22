@@ -1,5 +1,7 @@
 import os
 import uuid
+import hmac
+import time
 from datetime import datetime
 
 from flask import (
@@ -168,6 +170,37 @@ def registro_clasificacion():
         es_operador=False,
         ahora=datetime.now(),
     )
+
+
+_KIOSK_PIN_INTENTOS = {}
+
+
+@clasificacion_bp.route('/clasificacion/kiosk/desbloquear', methods=['POST'])
+@login_requerido
+def desbloquear_kiosco():
+    """Valida el PIN de administrador para salir del modo kiosco de operario."""
+    usuario = _usuario_actual()
+    if not etapa1.rol_pertenece(usuario['rol']):
+        return jsonify(ok=False, error='No autorizado.'), 403
+    ahora = time.time()
+    ip = request.remote_addr or 'local'
+    registro = _KIOSK_PIN_INTENTOS.setdefault(ip, {'intentos': 0, 'bloqueado_hasta': 0})
+    if ahora < registro['bloqueado_hasta']:
+        return jsonify(ok=False, error='Demasiados intentos. Espere un minuto e intente de nuevo.'), 429
+    datos = request.get_json(silent=True) or {}
+    pin = str(datos.get('pin', '')).strip()
+    esperado = str(current_app.config.get('CLASIFICACION_KIOSK_PIN', '2580'))
+    if pin and hmac.compare_digest(pin, esperado):
+        registro['intentos'] = 0
+        registro['bloqueado_hasta'] = 0
+        session['kiosk_admin_ok'] = True
+        return jsonify(ok=True, puede_suplantar=bool(session.get('is_impersonating')))
+    registro['intentos'] += 1
+    if registro['intentos'] >= 5:
+        registro['intentos'] = 0
+        registro['bloqueado_hasta'] = ahora + 60
+        return jsonify(ok=False, error='Demasiados intentos. Espere un minuto e intente de nuevo.'), 429
+    return jsonify(ok=False, error='PIN incorrecto.'), 403
 
 
 @clasificacion_bp.route('/clasificacion/registro/estado')
