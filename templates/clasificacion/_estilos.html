@@ -411,14 +411,15 @@
   .cl-saved-sub{font-size:11px;color:#2f6047;background:rgba(255,255,255,.75);border:1px solid #cfe4d6;
     border-radius:999px;padding:2px 12px}
   .cl-saved-body{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:10px;padding:14px 16px 16px;text-align:center}
-  .cl-saved-total{display:flex;align-items:baseline;gap:10px;color:#145c39;font-size:11.5px;
-    text-transform:uppercase;letter-spacing:.07em;font-weight:800}
-  .cl-saved-total b{font-size:26px;letter-spacing:-.01em;color:#1c7a4d;font-variant-numeric:tabular-nums}
-  .cl-saved-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-  .cl-saved-chips span{font-size:10.5px;color:var(--cl-ink2);background:#fff;border:1px solid var(--cl-line);
-    border-radius:999px;padding:3px 9px}
-  .cl-saved-chips b{color:var(--cl-ink)}
+    gap:12px;padding:16px 16px 18px;text-align:center}
+  .cl-saved-total{display:flex;flex-direction:column;align-items:center;gap:2px;color:#145c39;font-size:12px;
+    text-transform:uppercase;letter-spacing:.08em;font-weight:800}
+  .cl-saved-total b{font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em;
+    color:#1c7a4d;font-variant-numeric:tabular-nums}
+  .cl-saved-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+  .cl-saved-chips span{font-size:11.5px;color:var(--cl-ink2);background:#fff;border:1px solid var(--cl-line);
+    border-radius:999px;padding:4px 11px}
+  .cl-saved-chips b{color:var(--cl-ink);font-size:12px}
   .cl-saved-next,.cl-saved-wait{font-size:11.5px;padding:8px 14px;border-radius:10px;line-height:1.4;
     display:inline-flex;align-items:center;gap:7px}
   .cl-saved-next{background:var(--cl-blue-soft);border:1px solid #c8d6f7;color:#1e40af}
@@ -534,6 +535,8 @@
     .cl-formhead-lote{font-size:10.5px}
     .cl-formhead-fecha i,.cl-formhead-lote i{font-size:12px}
     .cl-formhead-hero .title{font-size:17px!important;letter-spacing:.07em}
+    .cl-saved-total b{font-size:40px}
+    .cl-saved-body{gap:10px;padding:12px 12px 14px}
     .cl-formhead-hero .sub{font-size:10.5px!important;padding:3px 9px}
     .cl-formcard .cl-formhead .sub{font-size:9.5px;line-height:1.4}
     .cl-formbody{grid-template-columns:1fr;gap:12px;padding:13px 14px 15px}
@@ -594,6 +597,7 @@
     .cl-kpi-row{grid-template-columns:1fr}
     .cl-formbody{gap:11px;padding:12px 13px 14px}
     .cl-fg input,.cl-fg select,.cl-fg textarea{font-size:18px;min-height:54px;padding:12px 13px}
+    .cl-saved-total b{font-size:36px}
   }
   @media print{
     .cl-tabs,.cl-side,.cl-formfoot,.cl-btn{display:none !important}
