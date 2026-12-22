@@ -29,17 +29,6 @@
   </nav>
   {% endif %}
 
-  <div class="cl-note blue">
-    <b>Usuario del puesto:</b> solo ves
-    {% if modulos_permitidos|length > 1 %}
-      tus módulos asignados (<b>{{ modulos_permitidos|map('last')|join(' y ') }}</b>)
-    {% else %}
-      el módulo <b>{{ modulo_info.label }}</b>
-    {% endif %}
-    y exclusivamente el registro activo que creó el Supervisor Clasificación o el Líder.
-    No puedes cambiar de lote ni de registro. Si no existe un registro activo, verás un aviso y no podrás capturar.
-  </div>
-
   {% if not registro %}
   <div class="cl-empty">
     <div class="ic">⏳</div>
@@ -48,11 +37,6 @@
        En cuanto lo cree, aparecerá automáticamente en esta pantalla para que diligencies {{ modulo_info.label }}.</p>
   </div>
   {% else %}
-  <div class="cl-assigned">
-    📌 <b>Registro asignado automáticamente:</b> RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }} · {{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}
-    <span>No puedes cambiar de lote ni de registro. Si hay un error antes de guardar, lo corrige el Líder o el Supervisor Clasificación; si el módulo ya está guardado, solo el Superadmin.</span>
-  </div>
-
   {% if datos %}
   <div class="cl-note green">
     <b>✓ Módulo guardado.</b> Tu captura de <b>{{ modulo_info.label }}</b> quedó registrada para este lote y ya no se puede editar desde tu usuario.
