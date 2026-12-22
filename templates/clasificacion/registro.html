@@ -404,13 +404,7 @@
             <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
           </div>
           <div class="title">{{ modulo_info.label }}</div>
-          <div class="sub">
-            {% if datos_modulo %}
-              Guardado por {{ datos_modulo.guardado_por_nombre or '—' }} · {{ datos_modulo.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}
-            {% else %}
-              Sin captura todavía
-            {% endif %}
-          </div>
+          {% if not datos_modulo %}<div class="sub">Sin captura todavía</div>{% endif %}
         </div>
       </div>
       {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
