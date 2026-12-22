@@ -287,18 +287,6 @@
           </div>
           {% endif %}
 
-          {% if auditoria %}
-          <div class="cl-card pad">
-            <h3>Auditoría reciente</h3>
-            <ul class="cl-audit">
-              {% for a in auditoria[:10] %}
-              <li><b>{{ a.accion }}</b> · {{ a.usuario_nombre or 'Sistema' }} ({{ a.usuario_rol or '—' }})
-                  · {{ a.creado_en.strftime('%d/%m/%Y %I:%M %p') }}
-                  {% if a.detalle %}— {{ a.detalle }}{% endif %}</li>
-              {% endfor %}
-            </ul>
-          </div>
-          {% endif %}
         </div>
 
         <aside class="cl-side">
@@ -321,15 +309,6 @@
               </a>
               {% endfor %}
             </div>
-            <div style="margin-top:9px;font-size:10px;color:var(--cl-muted);line-height:1.5">
-              {{ registro.modulos_guardados }} de 4 puestos guardados.
-              Cálculo automático del Registro principal:
-              <b>Total producido</b> = Pre ({{ registro.pre_total|numero_lat }}) + Reporte máquina ({{ registro.maquina_total|numero_lat }}) = <b>{{ registro.total_producido|numero_lat }}</b>.
-              <br><b>Total huevo físico</b> = <b>{{ registro.total_huevo_fisico|numero_lat }}</b>
-              · <b>Diferencia</b> = <b>{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}</b>.
-            </div>
-          </div>
-
           {# --- Cierre y nuevo Registro principal (solo si se ve el activo) --- #}
           {% if es_activo and puede_crear %}
           <div class="cl-closebox">
@@ -386,19 +365,6 @@
             </form>
           </div>
           {% endif %}
-
-          <div class="cl-card pad">
-            <h3>Reglas de esta etapa</h3>
-            <div class="cl-mini">
-              <ul>
-                <li><b>Una captura por lote/día</b> en cada módulo.</li>
-                <li>Los operadores solo ven el registro activo y no pueden cambiar de lote.</li>
-                <li>Un módulo ya guardado solo lo edita el <b>Superadmin</b> (auditado).</li>
-                <li><b>Supervisor Clasificación</b> edita en proceso, desbloquea responsable y usa contingencias.</li>
-                <li><b>Líder</b> también desbloquea, anula y elimina.</li>
-              </ul>
-            </div>
-          </div>
         </aside>
       </div>
     {% endif %}
