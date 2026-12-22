@@ -178,6 +178,54 @@ def estado_registro_operador():
     return jsonify({'activo_id': etapa1.obtener_activo_id()})
 
 
+@clasificacion_bp.route('/clasificacion/registro/<int:registro_id>/avance')
+@login_requerido
+def avance_registro(registro_id):
+    """Sondeo para que el avance del registro se actualice sin recargar la página."""
+    usuario = _usuario_actual()
+    if not etapa1.rol_pertenece(usuario['rol']) or etapa1.es_operador(usuario['rol']):
+        return jsonify({'status': 'error', 'msg': 'No autorizado.'}), 403
+    registro = etapa1.get_registro(registro_id)
+    if not registro:
+        return jsonify({'status': 'error', 'msg': 'El registro no existe.'}), 404
+    activo = etapa1.get_registro_activo()
+    fmt = current_app.jinja_env.filters['numero_lat']
+
+    modulos = {}
+    for key, _info in MODULOS_ORDENADOS:
+        md = registro['modulos_data'].get(key)
+        if not md:
+            modulos[key] = {'guardado': False, 'valor': ''}
+            continue
+        if key in ('pre', 'post'):
+            valor = md.get('total')
+        elif key == 'maquina':
+            valor = md.get('total_producido')
+        else:
+            valor = md.get('total_real')
+        modulos[key] = {'guardado': True, 'valor': fmt(valor)}
+
+    diferencia = registro['diferenciavsreal']
+    return jsonify({
+        'ok': True,
+        'registro_id': registro['id'],
+        'activo_id': activo['id'] if activo else 0,
+        'es_activo': bool(activo and registro['id'] == activo['id']),
+        'estado': registro['estado'],
+        'completo': bool(registro['completo']),
+        'modulos_guardados': registro['modulos_guardados'],
+        'faltantes': registro['faltantes_actuales'],
+        'modulos': modulos,
+        'totales': {
+            'producido': fmt(registro['total_producido']),
+            'fisico': fmt(registro['total_huevo_fisico']),
+            'diferencia': ('+' if diferencia > 0 else '') + fmt(diferencia),
+            'pre': fmt(registro['pre_total']),
+            'maquina': fmt(registro['maquina_total']),
+        },
+    })
+
+
 # ---------------------------------------------------------------------------
 # Acciones del Registro principal
 # ---------------------------------------------------------------------------
