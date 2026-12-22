@@ -176,23 +176,26 @@
 
   // ---------------- Escala dinamica segun el tamano real de pantalla ----------------
   function ajustarEscalaKiosco() {
+    var paginaActual = document.querySelector('.cl-page-operador.cl-kiosk');
+    if (!paginaActual) return;
     var w = window.innerWidth || document.documentElement.clientWidth || 1280;
     var h = window.innerHeight || document.documentElement.clientHeight || 720;
-    var paginaActual = document.querySelector('.cl-page-operador');
-    var moduloActual = (paginaActual && paginaActual.dataset.modulo) || '';
-    var factor = 1;
-    var maximo = 1.75;
-    if (moduloActual === 'pre' || moduloActual === 'post') {
-      factor = 1.45;
-      maximo = 2.45;
-    } else if (moduloActual === 'maquina') {
-      factor = 1.12;
-      maximo = 1.95;
-    } else if (moduloActual === 'fisico') {
-      factor = 1.05;
-      maximo = 1.8;
-    }
-    var escala = Math.min(w / 1280, h / 720) * factor;
+    // Medimos la altura real del contenido a escala 1 usando una copia oculta,
+    // para calcular la escala maxima que ocupa el 100% de la pantalla disponible.
+    var clon = paginaActual.cloneNode(true);
+    clon.removeAttribute('id');
+    clon.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+    clon.style.cssText += ';position:absolute!important;left:-9999px!important;top:0!important;' +
+      'right:auto!important;bottom:auto!important;height:auto!important;min-height:0!important;' +
+      'max-height:none!important;overflow:visible!important;visibility:hidden!important;' +
+      'pointer-events:none!important;width:' + w + 'px!important;z-index:-1!important;--kiosk-scale:1;';
+    document.body.appendChild(clon);
+    var natural = clon.getBoundingClientRect().height || clon.scrollHeight || 400;
+    document.body.removeChild(clon);
+    if (!natural || natural < 100) natural = 400;
+    var esGuardado = !!paginaActual.querySelector('.cl-saved-card');
+    var maximo = esGuardado ? 1.95 : 2.45;
+    var escala = ((h - 4) / natural) * 0.97;
     escala = Math.max(1, Math.min(maximo, escala));
     document.documentElement.style.setProperty('--kiosk-scale', escala.toFixed(3));
   }
