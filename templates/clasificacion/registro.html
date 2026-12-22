@@ -261,6 +261,74 @@
             {% endif %}
           </div>
 
+          {# --- Cierre y nuevo Registro principal --- #}
+          {% if es_activo and puede_crear %}
+          {% set faltan_actuales = registro.faltantes_actuales %}
+          <div class="cl-closebox cl-closebox-collapsible" id="clCierreBox" data-es-supervisor="{{ '1' if es_supervisor else '0' }}">
+            <h3>Cierre y nuevo Registro principal</h3>
+            <div id="clCierreIncompleto" {% if not faltan_actuales %}hidden{% endif %}>
+              <div class="cl-warn" style="margin-bottom:9px">
+                ⛔ <b>Creación bloqueada.</b> Faltan datos en:
+                <b id="clFaltantesTexto">{{ faltan_actuales|join(', ') }}</b>.
+                Debes completar los 4 puestos.
+              </div>
+              {% if es_supervisor %}
+              <div class="cl-note amber" style="margin-bottom:9px">
+                Como Supervisor Clasificación puedes usar la <b>contingencia</b>: el registro actual se cerrará como
+                <b>INCOMPLETO</b> indicando los módulos faltantes y se creará el nuevo.
+              </div>
+              {% else %}
+              <div class="cl-note soft">
+                Solo el <b>Supervisor Clasificación</b> puede usar la contingencia. Debes esperar a que se completen los 4 puestos
+                o pedir al Supervisor Clasificación que la use.
+              </div>
+              {% endif %}
+            </div>
+            <div class="cl-note green" id="clCierreCompleto" style="margin-bottom:9px" {% if faltan_actuales %}hidden{% endif %}>
+              ✓ Los 4 puestos están completos. Puedes crear el nuevo Registro principal;
+              el actual se cerrará como <b>COMPLETO</b>.
+            </div>
+            <details class="cl-new-details" id="clNuevoDetails" {% if faltan_actuales and not es_supervisor %}hidden{% endif %}>
+              <summary class="cl-btn cl-new-summary {{ 'danger' if (faltan_actuales and es_supervisor) else 'primary' }}" id="clNuevoResumen">
+                {% if faltan_actuales and es_supervisor %}
+                  <i class='bx bx-error-circle'></i> Usar contingencia del Supervisor Clasificación
+                {% else %}
+                  <i class='bx bx-plus-circle'></i> Crear nuevo Registro principal
+                {% endif %}
+              </summary>
+              <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
+                    id="formCrearPrincipal" autocomplete="off"
+                    data-modo="{{ 'contingencia' if (faltan_actuales and es_supervisor) else 'normal' }}"
+                    {% if faltan_actuales and not es_supervisor %}hidden{% endif %}>
+                <input type="hidden" name="contingencia" id="clContingenciaInput"
+                       value="{{ '1' if (faltan_actuales and es_supervisor) else '' }}"
+                       {% if not (faltan_actuales and es_supervisor) %}disabled{% endif %}>
+                {% include 'clasificacion/_crear_principal_campos.html' %}
+                <div class="cl-formfoot" style="padding:12px 0 0;border:0">
+                  <button type="submit" id="clCrearBtn"
+                          class="cl-btn {{ 'danger' if (faltan_actuales and es_supervisor) else 'primary' }}">
+                    {% if faltan_actuales and es_supervisor %}Usar contingencia del Supervisor Clasificación y crear nuevo{% else %}Crear nuevo Registro principal{% endif %}
+                  </button>
+                </div>
+              </form>
+            </details>
+          </div>
+          {% elif not registro_activo and puede_crear %}
+          <div class="cl-closebox cl-closebox-collapsible">
+            <h3>Crear nuevo Registro principal</h3>
+            <details class="cl-new-details">
+              <summary class="cl-btn primary cl-new-summary"><i class='bx bx-plus-circle'></i> Crear Registro principal</summary>
+              <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
+                    id="formCrearPrincipal" autocomplete="off">
+                {% include 'clasificacion/_crear_principal_campos.html' %}
+                <div class="cl-formfoot" style="padding:12px 0 0;border:0">
+                  <button type="submit" class="cl-btn primary">Crear Registro principal</button>
+                </div>
+              </form>
+            </details>
+          </div>
+          {% endif %}
+
           {% if puede_anular or puede_eliminar %}
           <div class="cl-danger-zone">
             <h3>{% if puede_anular %}Acciones del Líder de Clasificación{% else %}Acciones del Superadmin{% endif %}</h3>
@@ -308,61 +376,7 @@
               </a>
               {% endfor %}
             </div>
-          {# --- Cierre y nuevo Registro principal (solo si se ve el activo) --- #}
-          {% if es_activo and puede_crear %}
-          {% set faltan_actuales = registro.faltantes_actuales %}
-          <div class="cl-closebox" id="clCierreBox" data-es-supervisor="{{ '1' if es_supervisor else '0' }}">
-            <h3>Cierre y nuevo Registro principal</h3>
-            <div id="clCierreIncompleto" {% if not faltan_actuales %}hidden{% endif %}>
-              <div class="cl-warn" style="margin-bottom:9px">
-                ⛔ <b>Creación bloqueada.</b> Faltan datos en:
-                <b id="clFaltantesTexto">{{ faltan_actuales|join(', ') }}</b>.
-                Debes completar los 4 puestos.
-              </div>
-              {% if es_supervisor %}
-              <div class="cl-note amber" style="margin-bottom:9px">
-                Como Supervisor Clasificación puedes usar la <b>contingencia</b>: el registro actual se cerrará como
-                <b>INCOMPLETO</b> indicando los módulos faltantes y se creará el nuevo.
-              </div>
-              {% else %}
-              <div class="cl-note soft">
-                Solo el <b>Supervisor Clasificación</b> puede usar la contingencia. Debes esperar a que se completen los 4 puestos
-                o pedir al Supervisor Clasificación que la use.
-              </div>
-              {% endif %}
-            </div>
-            <div class="cl-note green" id="clCierreCompleto" style="margin-bottom:9px" {% if faltan_actuales %}hidden{% endif %}>
-              ✓ Los 4 puestos están completos. Puedes crear el nuevo Registro principal;
-              el actual se cerrará como <b>COMPLETO</b>.
-            </div>
-            <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
-                  id="formCrearPrincipal" autocomplete="off"
-                  data-modo="{{ 'contingencia' if (faltan_actuales and es_supervisor) else 'normal' }}"
-                  {% if faltan_actuales and not es_supervisor %}hidden{% endif %}>
-              <input type="hidden" name="contingencia" id="clContingenciaInput"
-                     value="{{ '1' if (faltan_actuales and es_supervisor) else '' }}"
-                     {% if not (faltan_actuales and es_supervisor) %}disabled{% endif %}>
-              {% include 'clasificacion/_crear_principal_campos.html' %}
-              <div class="cl-formfoot" style="padding:12px 0 0;border:0">
-                <button type="submit" id="clCrearBtn"
-                        class="cl-btn {{ 'danger' if (faltan_actuales and es_supervisor) else 'primary' }}">
-                  {% if faltan_actuales and es_supervisor %}Usar contingencia del Supervisor Clasificación y crear nuevo{% else %}Crear nuevo Registro principal{% endif %}
-                </button>
-              </div>
-            </form>
           </div>
-          {% elif not registro_activo and puede_crear %}
-          <div class="cl-closebox">
-            <h3>Crear nuevo Registro principal</h3>
-            <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
-                  id="formCrearPrincipal" autocomplete="off">
-              {% include 'clasificacion/_crear_principal_campos.html' %}
-              <div class="cl-formfoot" style="padding:12px 0 0;border:0">
-                <button type="submit" class="cl-btn primary">Crear Registro principal</button>
-              </div>
-            </form>
-          </div>
-          {% endif %}
         </aside>
       </div>
     {% endif %}
@@ -608,6 +622,8 @@
     var incompleto = document.getElementById('clCierreIncompleto');
     var completo = document.getElementById('clCierreCompleto');
     var faltantesTxt = document.getElementById('clFaltantesTexto');
+    var details = document.getElementById('clNuevoDetails');
+    var resumen = document.getElementById('clNuevoResumen');
     var form = document.getElementById('formCrearPrincipal');
     var inputCont = document.getElementById('clContingenciaInput');
     var btn = document.getElementById('clCrearBtn');
@@ -617,6 +633,11 @@
     if (!form) return;
     if (hayFaltantes) {
       if (esSupervisor) {
+        if (details) details.hidden = false;
+        if (resumen) {
+          resumen.className = 'cl-btn danger cl-new-summary';
+          resumen.innerHTML = '<i class="bx bx-error-circle"></i> Usar contingencia del Supervisor Clasificación';
+        }
         form.hidden = false;
         form.dataset.modo = 'contingencia';
         if (inputCont) { inputCont.disabled = false; inputCont.value = '1'; }
@@ -625,11 +646,17 @@
           btn.textContent = 'Usar contingencia del Supervisor Clasificación y crear nuevo';
         }
       } else {
+        if (details) { details.hidden = true; details.open = false; }
         form.hidden = true;
         form.dataset.modo = 'incompleto';
         if (inputCont) { inputCont.disabled = true; inputCont.value = ''; }
       }
     } else {
+      if (details) details.hidden = false;
+      if (resumen) {
+        resumen.className = 'cl-btn primary cl-new-summary';
+        resumen.innerHTML = '<i class="bx bx-plus-circle"></i> Crear nuevo Registro principal';
+      }
       form.hidden = false;
       form.dataset.modo = 'normal';
       if (inputCont) { inputCont.disabled = true; inputCont.value = ''; }
