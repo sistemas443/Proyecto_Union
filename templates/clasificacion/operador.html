@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'clasificacion/_icono_tab.html' import icono_tab %}
 {% block title %}{{ modulo_info.label }} — Clasificación de huevo{% endblock %}
 {% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
 {% block content %}
@@ -24,7 +25,7 @@
     {% set guardado = registro and registro.modulos_data.get(key) %}
     <a class="cl-tab tone-{{ key }} {{ 'active' if modulo == key }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista=key) }}">
-      <span class="cl-tab-ico" aria-hidden="true"><i class='bx {{ modulos[key].icono }}'></i></span>
+      {{ icono_tab('clasif_' ~ key, modulos[key].icono, label) }}
       <span class="cl-tab-txt"><small>Módulo asignado</small><strong>{{ label }}</strong></span>
       {% if guardado %}
       <span class="cl-tab-badge ok" title="Módulo guardado"><i class='bx bx-check'></i></span>

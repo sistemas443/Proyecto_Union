@@ -1,0 +1,20 @@
+{% macro icono_tab(clave, icono_default, label='') -%}
+{% set src = produccion_iconos.get(clave) if (produccion_iconos is defined and produccion_iconos) else None %}
+{% set editable = session.get('user_rol') == 'Superadmin' %}
+<span class="sel-icono-tab" aria-hidden="true">
+  <span class="cl-tab-ico{% if editable %} page-icon page-icon-editable{% endif %}"
+        {% if editable %}data-icono-clave="{{ clave }}"
+        data-icono-default="{{ icono_default }}"
+        data-url-edit="{{ url_for('produccion_iconos.guardar', clave=clave) }}"
+        data-url-quitar="{{ url_for('produccion_iconos.quitar', clave=clave) }}"{% endif %}>
+    {% if src %}<img src="{{ src }}" alt="">{% else %}<i class='bx {{ icono_default }}'></i>{% endif %}
+    {% if editable %}
+    <button type="button" class="page-icon-edit cl-tab-edit"
+            title="Cambiar icono{% if label %} de {{ label }}{% endif %}"
+            aria-label="Cambiar icono{% if label %} de {{ label }}{% endif %}">
+      <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+    </button>
+    {% endif %}
+  </span>
+</span>
+{%- endmacro %}

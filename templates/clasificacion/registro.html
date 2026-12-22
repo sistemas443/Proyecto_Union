@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'clasificacion/_icono_tab.html' import icono_tab %}
 {% block title %}Registro de clasificación — Clasificación de huevo{% endblock %}
 {% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
 {% block content %}
@@ -29,7 +30,7 @@
   <nav class="cl-tabs" aria-label="Opciones del registro de clasificación">
     <a class="cl-tab tone-principal {{ 'active' if vista == 'principal' }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista='principal', registro_id=rid) }}">
-      <span class="cl-tab-ico" aria-hidden="true"><i class='bx bx-clipboard'></i></span>
+      {{ icono_tab('clasif_principal', 'bx-clipboard', 'Registro principal') }}
       <span class="cl-tab-txt"><small>Paso 1 · Crea el registro</small><strong>Registro principal</strong></span>
       {% if registro %}
       <span class="cl-tab-badge">{{ registro.modulos_guardados }}/4</span>
@@ -41,7 +42,7 @@
     {% set guardado = registro and registro.modulos_data.get(key) %}
     <a class="cl-tab tone-{{ key }} {{ 'active' if vista == key }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=rid) }}">
-      <span class="cl-tab-ico" aria-hidden="true"><i class='bx {{ info.icono }}'></i></span>
+      {{ icono_tab('clasif_' ~ key, info.icono, info.label) }}
       <span class="cl-tab-txt"><small>Puesto {{ info.orden }}</small><strong>{{ info.label }}</strong></span>
       {% if guardado %}
       <span class="cl-tab-badge ok" title="Módulo guardado"><i class='bx bx-check'></i></span>
@@ -52,7 +53,7 @@
     {% endfor %}
     <a class="cl-tab tone-historial {{ 'active' if vista == 'historial' }}"
        href="{{ url_for('clasificacion.registro_clasificacion', vista='historial') }}">
-      <span class="cl-tab-ico" aria-hidden="true"><i class='bx bx-history'></i></span>
+      {{ icono_tab('clasif_historial', 'bx-history', 'Historial') }}
       <span class="cl-tab-txt"><small>Control</small><strong>Historial</strong></span>
       {% if total_historial is defined %}
       <span class="cl-tab-badge">{{ total_historial }}</span>

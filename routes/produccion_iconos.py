@@ -37,6 +37,13 @@ CLAVES = {
     'procedimientos_luxometria',
     'procedimientos_histopatologias',
     'procedimientos_hisopados',
+    # Pestañas del registro de clasificación de huevo (Etapa 1)
+    'clasif_principal',
+    'clasif_pre',
+    'clasif_post',
+    'clasif_maquina',
+    'clasif_fisico',
+    'clasif_historial',
 }
 
 PERMITIDOS = {
