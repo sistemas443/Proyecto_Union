@@ -376,20 +376,6 @@
          {% else %}El Supervisor Clasificación o el Líder deben crear el Registro principal.{% endif %}</p>
     </div>
     {% else %}
-    <div class="cl-head">
-      <div>
-        <h1><span class="cl-head-icon" aria-hidden="true"><i class='bx {{ modulo_info.icono }}'></i></span>{{ modulo_info.label }}</h1>
-        <p>Puesto de trabajo del registro RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }} · {{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</p>
-      </div>
-      <div class="cl-head-right">
-        {% if registro.estado == 'ACTIVO' %}<span class="cl-badge blue">Registro activo</span>
-        {% elif registro.estado == 'COMPLETO' %}<span class="cl-badge green">Completo</span>
-        {% elif registro.estado == 'INCOMPLETO' %}<span class="cl-badge red">Incompleto</span>
-        {% else %}<span class="cl-badge gray">Anulado</span>{% endif %}
-        {% if datos_modulo %}<span class="cl-badge green">Módulo guardado</span>{% else %}<span class="cl-badge amber">Pendiente</span>{% endif %}
-      </div>
-    </div>
-
     {% if registro.estado == 'ANULADO' %}
     <div class="cl-note red">Este registro está anulado. Solo lectura.</div>
     {% endif %}
