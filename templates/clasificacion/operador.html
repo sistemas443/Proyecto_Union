@@ -3,22 +3,7 @@
 {% block title %}{{ modulo_info.label }} — Clasificación de huevo{% endblock %}
 {% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
 {% block content %}
-<div class="cl-page">
-  <div class="cl-crumb"><span>Clasificación</span> › <b>{{ modulo_info.label }}</b></div>
-
-  <div class="cl-head">
-    <div>
-      <h1><span class="cl-head-icon" aria-hidden="true"><i class='bx {{ modulo_info.icono }}'></i></span>{{ modulo_info.label }}</h1>
-      <p>Puesto de trabajo · {{ rol }}</p>
-    </div>
-    <div class="cl-head-right">
-      <span class="cl-role op">{{ rol }}</span>
-      {% if registro %}
-      <span class="cl-chip">Registro RP-{{ '%05d'|format(registro.id) }} · Lote {{ registro.lote }}</span>
-      {% endif %}
-    </div>
-  </div>
-
+<div class="cl-page cl-page-operador">
   {% if modulos_permitidos|length > 1 %}
   <nav class="cl-tabs" aria-label="Módulos asignados">
     {% for key, label in modulos_permitidos %}
@@ -45,13 +30,6 @@
        En cuanto lo cree, aparecerá automáticamente en esta pantalla para que diligencies {{ modulo_info.label }}.</p>
   </div>
   {% else %}
-  {% if datos %}
-  <div class="cl-note green">
-    <b>✓ Módulo guardado.</b> Tu captura de <b>{{ modulo_info.label }}</b> quedó registrada para este lote y ya no se puede editar desde tu usuario.
-    Si hay un error, solo el <b>Superadmin</b> puede modificarla.
-  </div>
-  {% endif %}
-
   <div class="cl-card cl-formcard">
     <div class="cl-formhead cl-formhead-hero">
       <div>
@@ -62,11 +40,6 @@
         </div>
       </div>
     </div>
-    {% if modulo == 'maquina' %}
-    <div style="padding:14px 17px 0">
-      <div class="cl-note soft">Sube la foto del panel de la máquina como evidencia del total producido.</div>
-    </div>
-    {% endif %}
     {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
     {% include 'clasificacion/_modulo_form.html' %}
   </div>
