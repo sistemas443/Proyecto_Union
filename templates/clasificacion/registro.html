@@ -144,13 +144,7 @@
             <div class="cl-formhead">
               <div>
                 <div class="title">CLASIFICACIÓN HUEVO · Registro principal</div>
-                <div class="sub">
-                  {% if editable_principal %}
-                    Los campos <b>auto</b> se calculan con las fórmulas revisadas en AppSheet.
-                  {% else %}
-                    Vista de solo lectura.
-                  {% endif %}
-                </div>
+                {% if not editable_principal %}<div class="sub">Vista de solo lectura.</div>{% endif %}
               </div>
               {% if registro.responsable_bloqueado is defined and not editable_principal %}
               {% endif %}
