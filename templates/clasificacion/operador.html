@@ -53,11 +53,13 @@
   {% endif %}
 
   <div class="cl-card cl-formcard">
-    <div class="cl-formhead">
+    <div class="cl-formhead cl-formhead-hero">
       <div>
-        <div class="title">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>
+        <span class="cl-formhead-kicker"><i class='bx {{ modulo_info.icono }}' aria-hidden="true"></i>CLASIFICACIÓN HUEVO · PUESTO {{ modulo_info.orden }}</span>
+        <div class="title">{{ modulo_info.label }}</div>
         <div class="sub">
-          {% if datos %}Capturado por {{ datos.guardado_por_nombre or '—' }} · {{ datos.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}{% else %}Completa los campos y guarda una sola vez.{% endif %}
+          Lote {{ registro.lote }} ·
+          {% if datos %}Capturado por {{ datos.guardado_por_nombre or '—' }} · {{ datos.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}{% else %}Completa los campos y guarda una sola vez{% endif %}
         </div>
       </div>
     </div>

@@ -130,13 +130,12 @@
 
           {# --- Formulario / vista del Registro principal --- #}
           <div class="cl-card cl-formcard">
-            <div class="cl-formhead cl-formhead-center">
+            <div class="cl-formhead cl-formhead-hero">
               <div>
-                <div class="title">CLASIFICACIÓN HUEVO · Registro principal</div>
-                {% if not editable_principal %}<div class="sub">Vista de solo lectura.</div>{% endif %}
+                <span class="cl-formhead-kicker"><i class='bx bx-clipboard' aria-hidden="true"></i>CLASIFICACIÓN HUEVO</span>
+                <div class="title">Registro principal</div>
+                {% if not editable_principal %}<div class="sub">Vista de solo lectura</div>{% endif %}
               </div>
-              {% if registro.responsable_bloqueado is defined and not editable_principal %}
-              {% endif %}
             </div>
 
             {% if editable_principal %}
@@ -416,14 +415,16 @@
 
     {% if datos_modulo or editable_modulo %}
     <div class="cl-card cl-formcard">
-      <div class="cl-formhead">
+      <div class="cl-formhead cl-formhead-hero">
         <div>
-          <div class="title">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>
+          <span class="cl-formhead-kicker"><i class='bx {{ modulo_info.icono }}' aria-hidden="true"></i>CLASIFICACIÓN HUEVO · PUESTO {{ modulo_info.orden }}</span>
+          <div class="title">{{ modulo_info.label }}</div>
           <div class="sub">
+            Lote {{ registro.lote }} ·
             {% if datos_modulo %}
               Guardado por {{ datos_modulo.guardado_por_nombre or '—' }} · {{ datos_modulo.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}
             {% else %}
-              Sin captura todavía.
+              Sin captura todavía
             {% endif %}
           </div>
         </div>
