@@ -30,7 +30,7 @@
       {{ icono_tab('clasif_principal', 'bx-clipboard', 'Registro principal') }}
       <span class="cl-tab-txt"><small>Paso 1 · Crea el registro</small><strong>Registro principal</strong></span>
       {% if registro %}
-      <span class="cl-tab-badge">{{ registro.modulos_guardados }}/4</span>
+      <span class="cl-tab-badge" data-tab-contador>{{ registro.modulos_guardados }}/4</span>
       {% else %}
       <span class="cl-tab-badge">Nuevo</span>
       {% endif %}
@@ -42,9 +42,9 @@
       {{ icono_tab('clasif_' ~ key, info.icono, info.label) }}
       <span class="cl-tab-txt"><small>Puesto {{ info.orden }}</small><strong>{{ info.label }}</strong></span>
       {% if guardado %}
-      <span class="cl-tab-badge ok" title="Módulo guardado"><i class='bx bx-check'></i></span>
+      <span class="cl-tab-badge ok" title="Módulo guardado" data-tab-modulo="{{ key }}"><i class='bx bx-check'></i></span>
       {% else %}
-      <span class="cl-tab-badge pending">Pend.</span>
+      <span class="cl-tab-badge pending" data-tab-modulo="{{ key }}">Pend.</span>
       {% endif %}
     </a>
     {% endfor %}
@@ -153,25 +153,25 @@
                 <div class="cl-fg">
                   <label>Total producido máquina</label>
                   <div class="calc">
-                    <input type="text" readonly value="{{ registro.total_producido|numero_lat }}">
-                    <span class="cl-pillauto">auto</span>
+                    <input type="text" readonly data-campo-total="producido" value="{{ registro.total_producido|numero_lat }}">
+                   
                   </div>
-                  <div class="help">Pre producción ({{ registro.pre_total|numero_lat }}) + Reporte máquina ({{ registro.maquina_total|numero_lat }}).</div>
+                  <div class="help">Pre producción (<span data-total-pre>{{ registro.pre_total|numero_lat }}</span>) + Reporte máquina (<span data-total-maquina>{{ registro.maquina_total|numero_lat }}</span>).</div>
                 </div>
                 <div class="cl-fg">
                   <label>Total huevo en físico</label>
                   <div class="calc">
-                    <input type="text" readonly value="{{ registro.total_huevo_fisico|numero_lat }}">
-                    <span class="cl-pillauto">auto</span>
+                    <input type="text" readonly data-campo-total="fisico" value="{{ registro.total_huevo_fisico|numero_lat }}">
+                   
                   </div>
                   <div class="help">Fórmula corregida: Jumbo + Extra + AA + A + B + C.</div>
                 </div>
                 <div class="cl-fg">
                   <label>Diferencia vs real</label>
                   <div class="calc">
-                    <input type="text" readonly
+                    <input type="text" readonly data-campo-total="diferencia"
                            value="{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}">
-                    <span class="cl-pillauto">auto</span>
+                   
                   </div>
                   <div class="help">Total producido − Total huevo en físico.</div>
                 </div>
@@ -229,15 +229,15 @@
               <div class="cl-fg"><label>Lote</label><input type="text" readonly value="{{ registro.lote }}"></div>
               <div class="cl-fg">
                 <label>Total producido máquina</label>
-                <div class="calc"><input type="text" readonly value="{{ registro.total_producido|numero_lat }}"><span class="cl-pillauto">auto</span></div>
+                <div class="calc"><input type="text" readonly data-campo-total="producido" value="{{ registro.total_producido|numero_lat }}"></div>
               </div>
               <div class="cl-fg">
                 <label>Total huevo en físico</label>
-                <div class="calc"><input type="text" readonly value="{{ registro.total_huevo_fisico|numero_lat }}"><span class="cl-pillauto">auto</span></div>
+                <div class="calc"><input type="text" readonly data-campo-total="fisico" value="{{ registro.total_huevo_fisico|numero_lat }}"></div>
               </div>
               <div class="cl-fg">
                 <label>Diferencia vs real</label>
-                <div class="calc"><input type="text" readonly value="{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}"><span class="cl-pillauto">auto</span></div>
+                <div class="calc"><input type="text" readonly data-campo-total="diferencia" value="{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}"></div>
               </div>
               <div class="cl-fg">
                 <label>Observaciones</label>
@@ -289,10 +289,10 @@
           {# --- Avance del registro --- #}
           <div class="cl-card pad">
             <h3>Avance del registro</h3>
-            <div class="cl-stlist">
+            <div class="cl-stlist" id="clAvanceLista">
               {% for key, info in modulos_ordenados %}
               {% set md = registro.modulos_data.get(key) %}
-              <a class="cl-stitem {{ 'is-done' if md else 'is-pending' }}" href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=registro.id) }}">
+              <a class="cl-stitem {{ 'is-done' if md else 'is-pending' }}" data-modulo="{{ key }}" href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=registro.id) }}">
                 <span class="dot {{ 'ok' if md else '' }}"></span>
                 <span class="nm">{{ info.label }}</span>
                 <span class="val">
@@ -307,12 +307,13 @@
             </div>
           {# --- Cierre y nuevo Registro principal (solo si se ve el activo) --- #}
           {% if es_activo and puede_crear %}
-          <div class="cl-closebox">
+          {% set faltan_actuales = registro.faltantes_actuales %}
+          <div class="cl-closebox" id="clCierreBox" data-es-supervisor="{{ '1' if es_supervisor else '0' }}">
             <h3>Cierre y nuevo Registro principal</h3>
-            {% if registro.faltantes_actuales %}
+            <div id="clCierreIncompleto" {% if not faltan_actuales %}hidden{% endif %}>
               <div class="cl-warn" style="margin-bottom:9px">
                 ⛔ <b>Creación bloqueada.</b> Faltan datos en:
-                <b>{{ registro.faltantes_actuales|join(', ') }}</b>.
+                <b id="clFaltantesTexto">{{ faltan_actuales|join(', ') }}</b>.
                 Debes completar los 4 puestos.
               </div>
               {% if es_supervisor %}
@@ -320,34 +321,32 @@
                 Como Supervisor Clasificación puedes usar la <b>contingencia</b>: el registro actual se cerrará como
                 <b>INCOMPLETO</b> indicando los módulos faltantes y se creará el nuevo.
               </div>
-              <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
-                    id="formCrearPrincipal" autocomplete="off"
-                    onsubmit="return confirm('¿Usar contingencia del Supervisor Clasificación? El registro actual quedará INCOMPLETO con los módulos faltantes.');">
-                <input type="hidden" name="contingencia" value="1">
-                {% include 'clasificacion/_crear_principal_campos.html' %}
-                <div class="cl-formfoot" style="padding:12px 0 0;border:0">
-                  <button type="submit" class="cl-btn danger">Usar contingencia del Supervisor Clasificación y crear nuevo</button>
-                </div>
-              </form>
               {% else %}
               <div class="cl-note soft">
                 Solo el <b>Supervisor Clasificación</b> puede usar la contingencia. Debes esperar a que se completen los 4 puestos
                 o pedir al Supervisor Clasificación que la use.
               </div>
               {% endif %}
-            {% else %}
-              <div class="cl-note green" style="margin-bottom:9px">
-                ✓ Los 4 puestos están completos. Puedes crear el nuevo Registro principal;
-                el actual se cerrará como <b>COMPLETO</b>.
+            </div>
+            <div class="cl-note green" id="clCierreCompleto" style="margin-bottom:9px" {% if faltan_actuales %}hidden{% endif %}>
+              ✓ Los 4 puestos están completos. Puedes crear el nuevo Registro principal;
+              el actual se cerrará como <b>COMPLETO</b>.
+            </div>
+            <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
+                  id="formCrearPrincipal" autocomplete="off"
+                  data-modo="{{ 'contingencia' if (faltan_actuales and es_supervisor) else 'normal' }}"
+                  {% if faltan_actuales and not es_supervisor %}hidden{% endif %}>
+              <input type="hidden" name="contingencia" id="clContingenciaInput"
+                     value="{{ '1' if (faltan_actuales and es_supervisor) else '' }}"
+                     {% if not (faltan_actuales and es_supervisor) %}disabled{% endif %}>
+              {% include 'clasificacion/_crear_principal_campos.html' %}
+              <div class="cl-formfoot" style="padding:12px 0 0;border:0">
+                <button type="submit" id="clCrearBtn"
+                        class="cl-btn {{ 'danger' if (faltan_actuales and es_supervisor) else 'primary' }}">
+                  {% if faltan_actuales and es_supervisor %}Usar contingencia del Supervisor Clasificación y crear nuevo{% else %}Crear nuevo Registro principal{% endif %}
+                </button>
               </div>
-              <form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
-                    id="formCrearPrincipal" autocomplete="off">
-                {% include 'clasificacion/_crear_principal_campos.html' %}
-                <div class="cl-formfoot" style="padding:12px 0 0;border:0">
-                  <button type="submit" class="cl-btn primary">Crear nuevo Registro principal</button>
-                </div>
-              </form>
-            {% endif %}
+            </form>
           </div>
           {% elif not registro_activo and puede_crear %}
           <div class="cl-closebox">
@@ -578,4 +577,150 @@
   {% endif %}
 })();
 </script>
+{% if registro %}
+<script>
+(function () {
+  // Sincroniza el avance del registro y el cierre sin recargar la página.
+  var registroId = {{ registro.id | tojson }};
+  var urlAvance = {{ url_for('clasificacion.avance_registro', registro_id=registro.id) | tojson }};
+  var esSupervisor = {{ es_supervisor | tojson }};
+  var esActivo = {{ es_activo | tojson }};
+  var ultimaFirma = null;
+  var consultando = false;
+  var recargando = false;
+
+  function actualizarModulo(key, info) {
+    var hecho = !!(info && info.guardado);
+    var valor = hecho ? ((info && info.valor) || '—') : 'Pendiente';
+    document.querySelectorAll('.cl-stitem[data-modulo="' + key + '"]').forEach(function (item) {
+      item.classList.toggle('is-done', hecho);
+      item.classList.toggle('is-pending', !hecho);
+      var dot = item.querySelector('.dot');
+      if (dot) dot.classList.toggle('ok', hecho);
+      var val = item.querySelector('.val');
+      if (val) val.textContent = valor;
+    });
+    document.querySelectorAll('[data-tab-modulo="' + key + '"]').forEach(function (badge) {
+      badge.className = 'cl-tab-badge ' + (hecho ? 'ok' : 'pending');
+      badge.title = hecho ? 'Módulo guardado' : '';
+      if (hecho) {
+        badge.innerHTML = '<i class="bx bx-check"></i>';
+      } else {
+        badge.textContent = 'Pend.';
+      }
+    });
+  }
+
+  function actualizarCierre(d) {
+    var caja = document.getElementById('clCierreBox');
+    if (!caja) return;
+    var faltan = Array.isArray(d.faltantes) ? d.faltantes : [];
+    var hayFaltantes = faltan.length > 0;
+    var incompleto = document.getElementById('clCierreIncompleto');
+    var completo = document.getElementById('clCierreCompleto');
+    var faltantesTxt = document.getElementById('clFaltantesTexto');
+    var form = document.getElementById('formCrearPrincipal');
+    var inputCont = document.getElementById('clContingenciaInput');
+    var btn = document.getElementById('clCrearBtn');
+    if (incompleto) incompleto.hidden = !hayFaltantes;
+    if (completo) completo.hidden = hayFaltantes;
+    if (faltantesTxt) faltantesTxt.textContent = faltan.join(', ');
+    if (!form) return;
+    if (hayFaltantes) {
+      if (esSupervisor) {
+        form.hidden = false;
+        form.dataset.modo = 'contingencia';
+        if (inputCont) { inputCont.disabled = false; inputCont.value = '1'; }
+        if (btn) {
+          btn.className = 'cl-btn danger';
+          btn.textContent = 'Usar contingencia del Supervisor Clasificación y crear nuevo';
+        }
+      } else {
+        form.hidden = true;
+        form.dataset.modo = 'incompleto';
+        if (inputCont) { inputCont.disabled = true; inputCont.value = ''; }
+      }
+    } else {
+      form.hidden = false;
+      form.dataset.modo = 'normal';
+      if (inputCont) { inputCont.disabled = true; inputCont.value = ''; }
+      if (btn) {
+        btn.className = 'cl-btn primary';
+        btn.textContent = 'Crear nuevo Registro principal';
+      }
+    }
+  }
+
+  function actualizarAvance(d) {
+    var modulos = d.modulos || {};
+    Object.keys(modulos).forEach(function (key) {
+      actualizarModulo(key, modulos[key]);
+    });
+    document.querySelectorAll('[data-tab-contador]').forEach(function (badge) {
+      badge.textContent = d.modulos_guardados + '/4';
+    });
+    var totales = d.totales || {};
+    var valores = {
+      producido: totales.producido || '',
+      fisico: totales.fisico || '',
+      diferencia: totales.diferencia || ''
+    };
+    Object.keys(valores).forEach(function (campo) {
+      document.querySelectorAll('[data-campo-total="' + campo + '"]').forEach(function (input) {
+        input.value = valores[campo];
+      });
+    });
+    document.querySelectorAll('[data-total-pre]').forEach(function (el) {
+      el.textContent = totales.pre || '';
+    });
+    document.querySelectorAll('[data-total-maquina]').forEach(function (el) {
+      el.textContent = totales.maquina || '';
+    });
+    actualizarCierre(d);
+  }
+
+  function consultarAvance() {
+    if (consultando || recargando || document.hidden) return;
+    consultando = true;
+    fetch(urlAvance, {
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin'
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        if (esActivo && d.activo_id && d.activo_id !== registroId) {
+          recargando = true;
+          window.location.reload();
+          return;
+        }
+        var firma = JSON.stringify(d);
+        if (firma === ultimaFirma) return;
+        ultimaFirma = firma;
+        actualizarAvance(d);
+      })
+      .catch(function () {})
+      .then(function () { consultando = false; });
+  }
+
+  var formCrear = document.getElementById('formCrearPrincipal');
+  if (formCrear) {
+    formCrear.addEventListener('submit', function (e) {
+      if (formCrear.dataset.modo === 'contingencia') {
+        var ok = window.confirm('¿Usar contingencia del Supervisor Clasificación? El registro actual quedará INCOMPLETO con los módulos faltantes.');
+        if (!ok) e.preventDefault();
+      }
+    });
+  }
+
+  consultarAvance();
+  setInterval(consultarAvance, 3000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) consultarAvance();
+  });
+  window.addEventListener('focus', consultarAvance);
+})();
+</script>
+{% endif %}
 {% endblock %}

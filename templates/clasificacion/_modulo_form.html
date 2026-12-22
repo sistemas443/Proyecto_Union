@@ -26,7 +26,6 @@
       <label>Total</label>
       <div class="calc">
         <input type="text" id="cl-total-{{ modulo }}" readonly value="{{ datos.total if datos else 0 }}">
-        <span class="cl-pillauto">auto</span>
       </div>
       <div class="help">Fórmula: Sucio + Totiado + Cáscara + Yema.</div>
     </div>
@@ -83,7 +82,6 @@
       <label>Total producido</label>
       <div class="calc">
         <input type="text" id="cl-total-maquina" readonly value="{{ datos.total_producido if datos else 0 }}">
-        <span class="cl-pillauto">auto</span>
       </div>
       <div class="help">Fórmula: Jumbo + Extra + AA + A + B + C.</div>
     </div>
@@ -151,7 +149,6 @@
         <label>Total huevo producido</label>
         <div class="calc">
           <input type="text" id="cl-fis-total-real" readonly value="{{ datos.total_real if datos else 0 }}">
-          <span class="cl-pillauto">auto</span>
         </div>
         <div class="help">Fórmula corregida: Jumbo + Extra + AA + A + B + C.</div>
       </div>
@@ -171,7 +168,6 @@
         <label>Cantidad de huevos por carro ({{ categoria_label[c] }})</label>
         <div class="calc">
           <input type="text" readonly id="cl-val-{{ c }}-carros" value="0">
-          <span class="cl-pillauto">auto</span>
         </div>
         <div class="help">Fórmula: carros × {{ fis_factores[c].carro }}.</div>
       </div>
@@ -184,7 +180,6 @@
         <label>Cantidad de huevos por pila ({{ categoria_label[c] }})</label>
         <div class="calc">
           <input type="text" readonly id="cl-val-{{ c }}-pilas" value="0">
-          <span class="cl-pillauto">auto</span>
         </div>
         <div class="help">Fórmula: pilas × {{ fis_factores[c].pila }}.</div>
       </div>
@@ -197,7 +192,6 @@
         <label>Cantidad de huevos por cubeta ({{ categoria_label[c] }})</label>
         <div class="calc">
           <input type="text" readonly id="cl-val-{{ c }}-cubetas" value="0">
-          <span class="cl-pillauto">auto</span>
         </div>
         <div class="help">Fórmula: cubetas × {{ fis_factores[c].cubeta }}.</div>
       </div>
@@ -210,7 +204,6 @@
         <label>Total huevos tipo {{ categoria_label[c] }}</label>
         <div class="calc">
           <input type="text" readonly id="cl-val-{{ c }}-total" value="0">
-          <span class="cl-pillauto">auto</span>
         </div>
         <div class="help">Fórmula: carros + pilas + cubetas + huevo sobrante.</div>
       </div>
