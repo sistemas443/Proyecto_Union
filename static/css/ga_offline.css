@@ -1,0 +1,296 @@
+/* Estilos del indicador offline y panel de pendientes de Gestion Ambiental. */
+.ga-pwa-estado {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2147483000;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #d5dbe3;
+  border-radius: 999px;
+  background: #eef1f5;
+  color: #495057;
+  font: 650 12px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 2px 10px rgba(16, 24, 40, .18);
+  cursor: pointer;
+  opacity: .96;
+}
+
+.ga-pwa-estado::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ga-pwa-estado:hover {
+  opacity: 1;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, .24);
+}
+
+.ga-pwa-estado.is-ready {
+  background: #e8f5ee;
+  border-color: #bfe3cf;
+  color: #157347;
+}
+
+.ga-pwa-estado.is-offline {
+  background: #fdecee;
+  border-color: #f5c2c7;
+  color: #b02a37;
+}
+
+.ga-pwa-estado.is-pending {
+  background: #fff4db;
+  border-color: #efd29b;
+  color: #8a5a00;
+}
+
+.ga-pwa-estado.is-preparando {
+  background: #eef1f5;
+  border-color: #d5dbe3;
+  color: #495057;
+}
+
+.ga-offline-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, .48);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.ga-offline-overlay[hidden] {
+  display: none;
+}
+
+.ga-offline-panel {
+  width: min(650px, 100%);
+  max-height: 86vh;
+  overflow: auto;
+  border: 1px solid #e2e5e3;
+  border-radius: 14px;
+  background: #fff;
+  color: #1b1f23;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, .3);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+[data-bs-theme="dark"] .ga-offline-panel {
+  background: #1e242b;
+  border-color: #313a44;
+  color: #e8edf3;
+}
+
+.ga-offline-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid #e2e5e3;
+}
+
+[data-bs-theme="dark"] .ga-offline-head {
+  border-bottom-color: #313a44;
+}
+
+.ga-offline-head h2 {
+  margin: 0 0 3px;
+  font-size: 1.08rem;
+  font-weight: 750;
+  letter-spacing: -.01em;
+}
+
+.ga-offline-head p {
+  margin: 0;
+  font-size: .78rem;
+  color: #6a737c;
+}
+
+.ga-offline-cerrar {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ga-offline-cerrar:hover {
+  background: rgba(127, 127, 127, .14);
+}
+
+.ga-offline-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 18px;
+}
+
+.ga-offline-vacio {
+  padding: 18px 6px;
+  text-align: center;
+  color: #6a737c;
+  font-size: .84rem;
+}
+
+.ga-offline-item {
+  border: 1px solid #e2e5e3;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fbfcfd;
+}
+
+[data-bs-theme="dark"] .ga-offline-item {
+  background: #242d36;
+  border-color: #313a44;
+}
+
+.ga-offline-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ga-offline-item-top strong {
+  font-size: .84rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ga-offline-tag {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+
+.ga-offline-tag.is-pendiente {
+  background: #fff4db;
+  color: #8a5a00;
+}
+
+.ga-offline-tag.is-conflicto,
+.ga-offline-tag.is-error {
+  background: #fdecee;
+  color: #b02a37;
+}
+
+.ga-offline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: .74rem;
+  color: #6a737c;
+}
+
+.ga-offline-error {
+  margin: 6px 0 0;
+  font-size: .75rem;
+  color: #b02a37;
+  overflow-wrap: anywhere;
+}
+
+.ga-offline-descartar {
+  margin-top: 7px;
+  padding: 3px 9px;
+  border: 1px solid #e2e5e3;
+  border-radius: 999px;
+  background: transparent;
+  color: #6a737c;
+  font: 600 .7rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+}
+
+.ga-offline-descartar:hover {
+  border-color: #b02a37;
+  color: #b02a37;
+}
+
+.ga-offline-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid #e2e5e3;
+}
+
+[data-bs-theme="dark"] .ga-offline-acciones {
+  border-top-color: #313a44;
+}
+
+.ga-offline-btn {
+  min-height: 34px;
+  padding: 6px 13px;
+  border: 1px solid #cdd3cf;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 650 .78rem system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  cursor: pointer;
+}
+
+.ga-offline-btn:hover {
+  border-color: #96650b;
+  color: #96650b;
+}
+
+.ga-offline-btn.is-warn {
+  border-color: #efd29b;
+  color: #8a5a00;
+  background: #fff4db;
+}
+
+.ga-offline-btn:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+@media (max-width: 576px) {
+  .ga-pwa-estado {
+    right: 8px;
+    bottom: 8px;
+    max-width: calc(100vw - 16px);
+  }
+
+  .ga-offline-panel {
+    max-height: 92vh;
+  }
+
+  .ga-offline-acciones {
+    justify-content: stretch;
+  }
+
+  .ga-offline-btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ga-pwa-estado,
+  .ga-offline-btn {
+    transition: none;
+  }
+}

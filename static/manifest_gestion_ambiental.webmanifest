@@ -1,0 +1,48 @@
+{
+  "id": "/ga",
+  "lang": "es",
+  "name": "Gestión Ambiental",
+  "short_name": "Gestión Ambiental",
+  "description": "Capturas e indicadores de Gestión Ambiental, disponibles también sin conexión.",
+  "start_url": "/ga",
+  "scope": "/ga",
+  "display": "standalone",
+  "background_color": "#f4f1ec",
+  "theme_color": "#96650b",
+  "icons": [
+    {
+      "src": "/static/img/pwa/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/pwa/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Captura de datos",
+      "short_name": "Capturas",
+      "url": "/ga/produccion/capturacion",
+      "icons": [
+        {
+          "src": "/static/img/pwa/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "General",
+      "short_name": "General",
+      "url": "/ga/general",
+      "icons": [
+        {
+          "src": "/static/img/pwa/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

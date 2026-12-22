@@ -29,6 +29,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
@@ -328,6 +329,16 @@ def inicio():
             'meta': meta,
         })
     return render_template('gestion_ambiental/inicio.html', modulos=modulos)
+
+
+@gestion_ambiental_bp.route('/ga/sw.js')
+def service_worker():
+    """Service worker con alcance limitado al modulo de Gestion Ambiental (/ga)."""
+    ruta = os.path.join(current_app.static_folder, 'js', 'ga', 'sw.js')
+    respuesta = send_file(ruta, mimetype='application/javascript')
+    respuesta.headers['Service-Worker-Allowed'] = '/ga'
+    respuesta.headers['Cache-Control'] = 'no-cache'
+    return respuesta
 
 
 @gestion_ambiental_bp.route('/ga/general')
