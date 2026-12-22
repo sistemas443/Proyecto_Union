@@ -13,7 +13,7 @@
   {% endfor %}
 {% endif %}
 
-<div class="cl-page cl-page-operador cl-kiosk" data-activo-id="{{ activo_id }}">
+<div class="cl-page cl-page-operador cl-kiosk" data-activo-id="{{ activo_id }}" data-modulo="{{ modulo }}">
   {% if modulos_permitidos|length > 1 %}
   <nav class="cl-tabs" aria-label="Módulos asignados">
     {% for key, label in modulos_permitidos %}
@@ -178,8 +178,22 @@
   function ajustarEscalaKiosco() {
     var w = window.innerWidth || document.documentElement.clientWidth || 1280;
     var h = window.innerHeight || document.documentElement.clientHeight || 720;
-    var escala = Math.min(w / 1280, h / 720);
-    escala = Math.max(1, Math.min(1.75, escala));
+    var paginaActual = document.querySelector('.cl-page-operador');
+    var moduloActual = (paginaActual && paginaActual.dataset.modulo) || '';
+    var factor = 1;
+    var maximo = 1.75;
+    if (moduloActual === 'pre' || moduloActual === 'post') {
+      factor = 1.45;
+      maximo = 2.45;
+    } else if (moduloActual === 'maquina') {
+      factor = 1.12;
+      maximo = 1.95;
+    } else if (moduloActual === 'fisico') {
+      factor = 1.05;
+      maximo = 1.8;
+    }
+    var escala = Math.min(w / 1280, h / 720) * factor;
+    escala = Math.max(1, Math.min(maximo, escala));
     document.documentElement.style.setProperty('--kiosk-scale', escala.toFixed(3));
   }
   ajustarEscalaKiosco();
@@ -342,6 +356,7 @@
     actual.replaceWith(nuevo);
     actualId = parseInt(nuevo.dataset.activoId || '0', 10);
     ejecutarScripts(nuevo);
+    ajustarEscalaKiosco();
   }
 
   function cargarUrl(url, reemplazarHistorial) {
