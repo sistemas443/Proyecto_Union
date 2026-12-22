@@ -108,21 +108,29 @@
       return;
     }
 
+    boton.disabled = true;
+    const textoOriginal = boton.innerHTML;
+
     // Sin conexión: se guarda en el dispositivo y se sube al volver la red.
     if (!navigator.onLine) {
-      await NecOffline.encolar(datos);
-      await Swal.fire({
-        icon: 'success',
-        title: 'Guardado sin conexión',
-        text: 'Queda en la tablet y se enviará solo cuando vuelva la conexión.',
-        confirmButtonColor: '#8a5a00'
-      });
-      window.location.href = '/necropsias/';
+      try {
+        if (!window.NecOffline) throw new Error('Sin almacenamiento local');
+        await NecOffline.encolar(datos);
+        await Swal.fire({
+          icon: 'success',
+          title: 'Guardado sin conexión',
+          text: 'Queda en la tablet y se enviará solo cuando vuelva la conexión.',
+          confirmButtonColor: '#8a5a00'
+        });
+        window.location.href = '/necropsias/';
+      } catch (err) {
+        Swal.fire('Sin conexión', 'No se pudo guardar en la tablet. Intente de nuevo.', 'error');
+        boton.disabled = false;
+        boton.innerHTML = textoOriginal;
+      }
       return;
     }
 
-    boton.disabled = true;
-    const textoOriginal = boton.innerHTML;
     boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
     try {
       const r = await fetch('/api/necropsias', {

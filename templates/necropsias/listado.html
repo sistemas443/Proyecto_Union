@@ -186,7 +186,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/necropsias/pendientes.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/necropsias/pendientes.js') }}"></script>
 <script>
   /* Eliminar necropsia (solo Superadmin). */
   document.addEventListener('click', async function (ev) {

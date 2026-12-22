@@ -1,6 +1,6 @@
 /* Indicador y sincronización de los registros guardados sin conexión. */
 (function () {
-  if (!window.NecOffline) return;
+  let iniciado = false;
 
   function crearBoton() {
     const contenedor = document.querySelector('.nec-cards-top-der');
@@ -143,7 +143,7 @@
       await NecOffline.guardarCatalogos();
       const r = await NecOffline.sincronizar();
       await refrescarTodo();
-      if (r.subidos) {
+      if (r && r.subidos) {
         Swal.fire({
           toast: true, position: 'top-end', icon: 'success',
           title: r.subidos + ' registro(s) sincronizado(s)',
@@ -151,20 +151,37 @@
         });
       }
     } catch (e) {
-      // silencioso: se reintenta en la próxima visita
+      // silencioso: se reintenta en la próxima visita o al volver la conexión
     }
   }
 
-  window.addEventListener('online', arrancar);
-  window.addEventListener('offline', refrescarTodo);
-  window.addEventListener('load', function () {
-    arrancar().then(function () {
-      // Llegada desde el asistente: abre la lista de pendientes.
-      const params = new URLSearchParams(location.search);
-      if (params.get('pendientes') === '1') {
-        setTimeout(function () { abrirModal(); }, 600);
-        history.replaceState(null, '', location.pathname);
-      }
-    });
-  });
+  function revisarParametroPendientes() {
+    // Llegada desde el asistente: abre la lista de pendientes.
+    const params = new URLSearchParams(location.search);
+    if (params.get('pendientes') === '1') {
+      setTimeout(function () { abrirModal(); }, 600);
+      history.replaceState(null, '', location.pathname);
+    }
+  }
+
+  function iniciar() {
+    if (iniciado) return;
+    if (!window.NecOffline) {
+      window.addEventListener('load', iniciar, { once: true });
+      return;
+    }
+    iniciado = true;
+    window.addEventListener('online', arrancar);
+    window.addEventListener('offline', refrescarTodo);
+    window.addEventListener('necropsias:offline-cambio', function () { refrescarTodo(); });
+    const listo = function () { arrancar().then(revisarParametroPendientes); };
+    if (document.readyState === 'complete') listo();
+    else window.addEventListener('load', listo, { once: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', iniciar, { once: true });
+  } else {
+    iniciar();
+  }
 })();

@@ -508,7 +508,7 @@
     try {
       if (!window.NecOffline) throw new Error('Sin almacenamiento local');
 
-      await NecOffline.encolar(estado.datos, estado.aves);
+      const encolado = await NecOffline.encolar(estado.datos, estado.aves);
       await NecOffline.borrarBorrador(estado.id);
 
       const resumen = 'Lote <b>' + estado.datos.lote + '</b> · ' +
@@ -533,7 +533,10 @@
       const quedan = await NecOffline.contar();
 
       if (quedan === 0 && envio.subidos > 0) {
-        const idNuevo = (envio.ids && envio.ids[0]) || null;
+        const enviado = (envio.enviados || []).find(function (e) {
+          return e.id_cliente === encolado.id_cliente;
+        });
+        const idNuevo = (enviado && enviado.id) || null;
         const r = await Swal.fire({
           icon: 'success',
           title: 'Necropsia guardada',

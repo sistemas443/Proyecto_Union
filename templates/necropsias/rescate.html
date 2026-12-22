@@ -82,7 +82,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/necropsias/offline.js') }}"></script>
 <script>
 (function () {
   function $(id) { return document.getElementById(id); }
@@ -185,7 +184,8 @@
     }
   });
 
-  pintar();
+  if (window.NecOffline) pintar();
+  else document.addEventListener('DOMContentLoaded', pintar, { once: true });
 })();
 </script>
 {% endblock %}

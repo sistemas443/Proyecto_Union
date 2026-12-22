@@ -6,6 +6,15 @@
   const API = '/api/necropsias';
 
   let promesaDb = null;
+  let promesaSync = null;
+
+  function notificarCambio(detalle) {
+    try {
+      window.dispatchEvent(new CustomEvent('necropsias:offline-cambio', {
+        detail: detalle || {}
+      }));
+    } catch (e) {}
+  }
 
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -68,7 +77,11 @@
     const item = {
       id_cliente: uuid(),
       datos: datos,
-      aves: aves || [],
+      aves: (aves || []).map(function (ave) {
+        const copia = Object.assign({}, ave);
+        if (!copia.id_cliente) copia.id_cliente = uuid();
+        return copia;
+      }),
       creado_en: new Date().toISOString(),
       estado: 'pendiente',
       intentos: 0,
@@ -76,6 +89,7 @@
       aves_hechas: 0
     };
     await transaccion('cola', 'readwrite', function (store) { store.put(item); });
+    notificarCambio({ accion: 'encolar' });
     return item;
   }
 
@@ -108,9 +122,22 @@
     item.error = mensaje;
     item.intentos = (item.intentos || 0) + 1;
     await transaccion('cola', 'readwrite', function (store) { store.put(item); });
+    notificarCambio({ accion: 'error', id_cliente: id });
   }
 
   async function enviar(item) {
+    // Los elementos encolados con versiones anteriores pueden no traer
+    // id_cliente en las aves. Se asigna y se guarda antes de enviar para que
+    // un reintento sea idempotente y no duplique aves.
+    let avesCambiadas = false;
+    (item.aves || []).forEach(function (ave) {
+      if (!ave.id_cliente) {
+        ave.id_cliente = uuid();
+        avesCambiadas = true;
+      }
+    });
+    if (avesCambiadas) await guardarItem(item);
+
     const cuerpo = Object.assign({}, item.datos, {
       id_cliente: item.id_cliente,
       origen: 'offline'
@@ -126,6 +153,8 @@
       throw new Error(datos.msg || 'El servidor rechazó el registro (' + r.status + ')');
     }
     const idNec = datos.data.id;
+    item.servidor_id = idNec;
+    await guardarItem(item);
 
     // Aves y hallazgos: se guarda el avance para no duplicar al reintentar.
     for (let i = item.aves_hechas || 0; i < (item.aves || []).length; i++) {
@@ -139,38 +168,47 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cuerpoAve)
       });
-      const da = await ra.json();
+      let da = {};
+      try { da = await ra.json(); } catch (e) { da = {}; }
       if (!ra.ok || da.status !== 'ok') {
         throw new Error(da.msg || 'No se pudo guardar un ave');
       }
 
       const idAve = da.data.id;
       if (ave.hallazgos && ave.hallazgos.length) {
-        await fetch('/api/necropsias/aves/' + idAve + '/hallazgos', {
+        const rh = await fetch('/api/necropsias/aves/' + idAve + '/hallazgos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hallazgos: ave.hallazgos, reemplazar: true })
         });
+        let dh = {};
+        try { dh = await rh.json(); } catch (e) { dh = {}; }
+        if (!rh.ok || dh.status !== 'ok') {
+          throw new Error(dh.msg || 'No se pudieron guardar los hallazgos del ave');
+        }
       }
 
       // Fotos del ave: se suben una por una.
       for (const foto of (ave.imagenes || [])) {
         if (!foto || !foto.blob) continue;
+        let archivo = foto.blob;
+        if (archivo.type && !archivo.type.startsWith('image/')) {
+          archivo = new Blob([archivo], { type: 'image/jpeg' });
+        } else if (!archivo.type) {
+          archivo = new Blob([archivo], { type: 'image/jpeg' });
+        }
         const fd = new FormData();
         if (foto.id_sistema) fd.append('id_sistema', foto.id_sistema);
         fd.append('orden', foto.orden || 1);
-        fd.append('foto', foto.blob, foto.nombre || 'foto.jpg');
+        fd.append('foto', archivo, foto.nombre || 'foto.jpg');
         const rf = await fetch('/api/necropsias/aves/' + idAve + '/imagenes', {
           method: 'POST',
           body: fd
         });
-        if (!rf.ok) {
-          let mensaje = 'No se pudo subir una foto';
-          try {
-            const df = await rf.json();
-            mensaje = df.msg || mensaje;
-          } catch (e) {}
-          throw new Error(mensaje);
+        let df = {};
+        try { df = await rf.json(); } catch (e) { df = {}; }
+        if (!rf.ok || df.status !== 'ok') {
+          throw new Error(df.msg || 'No se pudo subir una foto');
         }
       }
 
@@ -181,16 +219,22 @@
     return { id: idNec };
   }
 
-  async function sincronizar() {
-    if (!navigator.onLine) return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [] };
+  async function _sincronizar() {
+    if (!navigator.onLine) {
+      return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [], enviados: [] };
+    }
     const lista = await pendientes();
     let subidos = 0;
     let fallidos = 0;
     const ids = [];
+    const enviados = [];
     for (const item of lista) {
       try {
         const r = await enviar(item);
-        if (r && r.id) ids.push(r.id);
+        if (r && r.id) {
+          ids.push(r.id);
+          enviados.push({ id_cliente: item.id_cliente, id: r.id });
+        }
         await borrar(item.id_cliente);
         subidos++;
       } catch (e) {
@@ -199,7 +243,34 @@
         if (!navigator.onLine) break;
       }
     }
-    return { subidos: subidos, fallidos: fallidos, pendientes: await contar(), ids: ids };
+    const resultado = {
+      subidos: subidos,
+      fallidos: fallidos,
+      pendientes: await contar(),
+      ids: ids,
+      enviados: enviados
+    };
+    notificarCambio({ accion: 'sincronizar', resultado: resultado });
+    return resultado;
+  }
+
+  function sincronizar() {
+    if (promesaSync) return promesaSync;
+    promesaSync = _sincronizar().then(
+      function (resultado) { promesaSync = null; return resultado; },
+      function (error) { promesaSync = null; throw error; }
+    );
+    return promesaSync;
+  }
+
+  async function autoSincronizar() {
+    if (!navigator.onLine) return null;
+    try {
+      if ((await contar()) === 0) return null;
+      return await sincronizar();
+    } catch (e) {
+      return null;
+    }
   }
 
   async function guardarCatalogos() {
@@ -294,11 +365,26 @@
     setTimeout(function () { URL.revokeObjectURL(enlace.href); }, 4000);
   }
 
+  // Sincronización automática en cualquier pantalla del módulo:
+  // al recuperar conexión, volver a la pestaña o mientras haya pendientes.
+  window.addEventListener('online', function () { autoSincronizar(); });
+  window.addEventListener('focus', function () { autoSincronizar(); });
+  window.addEventListener('pageshow', function () { autoSincronizar(); });
+  window.addEventListener('load', function () { autoSincronizar(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) autoSincronizar();
+  });
+  setInterval(function () {
+    if (navigator.onLine) autoSincronizar();
+  }, 30000);
+  setTimeout(function () { autoSincronizar(); }, 0);
+
   window.NecOffline = {
     encolar: encolar,
     pendientes: pendientes,
     contar: contar,
     sincronizar: sincronizar,
+    autoSincronizar: autoSincronizar,
     guardarCatalogos: guardarCatalogos,
     leerCatalogos: leerCatalogos,
     guardarBorrador: guardarBorrador,

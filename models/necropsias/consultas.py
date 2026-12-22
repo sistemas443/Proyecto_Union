@@ -1296,15 +1296,35 @@ class Necropsias:
                 id_archivo = cur.fetchone()[0]
 
             # Un registro por (ave, sistema, orden): reemplaza si ya existía.
-            cur.execute("""
-                INSERT INTO necropsia_imagen (id_ave, id_sistema, orden, id_archivo, descripcion)
-                VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (id_ave, id_sistema, orden)
-                DO UPDATE SET id_archivo = EXCLUDED.id_archivo,
-                              descripcion = EXCLUDED.descripcion
-                RETURNING id
-            """, (id_ave, id_sistema, orden, id_archivo, nombre))
-            id_imagen = cur.fetchone()[0]
+            # Con id_sistema NULL el índice único no detecta duplicados, así que
+            # se busca explícitamente para que un reintento offline no duplique fotos.
+            id_existente = None
+            if id_sistema is None:
+                cur.execute("""
+                    SELECT id FROM necropsia_imagen
+                     WHERE id_ave = %s AND id_sistema IS NULL AND orden = %s
+                     LIMIT 1
+                """, (id_ave, orden))
+                fila_img = cur.fetchone()
+                id_existente = fila_img[0] if fila_img else None
+            if id_existente is not None:
+                cur.execute("""
+                    UPDATE necropsia_imagen
+                       SET id_archivo = %s, descripcion = %s
+                     WHERE id = %s
+                    RETURNING id
+                """, (id_archivo, nombre, id_existente))
+                id_imagen = cur.fetchone()[0]
+            else:
+                cur.execute("""
+                    INSERT INTO necropsia_imagen (id_ave, id_sistema, orden, id_archivo, descripcion)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (id_ave, id_sistema, orden)
+                    DO UPDATE SET id_archivo = EXCLUDED.id_archivo,
+                                  descripcion = EXCLUDED.descripcion
+                    RETURNING id
+                """, (id_ave, id_sistema, orden, id_archivo, nombre))
+                id_imagen = cur.fetchone()[0]
             conn.commit()
         except Exception:
             conn.rollback()
@@ -1945,6 +1965,35 @@ class Necropsias:
             nuevo = cur.fetchone()[0]
             conn.commit()
             return nuevo
+        except psycopg2.errors.UniqueViolation:
+            # Reintento de una cola offline: si el ave ya se creó en un intento
+            # anterior, devolver su id en lugar de fallar y dejar el registro atascado.
+            conn.rollback()
+            cliente = datos.get('id_cliente')
+            if cliente:
+                cur.execute("""
+                    SELECT id FROM necropsia_ave
+                     WHERE id_cliente = %s AND id_necropsia = %s
+                """, (cliente, id_necropsia))
+                fila = cur.fetchone()
+                if fila:
+                    return fila[0]
+            numero = datos.get('numero_ave')
+            if numero:
+                cur.execute("""
+                    SELECT id, id_cliente FROM necropsia_ave
+                     WHERE id_necropsia = %s AND numero_ave = %s AND duplicado_de IS NULL
+                     LIMIT 1
+                """, (id_necropsia, numero))
+                fila = cur.fetchone()
+                if fila and fila[1] is None:
+                    # Cola antigua que aún no enviaba id_cliente: adoptar el ave existente.
+                    if cliente:
+                        cur.execute("UPDATE necropsia_ave SET id_cliente = %s WHERE id = %s",
+                                    (cliente, fila[0]))
+                        conn.commit()
+                    return fila[0]
+            raise
         except Exception:
             conn.rollback()
             raise
