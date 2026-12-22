@@ -106,6 +106,7 @@
         {% elif session.get('user_rol') in ('Supervisor Clasificación', 'Líder de Clasificación', 'Operador Pre producción', 'Operador Post producción', 'Operador Reporte máquina y físico') %}
         {% set en_clasificacion = ep.startswith('clasificacion.') %}
         <ul class="navbar-nav app-nav me-auto mb-2 mb-lg-0">
+          {% if session.get('user_rol') in ('Supervisor Clasificación', 'Líder de Clasificación') %}
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle{{ ' is-current' if en_clasificacion }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
               <i class="fas fa-egg"></i><span class="nav-label">Clasificación</span>
@@ -118,6 +119,7 @@
               </li>
             </ul>
           </li>
+          {% endif %}
         </ul>
 
         <!-- ROLES: SUPERADMIN, EDITOR, LECTOR - Ven módulos operativos + extras Superadmin -->
