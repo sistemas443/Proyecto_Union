@@ -17,8 +17,8 @@
     {% for campo, etiqueta in [('sucio','Sucio'), ('totiado','Totiado'), ('yema','Yema'), ('cascara','Cáscara')] %}
     <div class="cl-fg">
       <label>{{ etiqueta }}</label>
-      <input type="number" name="{{ campo }}" min="0" step="1"
-             value="{{ datos[campo] if datos else 0 }}"
+      <input type="number" name="{{ campo }}" min="0" step="1" placeholder="0"
+             value="{{ datos[campo] if datos and datos[campo] else '' }}"
              data-cl-sum="{{ modulo }}" {% if not editable %}disabled{% endif %}>
     </div>
     {% endfor %}
@@ -73,8 +73,8 @@
     {% for campo, etiqueta in [('jumbo','Jumbo'), ('extra','Extra'), ('aa','AA'), ('a','A'), ('b','B'), ('c','C')] %}
     <div class="cl-fg">
       <label>{{ etiqueta }}</label>
-      <input type="number" name="{{ campo }}" min="0" step="1"
-             value="{{ datos[campo] if datos else 0 }}"
+      <input type="number" name="{{ campo }}" min="0" step="1" placeholder="0"
+             value="{{ datos[campo] if datos and datos[campo] else '' }}"
              data-cl-maq {% if not editable %}disabled{% endif %}>
     </div>
     {% endfor %}
@@ -161,8 +161,8 @@
     <div class="cl-formbody" style="padding:0">
       <div class="cl-fg">
         <label>Cantidad de carros {{ categoria_label[c] }}</label>
-        <input type="number" name="{{ c }}_carros" min="0" step="1"
-               value="{{ datos[c ~ '_carros'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+        <input type="number" name="{{ c }}_carros" min="0" step="1" placeholder="0"
+               value="{{ datos[c ~ '_carros'] if datos and datos[c ~ '_carros'] else '' }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
       </div>
       <div class="cl-fg">
         <label>Cantidad de huevos por carro ({{ categoria_label[c] }})</label>
@@ -173,8 +173,8 @@
       </div>
       <div class="cl-fg">
         <label>Pilas sobrantes ({{ categoria_label[c] }})</label>
-        <input type="number" name="{{ c }}_pilas" min="0" step="1"
-               value="{{ datos[c ~ '_pilas'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+        <input type="number" name="{{ c }}_pilas" min="0" step="1" placeholder="0"
+               value="{{ datos[c ~ '_pilas'] if datos and datos[c ~ '_pilas'] else '' }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
       </div>
       <div class="cl-fg">
         <label>Cantidad de huevos por pila ({{ categoria_label[c] }})</label>
@@ -185,8 +185,8 @@
       </div>
       <div class="cl-fg">
         <label>Cubetas sobrantes de huevo ({{ categoria_label[c] }})</label>
-        <input type="number" name="{{ c }}_cubetas" min="0" step="1"
-               value="{{ datos[c ~ '_cubetas'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+        <input type="number" name="{{ c }}_cubetas" min="0" step="1" placeholder="0"
+               value="{{ datos[c ~ '_cubetas'] if datos and datos[c ~ '_cubetas'] else '' }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
       </div>
       <div class="cl-fg">
         <label>Cantidad de huevos por cubeta ({{ categoria_label[c] }})</label>
@@ -197,8 +197,8 @@
       </div>
       <div class="cl-fg">
         <label>Cantidad de huevo sobrante {{ categoria_label[c] }}</label>
-        <input type="number" name="{{ c }}_sobrante" min="0" step="1"
-               value="{{ datos[c ~ '_sobrante'] if datos else 0 }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
+        <input type="number" name="{{ c }}_sobrante" min="0" step="1" placeholder="0"
+               value="{{ datos[c ~ '_sobrante'] if datos and datos[c ~ '_sobrante'] else '' }}" data-cl-fis="{{ c }}" {% if not editable %}disabled{% endif %}>
       </div>
       <div class="cl-fg">
         <label>Total huevos tipo {{ categoria_label[c] }}</label>
