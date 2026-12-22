@@ -127,13 +127,13 @@
   .cl-formhead-meta{position:absolute;left:16px;right:16px;top:10px;width:auto;
     display:flex;justify-content:space-between;align-items:center;
     gap:8px;flex-wrap:wrap;margin:0}
-  .cl-formhead-fecha,.cl-formhead-lote{display:inline-flex;align-items:center;gap:5px;
-    padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.72);
-    border:1px solid #e3d3b3;color:#6b5a3b;font-size:10px;font-weight:800;
-    letter-spacing:.04em;text-transform:uppercase;line-height:1.3}
-  .cl-formhead-fecha i,.cl-formhead-lote i{font-size:13px;color:var(--cl-brand)}
+  .cl-formhead-fecha,.cl-formhead-lote{display:inline-flex;align-items:center;gap:6px;
+    padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.72);
+    border:1px solid #e3d3b3;color:#6b5a3b;font-size:12.5px;font-weight:800;
+    letter-spacing:.03em;text-transform:uppercase;line-height:1.3}
+  .cl-formhead-fecha i,.cl-formhead-lote i{font-size:16px;color:var(--cl-brand)}
   .cl-formhead-lote{background:#fff;border-color:#dfc99a;color:#3a2a12;
-    font-size:11.5px;letter-spacing:.01em;text-transform:none}
+    font-size:16px;letter-spacing:.01em;text-transform:none;padding:4px 14px}
   .cl-formhead-hero .title{font-size:19px!important;font-weight:800!important;letter-spacing:.11em;
     text-transform:uppercase;color:#3a2a12;line-height:1.25;
     text-shadow:0 1px 0 rgba(255,255,255,.75);padding:0 4px}
@@ -305,7 +305,10 @@
     .cl-formcard .cl-formhead .title{font-size:14.5px}
     .cl-formhead-hero{min-height:100px;padding:20px 20px 18px!important}
     .cl-formhead-hero:has(.cl-formhead-meta){min-height:118px;padding:16px 22px 14px!important}
-    .cl-formhead-meta{left:18px;right:18px;top:11px}
+    .cl-formhead-meta{left:18px;right:18px;top:10px}
+    .cl-formhead-fecha,.cl-formhead-lote{font-size:14px;padding:4px 13px}
+    .cl-formhead-lote{font-size:18px;padding:4px 15px}
+    .cl-formhead-fecha i,.cl-formhead-lote i{font-size:17px}
     .cl-formhead-hero .title{font-size:21px!important;letter-spacing:.11em}
     .cl-formhead-hero .sub{font-size:12px!important}
     .cl-formcard .cl-formhead .sub{font-size:11px}
@@ -377,11 +380,12 @@
   .cl-page-operador.cl-kiosk .cl-formcard form.cl-modform{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
   .cl-page-operador.cl-kiosk .cl-formhead-hero{min-height:62px;padding:7px 12px 6px!important}
   .cl-page-operador.cl-kiosk .cl-formhead-hero:has(.cl-formhead-meta){min-height:74px;padding:7px 12px 6px!important}
-  .cl-page-operador.cl-kiosk .cl-formhead-meta{top:5px;left:10px;right:10px;gap:6px}
+  .cl-page-operador.cl-kiosk .cl-formhead-meta{top:4px;left:10px;right:10px;gap:6px}
   .cl-page-operador.cl-kiosk .cl-formhead-fecha,
-  .cl-page-operador.cl-kiosk .cl-formhead-lote{font-size:9.5px;padding:2px 8px}
+  .cl-page-operador.cl-kiosk .cl-formhead-lote{font-size:12px;padding:3px 10px}
+  .cl-page-operador.cl-kiosk .cl-formhead-lote{font-size:15.5px;padding:3px 12px}
   .cl-page-operador.cl-kiosk .cl-formhead-fecha i,
-  .cl-page-operador.cl-kiosk .cl-formhead-lote i{font-size:12px}
+  .cl-page-operador.cl-kiosk .cl-formhead-lote i{font-size:15px}
   .cl-page-operador.cl-kiosk .cl-formhead-hero .title{font-size:16px!important;letter-spacing:.10em}
   .cl-page-operador.cl-kiosk .cl-formbody{flex:1 1 auto;align-content:start;padding:9px 13px;gap:7px 14px}
   .cl-page-operador.cl-kiosk .cl-fg{gap:3px}
@@ -530,10 +534,10 @@
     .cl-formcard .cl-formhead .title{font-size:12.5px}
     .cl-formhead-hero{padding:14px 14px 13px!important;min-height:84px}
     .cl-formhead-hero:has(.cl-formhead-meta){min-height:100px;padding:12px 12px 10px!important}
-    .cl-formhead-meta{left:10px;right:10px;top:8px;gap:6px}
-    .cl-formhead-fecha,.cl-formhead-lote{font-size:9px;padding:3px 8px}
-    .cl-formhead-lote{font-size:10.5px}
-    .cl-formhead-fecha i,.cl-formhead-lote i{font-size:12px}
+    .cl-formhead-meta{left:10px;right:10px;top:7px;gap:6px}
+    .cl-formhead-fecha,.cl-formhead-lote{font-size:11.5px;padding:3px 9px}
+    .cl-formhead-lote{font-size:14.5px;padding:3px 11px}
+    .cl-formhead-fecha i,.cl-formhead-lote i{font-size:14px}
     .cl-formhead-hero .title{font-size:17px!important;letter-spacing:.07em}
     .cl-saved-total b{font-size:62px}
     .cl-saved-body{gap:10px;padding:12px 12px 14px}
