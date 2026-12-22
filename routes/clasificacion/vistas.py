@@ -4,7 +4,7 @@ from datetime import datetime
 
 from flask import (
     Blueprint, render_template, request, session, redirect, url_for, flash,
-    current_app,
+    current_app, jsonify,
 )
 
 from routes.routes import login_requerido
@@ -167,6 +167,14 @@ def registro_clasificacion():
         es_operador=False,
         ahora=datetime.now(),
     )
+
+
+@clasificacion_bp.route('/clasificacion/registro/estado')
+@login_requerido
+def estado_registro_operador():
+    """Sondeo liviano para que la pantalla del operador se actualice sola
+    cuando el Supervisor o Líder crea/cambia el Registro principal activo."""
+    return jsonify({'activo_id': etapa1.obtener_activo_id()})
 
 
 # ---------------------------------------------------------------------------

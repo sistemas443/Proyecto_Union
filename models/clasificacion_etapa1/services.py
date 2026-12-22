@@ -31,6 +31,7 @@ import psycopg2.errors
 import psycopg2.extras
 
 from models.base import get_db_connection
+from models.lotes.clasificacion import fetch_clasificacion_lotes, clasificar_lote
 
 
 # ---------------------------------------------------------------------------
@@ -425,7 +426,12 @@ def modulos_de_rol(rol):
 
 
 def listar_lotes():
-    """Mismo origen que el módulo de producción: cabecera_lotes."""
+    """Lotes ACTIVOS, con el mismo criterio del módulo de producción/lotes.
+
+    Solo se ofrecen lotes en estado ACTIVO para iniciar un registro de
+    clasificación; los concluidos no aparecen en el desplegable.
+    """
+    info = fetch_clasificacion_lotes()
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
@@ -436,7 +442,23 @@ def listar_lotes():
             ORDER BY lote
             """
         )
-        return [dict(r) for r in cur.fetchall()]
+        return [
+            dict(r) for r in cur.fetchall()
+            if (info.get(r['lote']) or {}).get('estado') == 'ACTIVO'
+        ]
+    finally:
+        cur.close()
+        conn.close()
+
+
+def obtener_activo_id():
+    """ID del Registro principal activo (consulta liviana para el sondeo)."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id FROM clasificacion_registro WHERE estado = 'ACTIVO' LIMIT 1")
+        fila = cur.fetchone()
+        return int(fila[0]) if fila else 0
     finally:
         cur.close()
         conn.close()
@@ -616,11 +638,33 @@ def crear_registro_principal(usuario, id_lote, fecha_txt, observaciones, firma,
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
-        cur.execute("SELECT id, lote FROM cabecera_lotes WHERE id = %s", (id_lote_int,))
+        cur.execute(
+            """
+            SELECT c.id, c.lote, e.nombre AS empresa, c.levante_externo, c.estado_manual,
+                   (SELECT b.fecha_fin_sem
+                      FROM bd_vargas b
+                     WHERE b.id_lote = c.id AND b.sem_prod = 82
+                     ORDER BY b.id_sem_prod DESC
+                     LIMIT 1) AS fecha_sem82
+              FROM cabecera_lotes c
+              LEFT JOIN empresas e ON e.id = c.empresa_id
+             WHERE c.id = %s
+            """,
+            (id_lote_int,),
+        )
         fila_lote = cur.fetchone()
         if not fila_lote:
             raise ValidacionError('El lote seleccionado no existe en gestión de lotes.')
         lote_nombre = fila_lote['lote']
+        estado_lote = clasificar_lote(
+            fila_lote['empresa'], fila_lote['levante_externo'],
+            fila_lote['fecha_sem82'], fila_lote['estado_manual'],
+        )
+        if estado_lote != 'ACTIVO':
+            raise ValidacionError(
+                f'El lote {lote_nombre} no está activo. Solo se pueden iniciar '
+                'registros de clasificación para lotes activos.'
+            )
 
         cur.execute("SELECT * FROM clasificacion_registro WHERE estado = 'ACTIVO' FOR UPDATE")
         activo = cur.fetchone()

@@ -71,3 +71,28 @@
   {% endif %}
 </div>
 {% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // Cuando el Supervisor o Líder crea o cambia el Registro principal activo,
+  // la pantalla del operador se actualiza automáticamente (sin recargar a mano).
+  var actualId = {{ (registro.id if registro else 0) | tojson }};
+  var urlEstado = {{ url_for('clasificacion.estado_registro_operador') | tojson }};
+  function consultarEstado() {
+    fetch(urlEstado, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && typeof d.activo_id !== 'undefined' && d.activo_id !== actualId) {
+          window.location.reload();
+        }
+      })
+      .catch(function () {});
+  }
+  setInterval(consultarEstado, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) consultarEstado();
+  });
+})();
+</script>
+{% endblock %}
