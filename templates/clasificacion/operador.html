@@ -1,5 +1,5 @@
 {% extends 'generales/layout.html' %}
-{% from 'clasificacion/_icono_tab.html' import icono_tab %}
+{% from 'clasificacion/_icono_tab.html' import icono_tab with context %}
 {% block title %}{{ modulo_info.label }} — Clasificación de huevo{% endblock %}
 {% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
 {% block content %}
