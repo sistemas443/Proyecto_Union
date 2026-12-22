@@ -134,6 +134,10 @@
           <div class="cl-card cl-formcard">
             <div class="cl-formhead cl-formhead-hero">
               <div>
+                <div class="cl-formhead-meta">
+                  <span class="cl-formhead-fecha"><i class='bx bx-calendar'></i>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
+                  <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
+                </div>
                 <div class="title">Registro principal</div>
                 {% if not editable_principal %}<div class="sub">Vista de solo lectura</div>{% endif %}
               </div>
@@ -395,9 +399,12 @@
     <div class="cl-card cl-formcard">
       <div class="cl-formhead cl-formhead-hero">
         <div>
+          <div class="cl-formhead-meta">
+            <span class="cl-formhead-fecha"><i class='bx bx-calendar'></i>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
+            <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
+          </div>
           <div class="title">{{ modulo_info.label }}</div>
           <div class="sub">
-            Lote {{ registro.lote }} ·
             {% if datos_modulo %}
               Guardado por {{ datos_modulo.guardado_por_nombre or '—' }} · {{ datos_modulo.guardado_en.strftime('%d/%m/%Y %I:%M %p') }}
             {% else %}
