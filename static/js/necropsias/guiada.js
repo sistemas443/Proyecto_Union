@@ -3,6 +3,18 @@
   const bruto = document.getElementById('datosGuiada');
   if (!bruto) return;
   const DATOS = JSON.parse(bruto.textContent);
+
+  // La página puede venir de la caché del Service Worker con una fecha "hoy"
+  // antigua. Para una captura nueva siempre se usa la fecha local real del
+  // dispositivo; si hay un borrador, se respeta la fecha guardada en él.
+  function fechaHoyLocal() {
+    const ahora = new Date();
+    const y = ahora.getFullYear();
+    const m = String(ahora.getMonth() + 1).padStart(2, '0');
+    const d = String(ahora.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+  DATOS.hoy = fechaHoyLocal();
   const HALLAZGOS = [];
   (DATOS.sistemas || []).forEach(function (s) {
     (s.hallazgos || []).forEach(function (h) {
@@ -609,6 +621,11 @@
         await NecOffline.borrarBorrador(borrador.id);
       }
     }
+
+    // Si no se restauró borrador, reemplaza la fecha vieja que pudo quedar
+    // en el HTML cacheado por la fecha local actual.
+    $('gFecha').value = estado.datos.fecha || DATOS.hoy;
+    estado.datos.fecha = $('gFecha').value;
 
     actualizarConteo();
     pintarSeleccionados();

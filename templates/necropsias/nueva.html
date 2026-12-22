@@ -90,6 +90,16 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/necropsias/catalogos.js') }}"></script>
 <script>
+  (function () {
+    // La página puede venir de la caché del Service Worker con una fecha "hoy"
+    // antigua. El formulario nuevo debe iniciar con la fecha local real.
+    const ahora = new Date();
+    const hoyLocal = ahora.getFullYear() + '-' +
+      String(ahora.getMonth() + 1).padStart(2, '0') + '-' +
+      String(ahora.getDate()).padStart(2, '0');
+    const inputFecha = document.querySelector('#formNueva input[name="fecha"]');
+    if (inputFecha) inputFecha.value = hoyLocal;
+  })();
   document.getElementById('formNueva').addEventListener('submit', async function (e) {
     e.preventDefault();
     const f = e.target;
