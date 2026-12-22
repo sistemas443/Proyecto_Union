@@ -68,26 +68,14 @@
       <div class="cl-note blue">
         <b>No hay ningún Registro principal activo.</b> Crea el registro del lote para que aparezca automáticamente en la pantalla de los 4 operadores.
       </div>
-      <div class="cl-layout">
-        <div class="cl-card cl-formcard">
-          <div class="cl-formhead">
-            <div>
-              <div class="title">CLASIFICACIÓN HUEVO · Crear Registro principal</div>
-              <div class="sub">El registro queda ACTIVO y visible para los operadores.</div>
-            </div>
+      <div class="cl-card cl-formcard">
+        <div class="cl-formhead">
+          <div>
+            <div class="title">CLASIFICACIÓN HUEVO · Crear Registro principal</div>
+            <div class="sub">El registro queda ACTIVO y visible para los operadores.</div>
           </div>
-          {% include 'clasificacion/_crear_principal.html' %}
         </div>
-        <aside class="cl-side">
-          <div class="cl-card pad">
-            <h3>Cómo funciona</h3>
-            <div class="cl-mini">
-              <p><b>1.</b> El Supervisor Clasificación o el Líder crea el Registro principal con fecha y lote.</p>
-              <p><b>2.</b> El lote aparece automáticamente en la pantalla de cada operador; cada uno carga su módulo una sola vez.</p>
-              <p><b>3.</b> Los totales y la diferencia se calculan solos con las fórmulas revisadas en AppSheet.</p>
-            </div>
-          </div>
-        </aside>
+        {% include 'clasificacion/_crear_principal.html' %}
       </div>
       {% else %}
       <div class="cl-empty">

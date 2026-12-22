@@ -31,7 +31,7 @@ import psycopg2.errors
 import psycopg2.extras
 
 from models.base import get_db_connection
-from models.lotes.clasificacion import fetch_clasificacion_lotes, clasificar_lote
+from models.lotes.clasificacion import fetch_clasificacion_lotes, clasificar_lote, SAN_MARTIN
 
 
 # ---------------------------------------------------------------------------
@@ -426,10 +426,11 @@ def modulos_de_rol(rol):
 
 
 def listar_lotes():
-    """Lotes ACTIVOS, con el mismo criterio del módulo de producción/lotes.
+    """Lotes ACTIVOS de la empresa SAN MARTIN, con el mismo criterio de producción/lotes.
 
-    Solo se ofrecen lotes en estado ACTIVO para iniciar un registro de
-    clasificación; los concluidos no aparecen en el desplegable.
+    Solo se ofrecen lotes en estado ACTIVO y de SAN MARTIN para iniciar un
+    registro de clasificación; los concluidos y los de otras empresas no
+    aparecen en el desplegable.
     """
     info = fetch_clasificacion_lotes()
     conn = get_db_connection()
@@ -442,10 +443,13 @@ def listar_lotes():
             ORDER BY lote
             """
         )
-        return [
-            dict(r) for r in cur.fetchall()
-            if (info.get(r['lote']) or {}).get('estado') == 'ACTIVO'
-        ]
+        resultado = []
+        for r in cur.fetchall():
+            datos = info.get(r['lote']) or {}
+            empresa = (datos.get('empresa') or '').strip().upper()
+            if datos.get('estado') == 'ACTIVO' and empresa == SAN_MARTIN:
+                resultado.append(dict(r))
+        return resultado
     finally:
         cur.close()
         conn.close()
@@ -660,10 +664,11 @@ def crear_registro_principal(usuario, id_lote, fecha_txt, observaciones, firma,
             fila_lote['empresa'], fila_lote['levante_externo'],
             fila_lote['fecha_sem82'], fila_lote['estado_manual'],
         )
-        if estado_lote != 'ACTIVO':
+        empresa_lote = (fila_lote['empresa'] or '').strip().upper()
+        if estado_lote != 'ACTIVO' or empresa_lote != SAN_MARTIN:
             raise ValidacionError(
-                f'El lote {lote_nombre} no está activo. Solo se pueden iniciar '
-                'registros de clasificación para lotes activos.'
+                f'El lote {lote_nombre} no está disponible: solo se pueden iniciar '
+                'registros de clasificación con lotes activos de la empresa SAN MARTIN.'
             )
 
         cur.execute("SELECT * FROM clasificacion_registro WHERE estado = 'ACTIVO' FOR UPDATE")
