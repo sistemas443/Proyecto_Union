@@ -1103,8 +1103,10 @@ def anular_registro(usuario, registro_id, motivo):
 
 
 def eliminar_registro(usuario, registro_id):
-    if usuario.get('rol') != ROL_LIDER:
-        raise PermisoError('Solo el Líder de Clasificación puede eliminar registros.')
+    if usuario.get('rol') not in (ROL_LIDER, ROL_SUPERADMIN):
+        raise PermisoError(
+            'Solo el Líder de Clasificación o el Superadmin pueden eliminar registros.'
+        )
     registro = get_registro(registro_id)
     if not registro:
         raise ValidacionError('El Registro principal no existe.')

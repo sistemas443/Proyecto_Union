@@ -154,6 +154,7 @@ def registro_clasificacion():
         puede_crear=rol in (etapa1.ROL_SUPERVISOR, etapa1.ROL_LIDER),
         es_supervisor=rol == etapa1.ROL_SUPERVISOR,
         puede_anular=rol == etapa1.ROL_LIDER,
+        puede_eliminar=rol in (etapa1.ROL_LIDER, etapa1.ROL_SUPERADMIN),
         puede_desbloquear=rol in (etapa1.ROL_SUPERVISOR, etapa1.ROL_LIDER, etapa1.ROL_SUPERADMIN),
         lotes=lotes,
         historial=historial,

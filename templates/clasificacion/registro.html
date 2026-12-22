@@ -272,9 +272,10 @@
             {% endif %}
           </div>
 
-          {% if puede_anular and registro.estado != 'ANULADO' %}
+          {% if puede_anular or puede_eliminar %}
           <div class="cl-danger-zone">
-            <h3>Acciones del Líder de Clasificación</h3>
+            <h3>{% if puede_anular %}Acciones del Líder de Clasificación{% else %}Acciones del Superadmin{% endif %}</h3>
+            {% if puede_anular and registro.estado != 'ANULADO' %}
             <form method="post" action="{{ url_for('clasificacion.anular_registro_principal') }}"
                   class="cl-inline-form" style="margin-bottom:10px"
                   onsubmit="return confirm('¿Anular este registro? Quedará en el historial y los operadores dejarán de verlo si era el activo.');">
@@ -285,11 +286,14 @@
               </div>
               <button type="submit" class="cl-btn danger">Anular registro</button>
             </form>
+            {% endif %}
+            {% if puede_eliminar %}
             <form method="post" action="{{ url_for('clasificacion.eliminar_registro_principal') }}"
-                  onsubmit="return confirm('¿Eliminar definitivamente este registro y todos sus módulos? Esta acción no se puede deshacer.');">
+                  onsubmit="return confirm('¿Eliminar definitivamente este registro y todos sus módulos relacionados? Esta acción no se puede deshacer.');">
               <input type="hidden" name="registro_id" value="{{ registro.id }}">
-              <button type="submit" class="cl-btn danger sm">Eliminar definitivamente</button>
+              <button type="submit" class="cl-btn danger sm">Eliminar definitivamente (con módulos relacionados)</button>
             </form>
+            {% endif %}
           </div>
           {% endif %}
 
