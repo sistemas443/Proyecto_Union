@@ -184,6 +184,119 @@ def _faltantes_con(cur, registro_id):
     return faltan
 
 
+USUARIO_SISTEMA = {'id': None, 'nombre': 'Sistema', 'rol': 'Automático'}
+
+
+def _aplicar_cambio_estado_con(cur, registro_id, estado_anterior,
+                               faltantes_anteriores, faltan, usuario=None):
+    """Actualiza estado/faltantes si cambiaron y deja auditoría."""
+    if not faltan:
+        nuevo_estado = 'COMPLETO'
+        nuevos_faltantes = None
+    else:
+        nuevo_estado = 'INCOMPLETO'
+        nuevos_faltantes = json.dumps(faltan, ensure_ascii=False)
+    faltantes_anteriores = faltantes_anteriores or None
+    if nuevo_estado == estado_anterior and nuevos_faltantes == faltantes_anteriores:
+        return None
+    cur.execute(
+        "UPDATE clasificacion_registro SET estado = %s, faltantes = %s WHERE id = %s",
+        (nuevo_estado, nuevos_faltantes, registro_id),
+    )
+    if nuevo_estado == 'COMPLETO' and estado_anterior != 'COMPLETO':
+        detalle = (
+            f'Estado actualizado automáticamente de {estado_anterior} a COMPLETO: '
+            'los 4 módulos están registrados.'
+        )
+    elif nuevo_estado == 'INCOMPLETO' and estado_anterior != 'INCOMPLETO':
+        detalle = (
+            f'Estado actualizado automáticamente de {estado_anterior} a INCOMPLETO. '
+            'Módulos faltantes: ' + (', '.join(faltan) if faltan else '-')
+        )
+    elif nuevo_estado == 'COMPLETO':
+        detalle = 'Se limpió la lista de faltantes: los 4 módulos están registrados.'
+    else:
+        detalle = (
+            'Faltantes actualizados automáticamente: '
+            + (', '.join(faltan) if faltan else '-')
+        )
+    _auditar_con(
+        cur, registro_id, 'clasificacion_registro', 'RECALCULAR_ESTADO',
+        detalle, usuario or USUARIO_SISTEMA,
+    )
+    return {'anterior': estado_anterior, 'nuevo': nuevo_estado,
+            'faltantes': faltan, 'detalle': detalle}
+
+
+def _recalcular_estado_con(cur, registro_id, usuario=None):
+    """Sincroniza estado y faltantes de un registro cerrado con sus módulos reales.
+
+    Los registros ACTIVO se dejan igual (siguen en proceso hasta crear el
+    siguiente) y los ANULADO no se tocan.
+    """
+    cur.execute(
+        "SELECT estado, faltantes FROM clasificacion_registro WHERE id = %s FOR UPDATE",
+        (registro_id,),
+    )
+    reg = cur.fetchone()
+    if not reg or reg['estado'] not in ('INCOMPLETO', 'COMPLETO'):
+        return None
+    faltan = _faltantes_con(cur, registro_id)
+    return _aplicar_cambio_estado_con(
+        cur, registro_id, reg['estado'], reg.get('faltantes'), faltan, usuario,
+    )
+
+
+def reconciliar_estados():
+    """Valida todos los registros cerrados y corrige su estado/faltantes.
+
+    - Si un registro INCOMPLETO ya tiene los 4 módulos, pasa a COMPLETO.
+    - Si un registro cerrado perdió módulos, pasa a INCOMPLETO con faltantes reales.
+    - No modifica ACTIVO (sigue en proceso hasta crear el siguiente) ni ANULADO.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cambios = []
+    try:
+        cur.execute(
+            """
+            SELECT r.id, r.estado, r.faltantes,
+                   EXISTS (SELECT 1 FROM clasificacion_pre p WHERE p.registro_id = r.id) AS has_pre,
+                   EXISTS (SELECT 1 FROM clasificacion_post po WHERE po.registro_id = r.id) AS has_post,
+                   EXISTS (SELECT 1 FROM clasificacion_maquina m WHERE m.registro_id = r.id) AS has_maquina,
+                   EXISTS (SELECT 1 FROM clasificacion_fisico f WHERE f.registro_id = r.id) AS has_fisico
+            FROM clasificacion_registro r
+            WHERE r.estado IN ('INCOMPLETO', 'COMPLETO')
+            ORDER BY r.id
+            FOR UPDATE
+            """
+        )
+        filas = cur.fetchall()
+        for row in filas:
+            faltan = [
+                MODULOS[k]['label'] for k in ('pre', 'post', 'maquina', 'fisico')
+                if not row['has_' + k]
+            ]
+            cambio = _aplicar_cambio_estado_con(
+                cur, row['id'], row['estado'], row.get('faltantes'), faltan,
+                USUARIO_SISTEMA,
+            )
+            if cambio:
+                cambios.append({'registro_id': row['id'], **cambio})
+        if cambios:
+            conn.commit()
+        else:
+            conn.rollback()
+        return cambios
+    except Exception as error:
+        conn.rollback()
+        print(f'[CLASIFICACION] No se pudo reconciliar estados: {error}')
+        return []
+    finally:
+        cur.close()
+        conn.close()
+
+
 # ---------------------------------------------------------------------------
 # Esquema
 # ---------------------------------------------------------------------------
@@ -561,6 +674,7 @@ def _leer_registro_con(cur, registro_id):
 
 
 def get_registro(registro_id):
+    reconciliar_estados()
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
@@ -585,6 +699,7 @@ def get_registro_activo():
 
 
 def listar_registros(limite=100):
+    reconciliar_estados()
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
@@ -605,6 +720,74 @@ def contar_registros():
     try:
         cur.execute("SELECT COUNT(*) FROM clasificacion_registro")
         return int(cur.fetchone()[0])
+    finally:
+        cur.close()
+        conn.close()
+
+
+def listar_historial_resumen(limite=100):
+    """Filas ligeras del historial para render/polling sin leer 4 tablas por registro."""
+    reconciliar_estados()
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        cur.execute(
+            """
+            SELECT r.id, r.fecha, r.lote, r.estado, r.faltantes,
+                   r.motivo_anulacion, r.responsable_nombre,
+                   COALESCE(p.total, 0) AS pre_total,
+                   COALESCE(m.total_producido, 0) AS maquina_total,
+                   row_to_json(f) AS fisico_row,
+                   (p.id IS NOT NULL) AS has_pre,
+                   (po.id IS NOT NULL) AS has_post,
+                   (m.id IS NOT NULL) AS has_maquina,
+                   (f.id IS NOT NULL) AS has_fisico
+            FROM clasificacion_registro r
+            LEFT JOIN clasificacion_pre p ON p.registro_id = r.id
+            LEFT JOIN clasificacion_post po ON po.registro_id = r.id
+            LEFT JOIN clasificacion_maquina m ON m.registro_id = r.id
+            LEFT JOIN clasificacion_fisico f ON f.registro_id = r.id
+            ORDER BY r.fecha DESC, r.id DESC
+            LIMIT %s
+            """,
+            (limite,),
+        )
+        filas = []
+        for row in cur.fetchall():
+            fisico = row.get('fisico_row') or None
+            fisico_total = int(calcular_fisico(fisico)['total_real']) if fisico else 0
+            pre_total = int(row['pre_total'] or 0)
+            maquina_total = int(row['maquina_total'] or 0)
+            total_producido = pre_total + maquina_total
+            faltantes_lista = []
+            if row['estado'] == 'INCOMPLETO':
+                if row.get('faltantes'):
+                    try:
+                        faltantes_lista = json.loads(row['faltantes'])
+                    except Exception:
+                        faltantes_lista = [row['faltantes']]
+                else:
+                    faltantes_lista = [
+                        MODULOS[k]['label'] for k in ('pre', 'post', 'maquina', 'fisico')
+                        if not row['has_' + k]
+                    ]
+            filas.append({
+                'id': row['id'],
+                'fecha': row['fecha'],
+                'lote': row['lote'],
+                'estado': row['estado'],
+                'modulos_guardados': sum(
+                    1 for k in ('pre', 'post', 'maquina', 'fisico')
+                    if row['has_' + k]
+                ),
+                'total_producido': total_producido,
+                'total_huevo_fisico': fisico_total,
+                'diferenciavsreal': total_producido - fisico_total,
+                'faltantes_lista': faltantes_lista,
+                'motivo_anulacion': row['motivo_anulacion'],
+                'responsable_nombre': row['responsable_nombre'],
+            })
+        return filas
     finally:
         cur.close()
         conn.close()
@@ -1210,6 +1393,11 @@ def guardar_modulo(usuario, modulo, registro_id, datos, foto_panel=None):
         # Si el registro está activo y este era el último módulo faltante,
         # se mantiene ACTIVO hasta que se cree el siguiente registro; el
         # carácter de "completo" se calcula en lectura.
+        # Si es un registro cerrado (Superadmin agregó un módulo faltante),
+        # se actualiza su estado/faltantes en la misma transacción.
+        cambio_estado = _recalcular_estado_con(cur, registro_id, usuario)
+        if cambio_estado and cambio_estado.get('nuevo'):
+            registro_estado = cambio_estado['nuevo']
         conn.commit()
         return {'registro_id': registro_id, 'modulo': modulo, 'accion': accion,
                 'estado_registro': registro_estado}

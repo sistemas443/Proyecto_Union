@@ -172,7 +172,7 @@ def registro_clasificacion():
 
     editable_principal = bool(registro) and etapa1.puede_editar_principal(usuario, registro)
     lotes = etapa1.listar_lotes() if vista == 'principal' else []
-    historial = etapa1.listar_registros(100) if vista == 'historial' else []
+    historial = etapa1.listar_historial_resumen(100) if vista == 'historial' else []
     total_historial = etapa1.contar_registros()
     auditoria = etapa1.listar_auditoria(registro['id']) if (registro and vista == 'principal') else []
 
@@ -372,6 +372,31 @@ def avance_registro(registro_id):
             'maquina': fmt(registro['maquina_total']),
         },
     })
+
+
+@clasificacion_bp.route('/clasificacion/historial/estado')
+@login_requerido
+def historial_estado():
+    """Sondeo del historial: reconcilia estados y devuelve las filas actuales."""
+    usuario = _usuario_actual()
+    if not etapa1.rol_pertenece(usuario['rol']) or etapa1.es_operador(usuario['rol']):
+        return jsonify({'ok': False, 'msg': 'No autorizado.'}), 403
+    registros = etapa1.listar_historial_resumen(100)
+    fmt = current_app.jinja_env.filters['numero_lat']
+    filas = []
+    for r in registros:
+        filas.append({
+            'id': r['id'],
+            'estado': r['estado'],
+            'modulos_guardados': r['modulos_guardados'],
+            'total_producido': fmt(r['total_producido']),
+            'total_huevo_fisico': fmt(r['total_huevo_fisico']),
+            'diferencia': ('+' if r['diferenciavsreal'] > 0 else '') + fmt(r['diferenciavsreal']),
+            'faltantes': r['faltantes_lista'] if r['estado'] == 'INCOMPLETO' else [],
+            'motivo_anulacion': (r['motivo_anulacion'] or '') if r['estado'] == 'ANULADO' else '',
+            'responsable': r['responsable_nombre'] or '-',
+        })
+    return jsonify({'ok': True, 'filas': filas, 'total': len(filas)})
 
 
 # ---------------------------------------------------------------------------

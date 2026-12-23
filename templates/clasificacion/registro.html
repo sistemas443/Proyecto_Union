@@ -428,9 +428,9 @@
     <div class="cl-head">
       <div>
         <h1>Historial de registros</h1>
-        <p>Registros de clasificación creados · el estado y los faltantes quedan etiquetados.</p>
+        <p>El estado se valida automáticamente según los módulos registrados y reportados.</p>
       </div>
-      <div class="cl-head-right"><span class="cl-chip">{{ historial|length }} registros</span></div>
+      <div class="cl-head-right"><span class="cl-chip" data-hist-total>{{ historial|length }} registros</span></div>
     </div>
     <div class="cl-card">
       {% if not historial %}
@@ -447,25 +447,25 @@
           </thead>
           <tbody>
             {% for r in historial %}
-            <tr>
+            <tr data-hist-id="{{ r.id }}">
               <td><b>RP-{{ '%05d'|format(r.id) }}</b></td>
               <td>{{ r.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
               <td><b>{{ r.lote }}</b></td>
-              <td>
+              <td data-hist-campo="estado">
                 {% if r.estado == 'ACTIVO' %}<span class="cl-badge blue">Activo</span>
                 {% elif r.estado == 'COMPLETO' %}<span class="cl-badge green">Completo</span>
                 {% elif r.estado == 'INCOMPLETO' %}<span class="cl-badge red">Incompleto</span>
                 {% else %}<span class="cl-badge gray">Anulado</span>{% endif %}
               </td>
-              <td class="num">{{ r.modulos_guardados }}/4</td>
-              <td class="num">{{ r.total_producido|numero_lat }}</td>
-              <td class="num">{{ r.total_huevo_fisico|numero_lat }}</td>
-              <td class="num">{{ '+' if r.diferenciavsreal > 0 else '' }}{{ r.diferenciavsreal|numero_lat }}</td>
-              <td style="font-size:10px;color:var(--cl-muted)">
+              <td class="num" data-hist-campo="modulos">{{ r.modulos_guardados }}/4</td>
+              <td class="num" data-hist-campo="producido">{{ r.total_producido|numero_lat }}</td>
+              <td class="num" data-hist-campo="fisico">{{ r.total_huevo_fisico|numero_lat }}</td>
+              <td class="num" data-hist-campo="diferencia">{{ '+' if r.diferenciavsreal > 0 else '' }}{{ r.diferenciavsreal|numero_lat }}</td>
+              <td style="font-size:10px;color:var(--cl-muted)" data-hist-campo="faltantes">
                 {% if r.estado == 'INCOMPLETO' and r.faltantes_lista %}Faltó: {{ r.faltantes_lista|join(', ') }}{% endif %}
-                {% if r.estado == 'ANULADO' %}Motivo: {{ r.motivo_anulacion or '—' }}{% endif %}
+                {% if r.estado == 'ANULADO' %}Motivo: {{ r.motivo_anulacion or '-' }}{% endif %}
               </td>
-              <td>{{ r.responsable_nombre or '—' }}</td>
+              <td data-hist-campo="responsable">{{ r.responsable_nombre or '-' }}</td>
               <td><a class="cl-btn sm" href="{{ url_for('clasificacion.registro_clasificacion', vista='principal', registro_id=r.id) }}">Ver</a></td>
             </tr>
             {% endfor %}
@@ -715,6 +715,82 @@
     if (!document.hidden) consultarAvance();
   });
   window.addEventListener('focus', consultarAvance);
+})();
+</script>
+{% endif %}
+{% if vista == 'historial' %}
+<script>
+(function () {
+  // Mantiene el historial actualizado: el servidor reconcilia el estado de los
+  // registros cerrados y aquí se refrescan estado, faltantes y totales.
+  var urlHistorial = {{ url_for('clasificacion.historial_estado') | tojson }};
+  var consultandoHistorial = false;
+
+  function badgeEstado(estado) {
+    if (estado === 'ACTIVO') return '<span class="cl-badge blue">Activo</span>';
+    if (estado === 'COMPLETO') return '<span class="cl-badge green">Completo</span>';
+    if (estado === 'INCOMPLETO') return '<span class="cl-badge red">Incompleto</span>';
+    return '<span class="cl-badge gray">Anulado</span>';
+  }
+
+  function actualizarHistorial(filas) {
+    var filasDom = document.querySelectorAll('tr[data-hist-id]');
+    if (filas.length !== filasDom.length) {
+      window.location.reload();
+      return;
+    }
+    var porId = {};
+    filas.forEach(function (f) { porId[String(f.id)] = f; });
+    var recargar = false;
+    filasDom.forEach(function (tr) {
+      var f = porId[String(tr.dataset.histId)];
+      if (!f) { recargar = true; return; }
+      var estadoEl = tr.querySelector('[data-hist-campo="estado"]');
+      if (estadoEl) estadoEl.innerHTML = badgeEstado(f.estado);
+      function poner(campo, valor) {
+        var el = tr.querySelector('[data-hist-campo="' + campo + '"]');
+        if (el) el.textContent = valor;
+      }
+      poner('modulos', f.modulos_guardados + '/4');
+      poner('producido', f.total_producido);
+      poner('fisico', f.total_huevo_fisico);
+      poner('diferencia', f.diferencia);
+      poner('responsable', f.responsable);
+      var faltantes = '';
+      if (f.estado === 'INCOMPLETO' && f.faltantes && f.faltantes.length) {
+        faltantes = 'Faltó: ' + f.faltantes.join(', ');
+      } else if (f.estado === 'ANULADO') {
+        faltantes = 'Motivo: ' + (f.motivo_anulacion || '-');
+      }
+      poner('faltantes', faltantes);
+    });
+    if (recargar) { window.location.reload(); return; }
+    var chip = document.querySelector('[data-hist-total]');
+    if (chip) chip.textContent = filas.length + ' registros';
+  }
+
+  function consultarHistorial() {
+    if (consultandoHistorial || document.hidden) return;
+    consultandoHistorial = true;
+    fetch(urlHistorial, {
+      headers: { 'Accept': 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin'
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.ok && Array.isArray(d.filas)) actualizarHistorial(d.filas);
+      })
+      .catch(function () {})
+      .then(function () { consultandoHistorial = false; });
+  }
+
+  consultarHistorial();
+  setInterval(consultarHistorial, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) consultarHistorial();
+  });
+  window.addEventListener('focus', consultarHistorial);
 })();
 </script>
 {% endif %}
