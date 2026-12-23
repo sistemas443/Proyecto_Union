@@ -85,6 +85,9 @@ def proceso_seguimiento_lotes():
 @necropsias_bp.route('/necropsias/')
 @login_requerido
 def pagina_listado():
+    # Enlaces antiguos "Ver pendientes" (?pendientes=1) llevan a la vista existente.
+    if request.args.get('pendientes') == '1':
+        return redirect(url_for('necropsias.pagina_rescate'))
     filtros = _filtros_pantalla()
     desde = date.fromisoformat(filtros['desde']) if filtros['desde'] else None
     hasta = date.fromisoformat(filtros['hasta']) if filtros['hasta'] else None

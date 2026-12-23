@@ -537,7 +537,7 @@
           cancelButtonText: 'Nueva captura',
           confirmButtonColor: '#8a5a00'
         });
-        window.location.href = r.isConfirmed ? '/necropsias/?pendientes=1' : '/necropsias/captura-guiada';
+        window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/captura-guiada';
         return;
       }
 
@@ -576,7 +576,7 @@
         cancelButtonText: 'Nueva captura',
         confirmButtonColor: '#8a5a00'
       });
-      window.location.href = r.isConfirmed ? '/necropsias/?pendientes=1' : '/necropsias/captura-guiada';
+      window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/captura-guiada';
     } catch (e) {
       Swal.fire('No se pudo guardar', e.message || 'Intenta de nuevo.', 'error');
       boton.disabled = false;

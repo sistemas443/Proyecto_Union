@@ -58,6 +58,11 @@
           <span class="nec-cards-cuenta">{{ total }} necropsia{{ '' if total == 1 else 's' }}</span>
         </div>
         <div class="nec-cards-top-der">
+          <a class="nec-btn nec-btn-ghost nec-btn-sm" id="btnRegistrosPendientes"
+             href="{{ url_for('necropsias.pagina_rescate') }}"
+             title="Ver los registros guardados sin conexión pendientes por sincronizar">
+            <i class='bx bx-cloud-upload'></i> <span>Registros pendientes</span>
+          </a>
           <button type="button" class="nec-btn nec-btn-ghost nec-btn-sm" id="btnInstalar"
                   style="display:none" title="Instalar el módulo en la tablet">
             <i class='bx bx-download'></i> Instalar en la tablet

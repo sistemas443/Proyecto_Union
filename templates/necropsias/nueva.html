@@ -126,13 +126,16 @@
       try {
         if (!window.NecOffline) throw new Error('Sin almacenamiento local');
         await NecOffline.encolar(datos);
-        await Swal.fire({
+        const r = await Swal.fire({
           icon: 'success',
           title: 'Guardado sin conexión',
           text: 'Queda en la tablet y se enviará solo cuando vuelva la conexión.',
+          confirmButtonText: 'Ver pendientes',
+          showCancelButton: true,
+          cancelButtonText: 'Volver al listado',
           confirmButtonColor: '#8a5a00'
         });
-        window.location.href = '/necropsias/';
+        window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/';
       } catch (err) {
         Swal.fire('Sin conexión', 'No se pudo guardar en la tablet. Intente de nuevo.', 'error');
         boton.disabled = false;
@@ -157,13 +160,16 @@
     } catch (err) {
       try {
         await NecOffline.encolar(datos);
-        await Swal.fire({
+        const r = await Swal.fire({
           icon: 'success',
           title: 'Guardado sin conexión',
           text: 'No se pudo contactar el servidor. El registro quedó en la tablet.',
+          confirmButtonText: 'Ver pendientes',
+          showCancelButton: true,
+          cancelButtonText: 'Volver al listado',
           confirmButtonColor: '#8a5a00'
         });
-        window.location.href = '/necropsias/';
+        window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/';
         return;
       } catch (e) {
         Swal.fire('Sin conexión', 'No se pudo guardar. Intente de nuevo.', 'error');

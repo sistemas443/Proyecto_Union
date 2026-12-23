@@ -1,5 +1,5 @@
 {% extends 'generales/layout.html' %}
-{% block title %}Rescate de datos sin conexión — Avícola San Martín{% endblock %}
+{% block title %}Registros pendientes sin conexión — Avícola San Martín{% endblock %}
 
 {% block head %}
 {% include 'necropsias/_estilos.html' %}
@@ -29,14 +29,14 @@
   <div class="nec-miga">
     <a href="{{ url_for('necropsias.pagina_listado') }}">Control y caracterización</a>
     <i class='bx bx-chevron-right'></i>
-    <b>Rescate de datos</b>
+    <b>Registros pendientes</b>
   </div>
 
   <div class="nec-head">
-    <div class="nec-icon"><i class='bx bx-data'></i></div>
+    <div class="nec-icon"><i class='bx bx-cloud-upload'></i></div>
     <div>
-      <h1>Rescate de datos sin conexión</h1>
-      <p>Registros guardados en esta tablet que no llegaron al servidor.</p>
+      <h1>Registros pendientes sin conexión</h1>
+      <p>Registros guardados en esta tablet que aún no se han sincronizado con el servidor.</p>
     </div>
     <div class="nec-acciones">
       <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
