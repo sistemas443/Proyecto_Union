@@ -33,7 +33,7 @@
       {% if registro %}
       <span class="cl-tab-badge" data-tab-contador>{{ registro.modulos_guardados }}/4</span>
       {% else %}
-      <span class="cl-tab-badge">Nuevo</span>
+      <span class="cl-tab-badge pending">Nuevo</span>
       {% endif %}
     </a>
     {% for key, info in modulos_ordenados %}
