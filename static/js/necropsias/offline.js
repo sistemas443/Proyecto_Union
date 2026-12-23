@@ -219,11 +219,7 @@
     return { id: idNec };
   }
 
-  async function _sincronizar() {
-    if (!navigator.onLine) {
-      return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [], enviados: [] };
-    }
-    const lista = await pendientes();
+  async function _sincronizarLista(lista) {
     let subidos = 0;
     let fallidos = 0;
     const ids = [];
@@ -254,13 +250,53 @@
     return resultado;
   }
 
-  function sincronizar() {
-    if (promesaSync) return promesaSync;
-    promesaSync = _sincronizar().then(
+  function conBloqueo(tarea) {
+    if (promesaSync) {
+      return promesaSync.then(
+        function () { return conBloqueo(tarea); },
+        function () { return conBloqueo(tarea); }
+      );
+    }
+    promesaSync = Promise.resolve().then(tarea).then(
       function (resultado) { promesaSync = null; return resultado; },
       function (error) { promesaSync = null; throw error; }
     );
     return promesaSync;
+  }
+
+  function sincronizar() {
+    return conBloqueo(async function () {
+      if (!navigator.onLine) {
+        return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [], enviados: [] };
+      }
+      const lista = await pendientes();
+      return _sincronizarLista(lista);
+    });
+  }
+
+  async function sincronizarSeleccionados(ids) {
+    const seleccion = new Set(ids || []);
+    if (!seleccion.size) {
+      return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [], enviados: [] };
+    }
+    return conBloqueo(async function () {
+      if (!navigator.onLine) {
+        return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [], enviados: [] };
+      }
+      const todas = await pendientes();
+      const lista = todas.filter(function (item) { return seleccion.has(item.id_cliente); });
+      if (!lista.length) {
+        return { subidos: 0, fallidos: 0, pendientes: await contar(), ids: [], enviados: [] };
+      }
+      for (const item of lista) {
+        if (item.estado === 'error' || item.error) {
+          item.estado = 'pendiente';
+          item.error = null;
+          await guardarItem(item);
+        }
+      }
+      return _sincronizarLista(lista);
+    });
   }
 
   async function autoSincronizar() {
@@ -384,6 +420,7 @@
     pendientes: pendientes,
     contar: contar,
     sincronizar: sincronizar,
+    sincronizarSeleccionados: sincronizarSeleccionados,
     autoSincronizar: autoSincronizar,
     guardarCatalogos: guardarCatalogos,
     leerCatalogos: leerCatalogos,

@@ -5,21 +5,83 @@
 {% include 'necropsias/_estilos.html' %}
 {% include 'necropsias/_pwa_head.html' %}
 <style>
-  .res-tabla{width:100%;border-collapse:collapse;font-size:.8rem}
-  .res-tabla th{background:#1f2430;color:#fff;font-size:.66rem;text-transform:uppercase;
-    letter-spacing:.05em;text-align:left;padding:7px 9px;white-space:nowrap}
-  .res-tabla td{padding:7px 9px;border-bottom:1px solid #eef1f5;vertical-align:top}
-  .res-item{border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
-  .res-item h3{margin:0 0 4px;font-size:.9rem}
-  .res-item .meta{font-size:.76rem;color:var(--muted);margin-bottom:8px}
-  .res-estado{font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px}
-  .res-estado.ok{background:#e8f5ee;color:#157347;border:1px solid #bfe3cf}
-  .res-estado.mal{background:#fdecee;color:#b02a37;border:1px solid #f5c2c7}
-  .res-estado.pend{background:#fff8e1;color:#8a6d00;border:1px solid #ffe9a8}
-  .res-datos{font-size:.78rem;background:#fbf8f1;border:1px solid #f0e0bb;border-radius:8px;
-    padding:8px 10px;margin-top:8px;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+  .res-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .res-diagnostico{font-size:.74rem;color:var(--muted);line-height:1.35}
+  .res-selbar{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;padding:10px 14px;
+    border-bottom:1px solid var(--border);background:#fbf8f1;font-size:.8rem}
+  .res-sel-info{font-weight:700;color:#8a5a00}
+  .res-check-wrap{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:.8rem;
+    font-weight:700;color:var(--ink);user-select:none}
+  .res-check{width:17px;height:17px;accent-color:#8a5a00;cursor:pointer;flex:0 0 auto}
+  .res-grupo{margin-bottom:16px}
+  .res-grupo:last-child{margin-bottom:0}
+  .res-grupo-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;
+    flex-wrap:wrap;padding:8px 11px;border:1px solid var(--border);border-radius:9px;
+    background:#f7f4ec;margin-bottom:8px}
+  .res-grupo-titulo{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:.84rem;
+    font-weight:700;color:var(--ink)}
+  .res-grupo-titulo i{color:#8a5a00;font-size:16px}
+  .res-grupo-count{background:#fff;border:1px solid var(--border);border-radius:999px;
+    padding:1px 9px;font-size:.68rem;color:var(--muted);font-weight:700}
+  .res-card{border:1px solid var(--border);border-left:4px solid #ce951a;border-radius:10px;
+    padding:11px 13px;background:#fff;margin-bottom:8px;transition:background-color .15s,border-color .15s}
+  .res-card:last-child{margin-bottom:0}
+  .res-card.is-error{border-left-color:#b02a37}
+  .res-card.is-selected{background:#fffbf2;border-color:#d9b56f}
+  .res-card-head{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+  .res-lote{font-size:.9rem;font-weight:700;color:var(--ink)}
+  .res-fecha-card{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+  .res-card-spacer{flex:1 1 auto}
+  .res-card-meta{font-size:.76rem;color:var(--muted);margin-top:5px;line-height:1.45}
+  .res-card-resumen{font-size:.8rem;color:var(--ink);margin-top:6px;line-height:1.45;
+    word-break:break-word}
+  .res-card-resumen b{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+  .res-error{display:flex;gap:6px;align-items:flex-start;margin-top:7px;padding:7px 9px;
+    border-radius:8px;background:#fdecee;border:1px solid #f5c2c7;color:#b02a37;
+    font-size:.78rem;line-height:1.35}
+  .res-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+  .res-badge{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:700;
+    padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .res-badge.pend{background:#fff8e1;color:#8a6d00;border:1px solid #ffe9a8}
+  .res-badge.mal{background:#fdecee;color:#b02a37;border:1px solid #f5c2c7}
   .res-vacio{background:#fdf7e6;border:1px dashed #f0e0bb;border-radius:8px;padding:22px;
     text-align:center;color:var(--muted);font-size:.84rem}
+  /* Vista previa */
+  .res-preview{text-align:left;font-size:.82rem;line-height:1.45;color:var(--ink)}
+  .res-preview .res-sec{margin-bottom:14px}
+  .res-preview .res-sec:last-child{margin-bottom:0}
+  .res-preview h4{margin:0 0 6px;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;
+    color:#8a5a00;font-weight:800}
+  .res-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .res-dato{border:1px solid #eef1f5;border-radius:8px;padding:7px 9px;background:#fcfcfa;min-width:0}
+  .res-dato span{display:block;font-size:.63rem;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--muted);margin-bottom:1px}
+  .res-dato b{font-weight:600;color:var(--ink);word-break:break-word}
+  .res-texto{font-size:.8rem;color:var(--ink);white-space:pre-wrap;word-break:break-word;
+    background:#fcfcfa;border:1px solid #eef1f5;border-radius:8px;padding:8px 10px}
+  .res-ave{border:1px solid var(--border);border-radius:10px;padding:10px 11px;
+    margin-bottom:8px;background:#fff}
+  .res-ave-head{display:flex;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;
+    font-weight:700;margin-bottom:7px;color:var(--ink)}
+  .res-subt{margin:9px 0 4px;font-size:.7rem;font-weight:800;text-transform:uppercase;
+    letter-spacing:.05em;color:var(--muted)}
+  .res-lista{margin:0;padding-left:17px;font-size:.79rem;line-height:1.45}
+  .res-lista li{margin-bottom:3px}
+  .res-nivel{display:inline-block;padding:0 6px;border-radius:999px;font-size:.64rem;
+    font-weight:700;background:#fff3e0;color:#b45309;border:1px solid #f5d3a3}
+  .res-obs{color:var(--muted);font-size:.74rem}
+  .res-sin{font-size:.76rem;color:var(--muted);font-style:italic}
+  .res-fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px}
+  .res-foto{width:86px}
+  .res-foto img,.res-foto-sin{width:86px;height:86px;border-radius:8px;border:1px solid var(--border);
+    display:block;object-fit:cover;background:#f7f8fa}
+  .res-foto-sin{display:grid;place-items:center;color:var(--muted);font-size:24px}
+  .res-foto small{display:block;font-size:.62rem;color:var(--muted);margin-top:2px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:620px){
+    .res-grid{grid-template-columns:1fr}
+    .res-grupo-head{align-items:flex-start}
+  }
 </style>
 {% endblock %}
 
@@ -46,23 +108,32 @@
   </div>
 
   <div class="nec-card" style="padding:12px 15px;margin-bottom:14px">
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <div class="res-toolbar">
       <button type="button" class="nec-btn nec-btn-ghost" id="btnActualizar">
         <i class='bx bx-refresh'></i> Actualizar
       </button>
       <button type="button" class="nec-btn nec-btn-primary" id="btnReintentar">
-        <i class='bx bx-cloud-upload'></i> Reintentar envío
+        <i class='bx bx-cloud-upload'></i> Reintentar todos
       </button>
       <button type="button" class="nec-btn nec-btn-gold" id="btnExportar">
         <i class='bx bx-download'></i> Descargar respaldo
       </button>
-      <span id="diagnostico" style="font-size:.76rem;color:#5c646d"></span>
+      <span class="res-diagnostico" id="diagnostico"></span>
     </div>
   </div>
 
-  <div class="nec-card">
-    <div class="nec-card-h"><i class='bx bx-list-ul'></i> Registros en cola
+  <div class="nec-card" style="margin-bottom:14px">
+    <div class="nec-card-h"><i class='bx bx-list-ul'></i> Registros pendientes por subir
       <span id="cuentaCola">0</span>
+    </div>
+    <div class="res-selbar" id="resSelBar" hidden>
+      <label class="res-check-wrap">
+        <input type="checkbox" class="res-check" id="chkTodosPendientes"> Seleccionar todos
+      </label>
+      <span class="res-sel-info" id="resSeleccionInfo">Selecciona los registros que quieras forzar</span>
+      <button type="button" class="nec-btn nec-btn-primary nec-btn-sm" id="btnForzarSeleccionados" disabled>
+        <i class='bx bx-cloud-upload'></i> <span class="res-btn-label">Forzar envío de seleccionados</span>
+      </button>
     </div>
     <div style="padding:14px" id="listaCola">
       <div class="res-vacio">Leyendo el almacenamiento de la tablet…</div>
@@ -84,108 +155,545 @@
 {% block scripts %}
 <script>
 (function () {
-  function $(id) { return document.getElementById(id); }
-
-  function fecha(iso) {
-    if (!iso) return '—';
-    var p = String(iso).slice(0, 10).split('-');
-    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
-  }
+  var $ = function (id) { return document.getElementById(id); };
+  var seleccionados = new Set();
+  var colaActual = [];
+  var borradoresActuales = [];
+  var idx = { sistemas: {}, hallazgos: {}, causas: {}, cuidadores: {}, responsables: {} };
+  var NIVELES = { '0': 'Presente', '1': 'Leve', '2': 'Moderado', '3': 'Grave' };
 
   function esc(t) {
-    return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return String(t == null ? '' : t)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function estadoTexto(item) {
-    if (item.estado === 'error') {
-      return '<span class="res-estado mal">Error: ' + esc(item.error || 'sin detalle') + '</span>';
+  function fechaCorta(iso) {
+    if (!iso) return '—';
+    var p = String(iso).slice(0, 10).split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso);
+  }
+
+  function fechaHora(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    function n(x) { return String(x).padStart(2, '0'); }
+    var h = d.getHours();
+    var h12 = h % 12 || 12;
+    return n(d.getDate()) + '/' + n(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' +
+      n(h12) + ':' + n(d.getMinutes()) + ' ' + (h >= 12 ? 'p. m.' : 'a. m.');
+  }
+
+  function fechaGrupo(iso) {
+    if (!iso || String(iso).length < 10) return 'Sin fecha';
+    var p = String(iso).slice(0, 10).split('-');
+    if (p.length !== 3) return String(iso);
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    if (isNaN(d.getTime())) return fechaCorta(iso);
+    try {
+      var txt = new Intl.DateTimeFormat('es-CO', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      }).format(d);
+      return txt.charAt(0).toUpperCase() + txt.slice(1);
+    } catch (e) {
+      return fechaCorta(iso);
     }
-    return '<span class="res-estado pend">Pendiente</span>';
+  }
+
+  function prepararCatalogos(cache) {
+    var map = { sistemas: {}, hallazgos: {}, causas: {}, cuidadores: {}, responsables: {} };
+    var c = cache && cache.datos && cache.datos.catalogos;
+    if (!c) return map;
+    (c.sistemas || []).forEach(function (s) {
+      map.sistemas[s.id] = s.nombre;
+      (s.hallazgos || []).forEach(function (h) {
+        map.hallazgos[h.id] = { nombre: h.nombre, sistema: s.nombre };
+      });
+    });
+    (c.causas || []).forEach(function (x) { map.causas[x.id] = x.nombre; });
+    (c.cuidadores || []).forEach(function (x) {
+      map.cuidadores[x.id] = x.nombre + (x.galpon ? ' (galpón ' + x.galpon + ')' : '');
+    });
+    (c.responsables || []).forEach(function (x) { map.responsables[x.id] = x.nombre; });
+    return map;
+  }
+
+  function nombreCuidador(id) {
+    if (!id) return '—';
+    return idx.cuidadores[id] || ('Cuidador #' + id);
+  }
+
+  function nombreResponsable(id) {
+    if (!id) return '—';
+    return idx.responsables[id] || ('Responsable #' + id);
+  }
+
+  function nombreCausa(ave) {
+    if (ave.causa_nombre) return ave.causa_nombre;
+    if (ave.id_causa) return idx.causas[ave.id_causa] || ('Causa #' + ave.id_causa);
+    return '—';
+  }
+
+  function resumenItem(item) {
+    var aves = item.aves || [];
+    var hall = 0;
+    var fotos = 0;
+    aves.forEach(function (a) {
+      hall += (a.hallazgos || []).length;
+      fotos += (a.imagenes || []).length;
+    });
+    return { aves: aves.length, hallazgos: hall, fotos: fotos };
+  }
+
+  function dato(label, valor) {
+    return '<div class="res-dato"><span>' + esc(label) + '</span><b>' + esc(valor) + '</b></div>';
+  }
+
+  function htmlFotos(ave, urls) {
+    var fotos = ave.imagenes || [];
+    if (!fotos.length) return '<div class="res-sin">Sin fotos</div>';
+    return '<div class="res-fotos">' + fotos.map(function (f, i) {
+      var sistema = f.id_sistema ? (idx.sistemas[f.id_sistema] || ('Sistema #' + f.id_sistema)) : 'Sin sistema';
+      var nombre = f.nombre || ('Foto ' + (i + 1));
+      var imagen = '';
+      if (f.blob && typeof f.blob === 'object') {
+        try {
+          var u = URL.createObjectURL(f.blob);
+          urls.push(u);
+          imagen = '<a href="' + u + '" target="_blank" rel="noopener">' +
+            '<img src="' + u + '" alt="' + esc(nombre) + '"></a>';
+        } catch (e) { imagen = ''; }
+      }
+      if (!imagen) imagen = '<div class="res-foto-sin">📷</div>';
+      return '<div class="res-foto">' + imagen +
+        '<small title="' + esc(nombre) + '">' + esc(nombre) + '</small>' +
+        '<small title="' + esc(sistema) + '">' + esc(sistema) + '</small></div>';
+    }).join('') + '</div>';
+  }
+
+  function htmlPreview(item, urls, opciones) {
+    opciones = opciones || {};
+    var d = item.datos || {};
+    var r = resumenItem(item);
+    var html = '<div class="res-preview">';
+
+    html += '<div class="res-sec"><h4>Datos generales</h4><div class="res-grid">';
+    html += dato('Lote', d.lote || '—');
+    html += dato('Fecha', fechaCorta(d.fecha));
+    html += dato(opciones.borrador ? 'Última edición' : 'Guardado en tablet', fechaHora(item.creado_en));
+    if (opciones.borrador) {
+      html += dato('Estado', 'Sin terminar · paso ' + (item.paso || 1));
+    } else {
+      html += dato('Estado', item.estado === 'error' ? 'Error al enviar' : 'Pendiente por enviar');
+      if (item.error) html += dato('Detalle del error', item.error);
+      if (item.servidor_id) html += dato('Registro en servidor', '#' + item.servidor_id + ' (reintento pendiente)');
+      if (item.intentos) html += dato('Intentos de envío', item.intentos);
+    }
+    if (d.id_cuidador) html += dato('Cuidador de aves', nombreCuidador(d.id_cuidador));
+    if (d.id_responsable) html += dato('Responsable de necropsia', nombreResponsable(d.id_responsable));
+    if (typeof d.toma_muestras !== 'undefined') {
+      html += dato('Toma de muestras', d.toma_muestras ? 'Sí' : 'No');
+    }
+    html += '</div></div>';
+
+    html += '<div class="res-sec"><h4>Anamnesis</h4><div class="res-texto">' +
+      esc(d.anamnesis || '—') + '</div></div>';
+    html += '<div class="res-sec"><h4>Observaciones generales</h4><div class="res-texto">' +
+      esc(d.observaciones || '—') + '</div></div>';
+
+    html += '<div class="res-sec"><h4>Aves registradas (' + r.aves + ')</h4>';
+    if (!(item.aves || []).length) {
+      html += '<div class="res-sin">Sin aves registradas.</div>';
+    }
+    (item.aves || []).forEach(function (a, i) {
+      html += '<div class="res-ave"><div class="res-ave-head">' +
+        '<span>Ave ' + esc(a.numero_ave || (i + 1)) + '</span>' +
+        '<span>' + (a.peso ? esc(a.peso) + ' g' : 'Sin peso') + '</span></div>';
+      html += '<div class="res-grid">';
+      html += dato('Condición corporal', a.condicion || '—');
+      html += dato('Calificación calcio', a.calificacion_calcio || '—');
+      html += dato('Causa de muerte', nombreCausa(a));
+      html += dato('Condición del ave', a.condicion_ave || '—');
+      html += '</div>';
+      if (a.descripcion) {
+        html += '<div class="res-subt">Descripción</div><div class="res-texto">' +
+          esc(a.descripcion) + '</div>';
+      }
+      var hall = a.hallazgos || [];
+      html += '<div class="res-subt">Hallazgos (' + hall.length + ')</div>';
+      if (!hall.length) {
+        html += '<div class="res-sin">Sin hallazgos registrados.</div>';
+      } else {
+        html += '<ul class="res-lista">' + hall.map(function (h) {
+          var cat = idx.hallazgos[h.id_hallazgo];
+          var nombre = cat ? cat.nombre : ('Hallazgo #' + h.id_hallazgo);
+          var sistema = cat ? ' · ' + cat.sistema : '';
+          var nivel = NIVELES[String(h.nivel)] || (h.nivel != null ? String(h.nivel) : '');
+          return '<li><b>' + esc(nombre) + '</b>' + esc(sistema) +
+            (nivel ? ' <span class="res-nivel">' + esc(nivel) + '</span>' : '') +
+            (h.observacion ? '<br><span class="res-obs">' + esc(h.observacion) + '</span>' : '') +
+            '</li>';
+        }).join('') + '</ul>';
+      }
+      html += '<div class="res-subt">Fotos (' + (a.imagenes || []).length + ')</div>' +
+        htmlFotos(a, urls);
+      html += '</div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
+  async function previsualizar(item, esBorrador) {
+    var urls = [];
+    var html = '<div style="max-height:64vh;overflow:auto;padding-right:4px">' +
+      htmlPreview(item, urls, { borrador: !!esBorrador }) + '</div>';
+    try {
+      await Swal.fire({
+        title: (esBorrador ? 'Borrador · Lote ' : 'Lote ') +
+          String((item.datos && item.datos.lote) || '—') + ' · ' +
+          fechaCorta(item.datos && item.datos.fecha),
+        html: html,
+        width: 780,
+        confirmButtonText: 'Cerrar',
+        confirmButtonColor: '#8a5a00'
+      });
+    } finally {
+      urls.forEach(function (u) {
+        try { URL.revokeObjectURL(u); } catch (e) {}
+      });
+    }
+  }
+
+  function estadoBadge(item) {
+    if (item.estado === 'error') {
+      return '<span class="res-badge mal"><i class="bx bx-error-circle"></i> Error</span>';
+    }
+    return '<span class="res-badge pend"><i class="bx bx-time-five"></i> Pendiente</span>';
+  }
+
+  function htmlTarjeta(item) {
+    var d = item.datos || {};
+    var r = resumenItem(item);
+    var id = item.id_cliente;
+    var marcado = seleccionados.has(id);
+    var partes = [];
+    if (r.aves) partes.push(r.aves + (r.aves === 1 ? ' ave' : ' aves'));
+    if (r.hallazgos) partes.push(r.hallazgos + (r.hallazgos === 1 ? ' hallazgo' : ' hallazgos'));
+    if (r.fotos) partes.push(r.fotos + (r.fotos === 1 ? ' foto' : ' fotos'));
+    if (item.servidor_id) partes.push('Necropsia #' + item.servidor_id + ' creada');
+    if (item.intentos) partes.push(item.intentos + (item.intentos === 1 ? ' intento' : ' intentos'));
+    var anamnesis = '';
+    if (d.anamnesis) {
+      var txt = String(d.anamnesis);
+      anamnesis = '<div class="res-card-resumen"><b>Anamnesis</b> ' +
+        esc(txt.length > 200 ? txt.slice(0, 200) + '…' : txt) + '</div>';
+    }
+    var error = item.estado === 'error'
+      ? '<div class="res-error"><i class="bx bx-error-circle"></i><span>' +
+          esc(item.error || 'No se pudo enviar al servidor.') + '</span></div>'
+      : '';
+    return '<article class="res-card ' + (item.estado === 'error' ? 'is-error ' : '') +
+        (marcado ? 'is-selected' : '') + '" data-id="' + esc(id) + '">' +
+      '<div class="res-card-head">' +
+        '<label class="res-check-wrap">' +
+          '<input type="checkbox" class="res-check" data-id="' + esc(id) + '"' +
+            (marcado ? ' checked' : '') + '>' +
+          '<span class="res-lote">Lote ' + esc(d.lote || '—') + '</span>' +
+        '</label>' +
+        '<span class="res-fecha-card">' + fechaCorta(d.fecha) + '</span>' +
+        '<span class="res-card-spacer"></span>' + estadoBadge(item) +
+      '</div>' +
+      '<div class="res-card-meta">Guardado en tablet: ' + fechaHora(item.creado_en) +
+        (partes.length ? ' · ' + esc(partes.join(' · ')) : '') + '</div>' +
+      anamnesis + error +
+      '<div class="res-card-actions">' +
+        '<button type="button" class="nec-btn nec-btn-ghost nec-btn-sm" data-preview="' + esc(id) + '">' +
+          '<i class="bx bx-show"></i> Vista previa</button>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function htmlTarjetaBorrador(b) {
+    var d = b.datos || {};
+    var aves = (b.aves || []).length;
+    return '<article class="res-card">' +
+      '<div class="res-card-head">' +
+        '<span class="res-lote">Lote ' + esc(d.lote || '—') + '</span>' +
+        '<span class="res-fecha-card">' + fechaCorta(d.fecha) + '</span>' +
+        '<span class="res-card-spacer"></span>' +
+        '<span class="res-badge pend">Sin terminar</span>' +
+      '</div>' +
+      '<div class="res-card-meta">Actualizado: ' + fechaHora(b.actualizado_en) +
+        ' · ' + aves + (aves === 1 ? ' ave' : ' aves') + ' · paso ' + (b.paso || 1) + ' de 3</div>' +
+      '<div class="res-card-actions">' +
+        '<button type="button" class="nec-btn nec-btn-ghost nec-btn-sm" data-preview-borrador="' +
+          esc(b.id) + '"><i class="bx bx-show"></i> Vista previa</button>' +
+        '<a class="nec-btn nec-btn-ghost nec-btn-sm" href="/necropsias/captura-guiada">' +
+          '<i class="bx bx-edit"></i> Continuar captura</a>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function idsGrupo(fecha) {
+    return colaActual.filter(function (i) {
+      return String((i.datos && i.datos.fecha) || '').slice(0, 10) === fecha;
+    }).map(function (i) { return i.id_cliente; });
+  }
+
+  function actualizarSeleccion() {
+    var idsActuales = new Set(colaActual.map(function (i) { return i.id_cliente; }));
+    Array.from(seleccionados).forEach(function (id) {
+      if (!idsActuales.has(id)) seleccionados.delete(id);
+    });
+    document.querySelectorAll('#listaCola .res-check[data-id]').forEach(function (cb) {
+      var marcado = seleccionados.has(cb.dataset.id);
+      cb.checked = marcado;
+      var card = cb.closest('.res-card');
+      if (card) card.classList.toggle('is-selected', marcado);
+    });
+    document.querySelectorAll('#listaCola .res-check-grupo').forEach(function (gcb) {
+      var ids = idsGrupo(gcb.dataset.fecha);
+      var marcados = ids.filter(function (id) { return seleccionados.has(id); }).length;
+      gcb.checked = ids.length > 0 && marcados === ids.length;
+      gcb.indeterminate = marcados > 0 && marcados < ids.length;
+    });
+    var total = colaActual.length;
+    var chkTodos = $('chkTodosPendientes');
+    if (chkTodos) {
+      chkTodos.disabled = total === 0;
+      chkTodos.checked = total > 0 && seleccionados.size === total;
+      chkTodos.indeterminate = seleccionados.size > 0 && seleccionados.size < total;
+    }
+    var btn = $('btnForzarSeleccionados');
+    if (btn) {
+      btn.disabled = seleccionados.size === 0;
+      var txt = btn.querySelector('.res-btn-label');
+      if (txt) {
+        txt.textContent = seleccionados.size
+          ? 'Forzar envío (' + seleccionados.size + ')'
+          : 'Forzar envío de seleccionados';
+      }
+    }
+    var info = $('resSeleccionInfo');
+    if (info) {
+      info.textContent = seleccionados.size
+        ? seleccionados.size + ' seleccionado' + (seleccionados.size === 1 ? '' : 's')
+        : 'Selecciona los registros que quieras forzar';
+    }
   }
 
   async function pintar() {
+    if (!window.NecOffline) return;
     var enLinea = navigator.onLine;
     var control = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
     $('diagnostico').textContent =
       (enLinea ? 'En línea' : 'Sin conexión') +
-      ' · origen: ' + location.origin +
       ' · modo offline: ' + (control ? 'activo' : 'no activo');
+
+    var cache = null;
+    try { cache = await NecOffline.leerCatalogos(); } catch (e) { cache = null; }
+    idx = prepararCatalogos(cache);
 
     var cola = [];
     try { cola = await NecOffline.pendientes(); } catch (e) { cola = []; }
-
+    colaActual = cola;
     $('cuentaCola').textContent = cola.length;
-    var caja = $('listaCola');
+    $('resSelBar').hidden = cola.length === 0;
 
+    var caja = $('listaCola');
     if (!cola.length) {
-      caja.innerHTML = '<div class="res-vacio">No hay registros en cola en este navegador. ' +
-        'Si los guardaste desde otra dirección (por ejemplo la IP local en vez del portal), ' +
-        'ábrelos desde esa misma dirección.</div>';
+      caja.innerHTML = '<div class="res-vacio">No hay registros pendientes por subir en esta tablet. ' +
+        'Las necropsias guardadas sin conexión aparecerán aquí hasta que se sincronicen.</div>';
     } else {
-      caja.innerHTML = cola.map(function (i) {
-        var aves = (i.aves || []);
-        var hallazgos = aves.reduce(function (n, a) { return n + ((a.hallazgos || []).length); }, 0);
-        var fotos = aves.reduce(function (n, a) { return n + ((a.imagenes || []).length); }, 0);
-        return '<div class="res-item">' +
-          '<h3>Lote ' + esc(i.datos && i.datos.lote) + ' · ' + fecha(i.datos && i.datos.fecha) + '</h3>' +
-          '<div class="meta">Guardado: ' + fecha(i.creado_en) +
-            ' · aves: ' + aves.length + ' · hallazgos: ' + hallazgos + ' · fotos: ' + fotos +
-            ' · ' + estadoTexto(i) + '</div>' +
-          '<div class="res-datos">' + esc(JSON.stringify(i.datos, null, 1)) + '</div>' +
-          '</div>';
+      var porFecha = {};
+      var grupos = [];
+      cola.forEach(function (item) {
+        var fecha = String((item.datos && item.datos.fecha) || '').slice(0, 10);
+        if (!porFecha[fecha]) {
+          porFecha[fecha] = { fecha: fecha, items: [] };
+          grupos.push(porFecha[fecha]);
+        }
+        porFecha[fecha].items.push(item);
+      });
+      grupos.sort(function (a, b) {
+        if (!a.fecha) return 1;
+        if (!b.fecha) return -1;
+        return a.fecha < b.fecha ? 1 : (a.fecha > b.fecha ? -1 : 0);
+      });
+      caja.innerHTML = grupos.map(function (g) {
+        g.items.sort(function (a, b) {
+          return String(b.creado_en || '').localeCompare(String(a.creado_en || ''));
+        });
+        return '<section class="res-grupo" data-fecha="' + esc(g.fecha) + '">' +
+          '<div class="res-grupo-head">' +
+            '<div class="res-grupo-titulo"><i class="bx bx-calendar"></i> ' +
+              '<span>' + esc(fechaGrupo(g.fecha)) + '</span>' +
+              '<span class="res-grupo-count">' + g.items.length +
+                (g.items.length === 1 ? ' registro' : ' registros') + '</span></div>' +
+            '<label class="res-check-wrap"><input type="checkbox" class="res-check-grupo" data-fecha="' +
+              esc(g.fecha) + '"> Seleccionar fecha</label>' +
+          '</div>' +
+          g.items.map(htmlTarjeta).join('') +
+        '</section>';
       }).join('');
     }
+    actualizarSeleccion();
 
     var borradores = [];
     try { borradores = await NecOffline.listarBorradores(); } catch (e) { borradores = []; }
+    borradoresActuales = borradores;
     $('cuentaBorradores').textContent = borradores.length;
     var cajaB = $('listaBorradores');
     if (!borradores.length) {
-      cajaB.innerHTML = '<div class="res-vacio">Sin borradores a medio llenar.</div>';
+      cajaB.innerHTML = '<div class="res-vacio">Sin capturas a medio llenar.</div>';
     } else {
-      cajaB.innerHTML = borradores.map(function (b) {
-        return '<div class="res-item">' +
-          '<h3>Lote ' + esc(b.datos && b.datos.lote) + ' · ' + fecha(b.datos && b.datos.fecha) + '</h3>' +
-          '<div class="meta">Actualizado: ' + fecha(b.actualizado_en) +
-            ' · aves: ' + ((b.aves || []).length) + '</div>' +
-          '<div class="res-datos">' + esc(JSON.stringify(b.datos, null, 1)) + '</div>' +
-          '</div>';
+      var porFechaB = {};
+      var gruposB = [];
+      borradores.forEach(function (b) {
+        var fecha = String((b.datos && b.datos.fecha) || '').slice(0, 10);
+        if (!porFechaB[fecha]) {
+          porFechaB[fecha] = { fecha: fecha, items: [] };
+          gruposB.push(porFechaB[fecha]);
+        }
+        porFechaB[fecha].items.push(b);
+      });
+      gruposB.sort(function (a, b) {
+        if (!a.fecha) return 1;
+        if (!b.fecha) return -1;
+        return a.fecha < b.fecha ? 1 : (a.fecha > b.fecha ? -1 : 0);
+      });
+      cajaB.innerHTML = gruposB.map(function (g) {
+        g.items.sort(function (a, b) {
+          return String(b.actualizado_en || '').localeCompare(String(a.actualizado_en || ''));
+        });
+        return '<section class="res-grupo">' +
+          '<div class="res-grupo-head"><div class="res-grupo-titulo">' +
+            '<i class="bx bx-calendar"></i> <span>' + esc(fechaGrupo(g.fecha)) + '</span>' +
+            '<span class="res-grupo-count">' + g.items.length +
+              (g.items.length === 1 ? ' borrador' : ' borradores') + '</span>' +
+          '</div></div>' +
+          g.items.map(htmlTarjetaBorrador).join('') +
+        '</section>';
       }).join('');
     }
   }
 
-  $('btnActualizar').addEventListener('click', pintar);
-
-  $('btnExportar').addEventListener('click', async function () {
-    await NecOffline.exportar();
-  });
-
-  $('btnReintentar').addEventListener('click', async function () {
-    var boton = this;
+  async function reintentarTodos() {
+    var boton = $('btnReintentar');
     boton.disabled = true;
     var original = boton.innerHTML;
     boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando…';
     try {
+      if (!navigator.onLine) {
+        await Swal.fire('Sin conexión', 'Recupera la conexión para poder enviar los registros.', 'warning');
+        return;
+      }
       var r = await NecOffline.sincronizar();
-      if (r.subidos) {
-        Swal.fire({
-          icon: 'success',
-          title: 'Enviados: ' + r.subidos,
-          text: r.pendientes ? 'Quedan ' + r.pendientes + ' pendientes.' : 'Todos quedaron en el servidor.',
+      if (r.subidos || r.fallidos) {
+        var detalle = r.fallidos ? 'Fallidos: ' + r.fallidos + '. ' : '';
+        await Swal.fire({
+          icon: r.fallidos ? 'warning' : 'success',
+          title: r.subidos ? 'Enviados: ' + r.subidos : 'No se pudo enviar',
+          text: detalle + (r.pendientes
+            ? 'Quedan ' + r.pendientes + ' pendientes.'
+            : 'Todos quedaron en el servidor.'),
           confirmButtonColor: '#8a5a00'
         });
       } else {
-        Swal.fire('No se pudo enviar', 'Revisa la conexión. Los datos siguen guardados.', 'warning');
+        await Swal.fire('Sin pendientes', 'No hay registros por enviar.', 'info');
       }
     } finally {
       boton.disabled = false;
       boton.innerHTML = original;
-      pintar();
+      await pintar();
     }
-  });
+  }
 
-  if (window.NecOffline) pintar();
-  else document.addEventListener('DOMContentLoaded', pintar, { once: true });
+  async function forzarSeleccionados() {
+    var ids = Array.from(seleccionados);
+    if (!ids.length) return;
+    var boton = $('btnForzarSeleccionados');
+    var original = boton.innerHTML;
+    boton.disabled = true;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando…';
+    try {
+      if (!navigator.onLine) {
+        await Swal.fire('Sin conexión', 'Recupera la conexión para forzar el envío de los seleccionados.', 'warning');
+        return;
+      }
+      var r = await NecOffline.sincronizarSeleccionados(ids);
+      var detalle = r.fallidos ? 'Fallidos: ' + r.fallidos + '. ' : '';
+      await Swal.fire({
+        icon: r.fallidos ? 'warning' : 'success',
+        title: r.subidos ? 'Enviados: ' + r.subidos : 'No se pudo enviar',
+        text: detalle + (r.pendientes
+          ? 'Quedan ' + r.pendientes + ' registros pendientes en la cola.'
+          : 'Todos los registros quedaron en el servidor.'),
+        confirmButtonColor: '#8a5a00'
+      });
+    } finally {
+      boton.disabled = false;
+      boton.innerHTML = original;
+      await pintar();
+    }
+  }
+
+  function enlazarEventos() {
+    $('btnActualizar').addEventListener('click', pintar);
+    $('btnReintentar').addEventListener('click', reintentarTodos);
+    $('btnForzarSeleccionados').addEventListener('click', forzarSeleccionados);
+    $('btnExportar').addEventListener('click', async function () {
+      await NecOffline.exportar();
+    });
+    $('chkTodosPendientes').addEventListener('change', function () {
+      if (this.checked) {
+        colaActual.forEach(function (item) { seleccionados.add(item.id_cliente); });
+      } else {
+        seleccionados.clear();
+      }
+      actualizarSeleccion();
+    });
+    $('listaCola').addEventListener('change', function (ev) {
+      var cb = ev.target;
+      if (cb.classList.contains('res-check') && cb.dataset.id) {
+        if (cb.checked) seleccionados.add(cb.dataset.id);
+        else seleccionados.delete(cb.dataset.id);
+        actualizarSeleccion();
+      } else if (cb.classList.contains('res-check-grupo') && cb.dataset.fecha !== undefined) {
+        idsGrupo(cb.dataset.fecha).forEach(function (id) {
+          if (cb.checked) seleccionados.add(id);
+          else seleccionados.delete(id);
+        });
+        actualizarSeleccion();
+      }
+    });
+    $('listaCola').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-preview]');
+      if (!btn) return;
+      var item = colaActual.find(function (i) { return i.id_cliente === btn.dataset.preview; });
+      if (item) previsualizar(item, false);
+    });
+    $('listaBorradores').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-preview-borrador]');
+      if (!btn) return;
+      var b = borradoresActuales.find(function (x) { return String(x.id) === btn.dataset.previewBorrador; });
+      if (b) {
+        previsualizar({
+          datos: b.datos || {}, aves: b.aves || [], paso: b.paso || 1,
+          creado_en: b.actualizado_en, estado: 'borrador'
+        }, true);
+      }
+    });
+    window.addEventListener('necropsias:offline-cambio', function () {
+      if (window.NecOffline) pintar();
+    });
+  }
+
+  enlazarEventos();
+  if (document.readyState === 'complete' && window.NecOffline) pintar();
+  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintar, { once: true });
+  else pintar();
 })();
 </script>
 {% endblock %}
