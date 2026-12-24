@@ -9,6 +9,35 @@ from models.semanal_levante.schemas import COLUMNAS_PERMITIDAS
 from models.semanal_levante import model
 from models.cabecera.model import fetch_cabecera_by_lote
 
+
+def _resumen_diario_por_semana(id_lote, cur):
+    """Totales de data_diario agrupados por semana (1 a 18) en una sola consulta.
+
+    La base es remota y cada viaje cuesta ~200 ms. Antes se hacían hasta 4
+    SELECT SUM por cada semana (72 viajes); así se conserva el mismo cálculo
+    con un único viaje.
+    """
+    cur.execute("""
+        SELECT ((dias - 1) / 7) + 1 AS semana,
+               COALESCE(SUM(consumo_kg), 0) AS consumo_kg,
+               COALESCE(SUM(mortalidad), 0) AS mortalidad,
+               COALESCE(SUM(sel), 0) AS sel,
+               COALESCE(SUM(otros), 0) AS otros
+        FROM data_diario
+        WHERE id_lote = %s AND dias BETWEEN 1 AND 126
+        GROUP BY 1
+    """, (id_lote,))
+    resumen = {}
+    for semana, consumo_kg, mortalidad, sel, otros in cur.fetchall():
+        resumen[int(semana)] = (
+            to_float_safe(consumo_kg),
+            to_float_safe(mortalidad),
+            to_float_safe(sel),
+            to_float_safe(otros),
+        )
+    return resumen
+
+
 def _parsear_fecha_recepcion(fecha_recepcion):
     """Devuelve la fecha de recepción como datetime, o None si no es válida."""
     if not fecha_recepcion or str(fecha_recepcion).strip().lower() in ('', 'none'):
@@ -214,10 +243,10 @@ def get_semanal_levante_all(lote_nombre: str = '', cabecera=None):
     return [_marcar_cumplimiento(dict(fila)) for fila in rows]
 
 def update_semanal_field(id_semanal: int, columna: str, valor: str, 
-                         usuario_id=None, usuario_nombre=None) -> tuple[bool, dict, str]:
+                         usuario_id=None, usuario_nombre=None) -> tuple[bool, dict, dict, str]:
     # Filtro de seguridad para evitar inyecciones SQL
     if columna not in COLUMNAS_PERMITIDAS:
-        return False, {}, f"Columna '{columna}' no permitida"
+        return False, {}, {}, f"Columna '{columna}' no permitida"
 
     from models.auditoria.services import registrar_cambio
 
@@ -231,14 +260,11 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
         except (TypeError, ValueError):
             pass
     campos_actualizados = {}
+    filas_actualizadas = {}
     conn = get_db_connection()
     cur = conn.cursor()
 
     try:
-        id_lote = model.get_lote_id_by_semanal(id_semanal)
-        if not id_lote:
-            return False, {}, "No se encontró el ID del lote"
-
         # Definición de columnas que afectan los cálculos de acumulados y saldos
         columnas_matematicas = [
             'cons_tab', 'cons_kilos_real', 'mort_sem', 
@@ -249,23 +275,7 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
         # El valor anterior se usa en la auditoría. Debe existir para todas las columnas.
         valor_anterior = None
 
-        if id_lote and (columna in columnas_matematicas):
-            # Obtiene la cantidad inicial de aves para hacer los cálculos de saldo
-            res_aves = model.get_aves_iniciales(id_lote)
-            if res_aves is None: aves_iniciales = 10000.0
-            elif isinstance(res_aves, (int, float)): aves_iniciales = float(res_aves)
-            else:
-                try: aves_iniciales = to_float_safe(res_aves[0] if isinstance(res_aves, tuple) else res_aves.get('no_pollitas_recibidas', 10000.0))
-                except Exception: aves_iniciales = 10000.0
-
-            if aves_iniciales <= 0: aves_iniciales = 1.0
-
-            # Obtiene el peso inicial del lote
-            cur.execute("SELECT peso, COALESCE(unidad_peso, 1.0) FROM cabecera_lotes WHERE id = %s", (id_lote,))
-            cab_info = cur.fetchone()
-            peso_recep = to_float_safe(cab_info[0]) if cab_info and cab_info[0] else 0.0
-            u_peso = to_float_safe(cab_info[1]) if cab_info and cab_info[1] else 1.0
-
+        if columna in columnas_matematicas:
             # Mapea los nombres de las columnas que vienen del frontend a los de la base de datos
             col_db = columna
             if columna == 'mort_sem': col_db = 'mort'
@@ -274,23 +284,34 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
             elif columna in ['peso_real', 'peso_ave_real']: col_db = 'peso_real'
             elif columna in ['peso_tab', 'peso_ave_tab']: col_db = 'peso_tab'
 
-            # SELECT previo para obtener el valor anterior
-            valor_anterior = None
-            try:
-                cur.execute("SAVEPOINT sp_select_previo")
-                cur.execute('SELECT "{}" FROM semanal_levante WHERE id = %s'.format(col_db), (id_semanal,))
-                row = cur.fetchone()
-                valor_anterior = row[0] if row else None
-                cur.execute("RELEASE SAVEPOINT sp_select_previo")
-            except Exception:
-                try:
-                    cur.execute("ROLLBACK TO SAVEPOINT sp_select_previo")
-                except Exception:
-                    pass
-                valor_anterior = None
+            # Una sola consulta trae el lote, el valor anterior (auditoría) y la cabecera
+            cur.execute(
+                'SELECT sl.id_lote, sl."{}", c.id, c.no_pollitas_recibidas, c.peso, '
+                'COALESCE(c.unidad_peso, 1.0) '
+                'FROM semanal_levante sl '
+                'LEFT JOIN cabecera_lotes c ON c.id = sl.id_lote '
+                'WHERE sl.id = %s'.format(col_db),
+                (id_semanal,),
+            )
+            fila_previa = cur.fetchone()
+            if not fila_previa or not fila_previa[0]:
+                return False, {}, {}, "No se encontró el ID del lote"
+            id_lote = fila_previa[0]
+            valor_anterior = fila_previa[1]
+            if fila_previa[2] is not None:
+                aves_iniciales = 10000.0 if fila_previa[3] is None else to_float_safe(fila_previa[3])
+                peso_recep = to_float_safe(fila_previa[4]) if fila_previa[4] else 0.0
+                u_peso = to_float_safe(fila_previa[5]) if fila_previa[5] else 1.0
+            else:
+                aves_iniciales = 1.0
+                peso_recep = 0.0
+                u_peso = 1.0
+            if aves_iniciales <= 0: aves_iniciales = 1.0
 
-            # Actualiza el valor puntual ingresado por el usuario
-            cur.execute(f"UPDATE semanal_levante SET {col_db} = %s WHERE id = %s", (valor_db, id_semanal))
+            # Estas columnas sí se escriben en el UPDATE masivo final; las demás se guardan aquí
+            if columna not in ('cons_kilos_real', 'mort_sem', 'mort_select_sem',
+                               'mort_venta', 'ganancia_ave', 'conv_sem_tab'):
+                cur.execute(f"UPDATE semanal_levante SET {col_db} = %s WHERE id = %s", (valor_db, id_semanal))
 
             # Sincroniza el peso real de la semana 1 con la tabla de 'primera_semana'
             cur.execute("""
@@ -306,10 +327,12 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
 
             # Extrae todas las semanas del lote para recalcular secuencialmente
             cur.execute("""
-                SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab
+                SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab,
+                       otros_manual, kilos_manual, mort_manual, sel_manual
                 FROM semanal_levante WHERE id_lote = %s ORDER BY sem ASC
             """, (id_lote,))
             filas = cur.fetchall()
+            diario_semanal = _resumen_diario_por_semana(id_lote, cur)
 
             # Variables para llevar los acumulados semana tras semana
             acum_kilos = 0.0
@@ -325,7 +348,6 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
             for idx, f in enumerate(filas):
                 f_id = f[0]
                 num_semana = int(f[7]) if f[7] is not None else (idx + 1)
-                dia_inicio, dia_fin = ((num_semana - 1) * 7) + 1, num_semana * 7
 
                 # Si es la celda que se está editando, usa el valor nuevo, si no, usa el de DB
                 c_tab = to_float_safe(valor_db) if (f_id == id_semanal and columna == 'cons_tab') else to_float_safe(f[1])
@@ -337,26 +359,29 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
                 ganancia_ave_val = to_float_safe(valor_db) if (f_id == id_semanal and columna == 'ganancia_ave') else to_float_safe(f[9])
                 conv_sem_tab_val = to_float_safe(valor_db) if (f_id == id_semanal and columna == 'conv_sem_tab') else to_float_safe(f[10])
 
-                # Si los valores semanales son 0, intenta traerlos consolidados de los reportes diarios
-                if c_k_real == 0:
-                    cur.execute("SELECT COALESCE(SUM(consumo_kg), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-                    res = cur.fetchone()
-                    if res and res[0] > 0: c_k_real = to_float_safe(res[0])
+                # Celdas editadas a mano (aunque queden en cero) no se sobrescriben con el diario
+                o_manual = bool(f[11]) if len(f) > 11 else False
+                k_manual = bool(f[12]) if len(f) > 12 else False
+                m_manual = bool(f[13]) if len(f) > 13 else False
+                s_manual = bool(f[14]) if len(f) > 14 else False
+                if f_id == id_semanal:
+                    if columna == 'mort_venta':
+                        o_manual = True
+                    elif columna == 'cons_kilos_real':
+                        k_manual = True
+                    elif columna == 'mort_sem':
+                        m_manual = True
+                    elif columna == 'mort_select_sem':
+                        s_manual = True
 
-                if m_sem == 0:
-                    cur.execute("SELECT COALESCE(SUM(mortalidad), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-                    res = cur.fetchone()
-                    if res and res[0] > 0: m_sem = to_float_safe(res[0])
-
-                if s_sem == 0:
-                    cur.execute("SELECT COALESCE(SUM(sel), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-                    res = cur.fetchone()
-                    if res and res[0] > 0: s_sem = to_float_safe(res[0])
-
-                if o_sem == 0:
-                    cur.execute("SELECT COALESCE(SUM(otros), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-                    res = cur.fetchone()
-                    if res and res[0] != 0: o_sem = to_float_safe(res[0])
+                # Si los valores semanales son 0, completarlos con los totales diarios ya agrupados
+                d_kilos, d_mort, d_sel, d_otros = diario_semanal.get(
+                    num_semana, (0.0, 0.0, 0.0, 0.0)
+                )
+                if not k_manual and c_k_real == 0 and d_kilos > 0: c_k_real = d_kilos
+                if not m_manual and m_sem == 0 and d_mort > 0: m_sem = d_mort
+                if not s_manual and s_sem == 0 and d_sel > 0: s_sem = d_sel
+                if not o_manual and o_sem == 0 and d_otros != 0: o_sem = d_otros
 
                 # Actualiza variables acumuladoras
                 acum_kilos += c_k_real
@@ -423,13 +448,33 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
 
                 tiene_datos_reales = (c_k_real > 0 or peso_real_val > 0 or m_sem > 0)
 
+                # Celdas calculadas que el frontend debe refrescar en esta y las demás semanas
+                filas_actualizadas[str(f_id)] = {
+                    'cons_kilos_ajustado':           val_ajustado,
+                    'cons_real':                     f"{c_real_val:.1f}" if c_real_val is not None else '',
+                    'cons_k_acum':                   int(c_k_acum_val) if c_k_acum_val is not None else '',
+                    'cons_gr_ave_tab':               int(gr_ave_tab_val) if gr_ave_tab_val is not None else '',
+                    'cons_gr_ave_ao':                int(round(gr_ave_ac_val)) if gr_ave_ac_val > 0 else 0,
+                    'salidas_acum':                  acu_out if acu_out is not None else '',
+                    'percent_mort_sem':              f"{p_mort_sem:.2f}" if p_mort_sem is not None else '',
+                    'percent_mort_acum':             f"{p_mort_acum:.2f}" if p_mort_acum is not None else '',
+                    'percent_select_sem':            p_sel_sem if p_sel_sem is not None else '',
+                    'percent_mort_and_select_acum':  f"{p_ms_acu:.2f}" if p_ms_acu is not None else '',
+                    'saldo_ave':                     int(saldo_val),
+                    'conv_sem':                      f"{conversion_sem_val:.2f}" if tiene_datos_reales else '',
+                    'ganancia_ave_dia':              f"{ganancia_ave_dia_val:.1f}" if tiene_datos_reales else '',
+                    'porc_cumpl_ganan':              f"{porc_cumpl_ganan_val:.2f}" if tiene_datos_reales else '',
+                    'porc_cumpl_cons':               f"{porc_cumpl_cons_val:.2f}" if tiene_datos_reales else '',
+                }
+
                 # Guarda en memoria la fila lista para ser actualizada masivamente luego
                 valores_update.append((
                     c_k_real, m_sem, s_sem, o_sem,
                     c_real_val, c_k_acum_val, gr_ave_tab_val, gr_ave_ac_val,
                     acu_out, p_mort_sem, p_mort_acum, p_sel_sem, p_ms_acu, saldo_val, 
                     conversion_sem_val, ganancia_ave_dia_val, ganancia_ave_val, porc_cumpl_ganan_val,
-                    conv_sem_tab_val, val_ajustado, porc_cumpl_cons_val, f_id
+                    conv_sem_tab_val, val_ajustado, porc_cumpl_cons_val,
+                    k_manual, m_manual, s_manual, o_manual, f_id
                 ))
 
                 # Si es la fila que el usuario editó, prepara el diccionario de respuesta para el frontend
@@ -460,7 +505,8 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
                         cons_real = %s, cons_k_acum = %s, cons_gr_ave_tab = %s, cons_gr_ave_ao = %s,
                         acu = %s, porc_mort_sem = %s, porc_mort_acm = %s, porc_sel_sem = %s, porc_ms_acu = %s, 
                         saldo_aves = %s, conv_sem = %s, ganancia_ave_dia = %s, ganancia_ave = %s, porc_cumpl_ganan = %s,
-                        conv_sem_tab = %s, cons_kilos_ajustado = %s, porc_cumpl_cons = %s
+                        conv_sem_tab = %s, cons_kilos_ajustado = %s, porc_cumpl_cons = %s,
+                        kilos_manual = %s, mort_manual = %s, sel_manual = %s, otros_manual = %s
                     WHERE id = %s                      
                 """, valores_update)
         else:
@@ -497,10 +543,10 @@ def update_semanal_field(id_semanal: int, columna: str, valor: str,
         )
 
         conn.commit()
-        return True, campos_actualizados, "Ok"
+        return True, campos_actualizados, filas_actualizadas, "Ok"
     except Exception as e:
         conn.rollback()
-        return False, {}, str(e)
+        return False, {}, {}, str(e)
     finally:
         cur.close()
         conn.close()
@@ -582,12 +628,15 @@ def recalcular_lote_semanal_levante_directo(id_lote, cur):
 
     # Obtiene toda la información semanal a recalcular
     cur.execute("""
-        SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab
+        SELECT id, cons_tab, cons_kilos_real, mort, sel, otros, peso_real, sem, peso_tab, ganancia_ave, conv_sem_tab,
+               otros_manual, kilos_manual, mort_manual, sel_manual
         FROM semanal_levante WHERE id_lote = %s ORDER BY sem ASC
     """, (id_lote,))
     filas = cur.fetchall()
 
     if not filas: return
+
+    diario_semanal = _resumen_diario_por_semana(id_lote, cur)
 
     # Inicialización de acumuladores
     acum_kilos = 0.0
@@ -612,26 +661,21 @@ def recalcular_lote_semanal_levante_directo(id_lote, cur):
         num_semana = int(f[7]) if f[7] is not None else (idx + 1)
         ganancia_ave_val = to_float_safe(f[9])
         conv_sem_tab_val = to_float_safe(f[10])
+        o_manual = bool(f[11]) if len(f) > 11 else False
+        k_manual = bool(f[12]) if len(f) > 12 else False
+        m_manual = bool(f[13]) if len(f) > 13 else False
+        s_manual = bool(f[14]) if len(f) > 14 else False
 
-        dia_inicio, dia_fin = ((num_semana - 1) * 7) + 1, num_semana * 7
-
-        # Consulta consumos y mortalidades agrupadas desde la tabla de registros diarios (data_diario)
+        # Usa los totales diarios ya agrupados por semana (una sola consulta al inicio).
         # Si encuentra datos diarios, sobrescribe los manuales. Si no, mantiene los manuales.
-        cur.execute("SELECT COALESCE(SUM(consumo_kg), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-        res = cur.fetchone()
-        c_k_real = to_float_safe(res[0]) if (res and res[0] > 0) else c_k_real_manual
-
-        cur.execute("SELECT COALESCE(SUM(mortalidad), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-        res = cur.fetchone()
-        m_sem = to_float_safe(res[0]) if (res and res[0] > 0) else m_sem_manual
-
-        cur.execute("SELECT COALESCE(SUM(sel), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-        res = cur.fetchone()
-        s_sem = to_float_safe(res[0]) if (res and res[0] > 0) else s_sem_manual
-
-        cur.execute("SELECT COALESCE(SUM(otros), 0) FROM data_diario WHERE id_lote = %s AND dias BETWEEN %s AND %s", (id_lote, dia_inicio, dia_fin))
-        res = cur.fetchone()
-        o_sem = to_float_safe(res[0]) if (res and res[0] != 0) else o_sem_manual
+        # Las celdas editadas a mano en la tabla semanal mandan sobre la suma del diario.
+        d_kilos, d_mort, d_sel, d_otros = diario_semanal.get(
+            num_semana, (0.0, 0.0, 0.0, 0.0)
+        )
+        c_k_real = c_k_real_manual if k_manual else (d_kilos if d_kilos > 0 else c_k_real_manual)
+        m_sem = m_sem_manual if m_manual else (d_mort if d_mort > 0 else m_sem_manual)
+        s_sem = s_sem_manual if s_manual else (d_sel if d_sel > 0 else s_sem_manual)
+        o_sem = o_sem_manual if o_manual else (d_otros if d_otros != 0 else o_sem_manual)
 
         # Continúa el flujo matemático sumando a los acumuladores para usarse en la siguiente semana
         acum_kilos += c_k_real

@@ -285,6 +285,47 @@ def update_clasificacion_field(id_reg: int, columna: str, valor: str) -> bool:
 
     return True
 
+def update_clasificacion_fields(cambios):
+    """Guarda varias celdas crudas y recalcula cada lote afectado una sola vez.
+
+    Así se evita lanzar una petición por celda al borrar una selección grande
+    (varias transacciones concurrentes sobre el mismo lote pueden bloquearse).
+    """
+    if not cambios:
+        return True
+
+    limpios = []
+    for cambio in cambios:
+        if not isinstance(cambio, dict):
+            return False
+        columna = str(cambio.get('columna') or '').strip()
+        if columna not in COLUMNAS_PERMITIDAS:
+            return False
+        try:
+            id_reg = int(cambio.get('id'))
+        except (TypeError, ValueError):
+            return False
+        limpios.append({
+            'id': id_reg,
+            'columna': columna,
+            'valor_db': parse_empty(cambio.get('valor')),
+        })
+
+    # Si llega la misma celda varias veces, prevalece el último valor.
+    unicos = {}
+    for cambio in limpios:
+        unicos[(cambio['id'], cambio['columna'])] = cambio
+
+    lotes = model.update_columnas_batch(list(unicos.values()))
+    if lotes is None:
+        return False
+
+    ok = True
+    for id_lote in lotes:
+        if not recalcular_lote_completo_clasificacion(id_lote):
+            ok = False
+    return ok
+
 def recalcular_lote_completo_clasificacion(id_lote):
     from models.base import get_db_connection
     conn = get_db_connection()

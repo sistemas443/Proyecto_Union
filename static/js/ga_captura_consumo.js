@@ -242,6 +242,7 @@
     if (!fechaInput || !CAP.existenteUrl) return;
     var fecha = fechaInput.value;
     if (!fecha) return;
+    if (!navigator.onLine) return;
 
     var solicitud = ++solicitudFecha;
     var url = CAP.existenteUrl + '?sede=' + encodeURIComponent(CAP.sede) +
@@ -352,6 +353,42 @@
     return { datos: datos };
   }
 
+  function avisarGuardadoOfflineConsumo(datos) {
+    if (window.GAOffline && window.GAOffline.notificar) window.GAOffline.notificar();
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'success',
+        title: 'Guardado sin conexión',
+        html: 'El consumo de agua del <strong>' + fechaCorta(datos.fecha) +
+          '</strong> quedó pendiente y se enviará automáticamente al recuperar internet.',
+        confirmButtonText: 'Entendido',
+        confirmButtonColor: '#96650b'
+      });
+    } else {
+      alerta('Guardado sin conexión. Se enviará al recuperar internet.');
+    }
+  }
+
+  function encolarOfflineConsumo(datos) {
+    if (!window.GAOffline) {
+      alerta('No hay almacenamiento offline disponible en este navegador.');
+      return Promise.resolve(false);
+    }
+    var copia;
+    try { copia = JSON.parse(JSON.stringify(datos)); } catch (e) { copia = datos; }
+    return window.GAOffline.encolarConsumoAgua(CAP.sede, copia).then(function () {
+      if (fechaInput) fechaInput.dataset.gaFechaAjustada = '1';
+      if (revisionActiva) desactivarRevision(true);
+      else limpiarFormulario();
+      avisarGuardadoOfflineConsumo(copia);
+      return true;
+    }).catch(function (error) {
+      alerta('No se pudo guardar en el dispositivo: ' +
+        (error && error.message ? error.message : 'error de almacenamiento.'));
+      return false;
+    });
+  }
+
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     ocultarAlerta();
@@ -364,14 +401,36 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Guardando…';
 
+      function terminar() {
+        btn.disabled = false;
+        btn.innerHTML = textoOriginal;
+      }
+
+      function irOffline() {
+        encolarOfflineConsumo(r.datos).then(terminar);
+      }
+
+      if (!navigator.onLine) {
+        irOffline();
+        return;
+      }
+
       fetch('/ga/api/captura/consumo-agua', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(r.datos)
       })
-        .then(function (res) { return res.json(); })
-        .then(function (data) {
-          if (data.status === 'ok') {
+        .then(function (res) {
+          return res.text().then(function (txt) {
+            var data = {};
+            try { data = JSON.parse(txt); } catch (e) { data = {}; }
+            return { ok: res.ok, status: res.status, data: data };
+          });
+        })
+        .then(function (resultado) {
+          var data = resultado.data || {};
+          if (resultado.ok && data.status === 'ok') {
+            terminar();
             if (window.Swal) {
               Swal.fire({
                 icon: 'success',
@@ -385,14 +444,16 @@
             }
             return;
           }
+          if ((resultado.status === 502 || resultado.status === 503 ||
+               resultado.status === 504) && !data.msg) {
+            irOffline();
+            return;
+          }
+          terminar();
           alerta(data.msg || 'No se pudo guardar el registro.');
         })
         .catch(function () {
-          alerta('No hay conexión con el servidor. La captura sin internet estará disponible en la próxima fase.');
-        })
-        .finally(function () {
-          btn.disabled = false;
-          btn.innerHTML = textoOriginal;
+          irOffline();
         });
     }
 
@@ -426,7 +487,7 @@
   }
   verificarFecha();
 
-  if (!navigator.onLine) {
-    alerta('Sin conexión a internet. Puedes llenar el formulario, pero el guardado offline llega en la próxima fase.');
+  if (!navigator.onLine && !window.GAOffline) {
+    alerta('Sin conexión a internet y sin almacenamiento offline disponible en este navegador.');
   }
 })();

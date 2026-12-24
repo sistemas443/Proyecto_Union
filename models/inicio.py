@@ -4,7 +4,7 @@ Cada rol ve indicadores de su área. El cálculo se hace al entrar y se guarda
 en memoria durante `TTL_SEGUNDOS` para no repetir consultas en cada visita.
 Si un área no tiene datos, su tarjeta se omite (la bienvenida nunca falla).
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 import time
 
@@ -211,11 +211,158 @@ def _produccion_semanal(activos, limite=8):
     return list(reversed(filas))
 
 
+def _lotes_destacados(activos):
+    """Mejor HAA y mayor producción entre los lotes activos en su última semana con datos."""
+    if not activos:
+        return []
+    hoy = date.today().isoformat()
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT max(fecha_fin_sem)
+              FROM bd_vargas
+             WHERE lote = ANY(%s) AND fecha_fin_sem <= %s
+               AND (haa_real IS NOT NULL OR COALESCE(prod_huevo_sem, 0) > 0)
+            """,
+            (activos, hoy),
+        )
+        semana_fin = cur.fetchone()[0]
+        if not semana_fin:
+            return []
+        cur.execute(
+            """
+            SELECT lote, sem_prod, haa_real, haa_tab, prod_huevo_sem, saldo_ave
+              FROM bd_vargas
+             WHERE lote = ANY(%s) AND fecha_fin_sem = %s
+            """,
+            (activos, semana_fin),
+        )
+        filas = cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+    if not filas:
+        return []
+
+    con_haa = [f for f in filas if f[2] is not None]
+    con_prod = [f for f in filas if f[4] is not None and float(f[4]) > 0]
+    total_prod = sum(float(f[4]) for f in con_prod) or 0
+    cierre_txt = _fecha_corta(semana_fin)
+
+    tarjetas = []
+    if con_haa:
+        lote, sem, haa_real, haa_tab, _, aves = max(con_haa, key=lambda f: float(f[2]))
+        partes = [f'Semana {sem}'] if sem else []
+        if haa_tab and float(haa_tab) > 0:
+            pct_guia = float(haa_real) / float(haa_tab) * 100
+            partes.append(f'{_num(pct_guia, 1)} % de la guía ({_num(haa_tab, 1)})')
+        if aves:
+            partes.append(f'{_num(aves)} aves')
+        tarjetas.append({
+            'titulo': 'Mejor HAA',
+            'icono': 'bx-trending-up',
+            'lote': lote,
+            'valor': _num(haa_real, 1),
+            'unidad': 'huevos/ave alojada',
+            'nota': ' · '.join(partes),
+            'semana': sem,
+            'fecha_fin_txt': cierre_txt,
+        })
+    if con_prod:
+        lote, sem, _, _, prod_sem, aves = max(con_prod, key=lambda f: float(f[4]))
+        partes = [f'Semana {sem}'] if sem else []
+        if total_prod:
+            partes.append(f'{_num(float(prod_sem) / total_prod * 100, 1)} % del total semanal')
+        if aves:
+            partes.append(f'{_num(aves)} aves')
+        tarjetas.append({
+            'titulo': 'Mayor producción',
+            'icono': 'bx-bar-chart-alt-2',
+            'lote': lote,
+            'valor': _num(prod_sem),
+            'unidad': 'huevos',
+            'nota': ' · '.join(partes),
+            'semana': sem,
+            'fecha_fin_txt': cierre_txt,
+        })
+    return tarjetas
+
+
+def _observaciones_semana(activos):
+    """Observaciones del registro Diario de la semana actual (lunes a domingo)."""
+    hoy = date.today()
+    lunes = hoy - timedelta(days=hoy.weekday())
+    domingo = lunes + timedelta(days=6)
+    rango = f'{_fecha_corta(lunes)} – {_fecha_corta(domingo)}'
+
+    if not activos:
+        return [], rango
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT lote, fecha_dia, observaciones
+              FROM data_diario
+             WHERE lote = ANY(%s)
+               AND fecha_dia >= %s AND fecha_dia <= %s
+               AND NULLIF(BTRIM(COALESCE(observaciones, '')), '') IS NOT NULL
+             ORDER BY fecha_dia DESC, lote ASC
+            """,
+            (activos, lunes.isoformat(), domingo.isoformat()),
+        )
+        filas = cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+    # Agrupa textos repetidos en la semana (p. ej. el mismo producto varios días)
+    # para que el cuadro quede corto sin perder las fechas en que se reportó.
+    grupos = {}
+    for lote, fecha_dia, texto in filas:
+        limpio = ' '.join(str(texto or '').split())
+        if not limpio:
+            continue
+        clave = (lote, limpio)
+        grupo = grupos.setdefault(clave, {'lote': lote, 'texto': limpio, 'fechas': []})
+        fecha = str(fecha_dia)[:10]
+        if fecha not in grupo['fechas']:
+            grupo['fechas'].append(fecha)
+
+    observaciones = []
+    for grupo in grupos.values():
+        fechas = sorted(grupo['fechas'])
+        observaciones.append({
+            'lote': grupo['lote'],
+            'fecha': _fecha_corta(fechas[-1]),
+            'fecha_iso': fechas[-1],
+            'fechas_txt': ', '.join(_fecha_corta(f) for f in fechas),
+            'dias': len(fechas),
+            'texto': grupo['texto'],
+        })
+    observaciones.sort(key=lambda o: o['lote'])
+    observaciones.sort(key=lambda o: o['fecha_iso'], reverse=True)
+    return observaciones, rango
+
+
 def _resumen_produccion():
     activos = _lotes_activos()
     filas = _produccion_semanal(activos)
+    lotes_destacados = _lotes_destacados(activos)
+    observaciones, rango_obs = _observaciones_semana(activos)
     if not filas:
-        return {'area': 'produccion', 'tarjetas': [], 'nota': 'Sin datos de producción.'}
+        return {
+            'area': 'produccion',
+            'tarjetas': [],
+            'lotes': lotes_destacados,
+            'observaciones': observaciones,
+            'obs_rango': rango_obs,
+            'nota': 'Sin datos de producción.',
+        }
 
     ult = filas[-1]
     prev = filas[-2] if len(filas) > 1 else None
@@ -283,6 +430,9 @@ def _resumen_produccion():
     return {
         'area': 'produccion',
         'tarjetas': tarjetas,
+        'lotes': lotes_destacados,
+        'observaciones': observaciones,
+        'obs_rango': rango_obs,
         'nota': f'Semana del {_fecha_corta(fecha)} · {lotes} lotes en producción',
     }
 

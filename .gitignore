@@ -10,6 +10,9 @@ respaldos/
 # Fotos cargadas por usuarios del modulo digestivo
 static/uploads/digestivo/
 
+# Fotos cargadas por usuarios del modulo de hisopados de arrastre
+static/uploads/hisopados/
+
 # Archivos de configuración de OpenCode (no subir a producción)
 AGENTS.md
 opencode.json

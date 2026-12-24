@@ -42,7 +42,7 @@ MODULOS_GENERAL = [
         'nombre': 'Hoja de vida equipos',
         'descripcion': 'Inventario, mantenimiento y estado de los equipos de la empresa.',
         'icono': 'bx-clipboard',
-        'estado': 'sin_fuente',
+        'estado': 'completo',
         'fuentes': [],
         'bloques': [
             'Inventario de equipos',

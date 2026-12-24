@@ -1,0 +1,172 @@
+{% extends 'generales/layout.html' %}
+{% block title %}Consolidado de hisopados — Avícola San Martín{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hisopados.css', v='20261219d') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page hp-page">
+
+  <nav class="hp-breadcrumb" aria-label="Ubicación">
+    <span>Producción</span>
+    <span>/</span>
+    <a href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">Procedimientos Lotes</a>
+    <span>/</span>
+    <a href="{{ url_for('hisopados.lista') }}">Hisopados de arrastre</a>
+    <span>/</span>
+    <span>Consolidado</span>
+  </nav>
+
+  <header class="hp-head">
+    <div class="hp-head-main">
+      <div class="hp-head-icon">
+        <i class="fas fa-chart-column" aria-hidden="true"></i>
+      </div>
+      <div>
+        <h1 class="hp-title">Consolidado de hisopados</h1>
+        <p class="hp-subtitle">Resultados específicos reportados fecha a fecha por variable y zona: se aisló, no se aisló, recuentos o cultivo, según cómo lo reporte el laboratorio.</p>
+      </div>
+    </div>
+    <div class="hp-actions">
+      <a class="hp-btn" href="{{ url_for('hisopados.lista') }}">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver al histórico
+      </a>
+      <a class="hp-btn hp-btn-primary" href="{{ url_for('hisopados.nuevo') }}">
+        <i class="fas fa-plus" aria-hidden="true"></i> Nuevo reporte
+      </a>
+    </div>
+  </header>
+
+  <div class="hp-card">
+    <form method="get" action="{{ url_for('hisopados.consolidado') }}" class="hp-filters hp-consolidado-filtros">
+      <div class="hp-field">
+        <label for="hcZona">Zona</label>
+        <select id="hcZona" name="zona" class="form-select form-select-sm">
+          <option value="">Todas</option>
+          {% for o in datos.opciones.zonas %}
+          <option value="{{ o.valor }}" {% if filtros.zona == o.valor %}selected{% endif %}>{{ o.etiqueta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hp-field">
+        <label for="hcSede">Sede</label>
+        <select id="hcSede" name="sede" class="form-select form-select-sm">
+          <option value="">Todas</option>
+          {% for o in datos.opciones.sedes %}
+          <option value="{{ o.valor }}" {% if filtros.sede == o.valor %}selected{% endif %}>{{ o.etiqueta }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hp-field">
+        <label for="hcLugar">Lugar / sitio</label>
+        <select id="hcLugar" name="lugar" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          {% for l in datos.opciones.lugares %}
+          <option value="{{ l }}" {% if filtros.lugar == l %}selected{% endif %}>{{ l }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hp-field">
+        <label for="hcProceso">Proceso / condición</label>
+        <select id="hcProceso" name="proceso" class="form-select form-select-sm">
+          <option value="">Todos</option>
+          {% for p in datos.opciones.procesos %}
+          <option value="{{ p }}" {% if filtros.proceso == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hp-field">
+        <label for="hcDesde">Desde</label>
+        <input type="date" id="hcDesde" name="desde" value="{{ filtros.desde }}" class="form-control form-control-sm">
+      </div>
+      <div class="hp-field">
+        <label for="hcHasta">Hasta</label>
+        <input type="date" id="hcHasta" name="hasta" value="{{ filtros.hasta }}" class="form-control form-control-sm">
+      </div>
+      <div class="hp-filters-actions">
+        <button type="submit" class="hp-btn hp-btn-primary hp-btn-sm">
+          <i class="fas fa-filter" aria-hidden="true"></i> Actualizar
+        </button>
+        <a class="hp-btn hp-btn-sm" href="{{ url_for('hisopados.consolidado') }}">Limpiar</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="hp-stats">
+    <div class="hp-stat">
+      <span class="hp-stat-label">Muestras filtradas</span>
+      <strong class="hp-stat-value">{{ datos.resumen.muestras }}</strong>
+    </div>
+    <div class="hp-stat">
+      <span class="hp-stat-label">Reportes / jornadas</span>
+      <strong class="hp-stat-value">{{ datos.resumen.reportes }}</strong>
+    </div>
+    <div class="hp-stat">
+      <span class="hp-stat-label">Variables reportadas</span>
+      <strong class="hp-stat-value">{{ datos.resumen.variables_con_datos }} / {{ datos.variables|length }}</strong>
+    </div>
+    <div class="hp-stat">
+      <span class="hp-stat-label">Zonas con datos</span>
+      <strong class="hp-stat-value">{{ datos.resumen.zonas_con_datos }} / {{ datos.zonas|length }}</strong>
+    </div>
+  </div>
+
+  <div class="hp-vars-consolidado">
+    {% for v in datos.variables %}
+    <section class="hp-card hp-var-card" data-variable="{{ v.clave }}">
+      <div class="hp-var-head">
+        <div>
+          <h2 class="hp-card-title"><i class="fas fa-chart-line" aria-hidden="true"></i> {{ v.etiqueta }}</h2>
+          <span class="hp-card-hint">
+            {% if v.con_datos %}
+              Resultados por fecha · pasa el cursor por cada punto para ver el valor reportado · vacíos = Sin dato
+            {% elif v.total_muestras %}
+              Solo hay muestras sin dato para esta variable en los filtros seleccionados
+            {% else %}
+              Sin muestras para los filtros seleccionados
+            {% endif %}
+          </span>
+        </div>
+        <span class="hp-metric-static">Valores reportados</span>
+      </div>
+
+      <div class="hp-var-zones">
+        {% for zona_clave, zona_info in datos.zonas.items() %}
+        {% set z = v.por_zonas[zona_clave] %}
+        <div class="hp-var-zone {{ 'is-empty' if z.n == 0 }}"
+             data-zona="{{ zona_clave }}"
+             data-n="{{ z.n }}"
+             data-pos="{{ z.positivas }}"
+             data-neg="{{ z.negativas }}"
+             data-sin="{{ z.sin_dato }}">
+          <span class="hp-var-zone-name">{{ zona_info.etiqueta }}</span>
+          {% if z.n > 0 %}
+          <strong class="hp-var-zone-val">
+            {{ z.positivas }} <span class="hp-var-zone-unit">{{ v.positivo_resumen }}</span>
+          </strong>
+          <span class="hp-var-zone-sub">
+            {{ z.negativas }} {{ v.negativo_resumen }} · {{ z.sin_dato }} sin dato
+          </span>
+          {% else %}
+          <strong class="hp-var-zone-val">—</strong>
+          <span class="hp-var-zone-sub">Sin datos</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="hp-var-chart" id="hpVarChart-{{ v.clave }}"></div>
+    </section>
+    {% endfor %}
+  </div>
+
+  <script id="hpConsolidadoDatos" type="application/json">{{ {'variables': datos.variables, 'zonas': datos.zonas} | tojson }}</script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<script src="{{ url_for('static', filename='js/hisopados_consolidado.js', v='20261219d') }}"></script>
+{% endblock %}

@@ -1,0 +1,7 @@
+<form method="post" action="{{ url_for('clasificacion.crear_registro_principal') }}"
+      id="formCrearPrincipal" autocomplete="off">
+  {% include 'clasificacion/_crear_principal_campos.html' %}
+  <div class="cl-formfoot">
+    <button type="submit" class="cl-btn primary">Crear Registro principal</button>
+  </div>
+</form>

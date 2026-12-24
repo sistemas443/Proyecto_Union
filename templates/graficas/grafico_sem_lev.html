@@ -312,10 +312,25 @@
                 hovertemplate: 'Serie "Lineal Peso Tab" Semana %{x}<br>Valor: %{y:.1f} g<extra></extra>'
             }
         ];
+        const calcularRangoEje = (valores, pasoBase) => {
+            const numeros = (valores || [])
+                .map(v => (v === null || v === undefined || v === '' ? null : Number(v)))
+                .filter(v => v !== null && isFinite(v) && v > 0);
+            const maximo = numeros.length ? Math.max(...numeros) : pasoBase * 10;
+            const conMargen = maximo * 1.05;
+            let paso = pasoBase;
+            while (conMargen / paso > 15) paso *= 2;
+            const tope = Math.max(paso, Math.ceil(conMargen / paso) * paso);
+            return { range: [0, tope], dtick: paso };
+        };
+        const rangoConsumo = calcularRangoEje([...consumoReal, ...consumoTab], 500);
+        const rangoPeso = calcularRangoEje([...pesoReal, ...pesoTab, ...linealPesoTab], 200);
+        const variedad = String(datos.variedad || '').trim();
+        const tituloGrafico = variedad ? `Gráfico de Levante ${variedad}` : 'Gráfico de Levante';
         const isMobile = window.innerWidth < 768;
         const layout = {
             title: {
-                text: 'Gráfico de Levante Hy Line Brown',
+                text: tituloGrafico,
                 font: { size: isMobile ? 13 : 16, family: 'Arial, sans-serif', color: '#000000' }
             },
             margin: { t: 55, l: isMobile ? 35 : 70, r: isMobile ? 35 : 70, b: isMobile ? 95 : 70 },
@@ -329,8 +344,8 @@
             hoverlabel: { bgcolor: '#F5F5F0', bordercolor: '#999999', font: { size: 12, color: '#333333', family: 'Arial' } },
             yaxis: {
                 title: { text: 'Consumo (gramos)', font: { size: isMobile ? 11 : 12 } },
-                range: [0, 7500],
-                dtick: 500,
+                range: rangoConsumo.range,
+                dtick: rangoConsumo.dtick,
                 side: 'left',
                 showgrid: true,
                 gridcolor: '#E5E5E5',
@@ -340,8 +355,8 @@
             },
             yaxis2: {
                 title: { text: 'Peso corporal (gramos)', font: { size: isMobile ? 11 : 12 } },
-                range: [0, 1600],
-                dtick: 200,
+                range: rangoPeso.range,
+                dtick: rangoPeso.dtick,
                 side: 'right',
                 overlaying: 'y',
                 showgrid: false,

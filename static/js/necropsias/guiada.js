@@ -3,6 +3,18 @@
   const bruto = document.getElementById('datosGuiada');
   if (!bruto) return;
   const DATOS = JSON.parse(bruto.textContent);
+
+  // La página puede venir de la caché del Service Worker con una fecha "hoy"
+  // antigua. Para una captura nueva siempre se usa la fecha local real del
+  // dispositivo; si hay un borrador, se respeta la fecha guardada en él.
+  function fechaHoyLocal() {
+    const ahora = new Date();
+    const y = ahora.getFullYear();
+    const m = String(ahora.getMonth() + 1).padStart(2, '0');
+    const d = String(ahora.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+  DATOS.hoy = fechaHoyLocal();
   const HALLAZGOS = [];
   (DATOS.sistemas || []).forEach(function (s) {
     (s.hallazgos || []).forEach(function (h) {
@@ -508,7 +520,7 @@
     try {
       if (!window.NecOffline) throw new Error('Sin almacenamiento local');
 
-      await NecOffline.encolar(estado.datos, estado.aves);
+      const encolado = await NecOffline.encolar(estado.datos, estado.aves);
       await NecOffline.borrarBorrador(estado.id);
 
       const resumen = 'Lote <b>' + estado.datos.lote + '</b> · ' +
@@ -525,7 +537,7 @@
           cancelButtonText: 'Nueva captura',
           confirmButtonColor: '#8a5a00'
         });
-        window.location.href = r.isConfirmed ? '/necropsias/?pendientes=1' : '/necropsias/captura-guiada';
+        window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/captura-guiada';
         return;
       }
 
@@ -533,7 +545,10 @@
       const quedan = await NecOffline.contar();
 
       if (quedan === 0 && envio.subidos > 0) {
-        const idNuevo = (envio.ids && envio.ids[0]) || null;
+        const enviado = (envio.enviados || []).find(function (e) {
+          return e.id_cliente === encolado.id_cliente;
+        });
+        const idNuevo = (enviado && enviado.id) || null;
         const r = await Swal.fire({
           icon: 'success',
           title: 'Necropsia guardada',
@@ -561,7 +576,7 @@
         cancelButtonText: 'Nueva captura',
         confirmButtonColor: '#8a5a00'
       });
-      window.location.href = r.isConfirmed ? '/necropsias/?pendientes=1' : '/necropsias/captura-guiada';
+      window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/captura-guiada';
     } catch (e) {
       Swal.fire('No se pudo guardar', e.message || 'Intenta de nuevo.', 'error');
       boton.disabled = false;
@@ -606,6 +621,11 @@
         await NecOffline.borrarBorrador(borrador.id);
       }
     }
+
+    // Si no se restauró borrador, reemplaza la fecha vieja que pudo quedar
+    // en el HTML cacheado por la fecha local actual.
+    $('gFecha').value = estado.datos.fecha || DATOS.hoy;
+    estado.datos.fecha = $('gFecha').value;
 
     actualizarConteo();
     pintarSeleccionados();

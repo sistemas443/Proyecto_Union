@@ -36,12 +36,6 @@ LINEAS_GENERAL = {
         'sede': 'vargas',
         'icono': 'bx-buildings',
         'temas': {
-            'agua': {
-                'nombre': 'Parámetros del agua',
-                'descripcion': 'Cloro, pH, hierro, laboratorio y consumo de agua por ave.',
-                'icono': 'bx-water',
-                'activo': True,
-            },
             'mortalidad': {
                 'nombre': 'Mortalidad producción',
                 'descripcion': 'Aves muertas y porcentaje de mortalidad del ciclo.',
@@ -72,12 +66,6 @@ LINEAS_GENERAL = {
                 'nombre': 'Parámetros del agua Lourdes',
                 'descripcion': 'Cloro, pH y análisis de laboratorio del agua de levante.',
                 'icono': 'bx-water',
-                'activo': True,
-            },
-            'combustibles': {
-                'nombre': 'Combustibles (GLP)',
-                'descripcion': 'Consumo de GLP de la operación.',
-                'icono': 'bx-gas-pump',
                 'activo': True,
             },
             'mortalidad': {
@@ -117,30 +105,6 @@ SECCIONES_GENERAL = {
 # Submódulos por tema. Cada entrada sin `hijos` abre un tablero; con `hijos`
 # abre una página de módulos.
 SUBMODULOS_POR_TEMA = {
-    ('produccion', 'agua'): [
-        {
-            'clave': 'consumo',
-            'nombre': 'Consumo agua',
-            'descripcion': 'Consumo promedio de agua por ave.',
-            'icono': 'bx-droplet',
-            'hijos': [
-                {
-                    'clave': 'ave',
-                    'nombre': 'Consumo prom. de agua ave/día producción',
-                    'descripcion': 'Consumo promedio diario de agua por ave.',
-                    'icono': 'bx-droplet',
-                    'indicadores': ['g_consumo_agua_ave_prod'],
-                },
-                {
-                    'clave': 'domestica',
-                    'nombre': 'Consumo prom. de agua doméstica ave/día producción',
-                    'descripcion': 'Consumo promedio de agua doméstica de la planta.',
-                    'icono': 'bx-water',
-                    'indicadores': ['g_consumo_agua_domestica_prod'],
-                },
-            ],
-        },
-    ],
     ('levante', 'agua'): [
         {
             'clave': 'consumo',
@@ -149,16 +113,9 @@ SUBMODULOS_POR_TEMA = {
             'icono': 'bx-droplet',
             'hijos': [
                 {
-                    'clave': 'ave',
-                    'nombre': 'Consumo prom. de agua ave/día levante',
-                    'descripcion': 'Consumo promedio diario de agua por ave.',
-                    'icono': 'bx-droplet',
-                    'indicadores': ['g_consumo_agua_ave'],
-                },
-                {
                     'clave': 'domestica',
-                    'nombre': 'Consumo prom. de agua doméstica ave/día levante',
-                    'descripcion': 'Consumo de agua doméstica de la planta.',
+                    'nombre': 'Consumo prom. de agua doméstica levante',
+                    'descripcion': 'Consumo promedio diario de agua doméstica medido en lavandería (m³/día).',
                     'icono': 'bx-water',
                     'indicadores': ['g_consumo_agua_domestica_lev'],
                 },
@@ -812,62 +769,19 @@ INDICADORES_GENERAL = [
 
     _gind(
         'g_consumo_agua_domestica_lev',
-        'Consumo prom. de agua doméstica ave/día levante',
-        'Consumo agua doméstica', 'consumo', 'personas', 2, (0, 100000),
+        'Consumo prom. de agua doméstica levante',
+        'Consumo agua doméstica', 'consumo', 'm³/día', 2, (0, 100000),
         'informativo',
-        fuente_unica='general_consumo_agua_domestica',
-        modo='anio_mes', col_anio='ano', col_mes_num='numero_mes', col_mes='mes',
-        col_valor='prom_numero_personas',
-        filtro_sql='"promedio_ml_persona" IS NOT NULL',
-        extra=[('Promedio mL/persona', 'promedio_ml_persona')],
-        sedes=('lourdes',), tema='agua', granularidad='anio', desglose='mes',
-        etiqueta_y='Promedio de personas',
-        nota='Vista de Looker: eje X año, desglose por mes, eje Y promedio de personas.',
+        fuente_unica='lourdes_consumo_agua',
+        modo='consumo_domestico_mensual',
+        col_fecha='fecha', col_medidor='lectura_lavanderia_lourdes',
+        col_id='lourdes_consumo_agua_id',
+        sedes=('lourdes',), tema='agua', granularidad='mes',
+        etiqueta_y='Consumo promedio (m³/día)',
+        nota='Promedio mensual del consumo diario de agua doméstica medido '
+             'en el contador de lavandería (diferencia entre lecturas).',
     ),
 
-    # ------------------------------------------------------------------
-    # Consumo de agua
-    # ------------------------------------------------------------------
-    _gind(
-        'g_consumo_agua_ave_prod', 'Consumo prom. de agua ave/día producción',
-        'Consumo agua ave', 'consumo', 'mL/mes', 0, (0, 500000000), 'informativo',
-        fuente_unica='general_consumo_agua_avedia_produccion',
-        col_fecha='fecha', col_valor='promedio_mes_ml_galpones',
-        filtro_sql='"promedio_mes_ml_galpones" IS NOT NULL',
-        extra=[
-            ('Número de aves', 'numero_aves'),
-            ('Número de aves final', 'numero_aves_final'),
-        ],
-        referencia_valor=60000000, referencia_texto='60 Millones',
-        sedes=('vargas',), granularidad='mes', tipo_grafico='bar',
-        etiqueta_y='Promedio/Mes ml Galpones',
-        nota='Vista de Looker: eje X fecha por año y mes, eje Y promedio/mes '
-             'mL galpones, sin valores nulos.',
-    ),
-    _gind(
-        'g_consumo_agua_domestica_prod',
-        'Consumo prom. de agua doméstica ave/día producción',
-        'Consumo agua doméstica', 'consumo', 'personas', 2, (0, 100000), 'informativo',
-        fuente_unica='general_consumo_agua_domestica',
-        modo='anio_mes', col_anio='ano', col_mes_num='numero_mes', col_mes='mes',
-        col_valor='prom_numero_personas',
-        filtro_sql='"promedio_ml_persona" IS NOT NULL',
-        extra=[('Promedio mL/persona', 'promedio_ml_persona')],
-        sedes=('vargas',), granularidad='anio', desglose='mes',
-        etiqueta_y='Promedio de personas',
-        nota='Vista de Looker: eje X año, desglose por mes, eje Y promedio de personas.',
-    ),
-    # Serie consolidada que hoy consume Levante (migración histórica).
-    _gind(
-        'g_consumo_agua_ave', 'Consumo de agua por ave', 'Consumo agua',
-        'consumo', 'mL/ave/día', 2, (0, 10000), 'informativo',
-        fuente_unica='general_consumo_prom_agua_ave_dia',
-        col_fecha='fecha', col_valor='promedio_consumo_ml_ave',
-        sedes=('lourdes',), granularidad='mes',
-        etiqueta_y='Consumo promedio mL/ave/día',
-        nota='Consumo promedio diario de agua por ave. Se alimenta del último '
-             'lote de migración histórica.',
-    ),
 ]
 
 INDICADORES_GENERAL_POR_ID = {i['id']: i for i in INDICADORES_GENERAL}

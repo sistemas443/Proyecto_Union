@@ -90,6 +90,16 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/necropsias/catalogos.js') }}"></script>
 <script>
+  (function () {
+    // La página puede venir de la caché del Service Worker con una fecha "hoy"
+    // antigua. El formulario nuevo debe iniciar con la fecha local real.
+    const ahora = new Date();
+    const hoyLocal = ahora.getFullYear() + '-' +
+      String(ahora.getMonth() + 1).padStart(2, '0') + '-' +
+      String(ahora.getDate()).padStart(2, '0');
+    const inputFecha = document.querySelector('#formNueva input[name="fecha"]');
+    if (inputFecha) inputFecha.value = hoyLocal;
+  })();
   document.getElementById('formNueva').addEventListener('submit', async function (e) {
     e.preventDefault();
     const f = e.target;
@@ -108,21 +118,32 @@
       return;
     }
 
+    boton.disabled = true;
+    const textoOriginal = boton.innerHTML;
+
     // Sin conexión: se guarda en el dispositivo y se sube al volver la red.
     if (!navigator.onLine) {
-      await NecOffline.encolar(datos);
-      await Swal.fire({
-        icon: 'success',
-        title: 'Guardado sin conexión',
-        text: 'Queda en la tablet y se enviará solo cuando vuelva la conexión.',
-        confirmButtonColor: '#8a5a00'
-      });
-      window.location.href = '/necropsias/';
+      try {
+        if (!window.NecOffline) throw new Error('Sin almacenamiento local');
+        await NecOffline.encolar(datos);
+        const r = await Swal.fire({
+          icon: 'success',
+          title: 'Guardado sin conexión',
+          text: 'Queda en la tablet y se enviará solo cuando vuelva la conexión.',
+          confirmButtonText: 'Ver pendientes',
+          showCancelButton: true,
+          cancelButtonText: 'Volver al listado',
+          confirmButtonColor: '#8a5a00'
+        });
+        window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/';
+      } catch (err) {
+        Swal.fire('Sin conexión', 'No se pudo guardar en la tablet. Intente de nuevo.', 'error');
+        boton.disabled = false;
+        boton.innerHTML = textoOriginal;
+      }
       return;
     }
 
-    boton.disabled = true;
-    const textoOriginal = boton.innerHTML;
     boton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
     try {
       const r = await fetch('/api/necropsias', {
@@ -139,13 +160,16 @@
     } catch (err) {
       try {
         await NecOffline.encolar(datos);
-        await Swal.fire({
+        const r = await Swal.fire({
           icon: 'success',
           title: 'Guardado sin conexión',
           text: 'No se pudo contactar el servidor. El registro quedó en la tablet.',
+          confirmButtonText: 'Ver pendientes',
+          showCancelButton: true,
+          cancelButtonText: 'Volver al listado',
           confirmButtonColor: '#8a5a00'
         });
-        window.location.href = '/necropsias/';
+        window.location.href = r.isConfirmed ? '/necropsias/rescate' : '/necropsias/';
         return;
       } catch (e) {
         Swal.fire('Sin conexión', 'No se pudo guardar. Intente de nuevo.', 'error');

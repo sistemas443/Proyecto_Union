@@ -26,6 +26,8 @@
           Pendiente de fuente de datos
           {% elif modulo.estado == 'parcial' %}
           Consolidado parcial · pendiente de completar
+          {% elif modulo.estado == 'completo' %}
+          Datos consolidados disponibles
           {% else %}
           Fuentes disponibles · consolidado pendiente
           {% endif %}

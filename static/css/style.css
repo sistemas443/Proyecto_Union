@@ -309,13 +309,36 @@ body.grafico-fs-abierta { overflow: hidden; }
 
 .card-grafico:fullscreen .card-body,
 .card-grafico:-webkit-full-screen .card-body,
-.card-grafico.pantalla-fs-fallback .card-body { flex: 1 1 auto; min-height: 0; }
+.card-grafico.pantalla-fs-fallback .card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* En pantalla completa se retira la tabla de eventualidades para dar más
+   altura al gráfico. El modal de eventualidades sigue disponible al hacer clic. */
+.card-grafico:fullscreen #evResumen,
+.card-grafico:-webkit-full-screen #evResumen,
+.card-grafico.pantalla-fs-fallback #evResumen {
+  display: none !important;
+}
 
 .card-grafico:fullscreen #graficoPlotly,
 .card-grafico:-webkit-full-screen #graficoPlotly,
 .card-grafico.pantalla-fs-fallback #graficoPlotly {
-  height: 100% !important;
+  flex: 1 1 0;
+  height: auto !important;
+  min-height: 0;
   width: 100% !important;
+}
+
+.card-grafico:fullscreen .ev-ayuda,
+.card-grafico:-webkit-full-screen .ev-ayuda,
+.card-grafico.pantalla-fs-fallback .ev-ayuda {
+  flex: 0 0 auto;
+  margin-top: 0.35rem;
 }
 
 .card-grafico:fullscreen .ps-toggle-franja,

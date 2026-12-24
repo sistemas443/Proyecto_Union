@@ -70,8 +70,19 @@
     return datos;
   }
 
+  function marcarCalculosOffline() {
+    CALCULOS.forEach(function (calc) {
+      var el = document.querySelector('[data-calc="' + calc.col + '"]');
+      if (el) el.textContent = 'Al sincronizar';
+    });
+  }
+
   function refrescarCalculos() {
     if (!CALCULOS.length || !CAP.previewUrl) return;
+    if (!navigator.onLine) {
+      marcarCalculosOffline();
+      return;
+    }
     fetch(CAP.previewUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -81,7 +92,9 @@
       .then(function (data) {
         if (data && data.status === 'ok') pintarCalculos(data.calculos);
       })
-      .catch(function () { });
+      .catch(function () {
+        marcarCalculosOffline();
+      });
   }
 
   function programarCalculos() {
@@ -431,6 +444,7 @@
     if (!fechaInput || !CAP.existenteUrl) return;
     var fecha = fechaInput.value;
     if (!fecha) return;
+    if (!navigator.onLine) return;
 
     var actual = ++solicitudFecha;
     var url = CAP.existenteUrl + '?fecha=' + encodeURIComponent(fecha);
@@ -489,40 +503,99 @@
     return isFinite(n) ? n : null;
   }
 
+  function avisarGuardadoOffline(datos) {
+    if (window.GAOffline && window.GAOffline.notificar) window.GAOffline.notificar();
+    if (window.Swal) {
+      Swal.fire({
+        icon: 'success',
+        title: 'Guardado sin conexión',
+        html: 'El registro del <strong>' + fechaCorta(datos.fecha) +
+          '</strong> quedó pendiente y se enviará automáticamente al recuperar internet.',
+        confirmButtonText: 'Entendido',
+        confirmButtonColor: '#96650b'
+      });
+    } else {
+      alerta('Guardado sin conexión. Se enviará al recuperar internet.');
+    }
+  }
+
+  function encolarOffline(datos) {
+    if (!window.GAOffline) {
+      alerta('No hay almacenamiento offline disponible en este navegador.');
+      return Promise.resolve(false);
+    }
+    var copia;
+    try { copia = JSON.parse(JSON.stringify(datos)); } catch (e) { copia = datos; }
+    return window.GAOffline.encolarRegistro(CAP.clave, copia).then(function () {
+      if (fechaInput) fechaInput.dataset.gaFechaAjustada = '1';
+      limpiarFormulario();
+      avisarGuardadoOffline(copia);
+      return true;
+    }).catch(function (error) {
+      alerta('No se pudo guardar en el dispositivo: ' +
+        (error && error.message ? error.message : 'error de almacenamiento.'));
+      return false;
+    });
+  }
+
   function enviar(datos) {
     var textoOriginal = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Guardando…';
+
+    function terminar() {
+      btn.disabled = false;
+      btn.innerHTML = textoOriginal;
+    }
+
+    function irOffline() {
+      encolarOffline(datos).then(terminar);
+    }
+
+    if (!navigator.onLine) {
+      irOffline();
+      return;
+    }
 
     fetch(CAP.guardarUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(datos)
     })
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        if (data.status !== 'ok') {
-          alerta(data.msg || 'No se pudo guardar el registro.');
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          var data = {};
+          try { data = JSON.parse(txt); } catch (e) { data = {}; }
+          return { ok: res.ok, status: res.status, data: data };
+        });
+      })
+      .then(function (resultado) {
+        var data = resultado.data || {};
+        if (resultado.ok && data.status === 'ok') {
+          terminar();
+          if (window.Swal) {
+            Swal.fire({
+              icon: 'success',
+              title: data.msg || 'Registro guardado',
+              text: 'Registro del ' + fechaCorta(datos.fecha),
+              timer: 1600,
+              showConfirmButton: false
+            }).then(function () { window.location.reload(); });
+          } else {
+            window.location.reload();
+          }
           return;
         }
-        if (window.Swal) {
-          Swal.fire({
-            icon: 'success',
-            title: data.msg || 'Registro guardado',
-            text: 'Registro del ' + fechaCorta(datos.fecha),
-            timer: 1600,
-            showConfirmButton: false
-          }).then(function () { window.location.reload(); });
-        } else {
-          window.location.reload();
+        if ((resultado.status === 502 || resultado.status === 503 ||
+             resultado.status === 504) && !data.msg) {
+          irOffline();
+          return;
         }
+        terminar();
+        alerta(data.msg || 'No se pudo guardar el registro.');
       })
       .catch(function () {
-        alerta('No hay conexión con el servidor. Intenta de nuevo.');
-      })
-      .finally(function () {
-        btn.disabled = false;
-        btn.innerHTML = textoOriginal;
+        irOffline();
       });
   }
 

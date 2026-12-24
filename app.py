@@ -25,6 +25,7 @@ from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Hum
 from routes.gestion_ambiental.vistas import gestion_ambiental_bp  # NUEVO: Gestion Ambiental
 from routes.necropsias.api import necropsias_bp  # NUEVO: Necropsias y mortalidad (API)
 from routes.serologias.vistas import serologias_bp  # Serologías (Análisis Edad-Ave / Títulos-Producción)
+from routes.hisopados.vistas import hisopados_bp  # Hisopados de arrastre (Procedimientos Lotes)
 
 # --- INICIO DEL FILTRO INFALIBLE PARA OCULTAR GET ---
 class ManejadorSilencioso(werkzeug.serving.WSGIRequestHandler):
@@ -309,6 +310,7 @@ def create_app():
     app.register_blueprint(gestion_ambiental_bp)   # NUEVO: Gestion Ambiental (master_ga)
     app.register_blueprint(necropsias_bp)          # NUEVO: Necropsias y mortalidad
     app.register_blueprint(serologias_bp)          # Serologías (Análisis Edad-Ave / Títulos-Producción)
+    app.register_blueprint(hisopados_bp)           # Hisopados de arrastre (Procedimientos Lotes)
 
     # --- CANDADO GLOBAL: el rol Gestion Ambiental solo puede navegar su modulo ---
     @app.before_request
@@ -320,13 +322,40 @@ def create_app():
             return None
         if endpoint in ('main.logout', 'main.login', 'main.login_page',
                         'main.foto_usuario', 'main.estado_sesion',
-                        'main.pantalla_principal'):
+                        'main.pantalla_principal', 'main.revertir_suplantacion'):
             return None
         if request.path == '/favicon.ico':
             return None
         if request.path.startswith('/api/'):
             return {'status': 'error', 'msg': 'Acceso restringido.'}, 403
         return redirect(url_for('gestion_ambiental.inicio'))
+    # ---------------------------------------------------------------------------
+
+    # --- CANDADO: roles de Clasificación (Etapa 1) solo navegan su módulo ---
+    @app.before_request
+    def _restringir_roles_clasificacion():
+        rol = session.get('user_rol')
+        roles_clasificacion = (
+            'Supervisor Clasificación', 'Líder de Clasificación',
+            'Operador Pre producción', 'Operador Post producción',
+            'Operador Reporte máquina y físico',
+        )
+        if rol not in roles_clasificacion:
+            return None
+        endpoint = request.endpoint or ''
+        if endpoint.startswith('clasificacion.') and endpoint != 'clasificacion.clas_prod':
+            return None
+        if endpoint.startswith('static'):
+            return None
+        if endpoint in ('main.logout', 'main.login', 'main.login_page',
+                        'main.foto_usuario', 'main.estado_sesion',
+                        'main.revertir_suplantacion'):
+            return None
+        if request.path == '/favicon.ico':
+            return None
+        if request.path.startswith('/api/'):
+            return {'status': 'error', 'msg': 'Acceso restringido.'}, 403
+        return redirect(url_for('clasificacion.registro_clasificacion'))
     # ---------------------------------------------------------------------------
 
     # --- REGISTRO DE ERRORES NO ESPERADOS EN EL HISTORIAL DE AUDITORÍA ---
@@ -365,6 +394,19 @@ def create_app():
         asegurar_esquema()
     except Exception as error:
         print(f'[DIGESTIVO] No se pudo verificar el esquema: {error}')
+
+    try:
+        from models.hisopados.model import asegurar_esquema as asegurar_esquema_hisopados
+        asegurar_esquema_hisopados()
+    except Exception as error:
+        print(f'[HISOPADOS] No se pudo verificar el esquema: {error}')
+
+    # Etapa 1 de Clasificación de huevo: tablas y roles idempotentes
+    try:
+        from models.clasificacion_etapa1.services import asegurar_esquema as asegurar_esquema_clasificacion
+        asegurar_esquema_clasificacion()
+    except Exception as error:
+        print(f'[CLASIFICACION ETAPA 1] No se pudo verificar el esquema: {error}')
 
     return app
 

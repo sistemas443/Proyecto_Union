@@ -15,16 +15,21 @@ aplicativos de AppSheet (base `master_ga`).
 """
 
 import calendar
+import os
+import re
+import uuid
 from datetime import date, timedelta
 from functools import wraps
 
 from flask import (
     Blueprint,
+    current_app,
     flash,
     jsonify,
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
@@ -34,6 +39,7 @@ from models.gestion_ambiental import services
 from models.gestion_ambiental.consultas import anios_con_datos
 from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
+from models.gestion_ambiental import hoja_vida_equipos
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
     MODULOS_HUB,
@@ -325,6 +331,16 @@ def inicio():
     return render_template('gestion_ambiental/inicio.html', modulos=modulos)
 
 
+@gestion_ambiental_bp.route('/ga/sw.js')
+def service_worker():
+    """Service worker con alcance limitado al modulo de Gestion Ambiental (/ga)."""
+    ruta = os.path.join(current_app.static_folder, 'js', 'ga', 'sw.js')
+    respuesta = send_file(ruta, mimetype='application/javascript')
+    respuesta.headers['Service-Worker-Allowed'] = '/ga'
+    respuesta.headers['Cache-Control'] = 'no-cache'
+    return respuesta
+
+
 @gestion_ambiental_bp.route('/ga/general')
 @login_requerido
 @gestion_ambiental_requerido
@@ -333,7 +349,14 @@ def general_consolidados():
     modulos = []
     for info in MODULOS_GENERAL:
         fuentes = info['fuentes']
-        if not fuentes:
+        if info['clave'] == 'hoja-vida-equipos':
+            try:
+                resumen = hoja_vida_equipos.resumen_hoja_vida()
+                meta = '%d equipos · %d mantenimientos' % (
+                    resumen['equipos'], resumen['mantenimientos'])
+            except Exception:
+                meta = 'Datos consolidados'
+        elif not fuentes:
             meta = 'En construcción'
         elif len(fuentes) == 1:
             meta = '1 fuente · consolidado pendiente'
@@ -373,6 +396,41 @@ def general_modulo(modulo):
         return redirect(
             url_for('gestion_ambiental.general_consolidados'), code=302)
 
+    if clave == 'hoja-vida-equipos':
+        try:
+            datos = hoja_vida_equipos.cargar_hoja_vida()
+        except Exception as error:
+            datos = {
+                'error': str(error),
+                'equipos': [],
+                'mantenimientos': [],
+                'resumen': {
+                    'total_equipos': 0,
+                    'total_mantenimientos': 0,
+                    'total_areas': 0,
+                    'areas': [],
+                    'inversion_total': 0,
+                    'costo_mantenimientos': 0,
+                    'preventivos': 0,
+                    'correctivos': 0,
+                    'otros_mantenimientos': 0,
+                    'equipos_con_mantenimiento': 0,
+                    'equipos_sin_mantenimiento': 0,
+                    'equipos_con_plan': 0,
+                },
+            }
+        return render_template(
+            'gestion_ambiental/hoja_vida_equipos.html',
+            modulo=info,
+            datos=datos,
+            static_url=url_for('static', filename=''),
+            migas=_migas(
+                ('Módulos', url_for('gestion_ambiental.inicio')),
+                ('General', url_for('gestion_ambiental.general_consolidados')),
+                (info['nombre'], None),
+            ),
+        )
+
     fuentes = []
     for fuente in info['fuentes']:
         linea = LINEAS_GENERAL[fuente['linea']]
@@ -400,6 +458,94 @@ def general_modulo(modulo):
             (info['nombre'], None),
         ),
     )
+
+
+EXTENSIONES_FOTO_EQUIPO = ('.jpg', '.jpeg', '.png', '.webp')
+MAX_BYTES_FOTO_EQUIPO = 5 * 1024 * 1024
+
+
+def _tipo_imagen_bytes(datos):
+    """Detecta el formato real de una imagen por su firma binaria."""
+    if datos.startswith(b'\xff\xd8\xff'):
+        return 'jpg'
+    if datos.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png'
+    if len(datos) >= 12 and datos.startswith(b'RIFF') and datos[8:12] == b'WEBP':
+        return 'webp'
+    return None
+
+
+@gestion_ambiental_bp.route(
+    '/ga/api/hoja-vida-equipos/<equipo_id>/foto', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_hoja_vida_equipo_foto(equipo_id):
+    """Guarda o reemplaza la foto de un equipo de la hoja de vida."""
+    archivo = request.files.get('foto')
+    if archivo is None or not (archivo.filename or '').strip():
+        return jsonify({
+            'status': 'error',
+            'msg': 'Selecciona una imagen para el equipo.',
+        }), 400
+
+    extension = os.path.splitext(archivo.filename)[1].lower()
+    if extension not in EXTENSIONES_FOTO_EQUIPO:
+        return jsonify({
+            'status': 'error',
+            'msg': 'Formato no permitido. Usa JPG, PNG o WEBP.',
+        }), 400
+
+    datos = archivo.read(MAX_BYTES_FOTO_EQUIPO + 1)
+    if not datos or len(datos) > MAX_BYTES_FOTO_EQUIPO:
+        return jsonify({
+            'status': 'error',
+            'msg': 'La imagen debe pesar como máximo 5 MB.',
+        }), 400
+
+    tipo_real = _tipo_imagen_bytes(datos)
+    extension_tipo = 'jpg' if extension == '.jpeg' else extension.lstrip('.')
+    if not tipo_real or tipo_real != extension_tipo:
+        return jsonify({
+            'status': 'error',
+            'msg': 'El archivo no corresponde a una imagen JPG, PNG o WEBP válida.',
+        }), 400
+
+    id_limpio = re.sub(r'[^A-Za-z0-9_-]+', '_', equipo_id)[:80] or 'equipo'
+    nombre = 'equipo_%s_%s.%s' % (id_limpio, uuid.uuid4().hex[:8], tipo_real)
+    carpeta = os.path.join(
+        current_app.static_folder, 'uploads', 'ga', 'equipos')
+    os.makedirs(carpeta, exist_ok=True)
+    destino = os.path.join(carpeta, nombre)
+    with open(destino, 'wb') as salida:
+        salida.write(datos)
+
+    ruta_publica = 'uploads/ga/equipos/' + nombre
+    try:
+        actualizados = hoja_vida_equipos.actualizar_foto(
+            equipo_id, ruta_publica)
+    except Exception:
+        try:
+            os.remove(destino)
+        except OSError:
+            pass
+        raise
+
+    if not actualizados:
+        try:
+            os.remove(destino)
+        except OSError:
+            pass
+        return jsonify({
+            'status': 'error',
+            'msg': 'El equipo no existe.',
+        }), 404
+
+    return jsonify({
+        'status': 'ok',
+        'msg': 'Foto actualizada.',
+        'imagen_url': ruta_publica,
+        'imagen_ref': ruta_publica,
+    })
 
 
 # --- Compatibilidad con las rutas anteriores de General -------------------
@@ -669,6 +815,7 @@ def historico_consumo_agua():
             ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
              'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'), 1)],
         solo=solo,
+        puede_eliminar=session.get('user_rol') == 'Superadmin',
         volver_url=url_for('gestion_ambiental.linea_capturacion', linea=linea_slug),
         volver_texto='Capturación de datos',
         migas=_migas(
@@ -713,6 +860,25 @@ def api_captura_consumo_agua():
     respuesta = {'status': 'ok' if ok else 'error', 'msg': mensaje}
     respuesta.update(extra)
     return jsonify(respuesta), (200 if ok else 400)
+
+
+@gestion_ambiental_bp.route('/ga/api/captura/consumo-agua/eliminar',
+                              methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_consumo_agua_eliminar():
+    """Elimina un registro de consumo de agua. Exclusivo de Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return jsonify({
+            'status': 'error',
+            'msg': 'Solo el rol Superadmin puede eliminar registros.'
+        }), 403
+    datos = request.get_json(silent=True) or {}
+    sede = (datos.get('sede') or '').strip().lower()
+    ok, mensaje = captura.eliminar(sede, datos.get('id'))
+    if not ok:
+        return jsonify({'status': 'error', 'msg': mensaje}), 400
+    return jsonify({'status': 'ok', 'msg': mensaje})
 
 
 @gestion_ambiental_bp.route('/ga/<linea>/<tema>')
@@ -1218,8 +1384,8 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
         base.sort(key=lambda i: ids.index(i['id']))
         graficos_hist = _graficos_historial(
             base, desde, hasta, conf['linea'], conf['sede'])
-    elif clave == 'combustible-produccion':
-        # Indicadores de combustibles de producción, unificados aqui desde
+    elif clave in ('combustible-produccion', 'combustible-levante'):
+        # Indicadores de combustibles de la linea, unificados aqui desde
         # que se retiraron del apartado de Indicadores.
         base = [i for i in INDICADORES_GENERAL
                 if i.get('tema') == 'combustibles'
@@ -1319,6 +1485,7 @@ def historico_registro(clave):
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         solo=solo,
+        puede_eliminar=session.get('user_rol') == 'Superadmin',
         **contexto
     )
 
@@ -1388,6 +1555,27 @@ def api_registro_guardar(clave):
         usuario_id=session.get('user_id'),
         usuario_nombre=session.get('user_nombre'),
     )
+    if not ok:
+        return jsonify({'status': 'error', 'msg': mensaje}), 400
+    return jsonify({'status': 'ok', 'msg': mensaje})
+
+
+@gestion_ambiental_bp.route('/ga/api/registros/<clave>/eliminar', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def api_registro_eliminar(clave):
+    """Elimina un registro del histórico. Exclusivo de Superadmin."""
+    if session.get('user_rol') != 'Superadmin':
+        return jsonify({
+            'status': 'error',
+            'msg': 'Solo el rol Superadmin puede eliminar registros.'
+        }), 403
+    conf = captura_registros.modulo(clave)
+    if not conf:
+        return jsonify({'status': 'error', 'msg': 'Módulo no válido.'}), 404
+    datos = request.get_json(silent=True) or {}
+    id_registro = datos.get('id')
+    ok, mensaje = captura_registros.eliminar(clave, id_registro)
     if not ok:
         return jsonify({'status': 'error', 'msg': mensaje}), 400
     return jsonify({'status': 'ok', 'msg': mensaje})

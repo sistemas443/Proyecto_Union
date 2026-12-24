@@ -29,6 +29,10 @@ class Config:
                 'Corrige .env antes de arrancar.'
             )
 
+    # PIN de desbloqueo del modo kiosco de operarios de Clasificación.
+    # Solo lo conoce el Superadmin; se puede cambiar en .env.
+    CLASIFICACION_KIOSK_PIN = os.environ.get('CLASIFICACION_KIOSK_PIN', '2580')
+
     # Segunda base (seguridad y salud en el trabajo). Reutiliza las credenciales
     # principales salvo que se definan variables MASTER_SST_* propias.
     MASTER_SST_HOST = os.environ.get('MASTER_SST_HOST', DB_HOST)

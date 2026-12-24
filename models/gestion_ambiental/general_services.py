@@ -255,10 +255,12 @@ def _cargar_fuente_unica(indicador, desde=None, hasta=None):
     """
     Lee una tabla consolidada que no distingue sede.
 
-    Admite dos modos:
+    Admite tres modos:
     - directo: una fila por fecha con su valor (serie consolidada histórica).
     - `anio_mes`: una fila por año y mes; se usa para consumo de agua, donde
       la fecha real de la tabla no coincide con el periodo del registro.
+    - `consumo_domestico_mensual`: promedio mensual del consumo diario de un
+      contador (diferencia entre lecturas consecutivas / días transcurridos).
     """
     clave = (indicador['id'], str(desde), str(hasta))
     ahora = time.monotonic()
@@ -321,6 +323,68 @@ def _cargar_fuente_unica(indicador, desde=None, hasta=None):
                         col: (float(fila[col]) if fila.get(col) is not None else None)
                         for col in cols_extra
                     },
+                })
+        elif modo == 'consumo_domestico_mensual':
+            # Promedio mensual del consumo diario de un contador acumulado:
+            # (ultima lectura - primera lectura del mes) / dias transcurridos.
+            # Usar primera y ultima lectura evita picos por digitacion.
+            col_fecha = indicador.get('col_fecha', 'fecha_registro')
+            col_medidor = indicador.get('col_medidor',
+                                        'contador_agua_domestico_oficinas')
+            col_id = indicador.get('col_id', 'vargas_id')
+            sql = f"""
+                WITH base AS (
+                  SELECT date_trunc('month', "{col_fecha}")::date AS mes,
+                         "{col_medidor}" AS lectura,
+                         FIRST_VALUE("{col_medidor}") OVER (
+                           PARTITION BY date_trunc('month', "{col_fecha}")
+                           ORDER BY "{col_fecha}", "{col_id}"
+                         ) AS lectura_ini,
+                         FIRST_VALUE("{col_fecha}") OVER (
+                           PARTITION BY date_trunc('month', "{col_fecha}")
+                           ORDER BY "{col_fecha}", "{col_id}"
+                         ) AS fecha_ini,
+                         FIRST_VALUE("{col_medidor}") OVER (
+                           PARTITION BY date_trunc('month', "{col_fecha}")
+                           ORDER BY "{col_fecha}" DESC, "{col_id}" DESC
+                         ) AS lectura_fin,
+                         FIRST_VALUE("{col_fecha}") OVER (
+                           PARTITION BY date_trunc('month', "{col_fecha}")
+                           ORDER BY "{col_fecha}" DESC, "{col_id}" DESC
+                         ) AS fecha_fin
+                  FROM {tabla}
+                  WHERE "{col_fecha}" IS NOT NULL
+                    AND "{col_fecha}" <= CURRENT_DATE
+                    AND "{col_medidor}" IS NOT NULL
+                ), meses AS (
+                  SELECT DISTINCT mes, lectura_ini, fecha_ini,
+                                  lectura_fin, fecha_fin
+                  FROM base
+                )
+                SELECT mes AS fecha,
+                       (lectura_fin - lectura_ini) /
+                         GREATEST(fecha_fin - fecha_ini, 1) AS valor,
+                       GREATEST(fecha_fin - fecha_ini, 1) AS dias
+                FROM meses
+                WHERE lectura_fin >= lectura_ini
+                ORDER BY mes
+            """
+            cur.execute(sql)
+            for fila in cur.fetchall():
+                valor = fila['valor']
+                if valor is None or float(valor) <= 0:
+                    continue
+                fecha = fila['fecha']
+                if desde and (fecha.year, fecha.month) < (desde.year, desde.month):
+                    continue
+                if hasta and (fecha.year, fecha.month) > (hasta.year, hasta.month):
+                    continue
+                puntos.append({
+                    'fecha': fecha,
+                    'valor': float(valor),
+                    'tipo': None,
+                    'sede': 'general',
+                    'extra': {},
                 })
         else:
             col_fecha = indicador.get('col_fecha', 'fecha')

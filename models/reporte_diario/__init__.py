@@ -19,3 +19,15 @@ from .model import (
     saldo_inicial,
     tabla_disponible,
 )
+from .ventas import (
+    actualizar_cliente,
+    consolidado_mes,
+    crear_cliente,
+    eliminar_cliente,
+    guardar_ventas_dia,
+    listar_clientes,
+    listar_ventas_dia,
+    otras_del_dia,
+    resumen_ventas_mes,
+    tablas_disponibles as ventas_tablas_disponibles,
+)
