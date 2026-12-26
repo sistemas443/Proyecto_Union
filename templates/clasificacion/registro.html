@@ -7,23 +7,6 @@
 {% set mods = registro.modulos_data if registro else {} %}
 
 <div class="cl-page">
-  <div class="cl-head">
-    <div>
-      <h1><span class="cl-head-icon" aria-hidden="true"><i class='bx bx-clipboard'></i></span>Registro de clasificación</h1>
-    </div>
-    <div class="cl-head-right">
-      <span class="cl-role {{ rol_badge[1] }}">{{ rol_badge[0] }}</span>
-      {% if registro_activo %}
-      <span class="cl-chip">Activo: RP-{{ '%05d'|format(registro_activo.id) }} · Lote {{ registro_activo.lote }}</span>
-      {% else %}
-      <span class="cl-chip">Sin lote activo</span>
-      {% endif %}
-      {% if registro_activo and registro_activo.estado == 'INCOMPLETO' %}
-      <span class="cl-badge red">Anterior incompleto</span>
-      {% endif %}
-    </div>
-  </div>
-
   <div class="cl-tabs-wrap">
   <nav class="cl-tabs" aria-label="Opciones del registro de clasificación">
     <a class="cl-tab tone-principal {{ 'active' if vista == 'principal' }}"
@@ -58,20 +41,6 @@
       {% endif %}
     </a>
   </nav>
-    {% if registro and vista != 'historial' %}
-    <div class="cl-tabs-meta">
-      {% if registro.estado == 'ACTIVO' %}
-        <span class="cl-badge blue">Activo / en proceso</span>
-      {% elif registro.estado == 'COMPLETO' %}
-        <span class="cl-badge green">Completo</span>
-      {% elif registro.estado == 'INCOMPLETO' %}
-        <span class="cl-badge red">Incompleto</span>
-      {% else %}
-        <span class="cl-badge gray">Anulado</span>
-      {% endif %}
-      <span class="cl-lote-grande">Lote {{ registro.lote }}</span>
-    </div>
-    {% endif %}
   </div>
 
   {# ================================================================ #}
