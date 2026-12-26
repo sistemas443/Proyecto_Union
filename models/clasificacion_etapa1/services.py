@@ -11,11 +11,12 @@ Tablas nuevas (independientes del módulo semanal `clasificacion_produccion`):
 Reglas de negocio implementadas:
 - Roles: Supervisor, Líder de Clasificación y 4 roles de operador por puesto.
   Superadmin (rol existente) puede ver todo y editar módulos ya guardados.
-- El Registro principal lo crean Supervisor o Líder. Al crearlo queda ACTIVO y
+- El Registro principal lo crean Supervisor, Líder o Superadmin. Al crearlo queda ACTIVO y
   es el único registro que ven los operadores.
 - No se puede crear un nuevo Registro principal hasta que los 4 puestos estén
-  completos. Solo el Supervisor puede forzar la contingencia: el registro
-  anterior queda INCOMPLETO con la lista de módulos faltantes.
+  completos. Solo el Supervisor o el Superadmin pueden forzar la
+  contingencia: el registro anterior queda INCOMPLETO con la lista de
+  módulos faltantes.
 - Un operador solo puede guardar su módulo una vez. Si el módulo ya está
   guardado, solo Superadmin puede editarlo (con auditoría).
 - Líder de Clasificación puede anular y eliminar registros; Supervisor no.
@@ -959,8 +960,11 @@ def listar_auditoria(registro_id, limite=50):
 # ---------------------------------------------------------------------------
 
 def _comprobar_rol_creador(usuario):
-    if usuario.get('rol') not in (ROL_SUPERVISOR, ROL_LIDER):
-        raise PermisoError('Solo el Supervisor o el Líder de Clasificación pueden crear el Registro principal.')
+    if usuario.get('rol') not in (ROL_SUPERVISOR, ROL_LIDER, ROL_SUPERADMIN):
+        raise PermisoError(
+            'Solo el Supervisor, el Líder de Clasificación o el Superadmin '
+            'pueden crear el Registro principal.'
+        )
 
 
 def crear_registro_principal(usuario, id_lote, fecha_txt, observaciones, firma,
@@ -1022,10 +1026,12 @@ def crear_registro_principal(usuario, id_lote, fecha_txt, observaciones, firma,
                     raise ValidacionError(
                         'No se puede crear un nuevo Registro principal: faltan datos en '
                         + ', '.join(faltan)
-                        + '. Debe terminar los 4 puestos o usar la contingencia del Supervisor.'
+                        + '. Debe terminar los 4 puestos o usar la contingencia del Supervisor o Superadmin.'
                     )
-                if usuario.get('rol') != ROL_SUPERVISOR:
-                    raise PermisoError('Solo el Supervisor puede usar la contingencia.')
+                if usuario.get('rol') not in (ROL_SUPERVISOR, ROL_SUPERADMIN):
+                    raise PermisoError(
+                        'Solo el Supervisor o el Superadmin pueden usar la contingencia.'
+                    )
                 cur.execute(
                     """
                     UPDATE clasificacion_registro
