@@ -143,15 +143,15 @@
                     <h2>Registro principal</h2>
                     <span class="cl-badge {{ estado_clase }}">{{ estado_label }}</span>
                   </div>
-                  <p>RP-{{ '%05d'|format(registro.id) }} <span class="cl-principal-sep">·</span> {{ 'Editable' if editable_principal else 'Solo lectura' }}</p>
+                  <p><span class="cl-principal-code">RP-{{ '%05d'|format(registro.id) }}</span> <span class="cl-principal-sep">·</span> {{ 'Editable' if editable_principal else 'Solo lectura' }}</p>
                 </div>
               </div>
               <div class="cl-principal-meta">
-                <div class="cl-principal-meta-item">
+                <div class="cl-principal-meta-item cl-principal-meta-fecha">
                   <span class="cl-principal-meta-label"><i class='bx bx-calendar'></i> Fecha</span>
                   <span class="cl-principal-meta-value">{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
                 </div>
-                <div class="cl-principal-meta-item">
+                <div class="cl-principal-meta-item cl-principal-meta-lote">
                   <span class="cl-principal-meta-label"><i class='bx bx-package'></i> Lote</span>
                   <span class="cl-principal-meta-value">{{ registro.lote }}</span>
                 </div>
