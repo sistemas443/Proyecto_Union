@@ -143,7 +143,6 @@
                     <h2>Registro principal</h2>
                     <span class="cl-badge {{ estado_clase }}">{{ estado_label }}</span>
                   </div>
-                  <p><span class="cl-principal-code">RP-{{ '%05d'|format(registro.id) }}</span> <span class="cl-principal-sep">·</span> {{ 'Editable' if editable_principal else 'Solo lectura' }}</p>
                 </div>
               </div>
               <div class="cl-principal-meta">
@@ -164,7 +163,7 @@
               <div class="cl-principal-body">
                 <section class="cl-principal-section">
                   <div class="cl-principal-section-head">
-                    <h3><i class='bx bx-detail'></i> Datos del registro</h3>
+                    <h3>Datos del registro</h3>
                   </div>
                   <div class="cl-principal-grid-2">
                     <div class="cl-fg">
@@ -174,29 +173,29 @@
                     </div>
                     <div class="cl-fg">
                       <label>Lote asignado</label>
-                      <div class="cl-static-field"><i class='bx bx-package'></i><span>{{ registro.lote }}</span></div>
+                      <div class="cl-static-field"><span>{{ registro.lote }}</span></div>
                       <div class="help">El lote no se cambia después de crear el registro.</div>
                     </div>
                   </div>
                 </section>
                 <section class="cl-principal-section">
                   <div class="cl-principal-section-head">
-                    <h3><i class='bx bx-bar-chart-alt-2'></i> Resumen de producción</h3>
+                    <h3>Resumen de producción</h3>
                     <span class="cl-principal-section-hint">Se actualiza con el avance de los módulos</span>
                   </div>
                   <div class="cl-principal-metrics">
                     <div class="cl-metric">
-                      <div class="cl-metric-top"><span class="cl-metric-ico"><i class='bx bx-chip'></i></span><span class="cl-metric-label">Total producido máquina</span></div>
+                      <div class="cl-metric-top"><span class="cl-metric-label">Total producido máquina</span></div>
                       <div class="cl-metric-value-wrap"><input type="text" readonly class="cl-metric-input" data-campo-total="producido" value="{{ registro.total_producido|numero_lat }}" aria-label="Total producido máquina"></div>
                       <div class="cl-metric-help">Pre producción (<span data-total-pre>{{ registro.pre_total|numero_lat }}</span>) + Reporte máquina (<span data-total-maquina>{{ registro.maquina_total|numero_lat }}</span>)</div>
                     </div>
                     <div class="cl-metric">
-                      <div class="cl-metric-top"><span class="cl-metric-ico"><i class='bx bx-package'></i></span><span class="cl-metric-label">Total huevo en físico</span></div>
+                      <div class="cl-metric-top"><span class="cl-metric-label">Total huevo en físico</span></div>
                       <div class="cl-metric-value-wrap"><input type="text" readonly class="cl-metric-input" data-campo-total="fisico" value="{{ registro.total_huevo_fisico|numero_lat }}" aria-label="Total huevo en físico"></div>
                       <div class="cl-metric-help">Jumbo + Extra + AA + A + B + C</div>
                     </div>
                     <div class="cl-metric {{ dif_clase }}">
-                      <div class="cl-metric-top"><span class="cl-metric-ico"><i class='bx bx-git-compare'></i></span><span class="cl-metric-label">Diferencia vs real</span></div>
+                      <div class="cl-metric-top"><span class="cl-metric-label">Diferencia vs real</span></div>
                       <div class="cl-metric-value-wrap"><input type="text" readonly class="cl-metric-input" data-campo-total="diferencia" value="{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}" aria-label="Diferencia vs real"></div>
                       <div class="cl-metric-help">Total producido − Total huevo en físico</div>
                     </div>
@@ -204,7 +203,7 @@
                 </section>
                 <section class="cl-principal-section">
                   <div class="cl-principal-section-head">
-                    <h3><i class='bx bx-edit-alt'></i> Observaciones y responsable</h3>
+                    <h3>Observaciones y responsable</h3>
                   </div>
                   <div class="cl-principal-bottom">
                     <div class="cl-fg">
@@ -215,7 +214,7 @@
                       <label>Responsable</label>
                       {% if registro.responsable_bloqueado and not registro.responsable_firma %}
                       <div class="cl-signbox">
-                        <div class="txt">🔒 Toca para desbloquear</div>
+                        <div class="txt">Toca para desbloquear</div>
                         <div class="help">Solo Supervisor Clasificación, Líder de Clasificación o Superadmin pueden desbloquear y firmar.</div>
                       </div>
                       {% if puede_desbloquear %}
@@ -224,7 +223,7 @@
                       {% elif registro.responsable_bloqueado %}
                       <div class="cl-signbox">
                         <img src="{{ registro.responsable_firma }}" alt="Firma del responsable">
-                        <div class="txt">🔒 {{ registro.responsable_nombre or 'Responsable' }} · firma bloqueada</div>
+                        <div class="txt">{{ registro.responsable_nombre or 'Responsable' }} · firma bloqueada</div>
                       </div>
                       {% if puede_desbloquear %}
                       <button type="submit" form="formDesbloquear" class="cl-btn sm" style="margin-top:6px">Toca para desbloquear</button>
@@ -249,7 +248,7 @@
                 </section>
               </div>
               <div class="cl-principal-foot">
-                <span class="cl-principal-foot-note"><i class='bx bx-history'></i> Los cambios quedan registrados en la auditoría.</span>
+                <span class="cl-principal-foot-note">Los cambios quedan registrados en la auditoría.</span>
                 <button type="submit" class="cl-btn primary">Guardar Registro principal</button>
               </div>
             </form>
@@ -262,31 +261,31 @@
             <div class="cl-principal-body">
               <section class="cl-principal-section">
                 <div class="cl-principal-section-head">
-                  <h3><i class='bx bx-detail'></i> Datos del registro</h3>
+                  <h3>Datos del registro</h3>
                 </div>
                 <div class="cl-principal-grid-2">
-                  <div class="cl-fg"><label>Fecha y hora</label><div class="cl-static-field"><i class='bx bx-calendar'></i><span>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span></div></div>
-                  <div class="cl-fg"><label>Lote asignado</label><div class="cl-static-field"><i class='bx bx-package'></i><span>{{ registro.lote }}</span></div></div>
+                  <div class="cl-fg"><label>Fecha y hora</label><div class="cl-static-field"><span>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span></div></div>
+                  <div class="cl-fg"><label>Lote asignado</label><div class="cl-static-field"><span>{{ registro.lote }}</span></div></div>
                 </div>
               </section>
               <section class="cl-principal-section">
                 <div class="cl-principal-section-head">
-                  <h3><i class='bx bx-bar-chart-alt-2'></i> Resumen de producción</h3>
+                  <h3>Resumen de producción</h3>
                   <span class="cl-principal-section-hint">Se actualiza con el avance de los módulos</span>
                 </div>
                 <div class="cl-principal-metrics">
                   <div class="cl-metric">
-                    <div class="cl-metric-top"><span class="cl-metric-ico"><i class='bx bx-chip'></i></span><span class="cl-metric-label">Total producido máquina</span></div>
+                    <div class="cl-metric-top"><span class="cl-metric-label">Total producido máquina</span></div>
                     <div class="cl-metric-value-wrap"><input type="text" readonly class="cl-metric-input" data-campo-total="producido" value="{{ registro.total_producido|numero_lat }}" aria-label="Total producido máquina"></div>
                     <div class="cl-metric-help">Pre producción (<span data-total-pre>{{ registro.pre_total|numero_lat }}</span>) + Reporte máquina (<span data-total-maquina>{{ registro.maquina_total|numero_lat }}</span>)</div>
                   </div>
                   <div class="cl-metric">
-                    <div class="cl-metric-top"><span class="cl-metric-ico"><i class='bx bx-package'></i></span><span class="cl-metric-label">Total huevo en físico</span></div>
+                    <div class="cl-metric-top"><span class="cl-metric-label">Total huevo en físico</span></div>
                     <div class="cl-metric-value-wrap"><input type="text" readonly class="cl-metric-input" data-campo-total="fisico" value="{{ registro.total_huevo_fisico|numero_lat }}" aria-label="Total huevo en físico"></div>
                     <div class="cl-metric-help">Jumbo + Extra + AA + A + B + C</div>
                   </div>
                   <div class="cl-metric {{ dif_clase }}">
-                    <div class="cl-metric-top"><span class="cl-metric-ico"><i class='bx bx-git-compare'></i></span><span class="cl-metric-label">Diferencia vs real</span></div>
+                    <div class="cl-metric-top"><span class="cl-metric-label">Diferencia vs real</span></div>
                     <div class="cl-metric-value-wrap"><input type="text" readonly class="cl-metric-input" data-campo-total="diferencia" value="{{ '+' if registro.diferenciavsreal > 0 else '' }}{{ registro.diferenciavsreal|numero_lat }}" aria-label="Diferencia vs real"></div>
                     <div class="cl-metric-help">Total producido − Total huevo en físico</div>
                   </div>
@@ -294,7 +293,7 @@
               </section>
               <section class="cl-principal-section">
                 <div class="cl-principal-section-head">
-                  <h3><i class='bx bx-edit-alt'></i> Observaciones y responsable</h3>
+                  <h3>Observaciones y responsable</h3>
                 </div>
                 <div class="cl-principal-bottom">
                   <div class="cl-fg">

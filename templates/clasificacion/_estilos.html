@@ -658,12 +658,6 @@
     letter-spacing:-.02em;color:#fffaf0;text-shadow:0 1px 1px rgba(30,8,4,.25)}
   .cl-principal-name .cl-badge{font-size:9px;padding:4px 9px;border:1px solid rgba(255,255,255,.2);
     box-shadow:0 2px 6px rgba(20,6,3,.16)}
-  .cl-principal-title p{margin:5px 0 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-    font-size:9.5px;font-weight:800;color:#f3dfbd;letter-spacing:.08em;text-transform:uppercase}
-  .cl-principal-code{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;
-    background:rgba(255,248,230,.14);border:1px solid rgba(255,240,204,.25);color:#fff7e6;
-    letter-spacing:.07em}
-  .cl-principal-sep{color:#e8c27a;margin:0 1px}
   .cl-principal-meta{display:flex;align-items:stretch;gap:11px;flex-wrap:wrap}
   .cl-principal-meta-item{position:relative;display:flex;flex-direction:column;gap:4px;
     min-width:148px;padding:9px 13px 10px;border-radius:12px}
@@ -692,11 +686,6 @@
     gap:10px 14px;flex-wrap:wrap;margin-bottom:13px}
   .cl-principal-section-head h3{margin:0;display:inline-flex;align-items:center;gap:8px;
     font-size:10px;font-weight:800;letter-spacing:.085em;text-transform:uppercase;color:#473a2f}
-  .cl-principal-section-head h3 i{width:25px;height:25px;border-radius:8px;display:inline-flex;
-    align-items:center;justify-content:center;font-size:14px;flex:0 0 25px}
-  .cl-principal-section:nth-child(1) h3 i{background:#f8efd9;color:#9a6a14;border:1px solid #ecd9ae}
-  .cl-principal-section:nth-child(2) h3 i{background:#e9f1ff;color:#2563eb;border:1px solid #cadbf8}
-  .cl-principal-section:nth-child(3) h3 i{background:#e6f4ec;color:#1c7a4d;border:1px solid #bfe0cd}
   .cl-principal-section-hint{font-size:10px;font-weight:600;color:#6f6450}
   .cl-principal-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
   .cl-principal-card .cl-fg{gap:5px}
@@ -722,8 +711,6 @@
     background:linear-gradient(135deg,#fffaf0 0%,#f9eed7 100%);color:#3c2a12;
     font-size:16px;font-weight:800;min-width:0;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
-  .cl-static-field i{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;
-    justify-content:center;font-size:16px;color:#8a5a0c;background:#f8e5b6;border:1px solid #edd399;flex:0 0 26px}
   .cl-static-field span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cl-static-note{min-height:118px;padding:12px 14px;border:1px solid #e3d8c4;border-radius:10px;
     background:linear-gradient(180deg,#fffdf8 0%,#fbf6eb 100%);color:#4a3c2f;font-size:13.5px;
@@ -736,11 +723,14 @@
   .cl-metric::after{content:"";position:absolute;right:-18px;top:-20px;width:64px;height:64px;
     border-radius:50%;background:rgba(200,162,74,.12);pointer-events:none}
   .cl-metric-top{display:flex;align-items:center;gap:8px;min-width:0;position:relative;z-index:1}
-  .cl-metric-ico{width:30px;height:30px;border-radius:9px;flex:0 0 30px;display:inline-flex;
-    align-items:center;justify-content:center;font-size:16px;color:#945d0d;
-    background:#fbe8c4;border:1px solid #edd19c}
-  .cl-metric-label{font-size:9px;line-height:1.3;font-weight:800;letter-spacing:.065em;
-    text-transform:uppercase;color:#5d4b3a}
+  .cl-metric-label{display:inline-flex;align-items:center;gap:7px;font-size:9px;line-height:1.3;
+    font-weight:800;letter-spacing:.065em;text-transform:uppercase;color:#5d4b3a}
+  .cl-metric-label::before{content:"";width:6px;height:6px;border-radius:50%;flex:0 0 6px;
+    background:#d08a1e;box-shadow:0 0 0 2px rgba(208,138,30,.14)}
+  .cl-metric:nth-child(2) .cl-metric-label::before{background:#1c7a4d;box-shadow:0 0 0 2px rgba(28,122,77,.14)}
+  .cl-metric:nth-child(3) .cl-metric-label::before{background:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.14)}
+  .cl-metric.is-negative .cl-metric-label::before{background:#b3261e;box-shadow:0 0 0 2px rgba(179,38,30,.14)}
+  .cl-metric.is-positive .cl-metric-label::before{background:#1c7a4d;box-shadow:0 0 0 2px rgba(28,122,77,.14)}
   .cl-metric-value-wrap{min-width:0;position:relative;z-index:1}
   .cl-metric input.cl-metric-input{width:100%;border:0!important;background:transparent!important;
     padding:0!important;min-height:0!important;box-shadow:none!important;outline:none!important;
@@ -750,19 +740,15 @@
   .cl-metric:nth-child(2){background:linear-gradient(160deg,#ffffff 0%,#edf8f1 100%);
     border-color:#cbe4d4;box-shadow:0 1px 2px rgba(31,36,48,.03),0 8px 20px -18px rgba(20,90,58,.3)}
   .cl-metric:nth-child(2)::after{background:rgba(28,122,77,.1)}
-  .cl-metric:nth-child(2) .cl-metric-ico{background:#dcf2e5;color:#1c7a4d;border-color:#b7dcc6}
   .cl-metric:nth-child(2) input.cl-metric-input{color:#146341}
   .cl-metric:nth-child(3){background:linear-gradient(160deg,#fff 0%,#eef3ff 100%);
     border-color:#d2dcf4;box-shadow:0 1px 2px rgba(31,36,48,.03),0 8px 20px -18px rgba(37,99,235,.25)}
   .cl-metric:nth-child(3)::after{background:rgba(37,99,235,.09)}
-  .cl-metric:nth-child(3) .cl-metric-ico{background:#e1eaff;color:#2563eb;border-color:#c6d6fa}
   .cl-metric:nth-child(3) input.cl-metric-input{color:#1f4fc4}
   .cl-metric.is-negative{background:linear-gradient(160deg,#fff 0%,#fff1ef 100%);border-color:#efc7c2}
-  .cl-metric.is-negative .cl-metric-ico{background:#fbe3e0;color:#b3261e;border-color:#efc0bb}
   .cl-metric.is-negative input.cl-metric-input{color:#a1251f}
   .cl-metric.is-negative::after{background:rgba(179,38,30,.09)}
   .cl-metric.is-positive{background:linear-gradient(160deg,#fff 0%,#eef9f2 100%);border-color:#c4e0d0}
-  .cl-metric.is-positive .cl-metric-ico{background:#dff2e7;color:#1c7a4d;border-color:#b7dcc6}
   .cl-metric.is-positive input.cl-metric-input{color:#146341}
   .cl-metric.is-positive::after{background:rgba(28,122,77,.1)}
   .cl-principal-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
@@ -782,8 +768,6 @@
     background:linear-gradient(90deg,#fbf4e8 0%,#f7ebd7 100%)}
   .cl-principal-foot-note{display:inline-flex;align-items:center;gap:7px;font-size:10px;
     font-weight:600;color:#6f6450}
-  .cl-principal-foot-note i{width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;
-    justify-content:center;font-size:14px;color:#8a5a0c;background:#f8e6bd;border:1px solid #ecd39d;flex:0 0 24px}
   .cl-principal-foot .cl-btn{min-width:214px}
   @media(max-width:820px){
     .cl-principal-head{padding:16px 16px 17px;align-items:flex-start;gap:13px}
