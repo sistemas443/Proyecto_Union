@@ -286,6 +286,30 @@
             {% endif %}
           </div>
 
+        </div>
+
+        <aside class="cl-side">
+          {# --- Avance del registro --- #}
+          <div class="cl-card pad">
+            <h3>Avance del registro</h3>
+            <div class="cl-stlist" id="clAvanceLista">
+              {% for key, info in modulos_ordenados %}
+              {% set md = registro.modulos_data.get(key) %}
+              <a class="cl-stitem {{ 'is-done' if md else 'is-pending' }}" data-modulo="{{ key }}" href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=registro.id) }}">
+                <span class="dot {{ 'ok' if md else '' }}"></span>
+                <span class="nm">{{ info.label }}</span>
+                <span class="val">
+                  {% if md %}
+                    {% if key in ('pre', 'post') %}{{ md.total|numero_lat }}
+                    {% elif key == 'maquina' %}{{ md.total_producido|numero_lat }}
+                    {% else %}{{ md.total_real|numero_lat }}{% endif %}
+                  {% else %}Pendiente{% endif %}
+                </span>
+              </a>
+              {% endfor %}
+            </div>
+          </div>
+
           {# --- Cierre y nuevo Registro principal --- #}
           {% if es_activo and puede_crear %}
           {% set faltan_actuales = registro.faltantes_actuales %}
@@ -356,30 +380,6 @@
             {% endif %}
           </div>
           {% endif %}
-
-        </div>
-
-        <aside class="cl-side">
-          {# --- Avance del registro --- #}
-          <div class="cl-card pad">
-            <h3>Avance del registro</h3>
-            <div class="cl-stlist" id="clAvanceLista">
-              {% for key, info in modulos_ordenados %}
-              {% set md = registro.modulos_data.get(key) %}
-              <a class="cl-stitem {{ 'is-done' if md else 'is-pending' }}" data-modulo="{{ key }}" href="{{ url_for('clasificacion.registro_clasificacion', vista=key, registro_id=registro.id) }}">
-                <span class="dot {{ 'ok' if md else '' }}"></span>
-                <span class="nm">{{ info.label }}</span>
-                <span class="val">
-                  {% if md %}
-                    {% if key in ('pre', 'post') %}{{ md.total|numero_lat }}
-                    {% elif key == 'maquina' %}{{ md.total_producido|numero_lat }}
-                    {% else %}{{ md.total_real|numero_lat }}{% endif %}
-                  {% else %}Pendiente{% endif %}
-                </span>
-              </a>
-              {% endfor %}
-            </div>
-          </div>
         </aside>
       </div>
     {% endif %}
