@@ -1,5 +1,5 @@
 {% extends 'generales/layout.html' %}
-{% from 'clasificacion/_icono_tab.html' import icono_tab with context %}
+{% from 'clasificacion/_icono_tab.html' import icono_tab, icono_header with context %}
 {% block title %}{{ modulo_info.label }} — Clasificación de huevo{% endblock %}
 {% block head %}
 {% include 'clasificacion/_estilos.html' %}
@@ -114,7 +114,7 @@
   <div class="cl-card cl-formcard cl-op-formcard">
     <div class="cl-op-head">
       <div class="cl-op-head-id">
-        <span class="cl-op-head-icon" aria-hidden="true"><i class='bx {{ modulo_info.icono }}'></i></span>
+        {{ icono_header('clasif_' ~ modulo, modulo_info.icono, modulo_info.label, 'cl-op-head-icon') }}
         <div class="cl-op-head-title">
           <div class="cl-op-head-name">{{ modulo_info.label }}</div>
         </div>

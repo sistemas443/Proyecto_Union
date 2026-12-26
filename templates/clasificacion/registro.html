@@ -1,5 +1,5 @@
 {% extends 'generales/layout.html' %}
-{% from 'clasificacion/_icono_tab.html' import icono_tab with context %}
+{% from 'clasificacion/_icono_tab.html' import icono_tab, icono_header with context %}
 {% block title %}Registro de clasificación — Clasificación de huevo{% endblock %}
 {% block head %}{% include 'clasificacion/_estilos.html' %}{% endblock %}
 {% block content %}
@@ -137,7 +137,7 @@
           <div class="cl-card cl-principal-card">
             <div class="cl-principal-head">
               <div class="cl-principal-id">
-                <span class="cl-principal-icon" aria-hidden="true"><i class='bx bx-clipboard'></i></span>
+                {{ icono_header('clasif_principal', 'bx-clipboard', 'Registro principal') }}
                 <div class="cl-principal-title">
                   <div class="cl-principal-name">
                     <h2>Registro principal</h2>
@@ -448,15 +448,27 @@
     {% endif %}
 
     {% if datos_modulo or editable_modulo %}
-    <div class="cl-card cl-formcard">
-      <div class="cl-formhead cl-formhead-hero">
-        <div>
-          <div class="cl-formhead-meta">
-            <span class="cl-formhead-fecha"><i class='bx bx-calendar'></i>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
-            <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
+    <div class="cl-card cl-principal-card cl-module-card">
+      <div class="cl-principal-head">
+        <div class="cl-principal-id">
+          {{ icono_header('clasif_' ~ modulo, modulo_info.icono, modulo_info.label) }}
+          <div class="cl-principal-title">
+            <div class="cl-principal-name">
+              <h2>{{ modulo_info.label }}</h2>
+              {% if not datos_modulo %}<span class="cl-badge amber">Pendiente</span>
+              {% else %}<span class="cl-badge green">Guardado</span>{% endif %}
+            </div>
           </div>
-          <div class="title">{{ modulo_info.label }}</div>
-          {% if not datos_modulo %}<div class="sub">Sin captura todavía</div>{% endif %}
+        </div>
+        <div class="cl-principal-meta">
+          <div class="cl-principal-meta-item cl-principal-meta-fecha">
+            <span class="cl-principal-meta-label"><i class='bx bx-calendar'></i> Fecha</span>
+            <span class="cl-principal-meta-value">{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
+          </div>
+          <div class="cl-principal-meta-item cl-principal-meta-lote">
+            <span class="cl-principal-meta-label"><i class='bx bx-package'></i> Lote</span>
+            <span class="cl-principal-meta-value">{{ registro.lote }}</span>
+          </div>
         </div>
       </div>
       {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
