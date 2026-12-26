@@ -8,6 +8,38 @@
   #tablaMortGeneral .col-cant { width: 86px; min-width: 86px; max-width: 86px; }
   #tablaMortGeneral .col-pct { width: 96px; min-width: 96px; max-width: 96px; }
   #tablaMortGeneral .col-lotes { width: 62px; min-width: 62px; max-width: 62px; }
+  #tablaMortGeneral th.col-lotes-lista,
+  #tablaMortGeneral td.col-lotes-lista {
+    width: 300px;
+    min-width: 240px;
+    max-width: 340px;
+    white-space: normal;
+    text-align: left;
+    overflow: visible;
+  }
+  #tablaMortGeneral td.col-lotes-lista { padding: 4px 8px; }
+  .mg-lotes { display: flex; flex-wrap: wrap; gap: 4px; }
+  .mg-lote {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 1px 7px;
+    border: 1px solid rgba(151, 39, 28, 0.28);
+    border-radius: 999px;
+    background: rgba(151, 39, 28, 0.06);
+    color: var(--bs-body-color);
+    font-size: 0.68rem;
+    line-height: 1.45;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .mg-lote b { font-weight: 700; }
+  .mg-lote span { color: var(--bs-secondary-color); font-weight: 600; }
+  .mg-lote span::before { content: '· '; }
+  html[data-bs-theme="dark"] .mg-lote {
+    border-color: rgba(255, 180, 168, 0.32);
+    background: rgba(255, 180, 168, 0.10);
+  }
   #tablaMortGeneral tbody tr:nth-child(even) td { background-color: rgba(0, 0, 0, 0.02); }
   html[data-bs-theme="dark"] #tablaMortGeneral tbody tr:nth-child(even) td {
     background-color: rgba(255, 255, 255, 0.025);
@@ -120,6 +152,7 @@
           <th class="col-cant">SALDO AVES</th>
           <th class="col-pct">% MORTALIDAD GENERAL</th>
           <th class="col-lotes">LOTES</th>
+          <th class="col-lotes-lista">LOTES INCLUIDOS <small class="fw-normal text-uppercase">(muertes)</small></th>
           <th class="col-cant">Σ SEMANAS</th>
         </tr>
       </thead>
@@ -132,11 +165,24 @@
           <td class="col-cant num">{{ '{:,.0f}'.format(f.saldo).replace(',', '.') }}</td>
           <td class="col-pct num fw-bold">{{ '{:,.3f}%'.format(f.pct * 100) if f.pct is not none else '' }}</td>
           <td class="col-lotes">{{ f.lotes }}</td>
+          <td class="col-lotes-lista">
+            {% if f.lotes_detalle %}
+            <div class="mg-lotes">
+              {% for d in f.lotes_detalle %}
+              <span class="mg-lote" title="Lote {{ d.lote }}: {{ '{:,.0f}'.format(d.muertes).replace(',', '.') }} muertes">
+                <b>{{ d.lote }}</b><span>{{ '{:,.0f}'.format(d.muertes).replace(',', '.') }}</span>
+              </span>
+              {% endfor %}
+            </div>
+            {% else %}
+            <span class="text-body-secondary">—</span>
+            {% endif %}
+          </td>
           <td class="col-cant num">{{ '{:,.0f}'.format(f.suma_sem).replace(',', '.') }}</td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="7" class="text-center py-4 text-body-secondary">No hay semanas con datos de mortalidad.</td>
+          <td colspan="8" class="text-center py-4 text-body-secondary">No hay semanas con datos de mortalidad.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -145,8 +191,10 @@
 
   <p class="text-body-secondary mt-2 mb-0" style="font-size: 0.72rem;">
     Las muertes y el saldo se suman por fecha de cierre de semana sobre los lotes
-    visibles (SAN MARTÍN y levante externo). El PROM es el promedio de los
-    porcentajes semanales válidos del año seleccionado.
+    visibles (SAN MARTÍN y levante externo). La columna LOTES INCLUIDOS lista, para
+    cada fecha, los lotes que aportan muertes o saldo a esa suma, con las muertes
+    que aporta cada uno. El PROM es el promedio de los porcentajes semanales válidos
+    del año seleccionado.
   </p>
 </div>
 
