@@ -45,22 +45,30 @@
   <div class="cl-card cl-formcard cl-kiosk-wait">
     <div class="cl-wait-icon"><i class='bx bx-time-five'></i></div>
     <h2>ESPERANDO NUEVO LOTE</h2>
-    <p>Cuando el Supervisor Clasificación o el Líder cree el Registro principal, el formulario aparecerá automáticamente en esta pantalla.</p>
+    <p>Cuando el Supervisor Clasificación, el Líder o el Superadmin cree el Registro principal, el formulario aparecerá automáticamente en esta pantalla.</p>
     <div class="cl-wait-dots"><span></span><span></span><span></span></div>
   </div>
 
   {% elif datos %}
   {% set hora = datos.guardado_en if datos.guardado_en is defined and datos.guardado_en else registro.fecha %}
-  <div class="cl-card cl-formcard cl-saved-card">
-    <div class="cl-formhead cl-formhead-hero cl-saved-hero">
-      <div>
-        <div class="cl-formhead-meta">
-          <span class="cl-formhead-fecha"><i class='bx bx-calendar'></i>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
-          <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
+  <div class="cl-card cl-formcard cl-op-formcard cl-saved-card">
+    <div class="cl-op-head cl-op-head-saved">
+      <div class="cl-op-head-id">
+        <span class="cl-op-head-icon cl-op-head-icon-saved" aria-hidden="true"><i class='bx bx-check'></i></span>
+        <div class="cl-op-head-title">
+          <div class="cl-op-head-name">Módulo guardado</div>
+          <div class="cl-op-head-sub">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>
         </div>
-        <div class="cl-saved-check"><i class='bx bx-check'></i></div>
-        <div class="cl-saved-title">MÓDULO GUARDADO</div>
-        <div class="cl-saved-sub">{{ modulo_info.label }} · Lote {{ registro.lote }}</div>
+      </div>
+      <div class="cl-op-head-meta">
+        <div class="cl-op-meta-item cl-op-meta-fecha">
+          <span class="cl-op-meta-label"><i class='bx bx-calendar'></i> Fecha</span>
+          <span class="cl-op-meta-value cl-op-meta-fecha-valor">{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
+        </div>
+        <div class="cl-op-meta-item cl-op-meta-lote">
+          <span class="cl-op-meta-label"><i class='bx bx-package'></i> Lote</span>
+          <span class="cl-op-meta-value cl-op-meta-lote-valor">{{ registro.lote }}</span>
+        </div>
       </div>
     </div>
     <div class="cl-saved-body">
@@ -92,7 +100,7 @@
       {% endif %}
 
       {% if pendientes.lista|length %}
-      <div class="cl-saved-next"><i class='bx bx-right-arrow-circle'></i>
+      <div class="cl-saved-next">
         Tienes otro módulo pendiente: <b>{{ pendientes.lista|join(', ') }}</b>. Selecciónalo en las pestañas superiores.
       </div>
       {% else %}
@@ -103,14 +111,23 @@
   </div>
 
   {% else %}
-  <div class="cl-card cl-formcard">
-    <div class="cl-formhead cl-formhead-hero">
-      <div>
-        <div class="cl-formhead-meta">
-          <span class="cl-formhead-fecha"><i class='bx bx-calendar'></i>{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
-          <span class="cl-formhead-lote"><i class='bx bx-package'></i>Lote {{ registro.lote }}</span>
+  <div class="cl-card cl-formcard cl-op-formcard">
+    <div class="cl-op-head">
+      <div class="cl-op-head-id">
+        <span class="cl-op-head-icon" aria-hidden="true"><i class='bx {{ modulo_info.icono }}'></i></span>
+        <div class="cl-op-head-title">
+          <div class="cl-op-head-name">{{ modulo_info.label }}</div>
         </div>
-        <div class="title">{{ modulo_info.label }}</div>
+      </div>
+      <div class="cl-op-head-meta">
+        <div class="cl-op-meta-item cl-op-meta-fecha">
+          <span class="cl-op-meta-label"><i class='bx bx-calendar'></i> Fecha</span>
+          <span class="cl-op-meta-value cl-op-meta-fecha-valor">{{ registro.fecha.strftime('%d/%m/%Y %I:%M %p') }}</span>
+        </div>
+        <div class="cl-op-meta-item cl-op-meta-lote">
+          <span class="cl-op-meta-label"><i class='bx bx-package'></i> Lote</span>
+          <span class="cl-op-meta-value cl-op-meta-lote-valor">{{ registro.lote }}</span>
+        </div>
       </div>
     </div>
     {% set accion_url = url_for('clasificacion.guardar_modulo', modulo=modulo) %}
@@ -461,7 +478,7 @@
     var lote = (reg && reg.lote) || '';
     var fecha = (reg && reg.fecha_texto) || '';
     var etiquetaMod = MODLABEL[modulo] || modulo;
-    var titulo = estado === 'conflicto' ? 'GUARDADO LOCAL · REQUIERE REVISIÓN' : 'MÓDULO GUARDADO';
+    var titulo = estado === 'conflicto' ? 'Guardado local · requiere revisión' : 'Módulo guardado';
     var espera = '';
     if (estado === 'pendiente') {
       espera = '<div class="cl-saved-wait"><span class="cl-saved-spinner"></span> Guardado en este dispositivo · Pendiente por sincronizar</div>';
@@ -478,16 +495,25 @@
       : '<div class="cl-saved-note">' + (estado === 'sincronizado'
           ? 'Tus datos quedaron registrados. Si hay un error, solo el Superadmin puede modificarlos.'
           : 'El respaldo local está guardado en este dispositivo y se enviará al servidor cuando haya conexión.') + '</div>';
-    var html = '<div class="cl-card cl-formcard cl-saved-card">' +
-      '<div class="cl-formhead cl-formhead-hero cl-saved-hero"><div>' +
-      '<div class="cl-formhead-meta">' +
-      '<span class="cl-formhead-fecha"><i class="bx bx-calendar"></i>' + escaparHtml(fecha) + '</span>' +
-      '<span class="cl-formhead-lote"><i class="bx bx-package"></i>Lote ' + escaparHtml(lote) + '</span>' +
-      '</div>' +
-      '<div class="cl-saved-check"><i class="bx bx-check"></i></div>' +
-      '<div class="cl-saved-title">' + titulo + '</div>' +
-      '<div class="cl-saved-sub">' + escaparHtml(etiquetaMod) + ' · Lote ' + escaparHtml(lote) + '</div>' +
+    var headClass = 'cl-op-head cl-op-head-saved' + (estado === 'conflicto' ? ' cl-op-head-conflict' : '');
+    var icono = estado === 'conflicto' ? 'bx-error' : 'bx-check';
+    var html = '<div class="cl-card cl-formcard cl-op-formcard cl-saved-card">' +
+      '<div class="' + headClass + '">' +
+      '<div class="cl-op-head-id">' +
+      '<span class="cl-op-head-icon cl-op-head-icon-saved" aria-hidden="true"><i class="bx ' + icono + '"></i></span>' +
+      '<div class="cl-op-head-title">' +
+      '<div class="cl-op-head-name">' + titulo + '</div>' +
+      '<div class="cl-op-head-sub">' + escaparHtml(etiquetaMod) + ' · Lote ' + escaparHtml(lote) + '</div>' +
       '</div></div>' +
+      '<div class="cl-op-head-meta">' +
+      '<div class="cl-op-meta-item cl-op-meta-fecha">' +
+      '<span class="cl-op-meta-label"><i class="bx bx-calendar"></i> Fecha</span>' +
+      '<span class="cl-op-meta-value cl-op-meta-fecha-valor">' + escaparHtml(fecha) + '</span>' +
+      '</div>' +
+      '<div class="cl-op-meta-item cl-op-meta-lote">' +
+      '<span class="cl-op-meta-label"><i class="bx bx-package"></i> Lote</span>' +
+      '<span class="cl-op-meta-value cl-op-meta-lote-valor">' + escaparHtml(lote) + '</span>' +
+      '</div></div></div>' +
       '<div class="cl-saved-body">' +
       '<div class="cl-saved-total"><span>' + escaparHtml(res.totalLabel) + '</span><b>' + fmtNum(res.total) + '</b></div>' +
       '<div class="cl-saved-chips">' + chipsHtml + '</div>' +
@@ -520,6 +546,12 @@
     });
     paginaEl.querySelectorAll('.cl-formhead-lote').forEach(function (el) {
       el.innerHTML = '<i class="bx bx-package"></i>Lote ' + escaparHtml(snap.registro.lote || '');
+    });
+    paginaEl.querySelectorAll('.cl-op-meta-fecha-valor').forEach(function (el) {
+      el.textContent = snap.registro.fecha_texto || '';
+    });
+    paginaEl.querySelectorAll('.cl-op-meta-lote-valor').forEach(function (el) {
+      el.textContent = snap.registro.lote || '';
     });
     paginaEl.querySelectorAll('.cl-campo-fecha').forEach(function (inp) {
       inp.value = snap.registro.fecha_texto || '';
