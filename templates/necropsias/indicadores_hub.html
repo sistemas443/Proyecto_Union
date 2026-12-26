@@ -1,4 +1,5 @@
 {% extends 'generales/layout.html' %}
+{% from 'necropsias/_icono.html' import nec_icono with context %}
 
 {% block title %}Indicadores de necropsias — Avícola San Martín{% endblock %}
 
@@ -17,6 +18,16 @@
   .nec-miga-ga .volver:hover{border-color:var(--ga-brand);color:var(--ga-brand);
     background:var(--ga-brand-soft)}
   .ga-page .ga-sedes{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .ga-sede-icon .nec-icon {
+    width: 52px; height: 52px; flex: 0 0 52px;
+    display: grid; place-items: center;
+    background: transparent; border-radius: 10px;
+    color: var(--ga-brand); font-size: 1.7rem;
+  }
+  .ga-sede-icon .nec-icon > img {
+    width: 46px; height: 46px; object-fit: contain; display: block;
+  }
+  .ga-sede-icon .nec-icon.page-icon-editable { cursor: pointer; }
 </style>
 {% endblock %}
 
@@ -42,9 +53,9 @@
   <div class="ga-sedes">
     <a class="ga-sede-card" data-vt
        href="{{ url_for('necropsias.pagina_indicadores_condiciones') }}">
-      <span class="ga-sede-icon" aria-hidden="true">
-        <i class='bx bx-pulse'></i>
-      </span>
+      <div class="ga-sede-icon">
+        {{ nec_icono('necropsias_ind_condiciones', 'bx-pulse', 'Evaluación de condiciones del ave') }}
+      </div>
       <span class="ga-sede-body">
         <span class="ga-sede-name">Evaluación de condiciones del ave</span>
         <span class="ga-sede-meta">
@@ -61,9 +72,9 @@
 
     <a class="ga-sede-card" data-vt
        href="{{ url_for('necropsias.pagina_indicadores_lesiones') }}">
-      <span class="ga-sede-icon" aria-hidden="true">
-        <i class='bx bx-clipboard'></i>
-      </span>
+      <div class="ga-sede-icon">
+        {{ nec_icono('necropsias_ind_lesiones', 'bx-clipboard', 'Consolidado de lesiones encontradas') }}
+      </div>
       <span class="ga-sede-body">
         <span class="ga-sede-name">Consolidado de lesiones encontradas</span>
         <span class="ga-sede-meta">
@@ -78,9 +89,9 @@
 
     <a class="ga-sede-card" data-vt
        href="{{ url_for('necropsias.pagina_indicadores_causa_muerte') }}">
-      <span class="ga-sede-icon" aria-hidden="true">
-        <i class='bx bx-error-alt'></i>
-      </span>
+      <div class="ga-sede-icon">
+        {{ nec_icono('necropsias_ind_causa_muerte', 'bx-error-alt', 'Indicador de causa de muerte') }}
+      </div>
       <span class="ga-sede-body">
         <span class="ga-sede-name">Indicador de causa de muerte</span>
         <span class="ga-sede-meta">

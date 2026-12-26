@@ -15,6 +15,40 @@
     width: 46px; height: 46px; object-fit: contain; display: block;
   }
   .ga-sede-icon .nec-icon.page-icon-editable { cursor: pointer; }
+
+  .ga-sede-toggle { cursor: pointer; }
+  .ga-sede-toggle:focus-visible { outline: 2px solid var(--ga-brand); outline-offset: 2px; }
+  .ga-sede-toggle .ga-sede-go i { transition: transform .18s ease; }
+  .ga-sede-toggle.is-open { border-color: var(--ga-brand); background: var(--ga-brand-soft); }
+  .ga-sede-toggle.is-open .ga-sede-go i { transform: rotate(180deg); }
+
+  .ga-digestivo-panel {
+    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius);
+    background: var(--ga-brand-soft);
+  }
+  .ga-digestivo-panel[hidden] { display: none !important; }
+  .ga-digestivo-head { margin-bottom: 12px; }
+  .ga-digestivo-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -.01em;
+    color: var(--ga-ink);
+  }
+  .ga-digestivo-head p { margin: 4px 0 0; font-size: .82rem; color: var(--ga-ink-2); }
+  .ga-digestivo-opciones {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .ga-digestivo-opciones .ga-sede-card {
+    padding: 16px 18px;
+    background: var(--bs-body-bg, #fff);
+  }
+  .ga-digestivo-opciones .ga-sede-card:hover { background: var(--ga-brand-soft); }
 </style>
 {% endblock %}
 
@@ -44,27 +78,17 @@
       <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
     </a>
 
-    <a class="ga-sede-card" href="{{ url_for('digestivo.semana', semana=6) }}">
+    <div class="ga-sede-card ga-sede-toggle" id="btnDigestivo" role="button" tabindex="0"
+         aria-expanded="false" aria-controls="panelDigestivo">
       <div class="ga-sede-icon">
-        {{ nec_icono('procedimientos_digestivo_s6', 'bx-body', 'Evaluación sistema digestivo · Semana 6') }}
+        {{ nec_icono('procedimientos_digestivo_s6', 'bx-body', 'Evaluación sistema digestivo') }}
       </div>
       <span class="ga-sede-body">
-        <span class="ga-sede-name">Evaluación sistema digestivo · Semana 6</span>
-        <span class="ga-sede-meta">Registro, consulta y fotos de la evaluación</span>
+        <span class="ga-sede-name">Evaluación sistema digestivo</span>
+        <span class="ga-sede-meta">Semanas 6 y 12 · Registro, consulta y fotos de la evaluación</span>
       </span>
-      <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
-    </a>
-
-    <a class="ga-sede-card" href="{{ url_for('digestivo.semana', semana=12) }}">
-      <div class="ga-sede-icon">
-        {{ nec_icono('procedimientos_digestivo_s12', 'bx-body', 'Evaluación sistema digestivo · Semana 12') }}
-      </div>
-      <span class="ga-sede-body">
-        <span class="ga-sede-name">Evaluación sistema digestivo · Semana 12</span>
-        <span class="ga-sede-meta">Registro, consulta y fotos de la evaluación</span>
-      </span>
-      <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
-    </a>
+      <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-chevron-down'></i></span>
+    </div>
 
     <a class="ga-sede-card" href="{{ url_for('hisopados.lista') }}">
       <div class="ga-sede-icon">
@@ -99,5 +123,72 @@
 
   </div>
 
+  <section class="ga-digestivo-panel" id="panelDigestivo" hidden
+           aria-label="Evaluación sistema digestivo">
+    <div class="ga-digestivo-head">
+      <h2>Evaluación sistema digestivo</h2>
+      <p>Selecciona la semana que quieres consultar o registrar.</p>
+    </div>
+    <div class="ga-digestivo-opciones">
+      <a class="ga-sede-card" href="{{ url_for('digestivo.semana', semana=6) }}">
+        <div class="ga-sede-icon">
+          {{ nec_icono('procedimientos_digestivo_s6', 'bx-body', 'Evaluación sistema digestivo · Semana 6') }}
+        </div>
+        <span class="ga-sede-body">
+          <span class="ga-sede-name">Semana 6</span>
+          <span class="ga-sede-meta">Registro, consulta y fotos de la evaluación</span>
+        </span>
+        <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
+      </a>
+      <a class="ga-sede-card" href="{{ url_for('digestivo.semana', semana=12) }}">
+        <div class="ga-sede-icon">
+          {{ nec_icono('procedimientos_digestivo_s12', 'bx-body', 'Evaluación sistema digestivo · Semana 12') }}
+        </div>
+        <span class="ga-sede-body">
+          <span class="ga-sede-name">Semana 12</span>
+          <span class="ga-sede-meta">Registro, consulta y fotos de la evaluación</span>
+        </span>
+        <span class="ga-sede-go" aria-hidden="true"><i class='bx bx-right-arrow-alt'></i></span>
+      </a>
+    </div>
+  </section>
+
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const boton = document.getElementById('btnDigestivo');
+  const panel = document.getElementById('panelDigestivo');
+  if (!boton || !panel) return;
+
+  function abrir(estado) {
+    panel.hidden = !estado;
+    boton.classList.toggle('is-open', estado);
+    boton.setAttribute('aria-expanded', estado ? 'true' : 'false');
+    if (estado) {
+      requestAnimationFrame(function () {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  }
+
+  boton.addEventListener('click', function (ev) {
+    if (ev.target.closest('.page-icon-edit')) return;
+    abrir(panel.hidden);
+  });
+  boton.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      abrir(panel.hidden);
+    }
+  });
+
+  const params = new URLSearchParams(location.search);
+  if (location.hash === '#digestivo' || params.get('evaluacion') === 'digestivo') {
+    abrir(true);
+  }
+})();
+</script>
 {% endblock %}
