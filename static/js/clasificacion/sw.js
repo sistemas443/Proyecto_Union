@@ -1,7 +1,7 @@
 /* Service Worker de Clasificación (operarios).
    Cachea la pantalla del kiosco, el respaldo local y los estáticos.
    Las capturas sin conexión viven en IndexedDB (offline.js). */
-const VERSION = 'clasif-v2';
+const VERSION = 'clasif-v3';
 const CACHE = VERSION;
 
 const PRECACHE = [
@@ -39,6 +39,7 @@ function esRutaDinamica(url) {
          url.pathname.startsWith('/clasificacion/kiosk/') ||
          url.pathname === '/clasificacion/sw.js' ||
          url.pathname.startsWith('/api/') ||
+         url.pathname.startsWith('/archivos/') ||
          url.pathname.startsWith('/logout');
 }
 
