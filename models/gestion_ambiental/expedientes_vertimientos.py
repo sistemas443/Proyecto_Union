@@ -193,8 +193,101 @@ def listar_metadatos():
             conn.close()
 
 
+def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos):
+    nombre = os.path.basename(ruta_abs)
+    minuscula = nombre.lower()
+    if (minuscula == 'desktop.ini' or minuscula.startswith('~$')
+            or minuscula.endswith(('.ini', '.db'))):
+        return None
+    try:
+        estado = os.stat(ruta_abs)
+    except OSError:
+        return None
+    extension = os.path.splitext(nombre)[1].lower()
+    rel = os.path.relpath(ruta_abs, RAIZ_VERTIMIENTOS).replace('\\', '/')
+    subruta = os.path.relpath(
+        os.path.dirname(ruta_abs), carpeta_anio).replace('\\', '/')
+    if subruta == '.':
+        subruta = ''
+    meta = metadatos.get(rel.lower())
+    tipo, icono, tipo_clave, previsualizable = _info_tipo(extension)
+    if meta:
+        titulo = meta['descripcion'] or nombre
+        descripcion = meta['descripcion']
+        radicado = meta['radicado']
+        fecha = meta['fecha']
+        subido = True
+        creado_en = meta['creado_en'] or ''
+    else:
+        titulo = nombre
+        descripcion = ''
+        radicado = ''
+        fecha = ''
+        subido = False
+        creado_en = ''
+    return {
+        'id': meta['id'] if meta else None,
+        'anio': anio,
+        'nombre': nombre,
+        'titulo': titulo,
+        'descripcion': descripcion,
+        'radicado': radicado,
+        'fecha': fecha,
+        'subruta': subruta,
+        'ruta': rel,
+        'extension': extension.lstrip('.'),
+        'tipo': tipo,
+        'tipo_clave': tipo_clave,
+        'icono': icono,
+        'previsualizable': previsualizable,
+        'tamano': estado.st_size,
+        'tamano_txt': _tamano_txt(estado.st_size),
+        'subido': subido,
+        'creado_en': creado_en,
+    }
+
+
+def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos):
+    """Devuelve (documentos, subcarpetas, total) de una carpeta."""
+    docs = []
+    carpetas = []
+    try:
+        nombres = sorted(os.listdir(ruta_abs), key=lambda n: n.lower())
+    except OSError:
+        nombres = []
+    for nombre in nombres:
+        ruta = os.path.join(ruta_abs, nombre)
+        if os.path.isdir(ruta):
+            if nombre.startswith('.'):
+                continue
+            sub_docs, sub_carpetas, sub_total = _leer_carpeta(
+                ruta, anio, carpeta_anio, metadatos)
+            rel_carpeta = os.path.relpath(
+                ruta, RAIZ_VERTIMIENTOS).replace('\\', '/')
+            carpetas.append({
+                'nombre': nombre,
+                'ruta': rel_carpeta,
+                'docs': sub_docs,
+                'carpetas': sub_carpetas,
+                'total': sub_total,
+            })
+        elif os.path.isfile(ruta):
+            doc = _doc_desde_ruta(
+                anio, ruta, carpeta_anio, metadatos)
+            if doc:
+                docs.append(doc)
+
+    docs.sort(key=lambda d: (
+        0 if d['subido'] else 1,
+        d['nombre'].lower(),
+    ))
+    carpetas.sort(key=lambda c: c['nombre'].lower())
+    total = len(docs) + sum(c['total'] for c in carpetas)
+    return docs, carpetas, total
+
+
 def listar_documentos():
-    """Documentos agrupados por año: archivos existentes + metadata."""
+    """Árbol por año y carpetas: archivos existentes + metadata."""
     if not os.path.isdir(RAIZ_VERTIMIENTOS):
         return []
     metadatos = listar_metadatos()
@@ -211,72 +304,16 @@ def listar_documentos():
         return []
     anios.sort(key=lambda x: x[0], reverse=True)
 
-    for anio, nombre_anio, carpeta_anio in anios:
-        docs = []
-        for root, dirs, files in os.walk(carpeta_anio):
-            dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
-            for nombre in sorted(files):
-                minuscula = nombre.lower()
-                if (minuscula == 'desktop.ini' or minuscula.startswith('~$')
-                        or minuscula.endswith(('.ini', '.db'))):
-                    continue
-                ruta_abs = os.path.join(root, nombre)
-                try:
-                    estado = os.stat(ruta_abs)
-                except OSError:
-                    continue
-                extension = os.path.splitext(nombre)[1].lower()
-                rel = os.path.relpath(
-                    ruta_abs, RAIZ_VERTIMIENTOS).replace('\\', '/')
-                subruta = os.path.relpath(
-                    root, carpeta_anio).replace('\\', '/')
-                if subruta == '.':
-                    subruta = ''
-                meta = metadatos.get(rel.lower())
-                tipo, icono, tipo_clave, previsualizable = _info_tipo(extension)
-                if meta:
-                    titulo = meta['descripcion'] or nombre
-                    descripcion = meta['descripcion']
-                    radicado = meta['radicado']
-                    fecha = meta['fecha']
-                    subido = True
-                    mtime = meta['creado_en'] or ''
-                else:
-                    titulo = nombre
-                    descripcion = ''
-                    radicado = ''
-                    fecha = ''
-                    subido = False
-                    mtime = ''
-                docs.append({
-                    'id': meta['id'] if meta else None,
-                    'anio': anio,
-                    'nombre': nombre,
-                    'titulo': titulo,
-                    'descripcion': descripcion,
-                    'radicado': radicado,
-                    'fecha': fecha,
-                    'subruta': subruta,
-                    'ruta': rel,
-                    'extension': extension.lstrip('.'),
-                    'tipo': tipo,
-                    'tipo_clave': tipo_clave,
-                    'icono': icono,
-                    'previsualizable': previsualizable,
-                    'tamano': estado.st_size,
-                    'tamano_txt': _tamano_txt(estado.st_size),
-                    'subido': subido,
-                    'creado_en': mtime,
-                })
-        if docs:
-            # Primero los registros cargados desde la web; luego los existentes
-            # por subcarpeta y nombre de archivo.
-            docs.sort(key=lambda d: (
-                0 if d['subido'] else 1,
-                d['subruta'].lower(),
-                d['nombre'].lower(),
-            ))
-            grupos.append({'anio': anio, 'docs': docs, 'total': len(docs)})
+    for anio, _nombre_anio, carpeta_anio in anios:
+        docs, carpetas, total = _leer_carpeta(
+            carpeta_anio, anio, carpeta_anio, metadatos)
+        if total or carpetas:
+            grupos.append({
+                'anio': anio,
+                'docs': docs,
+                'carpetas': carpetas,
+                'total': total,
+            })
     return grupos
 
 

@@ -204,6 +204,63 @@
   }
   .vert-btn i { font-size: 0.95rem; }
   .vert-btn-ver { color: var(--ga-brand); border-color: color-mix(in srgb, var(--ga-brand) 35%, var(--ga-line)); }
+  .vert-carpeta {
+    margin: 9px 12px;
+    border: 1px solid var(--ga-line);
+    border-radius: 9px;
+    background: #fdfcf9;
+    overflow: hidden;
+  }
+  .vert-carpeta .vert-carpeta { margin: 8px 10px; }
+  .vert-carpeta-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: color-mix(in srgb, var(--ga-brand) 4%, #fff);
+  }
+  .vert-carpeta-head::-webkit-details-marker { display: none; }
+  .vert-carpeta-head > i:first-child {
+    flex: 0 0 auto;
+    color: var(--ga-brand);
+    font-size: 1rem;
+  }
+  .vert-carpeta-nombre {
+    color: var(--ga-ink);
+    font-size: 0.8rem;
+    font-weight: 650;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .vert-carpeta-meta {
+    color: var(--ga-ink-3);
+    font-size: 0.67rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .vert-carpeta-chevron {
+    margin-left: auto;
+    color: var(--ga-brand);
+    font-size: 1rem;
+    transition: transform 160ms ease;
+  }
+  .vert-carpeta[open] > .vert-carpeta-head .vert-carpeta-chevron {
+    transform: rotate(180deg);
+  }
+  .vert-carpeta-body {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--ga-line);
+  }
+  .vert-carpeta-vacia {
+    padding: 10px 12px;
+    color: var(--ga-ink-3);
+    font-size: 0.72rem;
+    font-style: italic;
+  }
   .vert-vacio {
     margin-top: 16px;
     padding: 24px 16px;
@@ -355,6 +412,92 @@
 </style>
 {% endblock %}
 
+{% macro render_documento(d) %}
+        <article class="vert-doc"
+                 data-anio="{{ d.anio }}"
+                 data-buscar="{{ (d.titulo ~ ' ' ~ d.descripcion ~ ' ' ~ d.radicado ~ ' ' ~ d.nombre ~ ' ' ~ d.subruta)|lower }}">
+          <div class="vert-icono vert-icono-{{ d.tipo_clave }}" aria-hidden="true">
+            <i class='bx {{ d.icono }}'></i>
+            <span>{{ d.extension|upper }}</span>
+          </div>
+          <div class="vert-info">
+            <h2 class="vert-titulo">{{ d.titulo }}</h2>
+            {% if d.fecha or d.radicado or d.subruta %}
+            <div class="vert-meta">
+              {% if d.fecha %}
+              <span><i class='bx bx-calendar' aria-hidden="true"></i> {{ d.fecha }}</span>
+              {% endif %}
+              {% if d.radicado %}
+              <span><i class='bx bx-hash' aria-hidden="true"></i> Rad. {{ d.radicado }}</span>
+              {% endif %}
+              {% if d.subruta %}
+              <span><i class='bx bx-folder' aria-hidden="true"></i> {{ d.subruta }}</span>
+              {% endif %}
+            </div>
+            {% endif %}
+            {% if d.subido and d.descripcion and d.descripcion != d.titulo %}
+            <p class="vert-desc">{{ d.descripcion }}</p>
+            {% endif %}
+            <div class="vert-archivo">
+              <i class='bx bx-paperclip' aria-hidden="true"></i>
+              {% if d.titulo != d.nombre %}
+              <span>{{ d.nombre }}</span>
+              <span class="vert-punto" aria-hidden="true">·</span>
+              {% endif %}
+              <span>{{ d.tamano_txt }}</span>
+              {% if d.subido %}
+              <span class="vert-badge vert-badge-nuevo">Registrado</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="vert-acciones">
+            <button type="button"
+                    class="vert-btn vert-btn-ver js-ver-doc"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalVerDoc"
+                    data-titulo="{{ d.titulo }}"
+                    data-nombre="{{ d.nombre }}"
+                    data-tipo="{{ d.tipo }}"
+                    data-extension="{{ d.extension }}"
+                    data-fecha="{{ d.fecha or '' }}"
+                    data-radicado="{{ d.radicado or '' }}"
+                    data-descripcion="{{ d.descripcion or '' }}"
+                    data-subruta="{{ d.subruta or '' }}"
+                    data-tamano="{{ d.tamano_txt }}"
+                    data-preview="{{ '1' if d.previsualizable else '0' }}"
+                    data-url="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta) }}"
+                    data-descargar="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}">
+              <i class='bx bx-show' aria-hidden="true"></i> Ver
+            </button>
+            <a class="vert-btn vert-btn-descargar"
+               href="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}"
+               title="Descargar {{ d.nombre }}">
+              <i class='bx bx-download' aria-hidden="true"></i> Descargar
+            </a>
+          </div>
+        </article>
+{% endmacro %}
+
+{% macro render_carpeta(carpeta) %}
+        <details class="vert-carpeta" data-carpeta="{{ carpeta.ruta }}">
+          <summary class="vert-carpeta-head">
+            <i class='bx bxs-folder' aria-hidden="true"></i>
+            <span class="vert-carpeta-nombre">{{ carpeta.nombre }}</span>
+            <span class="vert-carpeta-meta">
+              {{ carpeta.total }} documento{% if carpeta.total != 1 %}s{% endif %}
+            </span>
+            <i class='bx bx-chevron-down vert-carpeta-chevron' aria-hidden="true"></i>
+          </summary>
+          <div class="vert-carpeta-body">
+            {% for sub in carpeta.carpetas %}{{ render_carpeta(sub) }}{% endfor %}
+            {% for d in carpeta.docs %}{{ render_documento(d) }}{% endfor %}
+            {% if not carpeta.carpetas and not carpeta.docs %}
+            <div class="vert-carpeta-vacia">Carpeta vacía</div>
+            {% endif %}
+          </div>
+        </details>
+{% endmacro %}
+
 {% block content %}
 <div class="ga-page vert-page">
 
@@ -419,71 +562,8 @@
         <i class='bx bx-chevron-down vert-anio-chevron' aria-hidden="true"></i>
       </summary>
       <div class="vert-lista">
-        {% for d in grupo.docs %}
-        <article class="vert-doc"
-                 data-anio="{{ grupo.anio }}"
-                 data-buscar="{{ (d.titulo ~ ' ' ~ d.descripcion ~ ' ' ~ d.radicado ~ ' ' ~ d.nombre ~ ' ' ~ d.subruta)|lower }}">
-          <div class="vert-icono vert-icono-{{ d.tipo_clave }}" aria-hidden="true">
-            <i class='bx {{ d.icono }}'></i>
-            <span>{{ d.extension|upper }}</span>
-          </div>
-          <div class="vert-info">
-            <h2 class="vert-titulo">{{ d.titulo }}</h2>
-            {% if d.fecha or d.radicado or d.subruta %}
-            <div class="vert-meta">
-              {% if d.fecha %}
-              <span><i class='bx bx-calendar' aria-hidden="true"></i> {{ d.fecha }}</span>
-              {% endif %}
-              {% if d.radicado %}
-              <span><i class='bx bx-hash' aria-hidden="true"></i> Rad. {{ d.radicado }}</span>
-              {% endif %}
-              {% if d.subruta %}
-              <span><i class='bx bx-folder' aria-hidden="true"></i> {{ d.subruta }}</span>
-              {% endif %}
-            </div>
-            {% endif %}
-            {% if d.subido and d.descripcion and d.descripcion != d.titulo %}
-            <p class="vert-desc">{{ d.descripcion }}</p>
-            {% endif %}
-            <div class="vert-archivo">
-              <i class='bx bx-paperclip' aria-hidden="true"></i>
-              {% if d.titulo != d.nombre %}
-              <span>{{ d.nombre }}</span>
-              <span class="vert-punto" aria-hidden="true">·</span>
-              {% endif %}
-              <span>{{ d.tamano_txt }}</span>
-              {% if d.subido %}
-              <span class="vert-badge vert-badge-nuevo">Registrado</span>
-              {% endif %}
-            </div>
-          </div>
-          <div class="vert-acciones">
-            <button type="button"
-                    class="vert-btn vert-btn-ver js-ver-doc"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalVerDoc"
-                    data-titulo="{{ d.titulo }}"
-                    data-nombre="{{ d.nombre }}"
-                    data-tipo="{{ d.tipo }}"
-                    data-extension="{{ d.extension }}"
-                    data-fecha="{{ d.fecha or '' }}"
-                    data-radicado="{{ d.radicado or '' }}"
-                    data-descripcion="{{ d.descripcion or '' }}"
-                    data-subruta="{{ d.subruta or '' }}"
-                    data-tamano="{{ d.tamano_txt }}"
-                    data-preview="{{ '1' if d.previsualizable else '0' }}"
-                    data-url="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta) }}"
-                    data-descargar="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}">
-              <i class='bx bx-show' aria-hidden="true"></i> Ver
-            </button>
-            <a class="vert-btn vert-btn-descargar"
-               href="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}"
-               title="Descargar {{ d.nombre }}">
-              <i class='bx bx-download' aria-hidden="true"></i> Descargar
-            </a>
-          </div>
-        </article>
-        {% endfor %}
+        {% for carpeta in grupo.carpetas %}{{ render_carpeta(carpeta) }}{% endfor %}
+        {% for d in grupo.docs %}{{ render_documento(d) }}{% endfor %}
       </div>
     </details>
     {% endfor %}
@@ -625,6 +705,7 @@
     var q = (buscar && buscar.value ? buscar.value : '')
       .trim().toLowerCase();
     var anio = filtroAnio ? filtroAnio.value : '';
+    var filtroActivo = !!(q || anio);
     var visibles = 0;
 
     grupos.forEach(function (grupo) {
@@ -637,10 +718,33 @@
           doc.hidden = !ok;
           if (ok) n += 1;
         });
+      Array.prototype.forEach.call(
+        grupo.querySelectorAll('.vert-carpeta'), function (carpeta) {
+          var visiblesCarpeta = carpeta.querySelectorAll(
+            '.vert-doc:not([hidden])').length;
+          var head = null;
+          for (var i = 0; i < carpeta.children.length; i += 1) {
+            if (carpeta.children[i].classList.contains('vert-carpeta-head')) {
+              head = carpeta.children[i];
+              break;
+            }
+          }
+          var metaCarpeta = head
+            ? head.querySelector('.vert-carpeta-meta') : null;
+          if (metaCarpeta) {
+            metaCarpeta.textContent = textoDocumento(visiblesCarpeta);
+          }
+          if (filtroActivo) {
+            carpeta.hidden = visiblesCarpeta === 0;
+            if (visiblesCarpeta > 0) carpeta.open = true;
+          } else {
+            carpeta.hidden = false;
+          }
+        });
       grupo.hidden = n === 0;
       var meta = grupo.querySelector('.vert-anio-meta');
       if (meta) meta.textContent = textoDocumento(n);
-      if ((q || anio) && n > 0) grupo.open = true;
+      if (filtroActivo && n > 0) grupo.open = true;
       visibles += n;
     });
 
