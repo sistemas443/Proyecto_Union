@@ -32,7 +32,7 @@ SEDE_GENERAL_POR_DEFECTO = 'todas'
 LINEAS_GENERAL = {
     'produccion': {
         'nombre': 'Producción',
-        'descripcion': 'Planta Vargas · indicadores de la línea de producción',
+        'descripcion': 'Planta Vargas · capturación de datos de la línea de producción',
         'sede': 'vargas',
         'icono': 'bx-buildings',
         'temas': {
@@ -58,16 +58,10 @@ LINEAS_GENERAL = {
     },
     'levante': {
         'nombre': 'Levante',
-        'descripcion': 'Planta Lourdes · indicadores de la línea de levante',
+        'descripcion': 'Planta Lourdes · capturación de datos de la línea de levante',
         'sede': 'lourdes',
         'icono': 'bx-home-alt',
         'temas': {
-            'agua': {
-                'nombre': 'Parámetros del agua Lourdes',
-                'descripcion': 'Cloro, pH y análisis de laboratorio del agua de levante.',
-                'icono': 'bx-water',
-                'activo': True,
-            },
             'mortalidad': {
                 'nombre': 'Mortalidad',
                 'descripcion': 'Aves muertas y porcentaje de mortalidad del ciclo.',
@@ -82,7 +76,7 @@ LINEAS_GENERAL = {
 # (directamente o dentro de Huella de carbono).
 TEMAS_MIGRADOS_A_CAPTURA = {
     'produccion': ('mortalidad', 'gallinaza', 'energia'),
-    'levante': ('mortalidad',),
+    'levante': ('agua', 'mortalidad'),
 }
 
 
@@ -121,25 +115,7 @@ SECCIONES_GENERAL = {
 
 # Submódulos por tema. Cada entrada sin `hijos` abre un tablero; con `hijos`
 # abre una página de módulos.
-SUBMODULOS_POR_TEMA = {
-    ('levante', 'agua'): [
-        {
-            'clave': 'consumo',
-            'nombre': 'Consumo agua',
-            'descripcion': 'Consumo promedio de agua por ave.',
-            'icono': 'bx-droplet',
-            'hijos': [
-                {
-                    'clave': 'domestica',
-                    'nombre': 'Consumo prom. de agua doméstica levante',
-                    'descripcion': 'Consumo promedio diario de agua doméstica medido en lavandería (m³/día).',
-                    'icono': 'bx-water',
-                    'indicadores': ['g_consumo_agua_domestica_lev'],
-                },
-            ],
-        },
-    ],
-}
+SUBMODULOS_POR_TEMA = {}
 
 
 def submodulos_de(linea, tema):
