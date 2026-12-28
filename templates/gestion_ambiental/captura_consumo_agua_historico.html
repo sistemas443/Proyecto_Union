@@ -720,138 +720,6 @@
     {% endif %}
   </div>
 
-  {% if balance %}
-  <section class="hist-balance" id="cardBalanceHidrico"
-           aria-label="Balance hídrico {{ balance.anio }}">
-    <div class="hist-grafica-head">
-      <div>
-        <h2><i class='bx bx-water' aria-hidden="true"></i> Balance hídrico</h2>
-        <p>
-          Entrada = aves + doméstico; salidas = aves + doméstico + lavandería.
-          Datos reales del histórico de consumo de agua de {{ conf.nombre }} para {{ balance.anio }}.
-        </p>
-      </div>
-      <div class="hist-grafica-acciones">
-        <form class="hist-grafica-periodo" method="get"
-              action="{{ url_for('gestion_ambiental.historico_consumo_agua') }}"
-              aria-label="Año del balance hídrico">
-          <input type="hidden" name="sede" value="{{ sede }}">
-          <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
-          <label>
-            <span>Año</span>
-            <select name="anio" onchange="this.form.submit()">
-              {% for anio in anios %}
-              <option value="{{ anio }}"{{ ' selected' if balance.anio == anio }}>{{ anio }}</option>
-              {% endfor %}
-            </select>
-          </label>
-        </form>
-      </div>
-    </div>
-
-    {% if not balance.tiene_datos %}
-    <p class="hb-nota">
-      <i class='bx bx-info-circle' aria-hidden="true"></i>
-      No hay consumos registrados para {{ balance.anio }}.
-    </p>
-    {% endif %}
-
-    <div class="hb-grid">
-      <div class="hb-tabla-wrap">
-        <table class="hb-tabla"
-               aria-label="Balance hídrico mensual de {{ conf.nombre }} en {{ balance.anio }}">
-          <thead>
-            <tr>
-              <th scope="col">Mes</th>
-              <th scope="col">Entrada (m³)<small>Aves + Doméstico</small></th>
-              <th scope="col">Salidas (m³)<small>Aves + Doméstico + Lavandería</small></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for m in balance.meses %}
-            <tr{% if mes_sel == m.mes %} class="is-activo"{% endif %}>
-              <th scope="row">{{ m.nombre }}</th>
-              <td>{{ m.entrada_txt }}</td>
-              <td>{{ m.salida_txt }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Total {{ balance.anio }}</th>
-              <td>{{ balance.total_entrada_txt }}</td>
-              <td>{{ balance.total_salidas_base_txt }}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-
-      <div>
-        <div class="hb-bloque">
-          <h3>Almacenamiento en tanques</h3>
-          <table class="hb-tanques" aria-label="Almacenamiento en tanques">
-            <thead>
-              <tr>
-                <th scope="col">Tanques (m³)</th>
-                <th scope="col">Cantidad</th>
-                <th scope="col">Total m³</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for t in balance.tanques %}
-              <tr>
-                <td>{{ t.capacidad_txt }}</td>
-                <td>{{ t.cantidad_txt }}</td>
-                <td>{{ t.total_txt }}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row" colspan="2">Total almacenamiento</th>
-                <td>{{ balance.almacenamiento_txt }}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        <div class="hb-resultados">
-          <div class="hb-resultado is-destacado" style="grid-column: 1 / -1;">
-            <span>Total salidas (m³)</span>
-            <strong>{{ balance.total_salidas_txt }}</strong>
-            <small>Salidas del año + almacenamiento</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Pérdidas anuales (m³)</span>
-            <strong>{{ balance.perdidas_anual_txt }}</strong>
-            <small>Salidas - entradas</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Pérdidas mensuales (m³)</span>
-            <strong>{{ balance.perdidas_mensuales_txt }}</strong>
-            <small>Pérdidas anuales / 12</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Pérdidas diarias (m³)</span>
-            <strong>{{ balance.perdidas_diarias_txt }}</strong>
-            <small>Pérdidas anuales / 365</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Porcentaje de pérdidas</span>
-            <strong>{{ balance.porcentaje_perdidas_txt }} %</strong>
-            <small>Pérdidas / total entrada</small>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <p class="hb-nota">
-      <i class='bx bx-info-circle' aria-hidden="true"></i>
-      Cálculo con las diferencias entre lecturas de los contadores. Se descartan diferencias negativas y picos atípicos por reinicios o errores de lectura.
-    </p>
-  </section>
-  {% endif %}
-
   {% if datos.filas %}
   <p class="hist-hint">
     <i class='bx bx-move-horizontal'></i>
@@ -1002,6 +870,139 @@
   <script type="application/json" id="graficaConsumoJson">{{ grafica | tojson }}</script>
   {% endif %}
   {% endif %}
+
+  {% if balance %}
+  <section class="hist-balance" id="cardBalanceHidrico"
+           aria-label="Balance hídrico {{ balance.anio }}">
+    <div class="hist-grafica-head">
+      <div>
+        <h2><i class='bx bx-water' aria-hidden="true"></i> Balance hídrico</h2>
+        <p>
+          Entrada = aves + doméstico; salidas = aves + doméstico + lavandería.
+          Datos reales del histórico de consumo de agua de {{ conf.nombre }} para {{ balance.anio }}.
+        </p>
+      </div>
+      <div class="hist-grafica-acciones">
+        <form class="hist-grafica-periodo" method="get"
+              action="{{ url_for('gestion_ambiental.historico_consumo_agua') }}"
+              aria-label="Año del balance hídrico">
+          <input type="hidden" name="sede" value="{{ sede }}">
+          <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+          <label>
+            <span>Año</span>
+            <select name="anio" onchange="this.form.submit()">
+              {% for anio in anios %}
+              <option value="{{ anio }}"{{ ' selected' if balance.anio == anio }}>{{ anio }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </form>
+      </div>
+    </div>
+
+    {% if not balance.tiene_datos %}
+    <p class="hb-nota">
+      <i class='bx bx-info-circle' aria-hidden="true"></i>
+      No hay consumos registrados para {{ balance.anio }}.
+    </p>
+    {% endif %}
+
+    <div class="hb-grid">
+      <div class="hb-tabla-wrap">
+        <table class="hb-tabla"
+               aria-label="Balance hídrico mensual de {{ conf.nombre }} en {{ balance.anio }}">
+          <thead>
+            <tr>
+              <th scope="col">Mes</th>
+              <th scope="col">Entrada (m³)<small>Aves + Doméstico</small></th>
+              <th scope="col">Salidas (m³)<small>Aves + Doméstico + Lavandería</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in balance.meses %}
+            <tr{% if mes_sel == m.mes %} class="is-activo"{% endif %}>
+              <th scope="row">{{ m.nombre }}</th>
+              <td>{{ m.entrada_txt }}</td>
+              <td>{{ m.salida_txt }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total {{ balance.anio }}</th>
+              <td>{{ balance.total_entrada_txt }}</td>
+              <td>{{ balance.total_salidas_base_txt }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div>
+        <div class="hb-bloque">
+          <h3>Almacenamiento en tanques</h3>
+          <table class="hb-tanques" aria-label="Almacenamiento en tanques">
+            <thead>
+              <tr>
+                <th scope="col">Tanques (m³)</th>
+                <th scope="col">Cantidad</th>
+                <th scope="col">Total m³</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in balance.tanques %}
+              <tr>
+                <td>{{ t.capacidad_txt }}</td>
+                <td>{{ t.cantidad_txt }}</td>
+                <td>{{ t.total_txt }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colspan="2">Total almacenamiento</th>
+                <td>{{ balance.almacenamiento_txt }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="hb-resultados">
+          <div class="hb-resultado is-destacado" style="grid-column: 1 / -1;">
+            <span>Total salidas (m³)</span>
+            <strong>{{ balance.total_salidas_txt }}</strong>
+            <small>Salidas del año + almacenamiento</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Pérdidas anuales (m³)</span>
+            <strong>{{ balance.perdidas_anual_txt }}</strong>
+            <small>Salidas - entradas</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Pérdidas mensuales (m³)</span>
+            <strong>{{ balance.perdidas_mensuales_txt }}</strong>
+            <small>Pérdidas anuales / 12</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Pérdidas diarias (m³)</span>
+            <strong>{{ balance.perdidas_diarias_txt }}</strong>
+            <small>Pérdidas anuales / 365</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Porcentaje de pérdidas</span>
+            <strong>{{ balance.porcentaje_perdidas_txt }} %</strong>
+            <small>Pérdidas / total entrada</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="hb-nota">
+      <i class='bx bx-info-circle' aria-hidden="true"></i>
+      Cálculo con las diferencias entre lecturas de los contadores. Se descartan diferencias negativas y picos atípicos por reinicios o errores de lectura.
+    </p>
+  </section>
+  {% endif %}
+
 </div>
 {% endblock %}
 
