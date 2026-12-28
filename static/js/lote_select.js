@@ -13,6 +13,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!contenedor) return;
     contenedor.classList.add('lp');
     const mostrarIndicador = select.dataset.loteIndicador === '1';
+    const placeholderMultiple = select.dataset.lotePlaceholder || 'Todos los lotes';
+    const mostrarOpcionTodos = select.dataset.loteOpcionTodos !== '0';
 
     // Modo múltiple: clic en un lote lo marca/desmarca sin cerrar el panel.
     const multiple = select.multiple || select.dataset.loteMultiple === '1';
@@ -38,7 +40,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     let opciones = leerOpciones();
-    if (!opciones.length) return;
 
     let estado = opciones.some(function (o) { return o.estado === 'ACTIVO'; })
       ? 'ACTIVO'
@@ -127,7 +128,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const elegidas = opcionesElegidas();
         valorEl.classList.toggle('lp-placeholder', !elegidas.length);
         if (!elegidas.length) {
-          valorEl.textContent = 'Todos los lotes';
+          valorEl.textContent = placeholderMultiple;
         } else if (elegidas.length === 1) {
           valorEl.textContent = 'LOTE ' + elegidas[0].etiqueta;
         } else {
@@ -140,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         trigger.title = elegidas.length
           ? elegidas.map(function (o) { return 'LOTE ' + o.valor; }).join(', ')
-          : 'Todos los lotes';
+          : placeholderMultiple;
         return;
       }
 
@@ -179,6 +180,15 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     select.lpRefrescar = function () {
       opciones = leerOpciones();
+      if (opciones.length && !opciones.some(function (o) { return o.estado === estado; })) {
+        estado = opciones.some(function (o) { return o.estado === 'ACTIVO'; })
+          ? 'ACTIVO' : opciones[0].estado;
+        tabs.forEach(function (tab) {
+          const activo = tab.dataset.estado === estado;
+          tab.classList.toggle('activo', activo);
+          tab.setAttribute('aria-selected', activo ? 'true' : 'false');
+        });
+      }
       contar();
       pintar();
       actualizarValor();
@@ -211,7 +221,7 @@ document.addEventListener('DOMContentLoaded', function () {
       let html = '';
 
       // En modo múltiple: opción para limpiar y no filtrar por lote.
-      if (multiple && !termino) {
+      if (multiple && mostrarOpcionTodos && !termino) {
         const sinLote = !opciones.some(function (o) { return o.opcion.selected; });
         html += '<button type="button" class="lp-opcion lp-opcion-todos' +
           (sinLote ? ' seleccionada' : '') + '" data-todos="1">' +

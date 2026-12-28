@@ -1,0 +1,176 @@
+{% macro mini_histograma(valores, prefijo='g', ancho=104, alto=18) -%}
+  {%- set max_v = valores|max if valores else 0 -%}
+  {%- set max_ref = max_v if max_v > 0 else 1 -%}
+  {%- set cantidad = valores|length -%}
+  {%- set pad = 1 -%}
+  {%- set area = ancho - (pad * 2) -%}
+  {%- set slot = area / cantidad -%}
+  {%- set bar_w = slot * 0.80 -%}
+  {%- set base_y = alto - 1 -%}
+  {%- set max_h = alto - 2 -%}
+  <svg class="ser-mini-hist" width="{{ ancho }}" height="{{ alto }}" viewBox="0 0 {{ ancho }} {{ alto }}" preserveAspectRatio="none" role="img" aria-label="Histograma de grupos 0 a 18">
+    <line x1="{{ pad }}" y1="{{ base_y }}" x2="{{ ancho - pad }}" y2="{{ base_y }}" class="ser-mini-hist-base"></line>
+    {%- for valor_bruto in valores %}
+      {%- set valor = valor_bruto|int %}
+      {%- if valor > 0 %}
+        {%- set altura = valor / max_ref * max_h %}
+        {%- set x = pad + loop.index0 * slot + (slot - bar_w) / 2 %}
+        {%- set y = base_y - altura %}
+        <g class="ser-mini-hist-bar">
+          <title>{{ prefijo }}{{ loop.index0 }}: {{ valor }} sueros</title>
+          <rect x="{{ '%.2f'|format(x) }}" y="{{ '%.2f'|format(y) }}" width="{{ '%.2f'|format(bar_w) }}" height="{{ '%.2f'|format(altura) }}"></rect>
+        </g>
+      {%- endif %}
+    {%- endfor %}
+  </svg>
+{%- endmacro %}
+      <table id="serTablaUnificada" class="ser-table ser-xls-table ser-tabla-unificada" data-modo="{{ modo_listado }}">
+        <thead>
+          <tr>
+            <th class="ser-xls-th ser-col-fecha" title="Fecha de toma de muestra">FECHA</th>
+            <th class="ser-xls-th ser-col-codigo" title="Código / Historia">CÓDIGO</th>
+            <th class="ser-xls-th ser-col-lote" title="Lote (clic para ver su resumen)">LOTE</th>
+            {% if mostrar_enf %}
+            <th class="ser-xls-th ser-col-enf" title="Enfermedad">ENF</th>
+            {% endif %}
+            <th class="ser-xls-th ser-col-edad num" title="Edad / Semana">EDAD</th>
+            <th class="ser-xls-th ser-col-labcol" title="Laboratorio">LABORATORIO</th>
+            <th class="ser-xls-th ser-col-kitcol" title="Kit ELISA">KIT ELISA</th>
+            {% for i in range(19) %}
+            <th class="ser-xls-th ser-xls-ghead num{% if i == 0 %} ser-col-gfirst{% endif %}{% if i == 18 %} ser-col-glast{% endif %}"
+                title="Grupo de título {{ i }}">{{ i }}</th>
+            {% endfor %}
+            <th class="ser-xls-th ser-col-hist" title="Histograma de distribución 0–18">HISTOGRAMAS</th>
+            <th class="ser-xls-th ser-col-metric-first ser-col-metricas num" title="MediaG / PG">PG</th>
+            <th class="ser-xls-th ser-col-metric ser-col-metricas num" title="% CV">CV</th>
+            <th class="ser-xls-th ser-col-metric ser-col-metricas num" title="Mínimo">MIN</th>
+            <th class="ser-xls-th ser-col-metric ser-col-metricas num" title="Máximo">MAX</th>
+            <th class="ser-xls-th ser-col-pdfcol" title="Detalle de la evaluación y PDF adjunto">DETALLE</th>
+            <th class="ser-xls-th ser-col-grafico" title="Gráfico PG por edad del lote / enfermedad">GRÁFICO PG</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lote in lotes_agrupados %}
+            {% for grupo in lote.grupos %}
+              {% for fila in grupo.filas %}
+              <tr class="ser-xls-row js-fila-evaluacion{% if not fila.activa %} ser-row-anulada{% endif %}"
+                  data-id="{{ fila.id }}"
+                  data-lote-id="{{ fila.id_lote }}"
+                  data-grupo-clave="{{ grupo.clave }}"
+                  data-grupo-filas="{{ grupo.filas|length }}"
+                  data-grupo-fin="{{ '1' if grupo.es_fin_lote else '0' }}"
+                  tabindex="0"
+                  {% if not fila.activa %}title="Medición anulada: {{ fila.motivo_anulacion or 'sin motivo registrado' }}"{% else %}title="Clic para ver la evaluación completa de {{ fila.codigo_historia }}"{% endif %}>
+                <td class="ser-xls-td ser-col-fecha"><span class="ser-xls-date">{{ fila.fecha_display }}</span></td>
+                <td class="ser-xls-td ser-col-codigo"><span class="ser-xls-code">{{ fila.codigo_historia }}</span></td>
+                <td class="ser-xls-td ser-col-lote js-ampliar-lote" data-lote-id="{{ fila.id_lote }}"
+                    role="button" tabindex="0" title="Ver resumen del lote {{ fila.lote }}"
+                    aria-label="Ver resumen del lote {{ fila.lote }}">
+                  <span class="ser-xls-lote">{{ fila.lote }}</span>
+                </td>
+                {% if mostrar_enf %}
+                <td class="ser-xls-td ser-col-enf">
+                  <span class="ser-enf-tag ser-enf-tag-{{ (fila.enfermedad_codigo or '')|lower }}" title="{{ fila.enfermedad_codigo }} · {{ fila.enfermedad_nombre }}">{{ fila.enfermedad_codigo }}</span>
+                </td>
+                {% endif %}
+                <td class="ser-xls-td ser-col-edad num"><span class="ser-xls-edad">{{ fila.semana }}</span></td>
+                <td class="ser-xls-td ser-col-labcol ser-lab-cell" title="Laboratorio: {{ fila.laboratorio_nombre or '—' }}">{{ fila.laboratorio_nombre or '—' }}</td>
+                <td class="ser-xls-td ser-col-kitcol ser-kit-cell ser-kit-tone-{{ fila.kit_tono or 0 }}" title="Kit ELISA: {{ fila.kit_nombre or '—' }}">{{ fila.kit_nombre or '—' }}</td>
+                {% for i in range(19) %}
+                {% set valor_g = fila.g_valores[i] %}
+                <td class="ser-xls-td ser-xls-gcell num{% if fila.ref_inicio is not none and fila.ref_inicio <= i <= fila.ref_fin %} ser-xls-ref-cell{% endif %}{% if i == 0 %} ser-col-gfirst{% endif %}{% if i == 18 %} ser-col-glast{% endif %}"
+                    data-g="g{{ i }}">{% if valor_g > 0 %}{{ valor_g }}{% endif %}</td>
+                {% endfor %}
+                <td class="ser-xls-td ser-col-hist ser-xls-histcell js-ampliar-histograma"
+                    data-id="{{ fila.id }}"
+                    role="button" tabindex="0"
+                    title="Clic para ampliar histograma"
+                    aria-label="Ampliar histograma de {{ fila.codigo_historia }}">
+                  {{ mini_histograma(fila.g_valores, 'g', 84, 16) }}
+                </td>
+                <td class="ser-xls-td ser-col-metric-first ser-col-metricas num ser-xls-metric ser-xls-pg js-resaltado-cell js-pg-cell{% if fila.pg_resaltado == 'verde' %} ser-celda-verde{% elif fila.pg_resaltado == 'rojo' %} ser-celda-rojo{% endif %}"
+                    data-id="{{ fila.id }}" data-campo="pg" data-resaltado="{{ fila.pg_resaltado or '' }}"
+                    title="Clic para resaltar PG">{{ fila.media_g_fmt }}</td>
+                <td class="ser-xls-td ser-col-metric ser-col-metricas num ser-xls-metric">{{ fila.cv_pct_fmt }}</td>
+                <td class="ser-xls-td ser-col-metric ser-col-metricas num ser-xls-metric js-resaltado-cell{% if fila.min_resaltado == 'verde' %} ser-celda-verde{% elif fila.min_resaltado == 'rojo' %} ser-celda-rojo{% endif %}"
+                    data-id="{{ fila.id }}" data-campo="min" data-resaltado="{{ fila.min_resaltado or '' }}"
+                    title="Clic para resaltar MIN">{{ fila.minimo_fmt }}</td>
+                <td class="ser-xls-td ser-col-metric ser-col-metricas num ser-xls-metric js-resaltado-cell{% if fila.max_resaltado == 'verde' %} ser-celda-verde{% elif fila.max_resaltado == 'rojo' %} ser-celda-rojo{% endif %}"
+                    data-id="{{ fila.id }}" data-campo="max" data-resaltado="{{ fila.max_resaltado or '' }}"
+                    title="Clic para resaltar MAX">{{ fila.maximo_fmt }}</td>
+                <td class="ser-xls-td ser-col-pdfcol ser-col-detalle">
+                  <div class="ser-detalle-celda-acciones">
+                    {% if fila.id_adjunto %}
+                    <a class="ser-pdf-badge js-pdf-adjunto"
+                       href="{{ url_for('serologias.adjunto', id_adjunto=fila.id_adjunto) }}"
+                       target="_blank" rel="noopener"
+                       title="Abrir PDF adjunto: {{ fila.adjunto_nombre or 'documento.pdf' }}"
+                       aria-label="Ver PDF de {{ fila.codigo_historia }}">
+                      <i class='bx bxs-file-pdf' aria-hidden="true"></i><span>PDF</span>
+                    </a>
+                    {% else %}
+                    <span class="ser-pdf-empty" title="Sin PDF adjunto">—</span>
+                    {% endif %}
+                    <button type="button" class="ser-detalle-ver js-ampliar-medicion" data-id="{{ fila.id }}"
+                            title="Ver detalle de la evaluación" aria-label="Ver detalle de {{ fila.codigo_historia }}">
+                      <i class='bx bx-show' aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </td>
+                {% if loop.first %}
+                <td class="ser-xls-td ser-col-grafico{% if grupo.es_fin_lote %} ser-grafico-fin-lote{% endif %}"
+                    rowspan="{{ grupo.filas|length + 1 }}"
+                    data-lote-id="{{ lote.id_lote }}" data-grupo-clave="{{ grupo.clave }}">
+                  <div class="ser-grupo-chart-wrap" style="--filas: {{ grupo.filas|length }}">
+                    <canvas class="js-grafico-grupo"
+                            data-grupo-clave="{{ grupo.clave }}"
+                            data-lote-id="{{ lote.id_lote }}"
+                            data-grupo-etiqueta="LOTE {{ lote.lote }}{% if lote.grupos|length > 1 %} · {{ grupo.enfermedad_codigo }}{% endif %}"
+                            role="img"
+                            tabindex="0"
+                            title="Clic para abrir el resumen del lote {{ lote.lote }}"
+                            aria-label="Gráfico PG por edad de LOTE {{ lote.lote }}{% if lote.grupos|length > 1 %} · {{ grupo.enfermedad_codigo }}{% endif %}"></canvas>
+                    <div class="ser-grupo-chart-vacio" hidden>Sin PG</div>
+                  </div>
+                </td>
+                {% endif %}
+              </tr>
+              {% endfor %}
+              <tr class="ser-fila-total-grupo js-total-grupo{% if loop.last %} ser-total-fin-lote{% endif %}"
+                  data-lote-id="{{ lote.id_lote }}"
+                  data-grupo-clave="{{ grupo.clave }}"
+                  tabindex="0"
+                  title="Ver resumen del lote {{ lote.lote }}{% if lote.grupos|length > 1 %} · {{ grupo.enfermedad_codigo }}{% endif %}">
+                <td class="ser-xls-td ser-total-label" colspan="{{ 5 if mostrar_enf else 4 }}">
+                  Total {{ lote.lote }}{% if lote.grupos|length > 1 %} · {{ grupo.enfermedad_codigo }}{% endif %}
+                </td>
+                <td class="ser-xls-td ser-col-labcol ser-total-blank" aria-hidden="true"></td>
+                <td class="ser-xls-td ser-col-kitcol ser-total-kits"
+                    title="{% if grupo.kits|length > 1 %}Kits mezclados: {% for kit in grupo.kits %}{{ kit.nombre }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Kit del bloque{% endif %}">
+                  {% if grupo.kits|length > 1 %}
+                  <span class="ser-total-kits-dots">
+                    {% for kit in grupo.kits %}<i class="ser-total-kit-dot ser-kit-dot-{{ kit.tono or 0 }}"></i>{% endfor %}
+                  </span>
+                  {% endif %}
+                </td>
+                {% for valor in grupo.sumas_g %}
+                <td class="ser-xls-td ser-total-g num{% if loop.index0 == 0 %} ser-col-gfirst{% endif %}{% if loop.index0 == 18 %} ser-col-glast{% endif %}">{{ '{:,}'.format(valor) }}</td>
+                {% endfor %}
+                <td class="ser-xls-td ser-col-hist ser-total-hist">
+                  <span class="js-ampliar-histograma-grupo"
+                        data-grupo-clave="{{ grupo.clave }}"
+                        role="button" tabindex="0"
+                        title="Ampliar histograma acumulado de Total {{ lote.lote }}{% if lote.grupos|length > 1 %} · {{ grupo.enfermedad_codigo }}{% endif %}">
+                    {{ mini_histograma(grupo.sumas_g, 'Total g', 76, 24) }}
+                  </span>
+                </td>
+                <td class="ser-xls-td ser-col-metric ser-col-metricas ser-total-blank" aria-hidden="true"></td>
+                <td class="ser-xls-td ser-col-metric ser-col-metricas ser-total-blank" aria-hidden="true"></td>
+                <td class="ser-xls-td ser-col-metric ser-col-metricas ser-total-blank" aria-hidden="true"></td>
+                <td class="ser-xls-td ser-col-metric ser-col-metricas ser-total-blank" aria-hidden="true"></td>
+                <td class="ser-xls-td ser-col-pdfcol ser-total-blank" aria-hidden="true"></td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>

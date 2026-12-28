@@ -15,12 +15,16 @@ from psycopg2 import errors as pg_errors
 
 from models.auditoria.services import registrar_cambio
 from models.base import get_db_connection
+from models.catalogos_comunes import (
+    mensaje_duplicado, normalizar_nombre_catalogo, validar_nombre_disponible,
+)
 from models.serologias import adjuntos, model
 from models.serologias.schemas import (
     CATALOGO_PERSONAS,
+    CATALOGOS_RAPIDOS,
     CODIGO_MAX,
-    CV_MAX,
     CUTOFF_SP_MAX,
+    CV_MAX,
     DuplicadoError,
     ENFERMEDADES_ALERTA_POSITIVOS,
     ErrorValidacion,
@@ -29,13 +33,19 @@ from models.serologias.schemas import (
     G_FIELDS,
     GRANJA_MAX,
     HISTOGRAM_BINS,
+    KIT_TONOS_ESPECIALES,
+    KIT_TONOS_PALETA,
+    KIT_TONOS_TOTAL,
     LOTE_KIT_MAX,
     MOTIVO_MUESTREO_MAX,
     MOTIVO_ANULACION_MAX,
     MOTIVOS_MUESTREO,
     NUMERO_MAX,
     OBSERVACIONES_MAX,
+    PG_RESALTADOS,
     REPORTE_LAB_MAX,
+    RESALTADO_CAMPOS,
+    RESALTADOS_VALIDOS,
     SEMANA_MAX,
     SEMANA_MIN,
     SMALLINT_MAX,
@@ -156,11 +166,21 @@ def _clave_orden_natural(texto: str) -> tuple:
     )
 
 
+def _tono_kit(nombre, id_kit=None) -> int:
+    """Asigna un índice determinista de color legible para cada kit ELISA."""
+    texto = _limpiar_espacios(str(nombre or '')).lower()
+    if texto in KIT_TONOS_ESPECIALES:
+        return int(KIT_TONOS_ESPECIALES[texto])
+    semilla = f"{texto}|{id_kit if id_kit is not None else ''}"
+    total = sum((indice + 1) * ord(caracter) for indice, caracter in enumerate(semilla))
+    return total % KIT_TONOS_TOTAL
+
+
 def _sombra_bloque(sumas_g: list[int]) -> tuple[int | None, int | None, str]:
     """Calcula la ventana dinámica de exactamente 9 columnas para el bloque.
 
     Regla:
-    - total = suma de aves de g0..g18.
+    - total = suma de sueros de g0..g18.
     - Si total == 0 no se sombrea (None, None, '').
     - promedio ponderado = sum(i * suma_g[i]) / total.
     - centro = round(promedio ponderado).
@@ -395,7 +415,7 @@ def normalizar_medicion(
         else:
             normalizado['id_lote'] = id_lote
 
-    # Granja / Sede
+    # Sede (catálogo normalizado compartido Lourdes / Vargas)
     granja_raw = datos.get('granja_sede')
     granja_existente = str((existente or {}).get('granja_sede') or '').strip()
     granja_requerida = existente is None or bool(granja_existente)
@@ -405,17 +425,29 @@ def normalizar_medicion(
     elif isinstance(granja_raw, str):
         granja = _limpiar_espacios(granja_raw)
     else:
-        _guardar_error(errores, 'granja_sede', 'La Granja / Sede no es válida.')
+        _guardar_error(errores, 'granja_sede', 'La Sede no es válida.')
     if 'granja_sede' not in errores:
         if not granja and granja_requerida:
-            _guardar_error(errores, 'granja_sede', 'La Granja / Sede es obligatoria.')
+            _guardar_error(errores, 'granja_sede', 'La Sede es obligatoria.')
         elif len(granja) > GRANJA_MAX:
             _guardar_error(
                 errores, 'granja_sede',
-                f'La Granja / Sede no puede superar {GRANJA_MAX} caracteres.',
+                f'La Sede no puede superar {GRANJA_MAX} caracteres.',
             )
+        elif granja:
+            sede = model.obtener_sede_por_codigo(cur, granja)
+            es_actual = bool(
+                existente and granja_existente
+                and granja_existente.upper() == str((sede or {}).get('codigo') or '').upper()
+            )
+            if not sede:
+                _guardar_error(errores, 'granja_sede', 'Selecciona una Sede válida del catálogo.')
+            elif not sede.get('activo') and not es_actual:
+                _guardar_error(errores, 'granja_sede', 'La Sede seleccionada está inactiva; elige una activa.')
+            else:
+                normalizado['granja_sede'] = str(sede.get('codigo') or '').upper()
         else:
-            normalizado['granja_sede'] = granja or None
+            normalizado['granja_sede'] = None
 
     # Sububicación retirada del formulario: nuevas mediciones guardan NULL;
     # en edición se conserva el valor histórico sin validarlo.
@@ -492,6 +524,9 @@ def normalizar_medicion(
     )
     valores_muestras: dict[str, int | None] = {}
     for campo, etiqueta in campos_muestras:
+        if campo not in datos and existente is not None:
+            valores_muestras[campo] = existente.get(campo)
+            continue
         bruto = datos.get(campo)
         if bruto is None or (isinstance(bruto, str) and not bruto.strip()):
             valores_muestras[campo] = None
@@ -502,8 +537,9 @@ def normalizar_medicion(
             _guardar_error(errores, campo, str(exc))
 
     existente_muestras = bool(existente and any(
-        existente.get(c) is not None
-        for c in ('muestras_negativas', 'muestras_dudosas', 'muestras_positivas')
+        existente.get(c) is not None for c in (
+            'muestras_negativas', 'muestras_dudosas', 'muestras_positivas',
+        )
     ))
     tiene_muestras = any(valor is not None for valor in valores_muestras.values())
     requiere_muestras = existente is None or existente_muestras or tiene_muestras
@@ -511,12 +547,12 @@ def normalizar_medicion(
         for campo, _ in campos_muestras:
             normalizado[campo] = None
     else:
-        if valores_muestras.get('muestras_dudosas') is None and 'muestras_dudosas' not in errores:
-            valores_muestras['muestras_dudosas'] = 0
         if valores_muestras.get('muestras_negativas') is None and 'muestras_negativas' not in errores:
             _guardar_error(errores, 'muestras_negativas', 'Las muestras negativas son obligatorias.')
         if valores_muestras.get('muestras_positivas') is None and 'muestras_positivas' not in errores:
             _guardar_error(errores, 'muestras_positivas', 'Las muestras positivas son obligatorias.')
+        if valores_muestras.get('muestras_dudosas') is None and 'muestras_dudosas' not in errores:
+            valores_muestras['muestras_dudosas'] = 0
         for campo, _ in campos_muestras:
             normalizado[campo] = valores_muestras.get(campo)
         if (
@@ -524,13 +560,36 @@ def normalizar_medicion(
             and all(g in normalizado for g in G_FIELDS)
         ):
             total_histograma = sum(int(normalizado.get(g) or 0) for g in G_FIELDS)
-            suma_muestras = sum(int(valores_muestras[campo]) for campo, _ in campos_muestras)
+            suma_muestras = (
+                int(valores_muestras['muestras_negativas'])
+                + int(valores_muestras['muestras_dudosas'])
+                + int(valores_muestras['muestras_positivas'])
+            )
             if suma_muestras != total_histograma:
                 _guardar_error(
                     errores, 'positividad',
                     f'Negativas + dudosas + positivas ({suma_muestras}) debe ser igual '
-                    f'al total de aves del histograma ({total_histograma}).',
+                    f'al total de sueros del histograma ({total_histograma}).',
                 )
+
+    # Cut-off S/P (opcional; en ediciones externas que no lo envían se conserva)
+    if 'cutoff_sp' not in datos and existente is not None:
+        normalizado['cutoff_sp'] = existente.get('cutoff_sp')
+    else:
+        cutoff_raw = datos.get('cutoff_sp')
+        if cutoff_raw is None:
+            normalizado['cutoff_sp'] = None
+        elif not isinstance(cutoff_raw, str):
+            _guardar_error(errores, 'cutoff_sp', 'El cut-off S/P no es válido.')
+        else:
+            cutoff = cutoff_raw.strip()
+            if len(cutoff) > CUTOFF_SP_MAX:
+                _guardar_error(
+                    errores, 'cutoff_sp',
+                    f'El cut-off S/P no puede superar {CUTOFF_SP_MAX} caracteres.',
+                )
+            else:
+                normalizado['cutoff_sp'] = cutoff or None
 
     # Estadística complementaria opcional
     for campo, etiqueta in (
@@ -546,23 +605,8 @@ def normalizar_medicion(
         except ValueError as exc:
             _guardar_error(errores, campo, str(exc))
 
-    # Trazabilidad de laboratorio: solo cut-off S/P sigue en el formulario.
-    # Los campos retirados conservan el valor histórico en edición y quedan NULL en nuevos.
-    cutoff_raw = datos.get('cutoff_sp')
-    if cutoff_raw is None:
-        normalizado['cutoff_sp'] = None
-    elif not isinstance(cutoff_raw, str):
-        _guardar_error(errores, 'cutoff_sp', 'El Cut-off S/P no es válido.')
-    else:
-        cutoff = _limpiar_espacios(cutoff_raw)
-        if len(cutoff) > CUTOFF_SP_MAX:
-            _guardar_error(
-                errores, 'cutoff_sp',
-                f'El Cut-off S/P no puede superar {CUTOFF_SP_MAX} caracteres.',
-            )
-        else:
-            normalizado['cutoff_sp'] = cutoff or None
-
+    # Campos retirados del formulario: en edición se conserva el histórico;
+    # en nuevas mediciones quedan NULL (no se exponen en vista/payload).
     for campo_retirado in (
         'id_reporte_laboratorio',
         'lote_kit',
@@ -578,7 +622,7 @@ def normalizar_medicion(
     for campo, etiqueta in (
         ('fecha_ingreso_lab', 'La fecha de ingreso al laboratorio'),
         ('fecha_analisis_lab', 'La fecha de análisis del laboratorio'),
-        ('fecha_emision_lab', 'La fecha de emisión del laboratorio'),
+        ('fecha_emision_lab', 'La fecha de emisión resultado laboratorio'),
     ):
         bruto = datos.get(campo)
         if bruto is None or (isinstance(bruto, str) and not bruto.strip()):
@@ -602,9 +646,9 @@ def normalizar_medicion(
     if ingreso and analisis and analisis < ingreso:
         _guardar_error(errores, 'fecha_analisis_lab', 'La fecha de análisis no puede ser anterior a la fecha de ingreso.')
     if analisis and emision and emision < analisis:
-        _guardar_error(errores, 'fecha_emision_lab', 'La fecha de emisión no puede ser anterior a la fecha de análisis.')
+        _guardar_error(errores, 'fecha_emision_lab', 'La fecha de emisión resultado laboratorio no puede ser anterior a la fecha de análisis.')
     elif ingreso and emision and emision < ingreso and 'fecha_emision_lab' not in errores:
-        _guardar_error(errores, 'fecha_emision_lab', 'La fecha de emisión no puede ser anterior a la fecha de ingreso.')
+        _guardar_error(errores, 'fecha_emision_lab', 'La fecha de emisión resultado laboratorio no puede ser anterior a la fecha de ingreso.')
 
     # Observaciones
     obs_raw = datos.get('observaciones')
@@ -783,9 +827,9 @@ def _registrar_cambios_medicion(
         'muestras_negativas',
         'muestras_dudosas',
         'muestras_positivas',
+        'cutoff_sp',
         'media_aritmetica',
         'desviacion_estandar',
-        'cutoff_sp',
         'id_reporte_laboratorio',
         'lote_kit',
         'fecha_ingreso_lab',
@@ -1012,6 +1056,194 @@ def anular_medicion(
 
 
 # ---------------------------------------------------------------------------
+# Catálogos rápidos y resaltado manual de PG
+# ---------------------------------------------------------------------------
+def crear_catalogo_rapido(
+    tipo: str,
+    datos: Mapping,
+    usuario_id,
+    usuario_nombre: str | None,
+) -> dict[str, Any]:
+    """Alta rápida de enfermedad, kit ELISA o laboratorio desde el formulario."""
+    clave_tipo = str(tipo or '').strip().lower()
+    definicion = CATALOGOS_RAPIDOS.get(clave_tipo)
+    if not definicion:
+        raise ErrorValidacion('Tipo de catálogo no válido.', codigo=404)
+    tabla, etiqueta, max_codigo, max_nombre = definicion
+    datos = datos or {}
+    errores: dict[str, str] = {}
+
+    codigo_bruto = datos.get('codigo')
+    codigo = ''
+    if not isinstance(codigo_bruto, str) or not codigo_bruto.strip():
+        _guardar_error(errores, 'codigo', f'El código de {etiqueta} es obligatorio.')
+    else:
+        codigo = _limpiar_espacios(codigo_bruto).upper()
+        if len(codigo) > max_codigo:
+            _guardar_error(
+                errores, 'codigo',
+                f'El código de {etiqueta} no puede superar {max_codigo} caracteres.',
+            )
+
+    nombre_bruto = datos.get('nombre')
+    nombre = ''
+    if not isinstance(nombre_bruto, str) or not nombre_bruto.strip():
+        _guardar_error(errores, 'nombre', f'El nombre de {etiqueta} es obligatorio.')
+    else:
+        nombre = _limpiar_espacios(nombre_bruto)
+        if len(nombre) > max_nombre:
+            _guardar_error(
+                errores, 'nombre',
+                f'El nombre de {etiqueta} no puede superar {max_nombre} caracteres.',
+            )
+    if errores:
+        raise ErrorValidacion('Revisa los datos del catálogo.', errores, codigo=400)
+
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        duplicado = model.buscar_catalogo_duplicado(cur, clave_tipo, codigo, nombre)
+        if duplicado:
+            detalles: dict[str, str] = {}
+            if str(duplicado.get('codigo') or '').strip().upper() == codigo:
+                detalles['codigo'] = f'Ya existe un registro con el código {codigo}.'
+            if str(duplicado.get('nombre') or '').strip().casefold() == nombre.casefold():
+                detalles['nombre'] = f'Ya existe un registro con el nombre {nombre}.'
+            if not detalles:
+                detalles['codigo'] = 'Ya existe un registro con ese código o nombre.'
+            raise ErrorValidacion(
+                f'Ese registro de {etiqueta} ya existe en el catálogo.',
+                detalles,
+                codigo=409,
+            )
+        try:
+            creado = model.insertar_catalogo_rapido(cur, clave_tipo, codigo, nombre)
+            registrar_cambio(
+                usuario_id, usuario_nombre or 'Usuario', tabla, creado['id'],
+                'Nuevo registro', None,
+                f"{creado['codigo']} · {creado['nombre']}", 'INSERT', cur,
+            )
+            conn.commit()
+            return {
+                'id': int(creado['id']),
+                'codigo': str(creado['codigo'] or ''),
+                'nombre': str(creado['nombre'] or ''),
+                'activo': bool(creado['activo']),
+                'orden': int(creado.get('orden') or 0),
+            }
+        except pg_errors.UniqueViolation:
+            conn.rollback()
+            raise ErrorValidacion(
+                f'Ese registro de {etiqueta} ya existe en el catálogo.',
+                {'codigo': 'Código o nombre duplicado.'},
+                codigo=409,
+            )
+        except Exception:
+            conn.rollback()
+            raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def normalizar_resaltado(valor, campo: str = 'pg') -> str | None:
+    """Normaliza el resaltado manual (verde/rojo/NULL) para PG, MIN o MAX."""
+    etiqueta = RESALTADO_CAMPOS.get(str(campo or '').lower(), ('', 'PG'))[1]
+    if valor is None:
+        return None
+    if not isinstance(valor, str):
+        raise ErrorValidacion(
+            f'El resaltado de {etiqueta} no es válido.',
+            {f'{campo}_resaltado': 'Selecciona verde, rojo o sin resaltar.'},
+        )
+    texto = valor.strip().lower()
+    if texto in ('', 'ninguno', 'sin resaltar', 'sin_resaltar', 'none', 'null'):
+        return None
+    if texto in RESALTADOS_VALIDOS:
+        return texto
+    raise ErrorValidacion(
+        f'El resaltado de {etiqueta} no es válido.',
+        {f'{campo}_resaltado': 'Selecciona verde, rojo o sin resaltar.'},
+    )
+
+
+def normalizar_pg_resaltado(valor) -> str | None:
+    """Compatibilidad: normaliza el resaltado PG: verde, rojo o NULL."""
+    return normalizar_resaltado(valor, 'pg')
+
+
+def actualizar_resaltado(
+    id_medicion: int,
+    campo: str,
+    valor,
+    usuario_id,
+    usuario_nombre: str | None,
+) -> dict[str, Any]:
+    """Persiste el resaltado manual de PG/MIN/MAX con auditoría (solo roles de edición)."""
+    campo_norm = str(campo or '').strip().lower()
+    if campo_norm not in RESALTADO_CAMPOS:
+        raise ErrorValidacion(
+            'El campo de resaltado no es válido.',
+            {'campo': 'Debe ser pg, min o max.'},
+        )
+    columna, etiqueta = RESALTADO_CAMPOS[campo_norm]
+    nuevo = normalizar_resaltado(valor, campo_norm)
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        existente = model.obtener_medicion(cur, id_medicion, incluir_anulada=False)
+        if not existente:
+            raise ErrorValidacion('La medición no existe o está anulada.', codigo=404)
+        anterior = normalizar_resaltado(existente.get(columna), campo_norm)
+        if anterior != nuevo:
+            actualizado = model.actualizar_resaltado(
+                cur, id_medicion, campo_norm, nuevo, usuario_id,
+            )
+            if not actualizado:
+                raise ErrorValidacion(
+                    f'No se pudo actualizar el resaltado de {etiqueta}.', codigo=409,
+                )
+            registrar_cambio(
+                usuario_id, usuario_nombre or 'Usuario', 'serologia_medicion',
+                id_medicion, f'Resaltado {etiqueta}',
+                anterior or '(sin resaltar)', nuevo or '(sin resaltar)', 'UPDATE', cur,
+            )
+            conn.commit()
+        return {
+            'id': id_medicion,
+            'campo': campo_norm,
+            'columna': columna,
+            'resaltado': nuevo or '',
+            f'{columna}': nuevo or '',
+        }
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def actualizar_pg_resaltado(
+    id_medicion: int,
+    valor,
+    usuario_id,
+    usuario_nombre: str | None,
+) -> dict[str, Any]:
+    """Compatibilidad: persiste el resaltado manual de PG con auditoría."""
+    resultado = actualizar_resaltado(
+        id_medicion, 'pg', valor, usuario_id, usuario_nombre,
+    )
+    return {
+        'id': resultado['id'],
+        'pg_resaltado': resultado.get('pg_resaltado') or '',
+    }
+
+
+# ---------------------------------------------------------------------------
 # Consultas para vistas
 # ---------------------------------------------------------------------------
 def listar_lotes_selector() -> list[dict]:
@@ -1111,6 +1343,193 @@ def obtener_medicion_edicion(id_medicion: int) -> dict | None:
         conn.close()
 
 
+def obtener_medicion_detalle_json(id_medicion: int) -> dict | None:
+    """Devuelve la misma fila JSON que usa la vista general para un modal."""
+    raw = obtener_medicion_edicion(id_medicion)
+    if not raw or raw.get('anulado_en'):
+        return None
+    return _fila_para_json(_formatear_fila_historico(raw))
+
+
+def _normalizar_tipo_persona(tipo) -> str:
+    clave = str(tipo or '').strip().lower()
+    if clave in ('quien_diligencia', 'quienes_diligencia'):
+        return 'quien_diligencia'
+    if clave in ('responsable', 'responsables', 'tecnico', 'técnico'):
+        return 'responsable'
+    raise ErrorValidacion('Tipo de catálogo no válido.', codigo=404)
+
+
+def _persona_json(tipo: str, fila: Mapping) -> dict:
+    salida = {
+        'id': int(fila.get('id') or 0),
+        'nombre': str(fila.get('nombre') or ''),
+        'activo': bool(fila.get('activo')),
+    }
+    if tipo == 'responsable':
+        salida['cargo'] = str(fila.get('cargo') or '')
+    return salida
+
+
+def _tabla_catalogo_persona(tipo: str) -> str:
+    return 'catalogo_responsables' if tipo == 'responsable' else 'catalogo_quien_diligencia'
+
+
+def listar_personas_catalogo() -> dict[str, list[dict]]:
+    """Lista completa (activos e inactivos) de quienes diligencian y técnicos."""
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        return {
+            'quien_diligencia': [
+                _persona_json('quien_diligencia', fila)
+                for fila in model.listar_personas_catalogo(cur, 'quien_diligencia', True)
+            ],
+            'responsable': [
+                _persona_json('responsable', fila)
+                for fila in model.listar_personas_catalogo(cur, 'responsable', True)
+            ],
+        }
+    finally:
+        cur.close()
+        conn.close()
+
+
+def crear_persona_catalogo(
+    tipo,
+    datos: Mapping,
+    usuario_id,
+    usuario_nombre: str | None,
+) -> dict[str, Any]:
+    """Crea un nombre en el catálogo compartido de personas desde Serologías."""
+    tipo_norm = _normalizar_tipo_persona(tipo)
+    datos = datos or {}
+    try:
+        nombre = normalizar_nombre_catalogo(datos.get('nombre'))
+    except ValueError as exc:
+        raise ErrorValidacion(str(exc), {'nombre': str(exc)}, codigo=400) from exc
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        try:
+            validar_nombre_disponible(cur, tipo_norm, nombre)
+            fila = model.insertar_persona_catalogo(cur, tipo_norm, nombre)
+            registrar_cambio(
+                usuario_id, usuario_nombre or 'Usuario',
+                _tabla_catalogo_persona(tipo_norm), int(fila['id']),
+                'Nuevo registro', None, nombre, 'INSERT', cur,
+            )
+            conn.commit()
+            return _persona_json(tipo_norm, fila)
+        except ValueError as exc:
+            conn.rollback()
+            codigo = 409 if 'Ya existe' in str(exc) else 400
+            raise ErrorValidacion(str(exc), {'nombre': str(exc)}, codigo=codigo) from exc
+        except pg_errors.UniqueViolation as exc:
+            conn.rollback()
+            mensaje = mensaje_duplicado(tipo_norm)
+            raise ErrorValidacion(mensaje, {'nombre': mensaje}, codigo=409) from exc
+        except Exception:
+            conn.rollback()
+            raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def actualizar_persona_catalogo(
+    tipo,
+    id_registro: int,
+    datos: Mapping,
+    usuario_id,
+    usuario_nombre: str | None,
+) -> dict[str, Any]:
+    """Edita el nombre de una persona del catálogo compartido."""
+    tipo_norm = _normalizar_tipo_persona(tipo)
+    datos = datos or {}
+    try:
+        nombre = normalizar_nombre_catalogo(datos.get('nombre'))
+    except ValueError as exc:
+        raise ErrorValidacion(str(exc), {'nombre': str(exc)}, codigo=400) from exc
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        try:
+            anterior = model.obtener_persona_por_id(cur, tipo_norm, int(id_registro))
+            if not anterior:
+                raise ErrorValidacion('El registro del catálogo no existe.', codigo=404)
+            validar_nombre_disponible(cur, tipo_norm, nombre, excluir_id=int(id_registro))
+            fila = model.actualizar_persona_catalogo(cur, tipo_norm, int(id_registro), nombre)
+            if not fila:
+                raise ErrorValidacion('El registro del catálogo no existe.', codigo=404)
+            anterior_nombre = str(anterior.get('nombre') or '')
+            if anterior_nombre != nombre:
+                registrar_cambio(
+                    usuario_id, usuario_nombre or 'Usuario',
+                    _tabla_catalogo_persona(tipo_norm), int(id_registro),
+                    'Nombre', anterior_nombre, nombre, 'UPDATE', cur,
+                )
+            conn.commit()
+            return _persona_json(tipo_norm, fila)
+        except ErrorValidacion:
+            conn.rollback()
+            raise
+        except ValueError as exc:
+            conn.rollback()
+            codigo = 409 if 'Ya existe' in str(exc) else 400
+            raise ErrorValidacion(str(exc), {'nombre': str(exc)}, codigo=codigo) from exc
+        except pg_errors.UniqueViolation as exc:
+            conn.rollback()
+            mensaje = mensaje_duplicado(tipo_norm)
+            raise ErrorValidacion(mensaje, {'nombre': mensaje}, codigo=409) from exc
+        except Exception:
+            conn.rollback()
+            raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def cambiar_estado_persona_catalogo(
+    tipo,
+    id_registro: int,
+    activo,
+    usuario_id,
+    usuario_nombre: str | None,
+) -> dict[str, Any]:
+    """Activa o inactiva una persona del catálogo compartido."""
+    tipo_norm = _normalizar_tipo_persona(tipo)
+    estado = bool(activo)
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        try:
+            anterior = model.obtener_persona_por_id(cur, tipo_norm, int(id_registro))
+            if not anterior:
+                raise ErrorValidacion('El registro del catálogo no existe.', codigo=404)
+            fila = model.cambiar_estado_persona_catalogo(cur, tipo_norm, int(id_registro), estado)
+            if not fila:
+                raise ErrorValidacion('El registro del catálogo no existe.', codigo=404)
+            if bool(anterior.get('activo')) != estado:
+                registrar_cambio(
+                    usuario_id, usuario_nombre or 'Usuario',
+                    _tabla_catalogo_persona(tipo_norm), int(id_registro),
+                    'Estado', 'activo' if anterior.get('activo') else 'inactivo',
+                    'activo' if estado else 'inactivo', 'UPDATE', cur,
+                )
+            conn.commit()
+            return _persona_json(tipo_norm, fila)
+        except ErrorValidacion:
+            conn.rollback()
+            raise
+        except Exception:
+            conn.rollback()
+            raise
+    finally:
+        cur.close()
+        conn.close()
+
+
 def obtener_adjunto_para_descarga(id_adjunto: int) -> dict | None:
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
@@ -1139,11 +1558,11 @@ def valores_formulario(existente: Mapping | None = None) -> dict[str, str]:
         'minimo': '',
         'maximo': '',
         'muestras_negativas': '',
-        'muestras_dudosas': '0',
+        'muestras_dudosas': '',
         'muestras_positivas': '',
+        'cutoff_sp': '',
         'media_aritmetica': '',
         'desviacion_estandar': '',
-        'cutoff_sp': '',
         'id_reporte_laboratorio': '',
         'lote_kit': '',
         'fecha_ingreso_lab': '',
@@ -1181,9 +1600,9 @@ def valores_formulario(existente: Mapping | None = None) -> dict[str, str]:
         'muestras_negativas': _entero_opcional(existente.get('muestras_negativas')),
         'muestras_dudosas': _entero_opcional(existente.get('muestras_dudosas')),
         'muestras_positivas': _entero_opcional(existente.get('muestras_positivas')),
+        'cutoff_sp': existente.get('cutoff_sp') or '',
         'media_aritmetica': _decimal_texto(existente.get('media_aritmetica')),
         'desviacion_estandar': _decimal_texto(existente.get('desviacion_estandar')),
-        'cutoff_sp': existente.get('cutoff_sp') or '',
         'id_reporte_laboratorio': existente.get('id_reporte_laboratorio') or '',
         'lote_kit': existente.get('lote_kit') or '',
         'fecha_ingreso_lab': _fecha_iso(existente.get('fecha_ingreso_lab')) or '',
@@ -1217,7 +1636,6 @@ def _formatear_fila_historico(fila: Mapping) -> dict:
         if datos.get('actualizado_en') else ''
     )
     datos['activa'] = datos.get('anulado_en') is None
-    datos['estado'] = 'Activa' if datos['activa'] else 'Anulada'
     datos['media_g_txt'] = _decimal_texto(datos.get('media_g'))
     datos['cv_pct_txt'] = _decimal_texto(datos.get('cv_pct'))
     datos['minimo_txt'] = _decimal_texto(datos.get('minimo'))
@@ -1230,6 +1648,10 @@ def _formatear_fila_historico(fila: Mapping) -> dict:
     datos['desviacion_estandar_fmt'] = _formato_miles(datos.get('desviacion_estandar'))
     datos['g_valores'] = [int(datos.get(g) or 0) for g in G_FIELDS]
     datos['total_sueros'] = int(datos.get('total_sueros') or sum(datos['g_valores']))
+    datos['pg_resaltado'] = str(datos.get('pg_resaltado') or '').strip().lower()
+    datos['min_resaltado'] = str(datos.get('min_resaltado') or '').strip().lower()
+    datos['max_resaltado'] = str(datos.get('max_resaltado') or '').strip().lower()
+    datos['kit_tono'] = _tono_kit(datos.get('kit_nombre'), datos.get('id_kit'))
     for campo in ('fecha_ingreso_lab', 'fecha_analisis_lab', 'fecha_emision_lab'):
         datos[f'{campo}_iso'] = _fecha_iso(datos.get(campo)) or ''
         datos[f'{campo}_display'] = (
@@ -1238,6 +1660,8 @@ def _formatear_fila_historico(fila: Mapping) -> dict:
     for campo in ('muestras_negativas', 'muestras_dudosas', 'muestras_positivas'):
         valor = datos.get(campo)
         datos[campo] = int(valor) if valor is not None else None
+    cutoff = str(datos.get('cutoff_sp') or '').strip()
+    datos['cutoff_sp'] = cutoff or None
     positivas = datos.get('muestras_positivas')
     if positivas is not None and datos['total_sueros'] > 0:
         porcentaje = (
@@ -1293,6 +1717,7 @@ def _fila_para_json(datos: Mapping) -> dict:
     return {
         'id': int(datos.get('id') or 0),
         'bloque_clave': datos.get('bloque_clave') or '',
+        'grupo_clave': datos.get('grupo_clave') or '',
         'fecha_iso': datos.get('fecha_iso') or '',
         'fecha_display': datos.get('fecha_display') or '',
         'codigo_historia': str(datos.get('codigo_historia') or ''),
@@ -1318,9 +1743,14 @@ def _fila_para_json(datos: Mapping) -> dict:
         'histograma': list(datos.get('g_valores') or []),
         'observaciones': str(datos.get('observaciones') or ''),
         'granja_sede': str(datos.get('granja_sede') or ''),
+        'pg_resaltado': str(datos.get('pg_resaltado') or ''),
+        'min_resaltado': str(datos.get('min_resaltado') or ''),
+        'max_resaltado': str(datos.get('max_resaltado') or ''),
+        'kit_tono': int(datos.get('kit_tono') or 0),
         'muestras_negativas': datos.get('muestras_negativas'),
         'muestras_dudosas': datos.get('muestras_dudosas'),
         'muestras_positivas': datos.get('muestras_positivas'),
+        'cutoff_sp': str(datos.get('cutoff_sp') or ''),
         'porcentaje_positivos': datos.get('porcentaje_positivos'),
         'porcentaje_positivos_fmt': str(datos.get('porcentaje_positivos_fmt') or ''),
         'alerta_positivos': bool(datos.get('alerta_positivos')),
@@ -1328,7 +1758,6 @@ def _fila_para_json(datos: Mapping) -> dict:
         'media_aritmetica_fmt': str(datos.get('media_aritmetica_fmt') or ''),
         'desviacion_estandar': _numero_json(datos.get('desviacion_estandar')),
         'desviacion_estandar_fmt': str(datos.get('desviacion_estandar_fmt') or ''),
-        'cutoff_sp': str(datos.get('cutoff_sp') or ''),
         'fecha_ingreso_lab': str(datos.get('fecha_ingreso_lab_iso') or ''),
         'fecha_ingreso_lab_display': str(datos.get('fecha_ingreso_lab_display') or ''),
         'fecha_analisis_lab': str(datos.get('fecha_analisis_lab_iso') or ''),
@@ -1361,11 +1790,18 @@ def _fila_para_json(datos: Mapping) -> dict:
     }
 
 
-def listar_historico_agrupado(filtros: Mapping) -> dict:
-    """Vista general tipo Excel: filas agrupadas por lote, enfermedad y kit.
+def listar_historico_agrupado(
+    filtros: Mapping,
+    pagina: int = 1,
+    lotes_por_pagina: int | None = None,
+) -> dict:
+    """Vista general tipo Excel agrupada jerárquicamente por lote.
 
-    Devuelve todos los registros filtrados (sin paginar) para que los totales
-    por bloque y los gráficos resumen correspondan exactamente a los filtros.
+    Primero construye un contenedor maestro por lote (id_lote) y dentro de
+    cada lote agrupa las mediciones por (enfermedad, kit ELISA), sin separar
+    por laboratorio ni por sububicación. Las filas internas se ordenan por
+    edad/semana y fecha ascendente. La paginación, cuando se solicita, se
+    aplica por lotes completos para no partir un lote entre páginas.
     """
     filas = [
         _formatear_fila_historico(f)
@@ -1375,6 +1811,7 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
         )
     ]
 
+    mapa_lotes: dict[int, dict] = {}
     mapa_bloques: dict[str, dict] = {}
     for fila in filas:
         id_lote = int(fila.get('id_lote') or 0)
@@ -1382,8 +1819,24 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
         id_kit = int(fila.get('id_kit') or 0)
         clave = f'lote-{id_lote}-enf-{id_enfermedad}-kit-{id_kit}'
         fila['bloque_clave'] = clave
+
+        lote = mapa_lotes.get(id_lote)
+        if lote is None:
+            lote = {
+                'id_lote': id_lote,
+                'lote': str(fila.get('lote') or ''),
+                'bloques': [],
+                '_filas': [],
+            }
+            mapa_lotes[id_lote] = lote
+
         bloque = mapa_bloques.get(clave)
         if bloque is None:
+            orden_bruto = fila.get('enfermedad_orden')
+            try:
+                enfermedad_orden = int(orden_bruto) if orden_bruto is not None else 9999
+            except (TypeError, ValueError):
+                enfermedad_orden = 9999
             bloque = {
                 'clave': clave,
                 'id_lote': id_lote,
@@ -1391,6 +1844,7 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
                 'enfermedad_codigo': str(fila.get('enfermedad_codigo') or ''),
                 'enfermedad_nombre': str(fila.get('enfermedad_nombre') or ''),
                 'id_enfermedad': id_enfermedad,
+                'enfermedad_orden': enfermedad_orden,
                 'kit_nombre': str(fila.get('kit_nombre') or ''),
                 'id_kit': id_kit,
                 'ref_inicio': None,
@@ -1400,11 +1854,13 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
                 'sumas_g': [0] * len(HISTOGRAM_BINS),
             }
             mapa_bloques[clave] = bloque
+            lote['bloques'].append(bloque)
+
         bloque['filas'].append(fila)
         for indice, g in enumerate(G_FIELDS):
             bloque['sumas_g'][indice] += int(fila.get(g) or 0)
+        lote['_filas'].append(fila)
 
-    bloques: list[dict] = []
     for bloque in mapa_bloques.values():
         filas_bloque = bloque['filas']
         filas_bloque.sort(key=lambda f: (
@@ -1423,7 +1879,7 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
             if str(f.get('laboratorio_nombre') or '').strip()
         })
         bloque['n_mediciones'] = len(filas_bloque)
-        bloque['total_aves'] = sum(bloque['sumas_g'])
+        bloque['total_sueros'] = sum(bloque['sumas_g'])
         ref_inicio, ref_fin, ref_tono = _sombra_bloque(bloque['sumas_g'])
         bloque['ref_inicio'] = ref_inicio
         bloque['ref_fin'] = ref_fin
@@ -1442,30 +1898,198 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
         bloque['fecha_max'] = _fecha_display(fechas[-1]) if fechas else ''
         bloque['_fecha_max_iso'] = fechas[-1] if fechas else ''
         bloque['_fecha_min_iso'] = fechas[0] if fechas else ''
-        bloques.append(bloque)
+
+    lotes: list[dict] = []
+    for lote in mapa_lotes.values():
+        filas_lote = lote.pop('_filas')
+        filas_lote.sort(key=lambda f: (
+            int(f.get('enfermedad_orden') or 9999),
+            str(f.get('enfermedad_codigo') or '').upper(),
+            int(f.get('semana') or 0),
+            str(f.get('fecha_iso') or ''),
+            int(f.get('id') or 0),
+        ))
+        bloques_lote = sorted(
+            lote['bloques'],
+            key=lambda b: (
+                int(b.get('enfermedad_orden') or 9999),
+                str(b.get('enfermedad_codigo') or '').upper(),
+                str(b.get('kit_nombre') or '').upper(),
+                int(b.get('id_kit') or 0),
+                int(b.get('id_enfermedad') or 0),
+            ),
+        )
+        lote['bloques'] = bloques_lote
+        lote['n_bloques'] = len(bloques_lote)
+        lote['n_mediciones'] = len(filas_lote)
+        lote['total_sueros'] = sum(int(b.get('total_sueros') or 0) for b in bloques_lote)
+        lote['n_enfermedades'] = len({
+            int(f.get('id_enfermedad') or 0) for f in filas_lote
+        })
+        semanas = [int(f.get('semana') or 0) for f in filas_lote]
+        lote['semana_min'] = min(semanas) if semanas else 0
+        lote['semana_max'] = max(semanas) if semanas else 0
+        fechas = sorted(
+            str(f.get('fecha_iso') or '') for f in filas_lote
+            if f.get('fecha_iso')
+        )
+        lote['fecha_min'] = _fecha_display(fechas[0]) if fechas else ''
+        lote['fecha_max'] = _fecha_display(fechas[-1]) if fechas else ''
+        lote['_fecha_max_iso'] = fechas[-1] if fechas else ''
+        lote['_fecha_min_iso'] = fechas[0] if fechas else ''
+        granjas = []
+        variedades = []
+        for fila_lote in filas_lote:
+            for campo in ('granja_prod', 'granja_lev'):
+                valor = str(fila_lote.get(campo) or '').strip()
+                if valor and valor not in granjas:
+                    granjas.append(valor)
+            variedad = str(fila_lote.get('variedad') or '').strip()
+            if variedad and variedad not in variedades:
+                variedades.append(variedad)
+        lote['granjas'] = granjas
+        lote['variedades'] = variedades
+        lote['granja_display'] = ' / '.join(granjas)
+        lote['variedad_display'] = ' / '.join(variedades)
+        lote['granja_variedad'] = ' · '.join(
+            parte for parte in (lote['granja_display'], lote['variedad_display']) if parte
+        )
+
+        # Filas consecutivas del lote: todas las enfermedades/kits juntos,
+        # ordenadas por enfermedad, edad ascendente y fecha ascendente.
+        lote['filas'] = filas_lote
+
+        # La sombra clínica se calcula por (Lote, Enfermedad), sin separar kits.
+        sumas_por_enfermedad: dict[int, list[int]] = {}
+        for fila_lote in filas_lote:
+            enf_id = int(fila_lote.get('id_enfermedad') or 0)
+            acumulado = sumas_por_enfermedad.setdefault(
+                enf_id, [0] * len(HISTOGRAM_BINS),
+            )
+            for indice, valor in enumerate(fila_lote.get('g_valores') or []):
+                if indice < len(HISTOGRAM_BINS):
+                    acumulado[indice] += int(valor or 0)
+        sombras_enf = {
+            enf_id: _sombra_bloque(sumas)
+            for enf_id, sumas in sumas_por_enfermedad.items()
+        }
+        for fila_lote in filas_lote:
+            enf_id = int(fila_lote.get('id_enfermedad') or 0)
+            inicio, fin, tono = sombras_enf.get(enf_id, (None, None, ''))
+            fila_lote['ref_inicio'] = inicio
+            fila_lote['ref_fin'] = fin
+            fila_lote['ref_tono'] = tono
+            fila_lote['grupo_sombra_clave'] = (
+                f'lote-{int(fila_lote.get("id_lote") or 0)}-enf-{enf_id}'
+            )
+        for bloque in bloques_lote:
+            enf_id = int(bloque.get('id_enfermedad') or 0)
+            inicio, fin, tono = sombras_enf.get(enf_id, (None, None, ''))
+            bloque['ref_inicio'] = inicio
+            bloque['ref_fin'] = fin
+            bloque['ref_tono'] = tono
+
+        # Subgrupos consolidados por (Lote, Enfermedad) dentro de la tabla única.
+        grupos_lote: list[dict] = []
+        grupos_por_enf: dict[int, dict] = {}
+        for fila_lote in filas_lote:
+            enf_id = int(fila_lote.get('id_enfermedad') or 0)
+            grupo = grupos_por_enf.get(enf_id)
+            if grupo is None:
+                grupo = {
+                    'clave': f'grupo-lote-{int(fila_lote.get("id_lote") or 0)}-enf-{enf_id}',
+                    'id_lote': int(fila_lote.get('id_lote') or 0),
+                    'lote': str(fila_lote.get('lote') or ''),
+                    'id_enfermedad': enf_id,
+                    'enfermedad_codigo': str(fila_lote.get('enfermedad_codigo') or ''),
+                    'enfermedad_nombre': str(fila_lote.get('enfermedad_nombre') or ''),
+                    'filas': [],
+                    'sumas_g': list(sumas_por_enfermedad.get(
+                        enf_id, [0] * len(HISTOGRAM_BINS),
+                    )),
+                    'sumas_g_fmt': [],
+                    'kits_mapa': {},
+                }
+                grupos_por_enf[enf_id] = grupo
+                grupos_lote.append(grupo)
+            fila_lote['grupo_clave'] = grupo['clave']
+            fila_lote['grupo_etiqueta'] = (
+                f"{lote.get('lote') or ''} · {grupo.get('enfermedad_codigo') or ''}"
+            )
+            grupo['filas'].append(fila_lote)
+            kit_nombre = str(fila_lote.get('kit_nombre') or '').strip()
+            if kit_nombre and kit_nombre not in grupo['kits_mapa']:
+                grupo['kits_mapa'][kit_nombre] = {
+                    'nombre': kit_nombre,
+                    'tono': int(fila_lote.get('kit_tono') or 0),
+                }
+        for indice_grupo, grupo in enumerate(grupos_lote):
+            kit_mapa = grupo.pop('kits_mapa', {})
+            grupo['kits'] = sorted(kit_mapa.values(), key=lambda k: k['nombre'].lower())
+            grupo['kits_mezclados'] = len(grupo['kits']) > 1
+            grupo['n_mediciones'] = len(grupo['filas'])
+            grupo['total_sueros'] = sum(grupo['sumas_g'])
+            grupo['sumas_g_fmt'] = [
+                f'{valor:,}' if valor else '' for valor in grupo['sumas_g']
+            ]
+            semanas_grupo = [int(f.get('semana') or 0) for f in grupo['filas']]
+            grupo['semana_min'] = min(semanas_grupo) if semanas_grupo else 0
+            grupo['semana_max'] = max(semanas_grupo) if semanas_grupo else 0
+            inicio, fin, tono = sombras_enf.get(
+                int(grupo.get('id_enfermedad') or 0), (None, None, ''),
+            )
+            grupo['ref_inicio'] = inicio
+            grupo['ref_fin'] = fin
+            grupo['ref_tono'] = tono
+            grupo['es_fin_lote'] = indice_grupo == len(grupos_lote) - 1
+        lote['grupos'] = grupos_lote
+
+        sumas_lote = [0] * len(HISTOGRAM_BINS)
+        for fila_lote in filas_lote:
+            for indice, valor in enumerate(fila_lote.get('g_valores') or []):
+                if indice < len(HISTOGRAM_BINS):
+                    sumas_lote[indice] += int(valor or 0)
+        lote['sumas_g'] = sumas_lote
+        lote['sumas_g_fmt'] = [
+            f'{valor:,}' if valor else '' for valor in sumas_lote
+        ]
+        lote['kits'] = sorted({
+            str(f.get('kit_nombre') or '').strip()
+            for f in filas_lote
+            if str(f.get('kit_nombre') or '').strip()
+        })
+        lote['laboratorios'] = sorted({
+            str(f.get('laboratorio_nombre') or '').strip()
+            for f in filas_lote
+            if str(f.get('laboratorio_nombre') or '').strip()
+        })
+        lote['enfermedades_resumen'] = sorted({
+            (str(f.get('enfermedad_codigo') or ''), str(f.get('enfermedad_nombre') or ''))
+            for f in filas_lote
+            if str(f.get('enfermedad_codigo') or '').strip()
+        })
+        lote['kits_mezclados'] = len(lote['kits']) > 1
+        lotes.append(lote)
 
     orden = str((filtros or {}).get('orden') or 'desc').strip().lower()
     if orden not in ('asc', 'desc'):
         orden = 'desc'
 
-    def _orden_desempate(b):
+    def _orden_lote(lote):
         return (
-            _clave_orden_natural(b.get('lote')),
-            str(b.get('enfermedad_codigo') or '').upper(),
-            str(b.get('kit_nombre') or '').upper(),
-            int(b.get('id_lote') or 0),
-            int(b.get('id_enfermedad') or 0),
-            int(b.get('id_kit') or 0),
+            _clave_orden_natural(lote.get('lote')),
+            int(lote.get('id_lote') or 0),
         )
 
-    # Criterio documentado: los bloques se ordenan por la fecha de su
-    # medición más reciente (desc = más recientes primero, asc = más
-    # antiguos primero), con desempate natural por lote/enfermedad/kit.
-    # Las filas internas y las gráficas de PG conservan orden cronológico
-    # ascendente por edad/semana y fecha.
-    bloques.sort(key=_orden_desempate)
-    bloques.sort(key=lambda b: b.get('_fecha_max_iso') or '', reverse=(orden == 'desc'))
+    # Los lotes se ordenan por fecha de su medición más reciente (desc =
+    # más recientes primero), con desempate natural por código de lote.
+    # Los sub-bloques internos siempre siguen el orden de enfermedad del
+    # catálogo y luego kit ELISA; las filas internas y las gráficas de PG
+    # conservan orden cronológico ascendente por edad/semana y fecha.
+    lotes.sort(key=_orden_lote)
+    lotes.sort(key=lambda l: l.get('_fecha_max_iso') or '', reverse=(orden == 'desc'))
 
+    bloques = [b for lote in lotes for b in lote['bloques']]
     bloques_json = [
         {
             'clave': b['clave'],
@@ -1474,11 +2098,12 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
             'enfermedad_codigo': b['enfermedad_codigo'],
             'enfermedad_nombre': b['enfermedad_nombre'],
             'id_enfermedad': b['id_enfermedad'],
+            'enfermedad_orden': b['enfermedad_orden'],
             'kit_nombre': b['kit_nombre'],
             'id_kit': b['id_kit'],
             'laboratorios': b['laboratorios'],
             'n_mediciones': b['n_mediciones'],
-            'total_aves': b['total_aves'],
+            'total_sueros': b['total_sueros'],
             'semana_min': b['semana_min'],
             'semana_max': b['semana_max'],
             'fecha_min': b['fecha_min'],
@@ -1491,19 +2116,130 @@ def listar_historico_agrupado(filtros: Mapping) -> dict:
         }
         for b in bloques
     ]
+
+    total_lotes = len(lotes)
+    try:
+        pagina = max(1, int(pagina or 1))
+    except (TypeError, ValueError):
+        pagina = 1
+    if lotes_por_pagina:
+        try:
+            por_pagina = max(1, int(lotes_por_pagina))
+        except (TypeError, ValueError):
+            por_pagina = total_lotes or 1
+        paginas = max(1, (total_lotes + por_pagina - 1) // por_pagina)
+        if pagina > paginas:
+            pagina = paginas
+        inicio = (pagina - 1) * por_pagina
+        lotes_pagina = lotes[inicio:inicio + por_pagina]
+    else:
+        por_pagina = total_lotes
+        paginas = 1
+        pagina = 1
+        lotes_pagina = lotes
+
+    filas_pagina = [
+        fila
+        for lote_pagina in lotes_pagina
+        for fila in (lote_pagina.get('filas') or [])
+    ]
+    sumas_pagina = [0] * len(HISTOGRAM_BINS)
+    for fila_pagina in filas_pagina:
+        for indice, valor in enumerate(fila_pagina.get('g_valores') or []):
+            if indice < len(HISTOGRAM_BINS):
+                sumas_pagina[indice] += int(valor or 0)
+    enfermedades_pagina = sorted({
+        str(f.get('enfermedad_codigo') or '')
+        for f in filas_pagina
+        if str(f.get('enfermedad_codigo') or '').strip()
+    })
+    kits_pagina = sorted({
+        str(f.get('kit_nombre') or '')
+        for f in filas_pagina
+        if str(f.get('kit_nombre') or '').strip()
+    })
+    totales_pagina = {
+        'sumas_g': sumas_pagina,
+        'sumas_g_fmt': [f'{valor:,}' if valor else '' for valor in sumas_pagina],
+        'total_sueros': sum(sumas_pagina),
+        'n_mediciones': len(filas_pagina),
+        'n_lotes': len(lotes_pagina),
+        'enfermedades': enfermedades_pagina,
+        'kits': kits_pagina,
+        'mezcla': len(enfermedades_pagina) > 1 or len(kits_pagina) > 1,
+    }
+    todas_enfermedades = {
+        int(f.get('id_enfermedad') or 0) for f in filas
+    }
+    mostrar_enf = (
+        not (filtros or {}).get('id_enfermedad')
+        and len(todas_enfermedades) > 1
+    )
+    hay_kits_mezclados_lote = any(
+        len(lote.get('kits') or []) > 1 for lote in lotes
+    )
+
     filas_json = [_fila_para_json(f) for f in filas]
+    lotes_json = [
+        {
+            'id_lote': int(l.get('id_lote') or 0),
+            'lote': str(l.get('lote') or ''),
+            'n_mediciones': int(l.get('n_mediciones') or 0),
+            'total_sueros': int(l.get('total_sueros') or 0),
+            'kits': list(l.get('kits') or []),
+            'laboratorios': list(l.get('laboratorios') or []),
+            'sumas_g': list(l.get('sumas_g') or []),
+            'filas': [_fila_para_json(f) for f in (l.get('filas') or [])],
+        }
+        for l in lotes
+    ]
+    grupos_json = [
+        {
+            'clave': g['clave'],
+            'id_lote': g['id_lote'],
+            'lote': g['lote'],
+            'id_enfermedad': g['id_enfermedad'],
+            'enfermedad_codigo': g['enfermedad_codigo'],
+            'enfermedad_nombre': g['enfermedad_nombre'],
+            'n_mediciones': g['n_mediciones'],
+            'total_sueros': g['total_sueros'],
+            'sumas_g': list(g['sumas_g']),
+            'sumas_g_fmt': list(g['sumas_g_fmt']),
+            'kits': list(g['kits']),
+            'kits_mezclados': g['kits_mezclados'],
+            'semana_min': g['semana_min'],
+            'semana_max': g['semana_max'],
+            'ref_inicio': g['ref_inicio'],
+            'ref_fin': g['ref_fin'],
+            'ref_tono': g['ref_tono'],
+            'es_fin_lote': g['es_fin_lote'],
+        }
+        for l in lotes
+        for g in (l.get('grupos') or [])
+    ]
     pares = {
         (r['id_enfermedad'], r['id_kit'])
         for r in filas_json
     }
     return {
         'total': len(filas),
-        'total_aves': sum(b['total_aves'] for b in bloques),
+        'total_sueros': sum(int(l.get('total_sueros') or 0) for l in lotes),
         'filas': filas,
         'bloques': bloques,
+        'lotes': lotes,
+        'lotes_pagina': lotes_pagina,
+        'total_lotes': total_lotes,
+        'pagina': pagina,
+        'paginas': paginas,
+        'lotes_por_pagina': por_pagina,
+        'totales_pagina': totales_pagina,
+        'mostrar_enf': mostrar_enf,
+        'hay_kits_mezclados_lote': hay_kits_mezclados_lote,
         'datos_vista': {
             'filas': filas_json,
             'bloques': bloques_json,
+            'lotes': lotes_json,
+            'grupos': grupos_json,
             'pares_enfermedad_kit': len(pares),
         },
     }
@@ -1610,6 +2346,12 @@ def normalizar_filtros(args) -> dict[str, Any]:
     if orden not in ('asc', 'desc'):
         orden = 'desc'
 
+    if id_kit is not None and id_enfermedad is None:
+        _guardar_error(
+            errores, 'id_kit',
+            'Selecciona primero una enfermedad para filtrar por Kit ELISA.',
+        )
+
     if errores:
         primero = next(iter(errores.values()))
         raise ErrorValidacion(primero, errores, codigo=400)
@@ -1630,6 +2372,96 @@ def normalizar_filtros(args) -> dict[str, Any]:
 def listar_semanas_disponibles(filtros: Mapping) -> list[int]:
     """Semanas disponibles para el selector en cascada (sin contar anuladas)."""
     return model.listar_semanas_disponibles(dict(filtros or {}))
+
+
+def listar_fechas_disponibles(filtros: Mapping) -> list[dict]:
+    """Fechas con mediciones activas y cantidad, para el filtro desplegable."""
+    return model.listar_fechas_disponibles(dict(filtros or {}))
+
+
+def opciones_filtros_disponibles(filtros: Mapping) -> dict[str, Any]:
+    """Opciones en cascada cruzada para todos los filtros activos del listado."""
+    filtros_dict = dict(filtros or {})
+    opciones = model.opciones_filtros(filtros_dict)
+    catalogos = listar_catalogos_filtros()
+
+    catalogo_lotes = {
+        int(item['id']): dict(item) for item in model.listar_lotes_selector()
+    }
+    lotes: list[dict] = []
+    for item in opciones.get('lotes') or []:
+        item_id = int(item.get('id') or 0)
+        base = catalogo_lotes.get(item_id)
+        if base:
+            lotes.append(base)
+        else:
+            lotes.append({
+                'id': item_id,
+                'lote': str(item.get('lote') or ''),
+                'estado': 'ACTIVO',
+                'prefijo': 'Otros',
+                'fecha_base': '',
+                'variedad': '',
+            })
+    lotes.sort(key=lambda l: _clave_orden_natural(l.get('lote')))
+
+    def _completar_catalogo(tipo: str, crudos: list[dict], clave_id: str) -> list[dict]:
+        mapa = {
+            int(item['id']): dict(item)
+            for item in (catalogos.get(tipo) or [])
+            if item.get('id') is not None
+        }
+        salida: list[dict] = []
+        vistos: set[int] = set()
+        for crudo in crudos:
+            item_id = int(crudo.get(clave_id) or 0)
+            if item_id in vistos:
+                continue
+            vistos.add(item_id)
+            base = mapa.get(item_id)
+            if base:
+                salida.append(base)
+            else:
+                if tipo == 'enfermedad':
+                    salida.append({
+                        'id': item_id,
+                        'codigo': str(crudo.get('codigo') or ''),
+                        'nombre': str(crudo.get('nombre') or ''),
+                        'activo': True,
+                    })
+                else:
+                    salida.append({
+                        'id': item_id,
+                        'nombre': str(crudo.get('nombre') or ''),
+                        'activo': True,
+                    })
+        return salida
+
+    enfermedades = _completar_catalogo(
+        'enfermedad', opciones.get('enfermedades') or [], 'id',
+    )
+    kits = _completar_catalogo('kit', opciones.get('kits') or [], 'id')
+    laboratorios = _completar_catalogo(
+        'laboratorio', opciones.get('laboratorios') or [], 'id',
+    )
+    fechas = [
+        {
+            'fecha': str(item.get('fecha') or '')[:10],
+            'fecha_display': _fecha_display(item.get('fecha')),
+            'total': int(item.get('total') or 0),
+        }
+        for item in (opciones.get('fechas') or [])
+        if item.get('fecha')
+    ]
+    return {
+        'lotes': lotes,
+        'enfermedades': enfermedades,
+        'kits': kits,
+        'laboratorios': laboratorios,
+        'semanas': [int(s) for s in (opciones.get('semanas') or [])],
+        'fechas': fechas,
+        'codigos': [str(c) for c in (opciones.get('codigos') or [])],
+    }
 
 
 def construir_query_filtros(filtros: Mapping) -> str:
@@ -1696,19 +2528,16 @@ def exportar_mediciones_excel(filtros: Mapping) -> bytes:
         'Máximo / Max',
         'Observaciones',
         'PDF adjunto',
-        'Estado',
         'Motivo anulación',
-        'Granja / Sede',
+        'Sede',
         'Muestras negativas',
-        'Muestras dudosas',
         'Muestras positivas',
         '% positivos',
         'Media aritmética',
         'Desviación estándar',
-        'Cut-off S/P',
         'Fecha ingreso laboratorio',
         'Fecha análisis laboratorio',
-        'Fecha emisión laboratorio',
+        'Fecha de emisión resultado laboratorio',
         'Tiempo de respuesta (días)',
         'Quien diligencia',
         'Tecnico',
@@ -1772,16 +2601,13 @@ def exportar_mediciones_excel(filtros: Mapping) -> bytes:
             float(fila.get('maximo')) if fila.get('maximo') is not None else None,
             fila.get('observaciones') or '',
             fila.get('adjunto_nombre') or '',
-            'Anulada' if fila.get('anulado_en') else 'Activa',
             fila.get('motivo_anulacion') or '',
             fila.get('granja_sede') or '',
             int(fila['muestras_negativas']) if fila.get('muestras_negativas') is not None else None,
-            int(fila['muestras_dudosas']) if fila.get('muestras_dudosas') is not None else None,
             int(fila['muestras_positivas']) if fila.get('muestras_positivas') is not None else None,
             pct_pos,
             float(fila.get('media_aritmetica')) if fila.get('media_aritmetica') is not None else None,
             float(fila.get('desviacion_estandar')) if fila.get('desviacion_estandar') is not None else None,
-            fila.get('cutoff_sp') or '',
             ingreso_lab,
             _fecha_celda(fila.get('fecha_analisis_lab')),
             emision_lab,
@@ -1797,25 +2623,36 @@ def exportar_mediciones_excel(filtros: Mapping) -> bytes:
             celda.border = borde_fino
             celda.alignment = Alignment(
                 vertical='top',
-                wrap_text=columna in (5, 6, 7, 32, 33, 36, 43, 48, 49),
+                wrap_text=columna in (5, 6, 7, 32, 33, 34, 35, 45, 46),
             )
-        for columna_fecha in (1, 44, 45, 46):
+        # Respetar resaltados manuales PG / MIN / MAX también en Excel.
+        for columna_resaltado, campo_resaltado in (
+            (28, 'pg_resaltado'), (30, 'min_resaltado'), (31, 'max_resaltado'),
+        ):
+            resaltado = str(fila.get(campo_resaltado) or '').strip().lower()
+            celda_res = ws.cell(row=idx, column=columna_resaltado)
+            if resaltado == 'verde':
+                celda_res.fill = PatternFill('solid', fgColor='C6EFCE')
+                celda_res.font = Font(size=10, bold=True, color='006100')
+            elif resaltado == 'rojo':
+                celda_res.fill = PatternFill('solid', fgColor='FFC7CE')
+                celda_res.font = Font(size=10, bold=True, color='9C0006')
+        for columna_fecha in (1, 41, 42, 43):
             ws.cell(row=idx, column=columna_fecha).number_format = 'DD/MM/YYYY'
-        for columna_entero in (4, 27, 37, 38, 39, 47, *range(8, 8 + len(G_FIELDS))):
+        for columna_entero in (4, 27, 36, 37, 44, *range(8, 8 + len(G_FIELDS))):
             ws.cell(row=idx, column=columna_entero).number_format = '0'
-        for columna_decimal in (28, 30, 31, 41, 42):
+        for columna_decimal in (28, 30, 31, 39, 40):
             ws.cell(row=idx, column=columna_decimal).number_format = '#,##0.00'
         ws.cell(row=idx, column=29).number_format = '0.0'
-        ws.cell(row=idx, column=40).number_format = '0.0"%"'
+        ws.cell(row=idx, column=38).number_format = '0.0"%"'
 
     anchos = {
         1: 12, 2: 12, 3: 20, 4: 11, 5: 30, 6: 16, 7: 20,
         27: 11, 28: 13, 29: 10, 30: 13, 31: 13,
-        32: 36, 33: 28, 34: 11, 35: 28,
-        36: 16, 37: 12, 38: 12, 39: 12, 40: 10,
-        41: 14, 42: 14, 43: 12,
-        44: 17, 45: 17, 46: 17, 47: 14,
-        48: 30, 49: 30,
+        32: 36, 33: 28, 34: 24, 35: 14,
+        36: 13, 37: 13, 38: 11, 39: 13, 40: 14,
+        41: 17, 42: 17, 43: 24, 44: 14,
+        45: 30, 46: 30,
     }
     for columna in range(1, len(encabezados) + 1):
         letra = get_column_letter(columna)
@@ -1826,3 +2663,352 @@ def exportar_mediciones_excel(filtros: Mapping) -> bytes:
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()
+
+
+def _resumen_filtros_pdf(filtros: Mapping) -> str:
+    """Resumen legible de los filtros activos para el encabezado del PDF."""
+    datos = dict(filtros or {})
+    lotes_mapa = {
+        int(item['id']): str(item.get('lote') or '')
+        for item in model.listar_lotes_selector()
+        if item.get('id') is not None
+    }
+    catalogos = listar_catalogos_filtros()
+    enf_mapa = {
+        int(item['id']): ' · '.join(
+            parte for parte in (
+                str(item.get('codigo') or ''), str(item.get('nombre') or ''),
+            ) if parte
+        )
+        for item in (catalogos.get('enfermedad') or [])
+        if item.get('id') is not None
+    }
+    kit_mapa = {
+        int(item['id']): str(item.get('nombre') or '')
+        for item in (catalogos.get('kit') or [])
+        if item.get('id') is not None
+    }
+    lab_mapa = {
+        int(item['id']): str(item.get('nombre') or '')
+        for item in (catalogos.get('laboratorio') or [])
+        if item.get('id') is not None
+    }
+    partes: list[str] = []
+    lotes = datos.get('lotes') or []
+    if lotes:
+        partes.append('Lote: ' + ', '.join(
+            f"LOTE {lotes_mapa.get(int(id_lote), str(id_lote))}" for id_lote in lotes
+        ))
+    if datos.get('fecha'):
+        partes.append('Fecha: ' + _fecha_display(datos.get('fecha')))
+    if datos.get('semana') is not None:
+        partes.append('Semana: ' + str(datos.get('semana')))
+    if datos.get('id_enfermedad'):
+        partes.append('Enfermedad: ' + enf_mapa.get(
+            int(datos['id_enfermedad']), str(datos['id_enfermedad']),
+        ))
+    if datos.get('id_kit'):
+        partes.append('Kit: ' + kit_mapa.get(
+            int(datos['id_kit']), str(datos['id_kit']),
+        ))
+    if datos.get('id_laboratorio'):
+        partes.append('Laboratorio: ' + lab_mapa.get(
+            int(datos['id_laboratorio']), str(datos['id_laboratorio']),
+        ))
+    if datos.get('codigo'):
+        partes.append('Código: ' + str(datos['codigo']))
+    if datos.get('incluir_anuladas'):
+        partes.append('Incluye anuladas')
+    partes.append('Orden: ' + (
+        'Ascendente' if str(datos.get('orden') or '').lower() == 'asc' else 'Descendente'
+    ))
+    return ' · '.join(partes) if partes else 'Sin filtros activos'
+
+
+def exportar_mediciones_pdf(filtros: Mapping) -> bytes:
+    """Genera el PDF horizontal compacto de las mediciones filtradas."""
+    from models.serologias import pdf_export
+
+    filtros_dict = dict(filtros or {})
+    resultado = listar_historico_agrupado(filtros_dict, lotes_por_pagina=None)
+    filas = [
+        fila
+        for lote in (resultado.get('lotes') or [])
+        for fila in (lote.get('filas') or [])
+    ]
+    return pdf_export.construir_pdf_serologias(
+        filas,
+        resumen_filtros=_resumen_filtros_pdf(filtros_dict),
+        generado_en=datetime.now(),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Análisis Enfermedad-Lote (hoja SEROLOGIAS-PRODUCCION)
+# ---------------------------------------------------------------------------
+def _redondear_1(valor):
+    if valor is None or str(valor).strip() == '':
+        return None
+    try:
+        return round(float(Decimal(str(valor))), 1)
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def _redondear_2(valor):
+    if valor is None or str(valor).strip() == '':
+        return None
+    try:
+        return round(float(Decimal(str(valor))), 2)
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def obtener_analisis_enfermedad_lote(
+    enfermedad_id=None,
+    lote_id=None,
+    kit_id=None,
+    lote_ids=None,
+) -> dict:
+    """Datos completos para la pestaña Análisis Enfermedad-Lote.
+
+    Solo considera mediciones activas (anulado_en IS NULL). La selección de
+    enfermedad, kit y lote(s) se resuelve con los valores recibidos o con los
+    valores por defecto solicitados por la vista. Acepta ``lote_ids`` (lista o
+    cadena separada por comas) para la comparación multilote y mantiene
+    ``lote_id`` por compatibilidad.
+    """
+    def _entero(valor):
+        if valor is None or str(valor).strip() == '':
+            return None
+        try:
+            return int(valor)
+        except (TypeError, ValueError):
+            return None
+
+    def _lista_ids(valor):
+        if valor is None:
+            return []
+        if isinstance(valor, (str, int)):
+            valor = [valor]
+        salida = []
+        for item in valor:
+            if item is None:
+                continue
+            for parte in str(item).replace(';', ',').split(','):
+                entero = _entero(parte.strip())
+                if entero is not None and entero > 0 and entero not in salida:
+                    salida.append(entero)
+        return salida
+
+    enfermedad_id = _entero(enfermedad_id)
+    lote_id = _entero(lote_id)
+    kit_id = _entero(kit_id)
+    lote_ids_solicitados = _lista_ids(lote_ids)
+    if not lote_ids_solicitados and lote_id is not None:
+        lote_ids_solicitados = [lote_id]
+
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        enfermedades = [
+            {
+                'id': int(e.get('id') or 0),
+                'codigo': str(e.get('codigo') or ''),
+                'nombre': str(e.get('nombre') or ''),
+                'conteo_mediciones': int(e.get('conteo_mediciones') or 0),
+            }
+            for e in model.listar_enfermedades_analisis(cur)
+        ]
+
+        seleccionada = None
+        if enfermedad_id is not None:
+            seleccionada = next(
+                (e for e in enfermedades if e['id'] == enfermedad_id), None,
+            )
+        if seleccionada is None:
+            seleccionada = next(
+                (e for e in enfermedades if e['conteo_mediciones'] > 0), None,
+            )
+        if seleccionada is None and enfermedades:
+            seleccionada = enfermedades[0]
+
+        if seleccionada is None:
+            return {
+                'enfermedades': enfermedades,
+                'kits': [],
+                'lotes': [],
+                'seleccion_actual': {
+                    'enfermedad_id': None,
+                    'enfermedad_nombre': '',
+                    'enfermedad_codigo': '',
+                    'lote_id': None,
+                    'lote_nombre': '',
+                    'lote_ids': [],
+                    'lotes_seleccionados': [],
+                    'kit_id': None,
+                    'kit_nombre': '',
+                    'escalas_mezcladas': False,
+                },
+                'referencias_historicas': {
+                    'ref_min': None,
+                    'ref_prom_pg': None,
+                    'ref_max': None,
+                    'total_mediciones_ref': 0,
+                    'total_lotes_ref': 0,
+                },
+                'puntos_lote': [],
+                'series_lotes': [],
+            }
+
+        kits = [
+            {
+                'id': int(k.get('id') or 0),
+                'nombre': str(k.get('nombre') or ''),
+                'conteo_mediciones': int(k.get('conteo_mediciones') or 0),
+            }
+            for k in model.listar_kits_analisis(seleccionada['id'], cur)
+        ]
+
+        kit_seleccionado = None
+        if kit_id is not None:
+            kit_seleccionado = next(
+                (k for k in kits if k['id'] == kit_id), None,
+            )
+        if kit_seleccionado is None and len(kits) == 1:
+            kit_seleccionado = kits[0]
+        kit_seleccionado_id = kit_seleccionado['id'] if kit_seleccionado else None
+        escalas_mezcladas = bool(kit_seleccionado_id is None and len(kits) > 1)
+        if kit_seleccionado:
+            kit_nombre = kit_seleccionado['nombre']
+        elif len(kits) > 1:
+            kit_nombre = 'Todos los kits'
+        else:
+            kit_nombre = ''
+
+        lotes = []
+        for l in model.listar_lotes_analisis(
+            seleccionada['id'], kit_seleccionado_id, cur,
+        ):
+            lotes.append({
+                'id': int(l.get('id') or 0),
+                'nombre': str(l.get('nombre') or ''),
+                'estado': str(l.get('estado') or 'ACTIVO'),
+                'prefijo': str(l.get('prefijo') or 'Otros'),
+                'fecha_base': str(l.get('fecha_base') or ''),
+                'variedad': str(l.get('variedad') or ''),
+                'conteo_mediciones': int(l.get('conteo_mediciones') or 0),
+                'semana_min': int(l.get('semana_min') or 0),
+                'semana_max': int(l.get('semana_max') or 0),
+            })
+
+        # Los lotes se ordenan del más reciente al más antiguo (MAX(fecha)),
+        # por eso el primero es el lote más reciente para el botón Limpiar.
+        ids_validos = {l['id'] for l in lotes}
+        seleccionados = [
+            l for l in lotes if l['id'] in set(lote_ids_solicitados)
+        ] if lote_ids_solicitados else []
+        if not seleccionados and lotes:
+            seleccionados = [lotes[0]]
+
+        refs_raw = model.obtener_referencias_analisis(
+            seleccionada['id'], kit_seleccionado_id, cur,
+        ) or {}
+        referencias = {
+            'ref_min': _redondear_1(refs_raw.get('ref_min')),
+            'ref_prom_pg': _redondear_1(refs_raw.get('ref_prom_pg')),
+            'ref_max': _redondear_1(refs_raw.get('ref_max')),
+            'total_mediciones_ref': int(refs_raw.get('total_mediciones_ref') or 0),
+            'total_lotes_ref': int(refs_raw.get('total_lotes_ref') or 0),
+        }
+
+        puntos_por_lote = {l['id']: [] for l in seleccionados}
+        ids_seleccionados = [l['id'] for l in seleccionados if l['id'] in ids_validos]
+        if ids_seleccionados:
+            for fila in model.listar_puntos_analisis_lotes(
+                ids_seleccionados, seleccionada['id'],
+                kit_seleccionado_id, cur,
+            ):
+                id_lote_fila = int(fila.get('id_lote') or 0)
+                if id_lote_fila in puntos_por_lote:
+                    puntos_por_lote[id_lote_fila].append(fila)
+
+        ids_detalle = []
+        for filas_lote in puntos_por_lote.values():
+            for p in filas_lote:
+                medicion_id = int(p.get('medicion_id') or 0)
+                if medicion_id and medicion_id not in ids_detalle:
+                    ids_detalle.append(medicion_id)
+        detalle_por_id = {}
+        if ids_detalle:
+            for fila in model.listar_mediciones_por_ids(ids_detalle, cur):
+                formateada = _formatear_fila_historico(fila)
+                detalle_por_id[int(formateada.get('id') or 0)] = _fila_para_json(formateada)
+
+        def _formatear_punto(p):
+            medicion_id = int(p.get('medicion_id') or 0)
+            fecha = p.get('fecha')
+            return {
+                'semana': int(p.get('semana') or 0),
+                'media_g': _redondear_2(p.get('media_g')),
+                'conteo_semana': int(p.get('conteo_semana') or 0),
+                'cv_pct': _redondear_2(p.get('cv_pct')),
+                'minimo': _redondear_2(p.get('minimo')),
+                'maximo': _redondear_2(p.get('maximo')),
+                'fecha': _fecha_iso(fecha) or '',
+                'fecha_display': _fecha_display(fecha) if fecha else '',
+                'codigo_historia': str(p.get('codigo_historia') or ''),
+                'kit_nombre': str(p.get('kit_nombre') or ''),
+                'medicion_id': medicion_id,
+                'detalle': detalle_por_id.get(medicion_id),
+            }
+
+        series_lotes = []
+        for lote in seleccionados:
+            series_lotes.append({
+                'lote_id': lote['id'],
+                'lote_nombre': lote['nombre'],
+                'conteo_mediciones': lote['conteo_mediciones'],
+                'semana_min': lote['semana_min'],
+                'semana_max': lote['semana_max'],
+                'puntos': [
+                    _formatear_punto(p)
+                    for p in puntos_por_lote.get(lote['id'], [])
+                ],
+            })
+
+        lote_seleccionado = seleccionados[0] if seleccionados else None
+        puntos = series_lotes[0]['puntos'] if series_lotes else []
+
+        return {
+            'enfermedades': enfermedades,
+            'kits': kits,
+            'lotes': lotes,
+            'seleccion_actual': {
+                'enfermedad_id': seleccionada['id'],
+                'enfermedad_nombre': seleccionada['nombre'],
+                'enfermedad_codigo': seleccionada['codigo'],
+                'lote_id': lote_seleccionado['id'] if lote_seleccionado else None,
+                'lote_nombre': lote_seleccionado['nombre'] if lote_seleccionado else '',
+                'lote_ids': [l['id'] for l in seleccionados],
+                'lotes_seleccionados': [
+                    {
+                        'id': l['id'],
+                        'nombre': l['nombre'],
+                        'conteo_mediciones': l['conteo_mediciones'],
+                        'semana_min': l['semana_min'],
+                        'semana_max': l['semana_max'],
+                    }
+                    for l in seleccionados
+                ],
+                'kit_id': kit_seleccionado_id,
+                'kit_nombre': kit_nombre,
+                'escalas_mezcladas': escalas_mezcladas,
+            },
+            'referencias_historicas': referencias,
+            'puntos_lote': puntos,
+            'series_lotes': series_lotes,
+        }
+    finally:
+        cur.close()
+        conn.close()

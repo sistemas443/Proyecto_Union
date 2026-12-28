@@ -1,0 +1,40 @@
+<!-- Modal interno de administración de Quién diligencia y Técnico -->
+<div class="ser-personas-overlay" id="serModalPersonas" hidden
+     data-url-personas="{{ url_for('serologias.api_personas_catalogo') }}">
+  <div class="ser-personas-dialog" role="dialog" aria-modal="true"
+       aria-labelledby="serPersonasTitulo" tabindex="-1">
+    <div class="ser-personas-head">
+      <div>
+        <span class="ser-personas-kicker">Catálogo interno de Serologías</span>
+        <h2 id="serPersonasTitulo">Administrar personas</h2>
+      </div>
+      <button type="button" class="ser-personas-cerrar js-personas-cerrar" aria-label="Cerrar administración de personas">
+        <i class="bx bx-x" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="ser-personas-tabs" role="tablist" aria-label="Catálogo de personas">
+      <button type="button" class="ser-personas-tab is-active" role="tab" aria-selected="true"
+              data-persona-tab="quien_diligencia">Quién diligencia</button>
+      <button type="button" class="ser-personas-tab" role="tab" aria-selected="false"
+              data-persona-tab="responsable">Técnico</button>
+    </div>
+    <form class="ser-personas-nuevo" id="serPersonasNuevoForm" autocomplete="off" novalidate data-form-propio>
+      <label class="ser-personas-label" for="serPersonaNuevoNombre" id="serPersonaNuevoLabel">Agregar quién diligencia</label>
+      <div class="ser-personas-nuevo-row">
+        <input type="text" class="form-control ser-input" id="serPersonaNuevoNombre"
+               maxlength="150" placeholder="Nombre completo" required>
+        <button type="submit" class="ser-btn ser-btn-primary ser-btn-sm" id="serPersonaNuevoBtn">
+          <i class="bx bx-plus" aria-hidden="true"></i> Agregar
+        </button>
+      </div>
+    </form>
+    <div class="ser-personas-msg" id="serPersonasMensaje" role="status" aria-live="polite"></div>
+    <div class="ser-personas-list-wrap">
+      <div class="ser-personas-list" id="serPersonasListado" role="list" aria-live="polite"></div>
+    </div>
+    <div class="ser-personas-foot">
+      <span class="ser-personas-resumen" id="serPersonasResumen"></span>
+      <button type="button" class="ser-btn ser-btn-ghost ser-btn-sm js-personas-cerrar">Cerrar</button>
+    </div>
+  </div>
+</div>

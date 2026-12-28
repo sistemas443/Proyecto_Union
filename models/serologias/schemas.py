@@ -24,6 +24,7 @@ CODIGO_MAX = 80
 SUBUBICACION_MAX = 120
 OBSERVACIONES_MAX = 500
 MOTIVO_ANULACION_MAX = 300
+CUTOFF_SP_MAX = 40
 PDF_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 PDF_MIME = 'application/pdf'
 HISTOGRAM_BINS = tuple(range(19))  # 0..18
@@ -34,7 +35,6 @@ CV_MAX = Decimal('9999.99')
 GRANJA_MAX = 100
 REPORTE_LAB_MAX = 120
 LOTE_KIT_MAX = 60
-CUTOFF_SP_MAX = 40
 MOTIVO_MUESTREO_MAX = 80
 VACUNA_VIA_MAX = 200
 TRATAMIENTO_MAX = 200
@@ -52,7 +52,7 @@ ENFERMEDADES_ALERTA_POSITIVOS = ('MG', 'MS', 'ILT')
 ETIQUETAS_CAMPO = {
     'fecha': 'Fecha muestreo / evaluación',
     'codigo_historia': 'Código / Historia',
-    'granja_sede': 'Granja / Sede',
+    'granja_sede': 'Sede',
     'id_lote': 'Lote',
     'sububicacion_galpon': 'Sububicación / Galpón',
     'semana': 'Semana / Edad',
@@ -66,14 +66,14 @@ ETIQUETAS_CAMPO = {
     'muestras_negativas': 'Muestras negativas',
     'muestras_dudosas': 'Muestras dudosas',
     'muestras_positivas': 'Muestras positivas',
+    'cutoff_sp': 'Cut-off S/P',
     'media_aritmetica': 'Media aritmética',
     'desviacion_estandar': 'Desviación estándar',
-    'cutoff_sp': 'Cut-off S/P',
     'id_reporte_laboratorio': 'ID reporte laboratorio',
     'lote_kit': 'Lote del kit',
     'fecha_ingreso_lab': 'Fecha ingreso laboratorio',
     'fecha_analisis_lab': 'Fecha análisis laboratorio',
-    'fecha_emision_lab': 'Fecha emisión laboratorio',
+    'fecha_emision_lab': 'Fecha de emisión resultado laboratorio',
     'motivo_muestreo': 'Motivo de muestreo',
     'vacuna_via': 'Vacuna / Vía',
     'tratamiento_activo': 'Tratamiento activo',
@@ -86,12 +86,49 @@ TABLAS_CATALOGO = {
     'enfermedad': ('serologia_enfermedad', 'Enfermedad'),
     'laboratorio': ('serologia_laboratorio', 'Laboratorio'),
     'kit': ('serologia_kit', 'Kit ELISA'),
+    'sede': ('catalogo_sedes', 'Sede'),
 }
+
+# Catálogos de alta rápida permitidos desde el formulario (código y nombre).
+CATALOGOS_RAPIDOS = {
+    'enfermedad': ('serologia_enfermedad', 'Enfermedad', 10, 100),
+    'kit': ('serologia_kit', 'Kit ELISA', 30, 100),
+    'laboratorio': ('serologia_laboratorio', 'Laboratorio', 30, 100),
+}
+
+PG_RESALTADOS = ('verde', 'rojo')
+RESALTADOS_VALIDOS = PG_RESALTADOS
+RESALTADO_CAMPOS = {
+    'pg': ('pg_resaltado', 'PG'),
+    'min': ('min_resaltado', 'MIN'),
+    'max': ('max_resaltado', 'MAX'),
+}
+
+# Paleta determinista de kits ELISA (misma familia visual en tabla, PDF y modo oscuro).
+KIT_TONOS_TOTAL = 8
+KIT_TONOS_ESPECIALES = {
+    'idexx': 0,
+    'biochek': 1,
+    'id.vet': 2,
+    'id.vet (hom. idexx)': 3,
+    'id.vet hom. idexx': 3,
+}
+KIT_TONOS_PALETA = (
+    {'bg': '#E3F2FD', 'border': '#90CAF9', 'text': '#0D47A1'},
+    {'bg': '#E8F5E9', 'border': '#A5D6A7', 'text': '#1B5E20'},
+    {'bg': '#F3E5F5', 'border': '#CE93D8', 'text': '#4A148C'},
+    {'bg': '#FFF3E0', 'border': '#FFCC80', 'text': '#E65100'},
+    {'bg': '#E0F7FA', 'border': '#80DEEA', 'text': '#006064'},
+    {'bg': '#FCE4EC', 'border': '#F48FB1', 'text': '#880E4F'},
+    {'bg': '#F1F8E9', 'border': '#C5E1A5', 'text': '#33691E'},
+    {'bg': '#EDE7F6', 'border': '#B39DDB', 'text': '#311B92'},
+)
 
 # Catalogos compartidos de personas reutilizados de Necropsias / Digestivo.
 CATALOGO_PERSONAS = {
     'quien_diligencia': ('catalogo_quien_diligencia', 'Quien diligencia'),
     'tecnico': ('catalogo_responsables', 'Tecnico'),
+    'responsable': ('catalogo_responsables', 'Tecnico'),
 }
 
 

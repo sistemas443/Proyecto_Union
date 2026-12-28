@@ -1,0 +1,33 @@
+    {% if modo_listado != 'continuo' and paginas > 1 %}
+    <nav class="ser-pagination-bar" aria-label="Paginación por lotes">
+      <span class="ser-pagination-info">Página {{ pagina }} de {{ paginas }} · {{ total_lotes }} lote{{ '' if total_lotes == 1 else 's' }} agrupado{{ '' if total_lotes == 1 else 's' }}</span>
+      <div class="ser-pagination">
+        {% if pagina > 1 %}
+        <a class="ser-page-btn" href="{{ url_for('serologias.listado') }}?{{ query_filtros }}&pagina={{ pagina - 1 }}" aria-label="Página anterior">&laquo;</a>
+        {% else %}
+        <span class="ser-page-btn is-disabled" aria-hidden="true">&laquo;</span>
+        {% endif %}
+        {% for p in paginas_lista %}
+          {% if p == pagina %}
+          <span class="ser-page-btn is-active" aria-current="page">{{ p }}</span>
+          {% else %}
+          <a class="ser-page-btn" href="{{ url_for('serologias.listado') }}?{{ query_filtros }}&pagina={{ p }}">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+        {% if pagina < paginas %}
+        <a class="ser-page-btn" href="{{ url_for('serologias.listado') }}?{{ query_filtros }}&pagina={{ pagina + 1 }}" aria-label="Página siguiente">&raquo;</a>
+        {% else %}
+        <span class="ser-page-btn is-disabled" aria-hidden="true">&raquo;</span>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+    {% if totales_pagina.mezcla %}
+    <div class="ser-tabla-nota" role="note">
+      <i class='bx bx-info-circle' aria-hidden="true"></i>
+      Totales consolidados por lote/enfermedad en las filas amarillas. La selección incluye
+      {{ totales_pagina.enfermedades|length }} enfermedad{{ '' if totales_pagina.enfermedades|length == 1 else 'es' }}
+      y {{ totales_pagina.kits|length }} kit{{ '' if totales_pagina.kits|length == 1 else 's' }};
+      las sumas no se mezclan entre enfermedades.
+    </div>
+    {% endif %}

@@ -3,7 +3,7 @@
 {% block title %}{{ 'Editar medición' if modo == 'editar' else 'Nueva medición' }} · Serologías — Avícola San Martín{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=11">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=27">
 {% endblock %}
 
 {% block content %}
@@ -20,16 +20,13 @@
     <div class="ser-head-icon" aria-hidden="true"><i class='bx bx-line-chart'></i></div>
     <div>
       <h1>{{ 'Editar medición de serología' if modo == 'editar' else 'Nueva medición de serología' }}</h1>
-      <p>Análisis Edad-Ave / Títulos-Producción · captura 100% manual, un envío = una medición de un lote, semana y enfermedad.</p>
     </div>
     <div class="ser-head-actions">
-      <a class="ser-btn ser-btn-ghost" href="{{ url_for('serologias.listado') }}">
-        <i class='bx bx-arrow-back'></i> Volver al listado
+      <a class="ser-btn ser-btn-ghost ser-btn-xs ser-volver-listado" href="{{ url_for('serologias.listado') }}">
+        <i class='bx bx-arrow-back'></i> Volver al listado general
       </a>
     </div>
   </header>
-
-  {% include 'serologias/_nav.html' %}
 
   <form id="serFormulario" class="ser-form" method="post" enctype="multipart/form-data"
         action="{{ url_for('serologias.api_actualizar_medicion', id_medicion=existente.id) if existente else url_for('serologias.api_crear_medicion') }}"
@@ -39,20 +36,17 @@
         data-url-crear="{{ url_for('serologias.api_crear_medicion') }}"
         data-url-editar="{{ url_for('serologias.api_actualizar_medicion', id_medicion=existente.id) if existente else '' }}"
         data-url-nueva="{{ url_for('serologias.nueva') }}"
+        data-url-catalogo-enfermedad="{{ url_for('serologias.api_crear_catalogo', tipo='enfermedad') }}"
+        data-url-catalogo-laboratorio="{{ url_for('serologias.api_crear_catalogo', tipo='laboratorio') }}"
+        data-url-catalogo-kit="{{ url_for('serologias.api_crear_catalogo', tipo='kit') }}"
         data-fecha-max="{{ fecha_max }}"
         data-fecha-hoy="{{ fecha_max }}"
         data-quien-diligencia-default="{{ valores.id_quien_diligencia if modo == 'nuevo' else '' }}"
         data-granja-existente="{{ '1' if existente and existente.granja_sede else '0' }}"
-        data-pos-existente="{{ '1' if existente and (existente.muestras_negativas is not none or existente.muestras_dudosas is not none or existente.muestras_positivas is not none) else '0' }}"
+        data-pos-existente="{{ '1' if existente and (existente.muestras_negativas is not none or existente.muestras_positivas is not none) else '0' }}"
         novalidate autocomplete="off">
 
     <input type="hidden" name="id_medicion" id="serIdMedicion" value="{{ existente.id if existente else '' }}">
-
-    <datalist id="serGranjasDatalist">
-      {% for granja in granjas %}
-      <option value="{{ granja }}"></option>
-      {% endfor %}
-    </datalist>
 
     <!-- SECCIÓN 1: DATOS PRINCIPALES Y RESULTADOS -->
     <section class="ser-card" aria-labelledby="serTituloSeccion1">
@@ -60,7 +54,7 @@
         <span class="ser-step" aria-hidden="true">1</span>
         <div>
           <h2 id="serTituloSeccion1">Datos principales y resultados</h2>
-          <p>Fecha de ingreso, identificación, granja/sede, lote, edad, enfermedad, laboratorio, kit y resultados numéricos obligatorios.</p>
+          <p>Fecha de ingreso, identificación, sede, lote, edad, enfermedad, laboratorio, kit y resultados numéricos obligatorios.</p>
         </div>
       </div>
 
@@ -81,12 +75,18 @@
         </div>
 
         <div class="ser-field">
-          <label class="ser-label" for="serGranjaSede">Granja / Sede <span class="ser-req" aria-hidden="true">*</span></label>
-          <input type="text" class="form-control ser-input" id="serGranjaSede" name="granja_sede"
-                 value="{{ valores.granja_sede }}" maxlength="100" list="serGranjasDatalist"
-                 placeholder="Ej: VARGAS, LOURDES"
-                 {% if modo == 'nuevo' or valores.granja_sede %}required{% endif %}>
-          <div class="ser-help">Granja o sede donde se tomó la muestra; puede cambiar entre levante y postura para un mismo lote.</div>
+          <label class="ser-label" for="serGranjaSede">Sede <span class="ser-req" aria-hidden="true">*</span></label>
+          <select class="form-select ser-input" id="serGranjaSede" name="granja_sede"
+                  {% if modo == 'nuevo' or valores.granja_sede %}required{% endif %}>
+            <option value="">-- Seleccione sede --</option>
+            {% for s in catalogos.sede %}
+            <option value="{{ s.codigo }}"
+                    {% if valores.granja_sede and valores.granja_sede|upper == s.codigo|upper %}selected{% endif %}>
+              {{ s.nombre }}{% if not s.activo %} (inactivo){% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="ser-help">Sede donde se tomó la muestra (catálogo compartido Lourdes / Vargas).</div>
           <div class="ser-error" data-error-for="granja_sede" aria-live="polite"></div>
         </div>
 
@@ -123,40 +123,67 @@
 
         <div class="ser-field">
           <label class="ser-label" for="serEnfermedad">Enfermedad <span class="ser-req" aria-hidden="true">*</span></label>
-          <select class="form-select ser-input" id="serEnfermedad" name="id_enfermedad" required>
-            <option value="">-- Seleccione --</option>
-            {% for e in catalogos.enfermedad %}
-            <option value="{{ e.id }}" data-codigo="{{ e.codigo }}" {% if valores.id_enfermedad == (e.id|string) %}selected{% endif %}>
-              {{ e.codigo }} · {{ e.nombre }}{% if not e.activo %} (inactivo){% endif %}
-            </option>
-            {% endfor %}
-          </select>
+          <div class="ser-select-acciones">
+            <select class="form-select ser-input" id="serEnfermedad" name="id_enfermedad" required>
+              <option value="">-- Seleccione --</option>
+              {% for e in catalogos.enfermedad %}
+              <option value="{{ e.id }}" data-codigo="{{ e.codigo }}" {% if valores.id_enfermedad == (e.id|string) %}selected{% endif %}>
+                {{ e.codigo }} · {{ e.nombre }}{% if not e.activo %} (inactivo){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+            {% if puede_editar %}
+            <button type="button" class="ser-catalogo-btn js-ser-catalogo-nuevo"
+                    data-tipo-catalogo="enfermedad" data-select-destino="serEnfermedad"
+                    title="Agregar enfermedad" aria-label="Agregar enfermedad">
+              <i class='bx bx-plus'></i>
+            </button>
+            {% endif %}
+          </div>
           <div class="ser-error" data-error-for="id_enfermedad" aria-live="polite"></div>
         </div>
 
         <div class="ser-field">
           <label class="ser-label" for="serLaboratorio">Laboratorio <span class="ser-req" aria-hidden="true">*</span></label>
-          <select class="form-select ser-input" id="serLaboratorio" name="id_laboratorio" required>
-            <option value="">-- Seleccione --</option>
-            {% for lab in catalogos.laboratorio %}
-            <option value="{{ lab.id }}" {% if valores.id_laboratorio == (lab.id|string) %}selected{% endif %}>
-              {{ lab.nombre }}{% if not lab.activo %} (inactivo){% endif %}
-            </option>
-            {% endfor %}
-          </select>
+          <div class="ser-select-acciones">
+            <select class="form-select ser-input" id="serLaboratorio" name="id_laboratorio" required>
+              <option value="">-- Seleccione --</option>
+              {% for lab in catalogos.laboratorio %}
+              <option value="{{ lab.id }}" {% if valores.id_laboratorio == (lab.id|string) %}selected{% endif %}>
+                {{ lab.nombre }}{% if not lab.activo %} (inactivo){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+            {% if puede_editar %}
+            <button type="button" class="ser-catalogo-btn js-ser-catalogo-nuevo"
+                    data-tipo-catalogo="laboratorio" data-select-destino="serLaboratorio"
+                    title="Agregar laboratorio" aria-label="Agregar laboratorio">
+              <i class='bx bx-plus'></i>
+            </button>
+            {% endif %}
+          </div>
           <div class="ser-error" data-error-for="id_laboratorio" aria-live="polite"></div>
         </div>
 
         <div class="ser-field">
           <label class="ser-label" for="serKit">Kit ELISA <span class="ser-req" aria-hidden="true">*</span></label>
-          <select class="form-select ser-input" id="serKit" name="id_kit" required>
-            <option value="">-- Seleccione --</option>
-            {% for kit in catalogos.kit %}
-            <option value="{{ kit.id }}" {% if valores.id_kit == (kit.id|string) %}selected{% endif %}>
-              {{ kit.nombre }}{% if not kit.activo %} (inactivo){% endif %}
-            </option>
-            {% endfor %}
-          </select>
+          <div class="ser-select-acciones">
+            <select class="form-select ser-input" id="serKit" name="id_kit" required>
+              <option value="">-- Seleccione --</option>
+              {% for kit in catalogos.kit %}
+              <option value="{{ kit.id }}" {% if valores.id_kit == (kit.id|string) %}selected{% endif %}>
+                {{ kit.nombre }}{% if not kit.activo %} (inactivo){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+            {% if puede_editar %}
+            <button type="button" class="ser-catalogo-btn js-ser-catalogo-nuevo"
+                    data-tipo-catalogo="kit" data-select-destino="serKit"
+                    title="Agregar kit ELISA" aria-label="Agregar kit ELISA">
+              <i class='bx bx-plus'></i>
+            </button>
+            {% endif %}
+          </div>
           <div class="ser-error" data-error-for="id_kit" aria-live="polite"></div>
         </div>
 
@@ -172,6 +199,12 @@
                       {% if valores.id_quien_diligencia == (q.id|string) %}selected{% endif %}>{{ q.nombre }}</option>
               {% endfor %}
             </select>
+            {% if puede_editar %}
+            <button type="button" class="ser-catalogo-btn js-ser-admin-personas" data-tipo="quien_diligencia"
+                    title="Administrar quién diligencia" aria-label="Administrar quién diligencia">
+              <i class='bx bx-cog'></i>
+            </button>
+            {% endif %}
           </div>
           <div class="ser-error" data-error-for="id_quien_diligencia" aria-live="polite"></div>
         </div>
@@ -179,7 +212,7 @@
         <div class="ser-field ser-span-6">
           <label class="ser-label" for="serTecnico">Tecnico</label>
           <div class="nec-select-acciones ser-persona-select">
-            <select id="serTecnico" name="id_tecnico" data-catalogo="tecnico">
+            <select id="serTecnico" name="id_tecnico" data-catalogo="responsable">
               <option value="">Sin asignar</option>
               {% for r in catalogos.responsables %}
               <option value="{{ r.id }}"
@@ -188,6 +221,12 @@
                       {% if valores.id_tecnico == (r.id|string) %}selected{% endif %}>{{ r.nombre }}{% if r.cargo %} · {{ r.cargo }}{% endif %}</option>
               {% endfor %}
             </select>
+            {% if puede_editar %}
+            <button type="button" class="ser-catalogo-btn js-ser-admin-personas" data-tipo="responsable"
+                    title="Administrar técnicos" aria-label="Administrar técnicos">
+              <i class='bx bx-cog'></i>
+            </button>
+            {% endif %}
           </div>
           <div class="ser-help">Responsable de la toma de muestras</div>
           <div class="ser-error" data-error-for="id_tecnico" aria-live="polite"></div>
@@ -247,14 +286,14 @@
       <div class="ser-form-subhead">
         <div>
           <h3>Histograma de títulos (g0–g18)</h3>
-          <p>Casillas enteras ≥ 0. Las casillas vacías equivalen a 0; el total de aves se calcula automáticamente.</p>
+          <p>Casillas enteras ≥ 0. Las casillas vacías equivalen a 0; el total de sueros se calcula automáticamente.</p>
         </div>
       </div>
 
       <div class="ser-hist-toolbar">
         <p class="ser-help">Escribe la cantidad de sueros por título. Puedes desplazarte con Tab entre las 19 casillas.</p>
         <div class="ser-total" aria-live="polite">
-          <span>Total aves / muestras</span>
+          <span>Total sueros / muestras</span>
           <output id="serTotalSueros">0</output>
         </div>
       </div>
@@ -280,7 +319,7 @@
         <span class="ser-step" aria-hidden="true">2</span>
         <div>
           <h2 id="serTituloSeccion2">Positividad y estadística complementaria</h2>
-          <p>Negativas + dudosas + positivas debe coincidir con el total de aves del histograma. La media aritmética, SD y cut-off S/P son opcionales.</p>
+          <p>Negativas + positivas debe coincidir con el total de sueros del histograma. La media aritmética y la desviación estándar son opcionales.</p>
         </div>
       </div>
 
@@ -292,14 +331,6 @@
                  {% if modo == 'nuevo' or valores.muestras_negativas != '' %}required{% endif %}
                  placeholder="0">
           <div class="ser-error" data-error-for="muestras_negativas" aria-live="polite"></div>
-        </div>
-
-        <div class="ser-field">
-          <label class="ser-label" for="serMuestrasDudosas">Muestras dudosas</label>
-          <input type="number" class="form-control ser-input" id="serMuestrasDudosas" name="muestras_dudosas"
-                 value="{{ valores.muestras_dudosas }}" min="0" step="1" inputmode="numeric"
-                 placeholder="0">
-          <div class="ser-error" data-error-for="muestras_dudosas" aria-live="polite"></div>
         </div>
 
         <div class="ser-field">
@@ -326,33 +357,6 @@
                  placeholder="Ej: 3200.00">
           <div class="ser-error" data-error-for="desviacion_estandar" aria-live="polite"></div>
         </div>
-
-        <div class="ser-field">
-          <label class="ser-label" for="serCutoff">Cut-off S/P <span class="ser-opt">(opcional)</span></label>
-          <input type="text" class="form-control ser-input" id="serCutoff" name="cutoff_sp"
-                 value="{{ valores.cutoff_sp }}" maxlength="40"
-                 placeholder="Ej: >= 0.35, >= 0.5">
-          <div class="ser-error" data-error-for="cutoff_sp" aria-live="polite"></div>
-        </div>
-      </div>
-
-      <div class="ser-pos-summary" id="serPosResumen" aria-live="polite">
-        <div class="ser-pos-summary-item">
-          <span>Total aves del histograma</span>
-          <strong id="serPosTotalAves">0</strong>
-        </div>
-        <div class="ser-pos-summary-item">
-          <span>Neg + Dud + Pos</span>
-          <strong id="serPosSuma">0</strong>
-        </div>
-        <div class="ser-pos-summary-item">
-          <span>% Positivos</span>
-          <strong id="serPosPorcentaje">—</strong>
-        </div>
-        <div class="ser-pos-alert" id="serPosAlerta" hidden>
-          <i class='bx bx-error-circle' aria-hidden="true"></i>
-          <span id="serPosAlertaTexto">Alerta: hay muestras positivas en una enfermedad de seguimiento especial.</span>
-        </div>
       </div>
       <div class="ser-error" data-error-for="positividad" aria-live="polite"></div>
     </section>
@@ -362,7 +366,7 @@
       <div class="ser-card-head">
         <span class="ser-step" aria-hidden="true">3</span>
         <div>
-          <h2 id="serTituloSeccion3">Trazabilidad y contexto sanitario</h2>
+          <h2 id="serTituloSeccion3">Fechas de laboratorio y contexto</h2>
           <p>Sección opcional y compacta: fechas de laboratorio, observaciones y PDF de respaldo.</p>
         </div>
       </div>
@@ -370,7 +374,7 @@
       <details class="ser-accordion" id="serAcordeonContexto"
                {% if existente and (existente.fecha_ingreso_lab or existente.fecha_analisis_lab or existente.fecha_emision_lab or existente.observaciones or existente.id_adjunto) %}open{% endif %}>
         <summary>
-          <span><i class='bx bx-detail' aria-hidden="true"></i> Abrir trazabilidad y contexto sanitario</span>
+          <span><i class='bx bx-detail' aria-hidden="true"></i> Abrir fechas de laboratorio y contexto</span>
           <em>Opcional</em>
         </summary>
         <div class="ser-accordion-body">
@@ -390,7 +394,7 @@
             </div>
 
             <div class="ser-field ser-span-4">
-              <label class="ser-label" for="serFechaEmisionLab">Fecha emisión laboratorio</label>
+              <label class="ser-label" for="serFechaEmisionLab">Fecha de emisión resultado laboratorio</label>
               <input type="date" class="form-control ser-input" id="serFechaEmisionLab" name="fecha_emision_lab"
                      value="{{ valores.fecha_emision_lab }}" max="{{ fecha_max }}">
               <div class="ser-error" data-error-for="fecha_emision_lab" aria-live="polite"></div>
@@ -451,11 +455,12 @@
     </div>
   </form>
 
-  {% include 'serologias/_modal_lecturas.html' %}
+  {% include 'serologias/_modal_personas.html' %}
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/necropsias/catalogo_select.js') }}"></script>
-<script src="{{ url_for('static', filename='js/serologias/formulario.js') }}?v=4"></script>
+<script src="{{ url_for('static', filename='js/serologias/personas_admin.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/serologias/formulario.js') }}?v=10"></script>
 {% endblock %}

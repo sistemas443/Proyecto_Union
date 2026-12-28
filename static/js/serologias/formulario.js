@@ -21,16 +21,9 @@
   const totalOutput = document.getElementById('serTotalSueros');
   const histError = document.getElementById('serHistError');
   const muestrasNegInput = document.getElementById('serMuestrasNegativas');
-  const muestrasDudInput = document.getElementById('serMuestrasDudosas');
   const muestrasPosInput = document.getElementById('serMuestrasPositivas');
   const mediaAritInput = document.getElementById('serMediaAritmetica');
   const desviacionInput = document.getElementById('serDesviacion');
-  const cutoffInput = document.getElementById('serCutoff');
-  const posTotalAves = document.getElementById('serPosTotalAves');
-  const posSuma = document.getElementById('serPosSuma');
-  const posPorcentaje = document.getElementById('serPosPorcentaje');
-  const posAlerta = document.getElementById('serPosAlerta');
-  const posAlertaTexto = document.getElementById('serPosAlertaTexto');
   const fechaIngresoLabInput = document.getElementById('serFechaIngresoLab');
   const fechaAnalisisLabInput = document.getElementById('serFechaAnalisisLab');
   const fechaEmisionLabInput = document.getElementById('serFechaEmisionLab');
@@ -59,9 +52,7 @@
   const CV_MAX = 9999.99;
   const SMALLINT_MAX = 32767;
   const GRANJA_MAX = 100;
-  const CUTOFF_SP_MAX = 40;
-  const ENFERMEDADES_ALERTA = ['MG', 'MS', 'ILT'];
-  const MENSAJE_AYUDA_BASE = 'Se sugiere según la fecha base del lote; siempre es editable (1–120).';
+  const MENSAJE_AYUDA_BASE = 'Se sugiere según la fecha base del lote; siempre es editable (1-120).';
 
   let semanaAuto = modo === 'nuevo';
   let enviando = false;
@@ -252,13 +243,13 @@
       errores.codigo_historia = 'El Código / Historia no puede superar 80 caracteres.';
     }
 
-    // Granja / Sede
+    // Sede (catálogo compartido Lourdes / Vargas)
     const granjaValor = (granjaInput.value || '').trim();
     const requiereGranja = modo === 'nuevo' || form.dataset.granjaExistente === '1';
     if (!granjaValor && requiereGranja) {
-      errores.granja_sede = 'La Granja / Sede es obligatoria.';
+      errores.granja_sede = 'La Sede es obligatoria.';
     } else if (granjaValor.length > GRANJA_MAX) {
-      errores.granja_sede = 'La Granja / Sede no puede superar ' + GRANJA_MAX + ' caracteres.';
+      errores.granja_sede = 'La Sede no puede superar ' + GRANJA_MAX + ' caracteres.';
     }
 
     // Lote
@@ -314,7 +305,7 @@
     }
 
     // Histograma g0..g18
-    let totalAves = 0;
+    let totalSueros = 0;
     let gValido = true;
     gInputs.forEach(function (input) {
       const nombre = input.name;
@@ -332,20 +323,18 @@
         errores[nombre] = nombre + ': el máximo permitido es ' + SMALLINT_MAX + '.';
         gValido = false;
       } else {
-        totalAves += Number(valor);
+        totalSueros += Number(valor);
       }
     });
 
-    // Positividad
+    // Positividad (negativas y positivas)
     const negRaw = (muestrasNegInput.value || '').trim();
-    const dudRaw = (muestrasDudInput.value || '').trim();
     const posRaw = (muestrasPosInput.value || '').trim();
     const posExistente = form.dataset.posExistente === '1';
     const requierePos = modo === 'nuevo' || posExistente ||
-      negRaw !== '' || dudRaw !== '' || posRaw !== '';
+      negRaw !== '' || posRaw !== '';
     if (requierePos) {
       let neg = null;
-      let dud = 0;
       let pos = null;
       if (negRaw === '') {
         errores.muestras_negativas = 'Las muestras negativas son obligatorias.';
@@ -353,22 +342,16 @@
         neg = leerEnteroNoNegativo(negRaw);
         if (neg === null) errores.muestras_negativas = 'Las muestras negativas deben ser un número entero ≥ 0.';
       }
-      if (dudRaw === '') {
-        dud = 0;
-      } else {
-        dud = leerEnteroNoNegativo(dudRaw);
-        if (dud === null) errores.muestras_dudosas = 'Las muestras dudosas deben ser un número entero ≥ 0.';
-      }
       if (posRaw === '') {
         errores.muestras_positivas = 'Las muestras positivas son obligatorias.';
       } else {
         pos = leerEnteroNoNegativo(posRaw);
         if (pos === null) errores.muestras_positivas = 'Las muestras positivas deben ser un número entero ≥ 0.';
       }
-      if (neg !== null && dud !== null && pos !== null && gValido) {
-        if (neg + dud + pos !== totalAves) {
-          errores.positividad = 'Negativas + dudosas + positivas (' + (neg + dud + pos) +
-            ') debe ser igual al total de aves del histograma (' + totalAves + ').';
+      if (neg !== null && pos !== null && gValido) {
+        if (neg + pos !== totalSueros) {
+          errores.positividad = 'Negativas + positivas (' + (neg + pos) +
+            ') debe ser igual al total de sueros del histograma (' + totalSueros + ').';
         }
       }
     }
@@ -387,15 +370,7 @@
     validarDecimalOpcional(mediaAritInput, 'media_aritmetica', 'La media aritmética', NUMERO_MAX);
     validarDecimalOpcional(desviacionInput, 'desviacion_estandar', 'La desviación estándar', NUMERO_MAX);
 
-    // Trazabilidad y contexto: longitudes y fechas opcionales
-    const validarTextoOpcional = function (input, campo, etiqueta, maximo) {
-      const valor = (input.value || '').trim();
-      if (valor.length > maximo) {
-        errores[campo] = etiqueta + ' no puede superar ' + maximo + ' caracteres.';
-      }
-    };
-    validarTextoOpcional(cutoffInput, 'cutoff_sp', 'El Cut-off S/P', CUTOFF_SP_MAX);
-
+    // Trazabilidad y contexto: fechas opcionales
     const validarFechaOpcional = function (input, campo, etiqueta) {
       const valor = (input.value || '').trim();
       if (!valor) return '';
@@ -415,14 +390,14 @@
     };
     const ingresoLab = validarFechaOpcional(fechaIngresoLabInput, 'fecha_ingreso_lab', 'La fecha de ingreso al laboratorio');
     const analisisLab = validarFechaOpcional(fechaAnalisisLabInput, 'fecha_analisis_lab', 'La fecha de análisis del laboratorio');
-    const emisionLab = validarFechaOpcional(fechaEmisionLabInput, 'fecha_emision_lab', 'La fecha de emisión del laboratorio');
+    const emisionLab = validarFechaOpcional(fechaEmisionLabInput, 'fecha_emision_lab', 'La fecha de emisión resultado laboratorio');
     if (ingresoLab && analisisLab && analisisLab < ingresoLab) {
       errores.fecha_analisis_lab = 'La fecha de análisis no puede ser anterior a la fecha de ingreso.';
     }
     if (analisisLab && emisionLab && emisionLab < analisisLab) {
-      errores.fecha_emision_lab = 'La fecha de emisión no puede ser anterior a la fecha de análisis.';
+      errores.fecha_emision_lab = 'La fecha de emisión resultado laboratorio no puede ser anterior a la fecha de análisis.';
     } else if (ingresoLab && emisionLab && emisionLab < ingresoLab && !errores.fecha_emision_lab) {
-      errores.fecha_emision_lab = 'La fecha de emisión no puede ser anterior a la fecha de ingreso.';
+      errores.fecha_emision_lab = 'La fecha de emisión resultado laboratorio no puede ser anterior a la fecha de ingreso.';
     }
 
     // Observaciones
@@ -447,7 +422,7 @@
     return errores;
   }
 
-  function calcularTotalAves() {
+  function calcularTotalSueros() {
     let total = 0;
     gInputs.forEach(function (input) {
       if (input.validity && input.validity.badInput) return;
@@ -457,39 +432,9 @@
     return total;
   }
 
-  function actualizarResumenPositividad() {
-    const total = calcularTotalAves();
-    if (posTotalAves) posTotalAves.textContent = String(total);
-
-    const neg = leerEnteroNoNegativo(muestrasNegInput.value);
-    const dudRaw = (muestrasDudInput.value || '').trim();
-    const dud = dudRaw === '' ? 0 : leerEnteroNoNegativo(dudRaw);
-    const pos = leerEnteroNoNegativo(muestrasPosInput.value);
-    if (posSuma) {
-      posSuma.textContent = (neg !== null && dud !== null && pos !== null)
-        ? String(neg + dud + pos) : '—';
-    }
-    if (posPorcentaje) {
-      posPorcentaje.textContent = (pos !== null && total > 0)
-        ? ((pos / total) * 100).toFixed(1) + '%' : '—';
-    }
-
-    const optEnfermedad = enfermedadSelect.options[enfermedadSelect.selectedIndex];
-    const codigo = optEnfermedad && optEnfermedad.dataset
-      ? String(optEnfermedad.dataset.codigo || '').trim().toUpperCase()
-      : '';
-    const mostrarAlerta = pos !== null && pos > 0 && ENFERMEDADES_ALERTA.indexOf(codigo) !== -1;
-    if (posAlerta) posAlerta.hidden = !mostrarAlerta;
-    if (mostrarAlerta && posAlertaTexto) {
-      posAlertaTexto.textContent = 'Alerta: ' + pos + ' muestra' + (pos === 1 ? '' : 's') +
-        ' positiva' + (pos === 1 ? '' : 's') + ' en ' + codigo + ' (seguimiento especial).';
-    }
-  }
-
   function actualizarTotalSueros() {
-    const total = calcularTotalAves();
+    const total = calcularTotalSueros();
     if (totalOutput) totalOutput.textContent = String(total);
-    actualizarResumenPositividad();
   }
 
   function actualizarContadorObservaciones() {
@@ -632,8 +577,8 @@
     [
       'fecha', 'codigo_historia', 'granja_sede', 'semana',
       'media_g', 'cv_pct', 'minimo', 'maximo',
-      'muestras_negativas', 'muestras_dudosas', 'muestras_positivas',
-      'media_aritmetica', 'desviacion_estandar', 'cutoff_sp',
+      'muestras_negativas', 'muestras_positivas',
+      'media_aritmetica', 'desviacion_estandar',
       'fecha_ingreso_lab', 'fecha_analisis_lab', 'fecha_emision_lab',
       'observaciones'
     ].forEach(function (nombre) {
@@ -646,7 +591,6 @@
     });
     gInputs.forEach(function (input) { input.value = ''; });
     if (pdfInput) pdfInput.value = '';
-    if (muestrasDudInput) muestrasDudInput.value = '0';
     limpiarTodosLosErrores();
 
     if (conservado) {
@@ -703,6 +647,114 @@
     });
   }
 
+  // Alta rápida de enfermedad, laboratorio o kit ELISA sin recargar el formulario.
+  const ETIQUETAS_CATALOGO_RAPIDO = {
+    enfermedad: 'Enfermedad',
+    laboratorio: 'Laboratorio',
+    kit: 'Kit ELISA'
+  };
+  const LIMITES_CATALOGO_RAPIDO = {
+    enfermedad: { codigo: 10, nombre: 100 },
+    laboratorio: { codigo: 30, nombre: 100 },
+    kit: { codigo: 30, nombre: 100 }
+  };
+  const URLS_CATALOGO_RAPIDO = {
+    enfermedad: form.dataset.urlCatalogoEnfermedad || '/api/serologias/catalogos/enfermedad',
+    laboratorio: form.dataset.urlCatalogoLaboratorio || '/api/serologias/catalogos/laboratorio',
+    kit: form.dataset.urlCatalogoKit || '/api/serologias/catalogos/kit'
+  };
+
+  function etiquetaOpcionCatalogo(tipo, data) {
+    const codigo = String(data.codigo || '').trim();
+    const nombre = String(data.nombre || '').trim();
+    if (tipo === 'enfermedad') return codigo + ' · ' + nombre;
+    return nombre || codigo;
+  }
+
+  function agregarOpcionCatalogoRapido(tipo, boton, data) {
+    const select = document.getElementById(boton.dataset.selectDestino || '');
+    if (!select) return;
+    const option = new Option(etiquetaOpcionCatalogo(tipo, data), String(data.id), true, true);
+    if (tipo === 'enfermedad') option.dataset.codigo = data.codigo || '';
+    select.add(option);
+    select.value = String(data.id);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    limpiarErrorCampo(select.name);
+    try { select.focus(); } catch (e) { /* sin foco */ }
+  }
+
+  function abrirModalCatalogoRapido(tipo, boton) {
+    const etiqueta = ETIQUETAS_CATALOGO_RAPIDO[tipo];
+    const limites = LIMITES_CATALOGO_RAPIDO[tipo];
+    if (!etiqueta || !limites || typeof Swal === 'undefined') return;
+    Swal.fire({
+      title: 'Agregar ' + etiqueta,
+      html: '<div style="text-align:left">' +
+        '<label for="serNuevoCatCodigo" style="display:block;font-size:.78rem;font-weight:600;margin:8px 0 3px">Código *</label>' +
+        '<input id="serNuevoCatCodigo" class="swal2-input" style="width:100%;margin:0 0 10px" maxlength="' + limites.codigo +
+        '" placeholder="Ej: código corto" autocomplete="off">' +
+        '<label for="serNuevoCatNombre" style="display:block;font-size:.78rem;font-weight:600;margin:8px 0 3px">Nombre *</label>' +
+        '<input id="serNuevoCatNombre" class="swal2-input" style="width:100%;margin:0" maxlength="' + limites.nombre +
+        '" placeholder="Ej: nombre completo" autocomplete="off">' +
+        '</div>',
+      width: 440,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Agregar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#8a5a00',
+      preConfirm: function () {
+        const codigo = (document.getElementById('serNuevoCatCodigo').value || '').trim();
+        const nombre = (document.getElementById('serNuevoCatNombre').value || '').trim();
+        if (!codigo) { Swal.showValidationMessage('Completa el código.'); return false; }
+        if (!nombre) { Swal.showValidationMessage('Completa el nombre.'); return false; }
+        if (codigo.length > limites.codigo) {
+          Swal.showValidationMessage('El código no puede superar ' + limites.codigo + ' caracteres.');
+          return false;
+        }
+        if (nombre.length > limites.nombre) {
+          Swal.showValidationMessage('El nombre no puede superar ' + limites.nombre + ' caracteres.');
+          return false;
+        }
+        return { codigo: codigo, nombre: nombre };
+      }
+    }).then(async function (resultado) {
+      if (!resultado.isConfirmed || !resultado.value) return;
+      try {
+        const respuesta = await fetch(URLS_CATALOGO_RAPIDO[tipo], {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify(resultado.value)
+        });
+        let data = {};
+        try { data = await respuesta.json(); } catch (e) { data = {}; }
+        if (!respuesta.ok || data.status !== 'ok' || !data.data) {
+          let mensaje = data.msg || 'No se pudo agregar el registro al catálogo.';
+          if (data.errores && typeof data.errores === 'object') {
+            const detalle = Object.values(data.errores).filter(Boolean).join(' ');
+            if (detalle) mensaje = detalle;
+          }
+          Swal.fire('No se pudo agregar', mensaje, 'error');
+          return;
+        }
+        agregarOpcionCatalogoRapido(tipo, boton, data.data);
+        toast('success', etiqueta + ' agregada y seleccionada');
+      } catch (error) {
+        Swal.fire('Sin conexión', 'No se pudo guardar el catálogo. Intenta de nuevo.', 'error');
+      }
+    });
+  }
+
+  document.addEventListener('click', function (evento) {
+    const boton = evento.target.closest ? evento.target.closest('.js-ser-catalogo-nuevo') : null;
+    if (!boton) return;
+    evento.preventDefault();
+    abrirModalCatalogoRapido(boton.dataset.tipoCatalogo || '', boton);
+  });
+
   // Eventos de campos
   fechaInput.setAttribute('max', fechaMax);
   fechaInput.addEventListener('change', function () {
@@ -710,7 +762,7 @@
     actualizarSugerenciaSemana(true);
   });
   codigoInput.addEventListener('input', function () { limpiarErrorCampo('codigo_historia'); });
-  granjaInput.addEventListener('input', function () { limpiarErrorCampo('granja_sede'); });
+  granjaInput.addEventListener('change', function () { limpiarErrorCampo('granja_sede'); });
   loteSelect.addEventListener('change', function () {
     limpiarErrorCampo('id_lote');
     actualizarInfoLote();
@@ -730,7 +782,6 @@
       limpiarErrorCampo(select.name);
     });
   });
-  enfermedadSelect.addEventListener('change', actualizarResumenPositividad);
   [mediaInput, cvInput, minimoInput, maximoInput].forEach(function (input) {
     input.addEventListener('input', function () {
       limpiarErrorCampo('rango');
@@ -745,14 +796,13 @@
       actualizarTotalSueros();
     });
   });
-  [muestrasNegInput, muestrasDudInput, muestrasPosInput].forEach(function (input) {
+  [muestrasNegInput, muestrasPosInput].forEach(function (input) {
     input.addEventListener('input', function () {
       limpiarErrorCampo(input.name);
       limpiarErrorCampo('positividad');
-      actualizarResumenPositividad();
     });
   });
-  [mediaAritInput, desviacionInput, cutoffInput].forEach(function (input) {
+  [mediaAritInput, desviacionInput].forEach(function (input) {
     input.addEventListener('input', function () { limpiarErrorCampo(input.name); });
   });
   [fechaIngresoLabInput, fechaAnalisisLabInput, fechaEmisionLabInput].forEach(function (input) {

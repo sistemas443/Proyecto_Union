@@ -18,7 +18,7 @@ def _sin_sesion():
     }), 401
 
 
-def roles_requeridos(*roles):
+def roles_requeridos(*roles, mensaje=None):
     """Restringe una ruta o API a los roles indicados."""
     def decorador(funcion):
         @wraps(funcion)
@@ -28,7 +28,7 @@ def roles_requeridos(*roles):
             if session.get('user_rol') not in roles:
                 return jsonify({
                     'status': 'error',
-                    'msg': 'No tienes permisos para realizar esta acción.',
+                    'msg': mensaje or 'No tienes permisos para realizar esta acción.',
                 }), 403
             return funcion(*args, **kwargs)
         return envuelta
@@ -43,8 +43,17 @@ def puede_administrar() -> bool:
     return session.get('user_rol') in ROLES_ADMIN
 
 
+def puede_eliminar() -> bool:
+    """Bandera explícita: solo Superadmin puede eliminar/anular mediciones."""
+    return session.get('user_rol') in ROLES_ADMIN
+
+
 edicion_requerida = roles_requeridos(*ROLES_EDICION)
 administracion_requerida = roles_requeridos(*ROLES_ADMIN)
+eliminacion_requerida = roles_requeridos(
+    *ROLES_ADMIN,
+    mensaje='Solo el Superadmin puede eliminar registros de serología.',
+)
 
 
 @serologias_bp.before_request

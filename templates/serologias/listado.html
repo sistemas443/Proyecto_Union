@@ -3,43 +3,27 @@
 {% block title %}Serologías · Listado histórico — Avícola San Martín{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=12">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=27">
 {% endblock %}
 
 {% block content %}
-{% macro mini_histograma(valores, prefijo='g', ancho=104, alto=18) -%}
-  {%- set max_v = valores|max if valores else 0 -%}
-  {%- set max_ref = max_v if max_v > 0 else 1 -%}
-  {%- set cantidad = valores|length -%}
-  {%- set pad = 1 -%}
-  {%- set area = ancho - (pad * 2) -%}
-  {%- set slot = area / cantidad -%}
-  {%- set bar_w = slot * 0.80 -%}
-  {%- set base_y = alto - 1 -%}
-  {%- set max_h = alto - 2 -%}
-  <svg class="ser-mini-hist" width="{{ ancho }}" height="{{ alto }}" viewBox="0 0 {{ ancho }} {{ alto }}" role="img" aria-label="Histograma de grupos 0 a 18">
-    <line x1="{{ pad }}" y1="{{ base_y }}" x2="{{ ancho - pad }}" y2="{{ base_y }}" class="ser-mini-hist-base"></line>
-    {%- for valor_bruto in valores %}
-      {%- set valor = valor_bruto|int %}
-      {%- if valor > 0 %}
-        {%- set altura = valor / max_ref * max_h %}
-        {%- set x = pad + loop.index0 * slot + (slot - bar_w) / 2 %}
-        {%- set y = base_y - altura %}
-        <g class="ser-mini-hist-bar">
-          <title>{{ prefijo }}{{ loop.index0 }}: {{ valor }} aves</title>
-          <rect x="{{ '%.2f'|format(x) }}" y="{{ '%.2f'|format(y) }}" width="{{ '%.2f'|format(bar_w) }}" height="{{ '%.2f'|format(altura) }}"></rect>
-        </g>
-      {%- endif %}
-    {%- endfor %}
-  </svg>
-{%- endmacro %}
+
 <div class="ser-page" id="serPaginaListado"
      data-api-mediciones="{{ url_for('serologias.api_crear_medicion') }}"
      data-url-semanas="{{ url_for('serologias.api_semanas') }}"
+     data-url-fechas="{{ url_for('serologias.api_fechas') }}"
      data-url-editar-tpl="{{ url_for('serologias.editar', id_medicion=0) }}"
+     data-url-edicion-tpl="{{ url_for('serologias.api_edicion_medicion', id_medicion=0) }}"
      data-url-adjunto-tpl="{{ url_for('serologias.adjunto', id_adjunto=0) }}"
+     data-url-pg-resaltado-tpl="{{ url_for('serologias.api_pg_resaltado', id_medicion=0) }}"
+     data-url-resaltado-tpl="{{ url_for('serologias.api_resaltado', id_medicion=0) }}"
+     data-url-filtros-disponibles="{{ url_for('serologias.api_filtros_disponibles') }}"
+     data-url-analisis="{{ url_for('serologias.api_analisis_enfermedad_lote') }}"
+     data-url-vista-general="{{ url_for('serologias.api_vista_general') }}"
+     data-vista-inicial="{{ vista_inicial|default('listado') }}"
      data-puede-editar="{{ '1' if puede_editar else '0' }}"
-     data-puede-anular="{{ '1' if puede_anular else '0' }}">
+     data-puede-eliminar="{{ '1' if puede_eliminar else '0' }}"
+     data-puede-anular="{{ '1' if puede_eliminar else '0' }}">
 
   <nav class="ser-miga" aria-label="Ruta de navegación">
     <a href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">Procedimientos Lotes</a>
@@ -51,16 +35,31 @@
     <div class="ser-head-icon" aria-hidden="true"><i class='bx bx-line-chart'></i></div>
     <div class="ser-head-text">
       <h1>Serologías</h1>
-      <p>Análisis Edad-Ave / Títulos-Producción · vista compacta tipo Excel por lotes, histograma y evolución.</p>
     </div>
     <div class="ser-head-actions">
       <a class="ser-btn ser-btn-ghost ser-btn-xs" href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">
         <i class='bx bx-arrow-back'></i> Procedimientos Lotes
       </a>
-      <a class="ser-btn ser-btn-ghost ser-btn-xs"
-         href="{{ url_for('serologias.exportar_excel') }}{% if query_filtros %}?{{ query_filtros }}{% endif %}">
-        <i class='bx bxs-file-export'></i> Exportar Excel (.xlsx)
-      </a>
+      <div class="dropdown ser-export-dropdown">
+        <button type="button" class="ser-btn ser-btn-ghost ser-btn-xs ser-export-btn" id="serBtnExportar"
+                data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
+          <i class='bx bxs-file-export'></i> Exportar <i class='bx bx-chevron-down'></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end ser-export-menu" aria-labelledby="serBtnExportar">
+          <li>
+            <a class="dropdown-item" id="serExportarExcel"
+               href="{{ url_for('serologias.exportar_excel') }}{% if query_filtros %}?{{ query_filtros }}{% endif %}">
+              <i class='bx bxs-file'></i> Exportar a Excel (.xlsx)
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item" id="serExportarPdf"
+               href="{{ url_for('serologias.exportar_pdf') }}{% if query_filtros %}?{{ query_filtros }}{% endif %}">
+              <i class='bx bxs-file-pdf'></i> Exportar a PDF (.pdf)
+            </a>
+          </li>
+        </ul>
+      </div>
       {% if puede_editar %}
       <a class="ser-btn ser-btn-primary ser-btn-xs" href="{{ url_for('serologias.nueva') }}"
          aria-label="+ Nueva medición">
@@ -72,14 +71,20 @@
 
   {% include 'serologias/_nav.html' %}
 
+  <div id="serVistaListado" class="ser-vista-panel" role="tabpanel"
+       aria-labelledby="serTabVistaListado"{% if vista_inicial|default('listado') == 'analisis' %} hidden{% endif %}>
+
   <!-- Filtros combinables -->
   <section class="ser-card ser-filter-card" aria-labelledby="serTituloFiltros">
     <div class="ser-filter-head">
       <span class="ser-filter-title" id="serTituloFiltros">Filtros combinables</span>
-      <span class="ser-count-pill">{{ total }} registro{{ '' if total == 1 else 's' }} · {{ '{:,}'.format(total_aves) }} aves</span>
+      <span class="ser-count-pill">{{ total }} registro{{ '' if total == 1 else 's' }} · {{ '{:,}'.format(total_sueros) }} sueros</span>
     </div>
 
     <form method="get" action="{{ url_for('serologias.listado') }}" id="serFormFiltros" data-form-propio>
+      {% if modo_listado == 'continuo' %}
+      <input type="hidden" name="modo" value="continuo">
+      {% endif %}
       <div class="ser-filter-grid">
         <div class="ser-field ser-field-enfermedad">
           <label class="ser-label" for="serFiltroEnfermedad">Enfermedad</label>
@@ -89,11 +94,11 @@
                     data-id-enfermedad=""
                     aria-pressed="{{ 'true' if not filtros.id_enfermedad else 'false' }}"
                     title="Todas las enfermedades">Todas</button>
-            {% for e in catalogos.enfermedad %}
+            {% for e in opciones_filtros.enfermedades %}
             <button type="button" class="ser-enf-btn{% if filtros.id_enfermedad == e.id %} is-active{% endif %}"
                     data-id-enfermedad="{{ e.id }}"
                     aria-pressed="{{ 'true' if filtros.id_enfermedad == e.id else 'false' }}"
-                    title="{{ e.codigo }} · {{ e.nombre }}{% if not e.activo %} (inactivo){% endif %}">
+                    title="{{ e.codigo }} · {{ e.nombre }}{% if e.activo is defined and not e.activo %} (inactivo){% endif %}">
               <span class="ser-enf-codigo">{{ e.codigo }}</span>
               <span class="ser-enf-nombre">{{ e.nombre }}</span>
             </button>
@@ -103,8 +108,15 @@
 
         <div class="ser-field ser-field-fecha">
           <label class="ser-label" for="serFiltroFecha">Fecha</label>
-          <input type="date" class="form-control form-control-sm ser-input" id="serFiltroFecha" name="fecha"
-                 value="{{ filtros.fecha or '' }}">
+          <select class="form-select form-select-sm ser-input" id="serFiltroFecha" name="fecha"
+                  title="Fechas con mediciones activas">
+            <option value="">Todas</option>
+            {% for f in fechas %}
+            <option value="{{ f.fecha }}" {% if filtros.fecha == f.fecha %}selected{% endif %}>
+              {{ f.fecha_display or f.fecha }}
+            </option>
+            {% endfor %}
+          </select>
         </div>
 
         <div class="ser-field ser-field-lotes">
@@ -147,9 +159,9 @@
           <label class="ser-label" for="serFiltroLaboratorio">Laboratorio</label>
           <select class="form-select form-select-sm ser-input" id="serFiltroLaboratorio" name="id_laboratorio">
             <option value="">Todos</option>
-            {% for lab in catalogos.laboratorio %}
+            {% for lab in opciones_filtros.laboratorios %}
             <option value="{{ lab.id }}" {% if filtros.id_laboratorio == lab.id %}selected{% endif %}>
-              {{ lab.nombre }}{% if not lab.activo %} (inactivo){% endif %}
+              {{ lab.nombre }}{% if lab.activo is defined and not lab.activo %} (inactivo){% endif %}
             </option>
             {% endfor %}
           </select>
@@ -157,20 +169,31 @@
 
         <div class="ser-field ser-field-kit">
           <label class="ser-label" for="serFiltroKit">Kit ELISA</label>
-          <select class="form-select form-select-sm ser-input" id="serFiltroKit" name="id_kit">
+          <select class="form-select form-select-sm ser-input" id="serFiltroKit" name="id_kit"
+                  {% if not filtros.id_enfermedad %}disabled aria-disabled="true" title="Selecciona primero una enfermedad"{% else %}title="Kits disponibles para la enfermedad seleccionada"{% endif %}>
+            {% if not filtros.id_enfermedad %}
+            <option value="">Selecciona primero una enfermedad</option>
+            {% else %}
             <option value="">Todos</option>
-            {% for kit in catalogos.kit %}
+            {% for kit in opciones_filtros.kits %}
             <option value="{{ kit.id }}" {% if filtros.id_kit == kit.id %}selected{% endif %}>
-              {{ kit.nombre }}{% if not kit.activo %} (inactivo){% endif %}
+              {{ kit.nombre }}{% if kit.activo is defined and not kit.activo %} (inactivo){% endif %}
             </option>
             {% endfor %}
+            {% endif %}
           </select>
         </div>
 
         <div class="ser-field ser-field-codigo">
           <label class="ser-label" for="serFiltroCodigo">Código / Historia</label>
           <input type="search" class="form-control form-control-sm ser-input" id="serFiltroCodigo" name="codigo"
-                 value="{{ filtros.codigo or '' }}" maxlength="80" placeholder="Buscar código…">
+                 value="{{ filtros.codigo or '' }}" maxlength="80" placeholder="Buscar código…"
+                 list="serFiltroCodigos" autocomplete="off">
+          <datalist id="serFiltroCodigos">
+            {% for codigo in opciones_filtros.codigos %}
+            <option value="{{ codigo }}"></option>
+            {% endfor %}
+          </datalist>
         </div>
 
         <div class="ser-filter-actions">
@@ -186,135 +209,49 @@
   </section>
 
   {% if bloques %}
-  <!-- Bloques tipo Excel por lote / enfermedad / kit -->
-  <div class="ser-bloques" id="serBloquesListado" aria-label="Mediciones agrupadas por lote">
-    {% for bloque in bloques %}
-    <section class="ser-block" data-bloque-id="{{ bloque.clave }}">
-      <header class="ser-block-head">
-        <div class="ser-block-title">
-          <span class="ser-block-lote"
-                {% if bloque.sububicaciones %}title="Sububicaciones: {{ bloque.sububicaciones|join(', ') }}"{% endif %}>
-            LOTE {{ bloque.lote }}
-          </span>
-          <span class="ser-block-chip ser-block-chip-enf" title="{{ bloque.enfermedad_nombre }}">
-            {{ bloque.enfermedad_codigo }} · {{ bloque.enfermedad_nombre }}
-          </span>
-          <span class="ser-block-chip ser-block-chip-kit" title="Kit ELISA">Kit {{ bloque.kit_nombre }}</span>
-          <span class="ser-block-chip ser-block-chip-lab" title="Laboratorio">{{ bloque.laboratorios|join(', ') }}</span>
-        </div>
-        <div class="ser-block-meta">
-          <span class="ser-block-stat"><strong>{{ bloque.n_mediciones }}</strong> medicion{{ '' if bloque.n_mediciones == 1 else 'es' }}</span>
-          <button type="button" class="ser-btn ser-btn-secondary ser-btn-xs js-ampliar-bloque"
-                  data-bloque-id="{{ bloque.clave }}">
-            <i class='bx bx-expand-alt'></i> Ampliar bloque
-          </button>
-        </div>
-      </header>
-
-      <div class="ser-block-body">
-        <div class="ser-table-wrap ser-xls-wrap">
-        <table class="ser-table ser-xls-table {% if bloque.ref_tono %}ser-ref-{{ bloque.ref_tono }}{% endif %}">
-          <thead>
-            <tr>
-              <th class="ser-xls-th ser-col-fecha" title="Fecha de toma de muestra">FECHA</th>
-              <th class="ser-xls-th ser-col-lote" title="Lote / Sububicación">LOTE</th>
-              <th class="ser-xls-th ser-col-codigo" title="Código / Historia">CÓDIGO</th>
-              <th class="ser-xls-th ser-col-edad num" title="Edad / Semana">EDAD</th>
-              {% for i in range(19) %}
-              <th class="ser-xls-th ser-xls-ghead num{% if bloque.ref_inicio is not none and bloque.ref_inicio <= i <= bloque.ref_fin %} ser-xls-ref-head{% endif %}{% if i == 0 %} ser-col-gfirst{% endif %}{% if i == 18 %} ser-col-glast{% endif %}"
-                  title="Grupo de título {{ i }}">{{ i }}</th>
-              {% endfor %}
-              <th class="ser-xls-th ser-col-hist" title="Histograma de distribución 0–18">HISTOGRAMAS</th>
-              <th class="ser-xls-th ser-col-metric-first num" title="MediaG / PG">PG</th>
-              <th class="ser-xls-th ser-col-metric num" title="% CV">CV</th>
-              <th class="ser-xls-th ser-col-metric num" title="Mínimo">MIN</th>
-              <th class="ser-xls-th ser-col-metric num" title="Máximo">MAX</th>
-              <th class="ser-xls-th ser-col-detalle" title="Ampliar evaluación" aria-label="Ampliar evaluación"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for fila in bloque.filas %}
-            <tr class="ser-xls-row{% if not fila.activa %} ser-row-anulada{% endif %}"
-                data-id="{{ fila.id }}"
-                {% if not fila.activa %}title="Medición anulada: {{ fila.motivo_anulacion or 'sin motivo registrado' }}"{% endif %}>
-              <td class="ser-xls-td ser-col-fecha"><span class="ser-xls-date">{{ fila.fecha_display }}</span></td>
-              <td class="ser-xls-td ser-col-lote"
-                  title="Lote {{ fila.lote }}{% if fila.sububicacion_galpon %} · {{ fila.sububicacion_galpon }}{% endif %}">
-                <span class="ser-xls-lote">{% if fila.sububicacion_galpon and fila.sububicacion_galpon.startswith(fila.lote) %}{{ fila.sububicacion_galpon }}{% else %}{{ fila.lote }}{% if fila.sububicacion_galpon %} · {{ fila.sububicacion_galpon }}{% endif %}{% endif %}</span>
-              </td>
-              <td class="ser-xls-td ser-col-codigo"><span class="ser-xls-code">{{ fila.codigo_historia }}</span></td>
-              <td class="ser-xls-td ser-col-edad num"><span class="ser-xls-edad">{{ fila.semana }}</span></td>
-              {% for i in range(19) %}
-              {% set valor_g = fila.g_valores[i] %}
-              <td class="ser-xls-td ser-xls-gcell num{% if bloque.ref_inicio is not none and bloque.ref_inicio <= i <= bloque.ref_fin %} ser-xls-ref-cell{% endif %}{% if i == 0 %} ser-col-gfirst{% endif %}{% if i == 18 %} ser-col-glast{% endif %}"
-                  data-g="g{{ i }}">{% if valor_g > 0 %}{{ valor_g }}{% endif %}</td>
-              {% endfor %}
-              <td class="ser-xls-td ser-col-hist ser-xls-histcell">
-                {{ mini_histograma(fila.g_valores, 'g') }}
-              </td>
-              <td class="ser-xls-td ser-col-metric-first num ser-xls-metric ser-xls-pg">{{ fila.media_g_fmt }}</td>
-              <td class="ser-xls-td ser-col-metric num ser-xls-metric">{{ fila.cv_pct_fmt }}</td>
-              <td class="ser-xls-td ser-col-metric num ser-xls-metric">{{ fila.minimo_fmt }}</td>
-              <td class="ser-xls-td ser-col-metric num ser-xls-metric">{{ fila.maximo_fmt }}</td>
-              <td class="ser-xls-td ser-col-detalle">
-                <div class="ser-detail-cell">
-                  <button type="button" class="ser-detail-btn js-ampliar-medicion"
-                          data-id="{{ fila.id }}"
-                          aria-label="Ampliar evaluación {{ fila.codigo_historia }}"
-                          title="Ampliar evaluación">
-                    <i class='bx bx-expand-alt'></i>
-                  </button>
-                  {% if fila.id_adjunto %}
-                  <span class="ser-detail-flag ser-detail-pdf" title="PDF adjunto: {{ fila.adjunto_nombre or 'documento.pdf' }}">
-                    <i class='bx bxs-file-pdf'></i>
-                  </span>
-                  {% endif %}
-                  {% if fila.observaciones %}
-                  <span class="ser-detail-flag ser-detail-obs" title="Tiene observaciones">
-                    <i class='bx bx-note'></i>
-                  </span>
-                  {% endif %}
-                </div>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-          <tfoot>
-            <tr class="ser-xls-totals">
-              {% for _ in range(4) %}
-              <td class="ser-xls-td ser-xls-totals-blank{% if loop.index0 == 3 %} ser-col-edad{% endif %}" aria-hidden="true"></td>
-              {% endfor %}
-              {% for suma in bloque.sumas_g %}
-              <td class="ser-xls-td ser-xls-totals-g num{% if loop.index0 == 0 %} ser-col-gfirst{% endif %}{% if loop.index0 == 18 %} ser-col-glast{% endif %}">{{ bloque.sumas_g_fmt[loop.index0] }}</td>
-              {% endfor %}
-              <td class="ser-xls-td ser-col-hist ser-xls-totals-hist">
-                {{ mini_histograma(bloque.sumas_g, 'Total g') }}
-              </td>
-              {% for _ in range(4) %}
-              <td class="ser-xls-td ser-col-metric ser-xls-totals-blank" aria-hidden="true"></td>
-              {% endfor %}
-              <td class="ser-xls-td ser-col-detalle ser-xls-totals-blank" aria-hidden="true"></td>
-            </tr>
-          </tfoot>
-        </table>
-        </div>
-        <aside class="ser-block-chart" aria-label="Gráfica de PG por edad del lote {{ bloque.lote }}">
-          <div class="ser-block-chart-head">
-            <h3>PG por edad</h3>
-            <span>{{ bloque.n_mediciones }} mediciones</span>
-          </div>
-          <div class="ser-block-chart-canvas">
-            <canvas class="js-grafico-pg-bloque"
-                    id="serGraficoBloqueLateral-{{ loop.index }}"
-                    data-bloque-id="{{ bloque.clave }}"
-                    role="img"
-                    aria-label="Gráfica de barras azules de PG por edad del lote {{ bloque.lote }}"></canvas>
-          </div>
-        </aside>
+  <section class="ser-card ser-table-card ser-tabla-card" aria-label="Listado unificado de mediciones de serología">
+    <div class="ser-tabla-toolbar" id="serTablaToolbar" role="toolbar" aria-label="Controles de columnas y modo del listado">
+      <div class="ser-tabla-toolbar-group">
+        <button type="button" class="ser-col-toggle" id="serToggleMetricas" data-col-grupo="metricas"
+                aria-pressed="false" title="Mostrar u ocultar PG / CV / MIN / MAX">PG / CV / MIN / MAX</button>
+        <button type="button" class="ser-col-toggle" id="serTogglePdf" data-col-grupo="pdf"
+                aria-pressed="false" title="Mostrar u ocultar Detalle / PDF">PDF / Detalle</button>
+        <button type="button" class="ser-col-toggle{% if hay_kits_mezclados_lote %} tiene-alerta{% endif %}" id="serToggleKit" data-col-grupo="kit"
+                aria-pressed="false" title="{% if hay_kits_mezclados_lote %}Hay lotes con más de un kit ELISA en la vista filtrada{% else %}Mostrar u ocultar Kit ELISA{% endif %}">
+          Kit{% if hay_kits_mezclados_lote %}<span class="ser-col-alerta" aria-label="Kits mezclados en un mismo lote"></span>{% endif %}
+        </button>
+        <button type="button" class="ser-col-toggle" id="serToggleLaboratorio" data-col-grupo="lab"
+                aria-pressed="false" title="Mostrar u ocultar Laboratorio">Laboratorio</button>
       </div>
-    </section>
-    {% endfor %}
-  </div>
+      <div class="ser-tabla-toolbar-meta">
+        {% if filtros.lotes|length == 1 %}
+        <button type="button" class="ser-btn ser-btn-ghost ser-btn-xs ser-ver-lote-btn js-ampliar-lote"
+                data-lote-id="{{ filtros.lotes[0] }}" title="Ver resumen del lote">
+          <i class='bx bx-expand-alt'></i> Resumen del lote
+        </button>
+        {% endif %}
+        <div class="ser-modo-selector" role="group" aria-label="Modo de visualización del listado">
+          <a class="ser-modo-btn{% if modo_listado != 'continuo' %} is-active{% endif %}" id="serModoPaginas"
+             href="{{ url_for('serologias.listado') }}{% if query_filtros %}?{{ query_filtros }}{% endif %}"
+             {% if modo_listado != 'continuo' %}aria-current="true"{% endif %}>Por páginas</a>
+          <a class="ser-modo-btn{% if modo_listado == 'continuo' %} is-active{% endif %}" id="serModoContinuo"
+             href="{{ url_for('serologias.listado') }}?{{ query_filtros }}{% if query_filtros %}&{% endif %}modo=continuo"
+             {% if modo_listado == 'continuo' %}aria-current="true"{% endif %}>Listado continuo</a>
+        </div>
+        <span class="ser-tabla-contador" id="serTablaContador">
+          {% if modo_listado == 'continuo' %}
+          Listado continuo · {{ total_lotes }} lote{{ '' if total_lotes == 1 else 's' }} · {{ total }} medici{{ 'ón' if total == 1 else 'ones' }}
+          {% else %}
+          Página {{ pagina }} de {{ paginas }} · {{ lotes_agrupados|length }} lote{{ '' if lotes_agrupados|length == 1 else 's' }} · {{ totales_pagina.n_mediciones or 0 }} mediciones
+          {% endif %}
+        </span>
+      </div>
+    </div>
+    <div class="ser-table-wrap ser-xls-wrap ser-unified-wrap">
+      {% include 'serologias/_tabla_unificada.html' %}
+    </div>
+    {% include 'serologias/_tabla_extras.html' %}
+  </section>
 
   <!-- Gráfico resumen al final, sincronizado con los filtros activos -->
   <section class="ser-card ser-charts-card" id="serResumenGraficos"
@@ -322,7 +259,7 @@
     <div class="ser-charts-head">
       <div>
         <h2 id="serTituloGraficos">Resumen gráfico de los filtros activos</h2>
-        <p>{{ total }} medici{{ '' if total == 1 else 'ones' }} · {{ '{:,}'.format(total_aves) }} aves distribuidas en {{ bloques|length }} bloque{{ '' if bloques|length == 1 else 's' }}.</p>
+        <p>{{ total }} medici{{ '' if total == 1 else 'ones' }} · {{ '{:,}'.format(total_sueros) }} sueros procesados en {{ total_lotes }} lote{{ '' if total_lotes == 1 else 's' }} de seguimiento.</p>
       </div>
     </div>
 
@@ -331,7 +268,7 @@
         <div class="ser-chart-panel-head">
           <div>
             <h3>Histograma consolidado (0–18)</h3>
-            <p>Distribución acumulada de aves de las mediciones filtradas.</p>
+            <p>Distribución acumulada de sueros de las mediciones filtradas.</p>
           </div>
           <label class="ser-chart-control" for="serModoHistConsolidado">
             <span>Vista</span>
@@ -344,14 +281,17 @@
         <div class="ser-chart-canvas-wrap">
           <canvas id="serGraficoHistConsolidado" role="img" aria-label="Histograma consolidado de títulos 0 a 18"></canvas>
         </div>
-        <div class="ser-chart-leyenda" id="serHistLeyenda" aria-live="polite"></div>
+        <div class="ser-chart-foot">
+          <div class="ser-chart-leyenda" id="serHistLeyenda" aria-live="polite"></div>
+          <p class="ser-chart-guia">Muestra cuántas aves (sueros) cayeron en cada nivel de título del 0 (bajo) al 18 (alto) según los filtros activos. Barras agrupadas en pocos niveles indican un lote uniforme; barras muy repartidas indican variación. Pasa el cursor sobre cada barra para ver el total de sueros y su detalle por semana.</p>
+        </div>
       </article>
 
       <article class="ser-chart-panel">
         <div class="ser-chart-panel-head">
           <div>
             <h3>Evolución PG edad vs. títulos</h3>
-            <p>PG (MediaG) en barras azules por semana; el tooltip muestra además Mín, Máx y %CV.</p>
+            <p>PG (MediaG) en barras azules por semana; el tooltip detalla Total de sueros, Mín, Máx y %CV.</p>
           </div>
         </div>
         <div class="ser-chart-warning" id="serAvisoEscalas" hidden>
@@ -363,6 +303,9 @@
         </div>
         <div class="ser-chart-no-data" id="serEvolucionVacia" hidden>
           No hay datos suficientes para dibujar la curva de evolución con los filtros seleccionados.
+        </div>
+        <div class="ser-chart-foot">
+          <p class="ser-chart-guia">Muestra cómo evoluciona el promedio de anticuerpos (PG) a medida que avanzan las semanas de edad. Para evitar mezclar escalas distintas, selecciona una sola Enfermedad y un solo Kit ELISA en los filtros superiores.</p>
         </div>
       </article>
     </div>
@@ -384,6 +327,100 @@
     </div>
   </section>
   {% endif %}
+  </div>
+
+  <div id="serVistaAnalisis" class="ser-vista-panel ser-analisis" role="tabpanel"
+       aria-labelledby="serTabVistaAnalisis"{% if vista_inicial|default('listado') != 'analisis' %} hidden{% endif %}>
+    <section class="ser-analisis-banner" aria-label="Analisis Serologias Enfermedad-Lote">
+      <div class="ser-analisis-banner-title">
+        <h2>Analisis Serologias Enfermedad-Lote</h2>
+        <p id="serAnalisisSubtitulo">Selecciona enfermedad, kit y lote para visualizar la evolucion.</p>
+      </div>
+      <div class="ser-analisis-controles">
+        <label class="ser-analisis-control" for="serAnalisisKit">
+          <span>Kit ELISA</span>
+          <select id="serAnalisisKit" class="form-select form-select-sm ser-input" aria-label="Kit ELISA">
+            <option value="">Cargando...</option>
+          </select>
+        </label>
+        <div class="ser-analisis-control ser-analisis-control-lotes">
+          <span id="serAnalisisLotesLabel">Lotes</span>
+          <div class="lote-picker ser-analisis-lote-picker">
+            <select id="serAnalisisLotes" class="form-select form-select-sm ser-input" multiple
+                    data-lote-picker data-lote-placeholder="Selecciona un lote"
+                    data-lote-opcion-todos="0" aria-labelledby="serAnalisisLotesLabel"
+                    title="Puedes elegir varios lotes"></select>
+          </div>
+        </div>
+        <div class="ser-analisis-escala" role="group" aria-label="Escala del eje X">
+          <button type="button" class="ser-analisis-escala-btn is-active"
+                  data-escala="1-100" aria-pressed="true">Semanas 1-100</button>
+          <button type="button" class="ser-analisis-escala-btn"
+                  data-escala="lote" aria-pressed="false">Solo rango del lote</button>
+        </div>
+      </div>
+      <div class="ser-analisis-lotes-barra">
+        <span class="ser-analisis-lotes-count" id="serAnalisisLotesCount">0 lotes</span>
+        <div class="ser-analisis-lotes-chips" id="serAnalisisLotesChips"
+             aria-live="polite" aria-label="Lotes seleccionados"></div>
+        <button type="button" class="ser-analisis-limpiar" id="serAnalisisLimpiarLotes"
+                title="Dejar solo el lote mas reciente" disabled>Limpiar</button>
+      </div>
+    </section>
+
+    <section class="ser-analisis-enfermedades" aria-labelledby="serAnalisisEnfTitulo">
+      <div class="ser-analisis-seccion-head" id="serAnalisisEnfTitulo">Enfermedad</div>
+      <div class="ser-analisis-enf-grid" id="serAnalisisEnfermedades" role="group"
+           aria-label="Seleccionar enfermedad"></div>
+    </section>
+
+    <section class="ser-analisis-chart-card" aria-label="Grafico de evolucion por semana">
+      <div class="ser-analisis-ref-strip">
+        <div class="ser-analisis-refs" id="serAnalisisReferencias">
+          <span>Min: —</span>
+          <span>Promedio MediaG: —</span>
+          <span>Max: —</span>
+          <span class="ser-analisis-base">Base: —</span>
+        </div>
+        <div class="ser-analisis-aviso" id="serAnalisisAvisoEscalas" hidden>
+          <i class='bx bx-info-circle' aria-hidden="true"></i>
+          <span>Mezcla de kits ELISA: los promedios de referencia combinan mas de un kit.</span>
+        </div>
+      </div>
+      <div class="ser-analisis-leyenda" id="serAnalisisLeyenda" role="group"
+           aria-label="Leyenda del grafico" hidden>
+        <button type="button" class="ser-analisis-leyenda-item is-active"
+                data-dataset-index="0" aria-pressed="true">
+          <span class="ser-analisis-leyenda-muestra ser-analisis-leyenda-barra" aria-hidden="true"></span>
+          MediaG (PG)
+        </button>
+        <button type="button" class="ser-analisis-leyenda-item is-active"
+                data-dataset-index="1" aria-pressed="true">
+          <span class="ser-analisis-leyenda-muestra ser-analisis-leyenda-max" aria-hidden="true"></span>
+          Max
+        </button>
+        <button type="button" class="ser-analisis-leyenda-item is-active"
+                data-dataset-index="2" aria-pressed="true">
+          <span class="ser-analisis-leyenda-muestra ser-analisis-leyenda-prom" aria-hidden="true"></span>
+          Promedio MediaG
+        </button>
+        <button type="button" class="ser-analisis-leyenda-item is-active"
+                data-dataset-index="3" aria-pressed="true">
+          <span class="ser-analisis-leyenda-muestra ser-analisis-leyenda-min" aria-hidden="true"></span>
+          Min
+        </button>
+      </div>
+      <div class="ser-analisis-chart-wrap" id="serAnalisisChartWrap">
+        <div class="ser-analisis-chart-scroll" id="serAnalisisChartScroll">
+          <div class="ser-analisis-chart-inner" id="serAnalisisChartInner">
+            <canvas id="serGraficoAnalisisEnfermedadLote" role="img"
+                    aria-label="Grafico de MediaG por semana con lotes consecutivos y referencias historicas Min, Promedio MediaG y Max"></canvas>
+          </div>
+        </div>
+        <div class="ser-analisis-empty" id="serAnalisisVacio" hidden>No hay mediciones activas para la seleccion actual.</div>
+      </div>
+    </section>
+  </div>
 
   <!-- Modal de detalle de una evaluación -->
   <div class="modal fade ser-modal" id="serModalMedicion" tabindex="-1"
@@ -395,6 +432,7 @@
             <span class="ser-modal-kicker">Detalle de evaluación</span>
             <h2 class="modal-title" id="serModalMedicionTitulo">Medición de serología</h2>
           </div>
+          <div class="ser-modal-header-actions" id="serModalMedicionAcciones"></div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
         </div>
         <div class="modal-body ser-modal-body" id="serModalMedicionBody"></div>
@@ -419,6 +457,24 @@
     </div>
   </div>
 
+  <!-- Modal dedicado de histograma individual (clic en mini histograma) -->
+  <div class="modal fade ser-modal" id="serModalHistograma" tabindex="-1"
+       aria-labelledby="serModalHistogramaTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header ser-modal-header">
+          <div>
+            <span class="ser-modal-kicker">Histograma individual 0–18</span>
+            <h2 class="modal-title" id="serModalHistogramaTitulo">Histograma de la evaluación</h2>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body ser-modal-body" id="serModalHistogramaBody"></div>
+      </div>
+    </div>
+  </div>
+
+  {% include 'serologias/_modal_personas.html' %}
   {% include 'serologias/_modal_lecturas.html' %}
 
   <script type="application/json" id="serDatosVista">{{ datos_vista | tojson }}</script>
@@ -427,5 +483,6 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="{{ url_for('static', filename='js/serologias/listado.js') }}?v=11"></script>
+<script src="{{ url_for('static', filename='js/serologias/personas_admin.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/serologias/listado.js') }}?v=26"></script>
 {% endblock %}
