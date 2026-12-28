@@ -82,6 +82,7 @@ LINEAS_GENERAL = {
 # (directamente o dentro de Huella de carbono).
 TEMAS_MIGRADOS_A_CAPTURA = {
     'produccion': ('mortalidad', 'gallinaza', 'energia'),
+    'levante': ('mortalidad',),
 }
 
 
@@ -163,6 +164,10 @@ CAPTURAS_POR_LINEA = {
         {'clave': 'pollinaza-lab', 'nombre': 'Análisis de laboratorio en pollinaza',
          'detalle': 'Laboratorio de abono de la línea de levante.',
          'icono': 'bx-test-tube', 'tema': None},
+        {'clave': 'mortalidad-indicador', 'nombre': 'Mortalidad',
+         'detalle': 'Aves muertas y porcentaje de mortalidad del ciclo.',
+         'icono': 'bx-pulse', 'tema': 'mortalidad', 'tipo': 'tablero',
+         'accion': 'Ver indicadores'},
         {'clave': 'residuos', 'nombre': 'Residuos sólidos Lourdes',
          'detalle': 'Orgánicos, ordinarios, especiales y reciclables.',
          'icono': 'bx-recycle', 'tema': 'residuos'},

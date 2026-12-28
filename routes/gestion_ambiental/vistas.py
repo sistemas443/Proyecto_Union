@@ -1047,6 +1047,11 @@ def linea_tablero(linea, tema, resto=''):
         return redirect(url_for(
             'gestion_ambiental.linea_indicadores', linea=linea_actual), code=302)
 
+    en_capturacion = (linea_actual, tema_actual) in {
+        ('produccion', 'mortalidad'),
+        ('produccion', 'gallinaza'),
+        ('levante', 'mortalidad'),
+    }
     en_huella_carbono = (
         linea_actual == 'produccion' and tema_actual == 'energia')
     sede_filtro = info_linea['sede']
@@ -1193,6 +1198,10 @@ def linea_tablero(linea, tema, resto=''):
             volver_url = url_for(
                 'gestion_ambiental.huella_carbono', linea=linea_actual)
             volver_texto = 'Huella de carbono'
+        elif en_capturacion:
+            volver_url = url_for(
+                'gestion_ambiental.linea_capturacion', linea=linea_actual)
+            volver_texto = 'Capturación de datos'
         else:
             volver_url = url_for(
                 'gestion_ambiental.linea_indicadores', linea=linea_actual)
@@ -1243,6 +1252,14 @@ def linea_tablero(linea, tema, resto=''):
              url_for('gestion_ambiental.linea_capturacion',
                      linea=linea_actual)),
             ('Huella de carbono', volver_url),
+            (info_linea['temas'][tema_actual]['nombre'], None),
+        )
+    elif en_capturacion:
+        migas = _migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info_linea['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Capturación de datos', volver_url),
             (info_linea['temas'][tema_actual]['nombre'], None),
         )
     else:

@@ -69,6 +69,7 @@ CLAVES = {
     'ga_captura_levante_agua_insitu',
     'ga_captura_levante_agua_residual',
     'ga_captura_levante_pollinaza_lab',
+    'ga_captura_levante_mortalidad_indicador',
     'ga_captura_levante_residuos',
     'ga_captura_levante_combustible',
     'ga_captura_levante_pollinaza_traz',
