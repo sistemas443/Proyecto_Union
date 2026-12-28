@@ -57,6 +57,7 @@ CLAVES = {
     'ga_captura_produccion_abono_lab',
     'ga_captura_produccion_residuos',
     'ga_captura_produccion_combustible',
+    'ga_captura_produccion_energia',
     'ga_captura_produccion_gallinaza',
     'ga_captura_produccion_mortalidad_indicador',
     'ga_captura_produccion_gallinaza_ave',

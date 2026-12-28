@@ -78,9 +78,10 @@ LINEAS_GENERAL = {
     },
 }
 
-# Temas de indicadores que ahora se consultan desde Capturacion de datos.
+# Temas de indicadores que ahora se consultan desde Capturacion de datos
+# (directamente o dentro de Huella de carbono).
 TEMAS_MIGRADOS_A_CAPTURA = {
-    'produccion': ('mortalidad', 'gallinaza'),
+    'produccion': ('mortalidad', 'gallinaza', 'energia'),
 }
 
 
@@ -165,9 +166,6 @@ CAPTURAS_POR_LINEA = {
         {'clave': 'residuos', 'nombre': 'Residuos sólidos Lourdes',
          'detalle': 'Orgánicos, ordinarios, especiales y reciclables.',
          'icono': 'bx-recycle', 'tema': 'residuos'},
-        {'clave': 'combustible', 'nombre': 'Consumo de combustible',
-         'detalle': 'Consumo de GLP de la operación.',
-         'icono': 'bx-gas-pump', 'tema': 'combustibles'},
         {'clave': 'pollinaza-traz', 'nombre': 'Trazabilidad de pollinaza',
          'detalle': 'Seguimiento del abono producido y vendido.',
          'icono': 'bx-line-chart', 'tema': None},
@@ -201,9 +199,6 @@ CAPTURAS_POR_LINEA = {
         {'clave': 'residuos', 'nombre': 'Residuos sólidos Vargas',
          'detalle': 'Orgánicos, ordinarios, especiales y reciclables.',
          'icono': 'bx-recycle', 'tema': 'residuos'},
-        {'clave': 'combustible', 'nombre': 'Consumo de combustible',
-         'detalle': 'Consumo de gasolina y ACPM de la operación.',
-         'icono': 'bx-gas-pump', 'tema': 'combustibles'},
         {'clave': 'gallinaza', 'nombre': 'Parámetros gallinaza',
          'detalle': 'Abono producido por ave y ventas de abono.',
          'icono': 'bx-leaf', 'tema': 'gallinaza'},
@@ -232,6 +227,34 @@ CAPTURAS_POR_LINEA = {
 def capturas_de(linea):
     """Formatos de captura configurados para la línea."""
     return CAPTURAS_POR_LINEA.get((linea or '').strip().lower(), [])
+
+
+# Módulos que se consultan dentro de Huella de carbono.
+HUELLA_CARBONO_POR_LINEA = {
+    'produccion': [
+        {'clave': 'combustible',
+         'nombre': 'Consumo de combustible',
+         'detalle': 'Consumo de gasolina y ACPM de la operación.',
+         'icono': 'bx-gas-pump'},
+        {'clave': 'energia',
+         'nombre': 'Consumo de energía por unidad de producción',
+         'detalle': 'Consumo eléctrico por huevo producido.',
+         'icono': 'bx-bolt-circle', 'tema': 'energia',
+         'tipo': 'tablero'},
+    ],
+    'levante': [
+        {'clave': 'combustible',
+         'nombre': 'Consumo de combustible',
+         'detalle': 'Consumo de GLP de la operación.',
+         'icono': 'bx-gas-pump'},
+    ],
+}
+
+
+def huella_carbono_de(linea):
+    """Módulos que pertenecen a Huella de carbono para la línea."""
+    return [dict(item) for item in HUELLA_CARBONO_POR_LINEA.get(
+        (linea or '').strip().lower(), [])]
 
 
 def _gind(id_, nombre, corto, grupo, unidad, decimales, fisico, criterio,

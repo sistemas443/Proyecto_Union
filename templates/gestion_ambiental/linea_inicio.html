@@ -27,6 +27,7 @@
   </header>
 
   <div class="ga-temas">
+    {% if temas_activos %}
     <a class="ga-tema-card" data-vt
        href="{{ url_for('gestion_ambiental.linea_indicadores', linea=linea_slug) }}">
       <span class="ga-tema-art" aria-hidden="true"><i class='bx bx-line-chart'></i></span>
@@ -36,6 +37,7 @@
         {{ temas_activos }} tema{% if temas_activos != 1 %}s{% endif %} disponible{% if temas_activos != 1 %}s{% endif %}
       </span>
     </a>
+    {% endif %}
 
     <a class="ga-tema-card" data-vt
        href="{{ url_for('gestion_ambiental.linea_capturacion', linea=linea_slug) }}">
