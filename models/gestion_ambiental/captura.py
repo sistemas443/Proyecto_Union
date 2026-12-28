@@ -151,9 +151,10 @@ BALANCE_HIDRICO_CONFIG = {
             {'capacidad_m3': 20, 'cantidad': 4},
         ],
         'vivientes': {'personas': 3, 'm3_dia': 0.15},
+        'detalle_salidas': True,
         'etiquetas': {
-            'entrada_sub': 'Salida PTAP',
-            'salida_sub': 'Aves (G1 + G2) + Doméstico',
+            'entrada_sub': 'Aves + Doméstico',
+            'salida_sub': 'Aves + Doméstico',
             'diferencia_sub': 'Entrada − Salida',
             'total_salidas_nota': 'Salidas del año + almacenamiento + vivientes',
             'perdidas_desc': 'Entrada - total salidas',
@@ -843,6 +844,9 @@ def balance_hidrico(sede, anio):
     total_entrada = 0.0
     total_salidas_base = 0.0
     total_diferencia = 0.0
+    total_aves_l = 0.0
+    total_domestico_l = 0.0
+    total_salida_l = 0.0
     for mes in range(1, 13):
         datos_mes = acumulado[mes]
         if sede == 'vargas':
@@ -861,9 +865,15 @@ def balance_hidrico(sede, anio):
             entrada = datos_mes['ptap']
             salida = aves + domestico
             diferencia = entrada - salida
+        aves_l = aves * 1000.0
+        domestico_l = domestico * 1000.0
+        salida_l = aves_l + domestico_l
         total_entrada += entrada
         total_salidas_base += salida
         total_diferencia += diferencia
+        total_aves_l += aves_l
+        total_domestico_l += domestico_l
+        total_salida_l += salida_l
         meses.append({
             'mes': mes,
             'nombre': MESES[mes - 1].capitalize(),
@@ -876,6 +886,9 @@ def balance_hidrico(sede, anio):
             'entrada_txt': _formato_numero(entrada, 2),
             'salida_txt': _formato_numero(salida, 2),
             'diferencia_txt': _formato_numero(diferencia, 2),
+            'aves_l_txt': _formato_numero(aves_l, 2),
+            'domestico_l_txt': _formato_numero(domestico_l, 2),
+            'salida_l_txt': _formato_numero(salida_l, 2),
         })
 
     tanques = []
@@ -929,12 +942,16 @@ def balance_hidrico(sede, anio):
         'meses': meses,
         'tanques': tanques,
         'vivientes': vivientes,
+        'detalle_salidas': bool(conf.get('detalle_salidas')),
         'entrada_sub': etiquetas.get('entrada_sub', ''),
         'salida_sub': etiquetas.get('salida_sub', ''),
         'diferencia_sub': etiquetas.get('diferencia_sub', ''),
         'total_salidas_nota': etiquetas.get('total_salidas_nota', ''),
         'perdidas_desc': etiquetas.get('perdidas_desc', ''),
         'porcentaje_desc': etiquetas.get('porcentaje_desc', ''),
+        'total_aves_l_txt': _formato_numero(total_aves_l, 2),
+        'total_domestico_l_txt': _formato_numero(total_domestico_l, 2),
+        'total_salida_l_txt': _formato_numero(total_salida_l, 2),
         'total_entrada': round(total_entrada, 4),
         'total_entrada_txt': _formato_numero(total_entrada, 2),
         'total_salidas_base': round(total_salidas_base, 4),

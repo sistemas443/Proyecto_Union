@@ -588,6 +588,10 @@
   .hb-tabla thead th.hb-col-entrada { box-shadow: inset 0 -3px 0 #3f8a9b; }
   .hb-tabla thead th.hb-col-salida { box-shadow: inset 0 -3px 0 #ce951a; }
   .hb-tabla thead th.hb-col-dif { box-shadow: inset 0 -3px 0 #c0564b; }
+  .hb-tabla thead th.hb-col-litros { box-shadow: inset 0 -3px 0 #5b6570; }
+  .hb-tabla.is-detalle th,
+  .hb-tabla.is-detalle td { padding-left: 10px; padding-right: 10px; }
+  .hb-tabla.is-detalle thead th { white-space: normal; }
   .hb-tabla thead th small {
     display: block; margin-top: 3px; font-size: .58rem;
     font-weight: 500; text-transform: none; letter-spacing: 0; opacity: .8;
@@ -612,10 +616,12 @@
   }
   .hb-tabla tbody td.hb-col-entrada { color: #245b66; }
   .hb-tabla tbody td.hb-col-salida { color: var(--ga-ink); }
+  .hb-tabla tbody td.hb-col-litros { color: var(--ga-ink-2); }
   .hb-tabla tbody td.hb-col-dif {
     color: var(--ga-brand-dark); font-weight: 700;
   }
   [data-bs-theme="dark"] .hb-tabla tbody td.hb-col-entrada { color: #7fc3cf; }
+  [data-bs-theme="dark"] .hb-tabla tbody td.hb-col-litros { color: #b6c0ca; }
   [data-bs-theme="dark"] .hb-tabla tbody td.hb-col-dif { color: #e0b055; }
   .hb-tabla tbody tr:nth-child(even) th,
   .hb-tabla tbody tr:nth-child(even) td {
@@ -1038,14 +1044,21 @@
 
     <div class="hb-grid">
       <div class="hb-tabla-wrap">
-        <table class="hb-tabla"
+        <table class="hb-tabla{% if balance.detalle_salidas %} is-detalle{% endif %}"
                aria-label="Balance hídrico mensual de {{ conf.nombre }} en {{ balance.anio }}">
           <thead>
             <tr>
               <th scope="col">Mes</th>
               <th scope="col" class="hb-col-entrada">Entrada (m³)<small>{{ balance.entrada_sub }}</small></th>
               <th scope="col" class="hb-col-salida">Salidas (m³)<small>{{ balance.salida_sub }}</small></th>
+              {% if balance.detalle_salidas %}
+              <th scope="col" class="hb-col-litros">Aves G1 + G2 (L)</th>
+              <th scope="col" class="hb-col-litros">Doméstico (L)</th>
+              <th scope="col" class="hb-col-litros">Salida total en L</th>
+              <th scope="col" class="hb-col-salida">Salida en m³</th>
+              {% else %}
               <th scope="col" class="hb-col-dif">Diferencia (m³)<small>{{ balance.diferencia_sub }}</small></th>
+              {% endif %}
             </tr>
           </thead>
           <tbody>
@@ -1054,7 +1067,14 @@
               <th scope="row"><span class="hb-mes">{{ m.nombre }}</span></th>
               <td class="hb-col-entrada">{{ m.entrada_txt }}</td>
               <td class="hb-col-salida">{{ m.salida_txt }}</td>
+              {% if balance.detalle_salidas %}
+              <td class="hb-col-litros">{{ m.aves_l_txt }}</td>
+              <td class="hb-col-litros">{{ m.domestico_l_txt }}</td>
+              <td class="hb-col-litros">{{ m.salida_l_txt }}</td>
+              <td class="hb-col-salida">{{ m.salida_txt }}</td>
+              {% else %}
               <td class="hb-col-dif">{{ m.diferencia_txt }}</td>
+              {% endif %}
             </tr>
             {% endfor %}
           </tbody>
@@ -1063,7 +1083,14 @@
               <th scope="row">Total {{ balance.anio }}</th>
               <td class="hb-col-entrada">{{ balance.total_entrada_txt }}</td>
               <td class="hb-col-salida">{{ balance.total_salidas_base_txt }}</td>
+              {% if balance.detalle_salidas %}
+              <td class="hb-col-litros">{{ balance.total_aves_l_txt }}</td>
+              <td class="hb-col-litros">{{ balance.total_domestico_l_txt }}</td>
+              <td class="hb-col-litros">{{ balance.total_salida_l_txt }}</td>
+              <td class="hb-col-salida">{{ balance.total_salidas_base_txt }}</td>
+              {% else %}
               <td class="hb-col-dif">{{ balance.diferencia_total_txt }}</td>
+              {% endif %}
             </tr>
           </tfoot>
         </table>
@@ -1100,13 +1127,13 @@
 
         {% if balance.vivientes %}
         <div class="hb-bloque hb-vivientes-wrap">
-          <h3>Consumo vivientes</h3>
-          <table class="hb-tanques" aria-label="Consumo vivientes">
+          <h3>Personas vivientes</h3>
+          <table class="hb-tanques" aria-label="Personas vivientes">
             <thead>
               <tr>
                 <th scope="col">Personas vivientes</th>
                 <th scope="col">m³/d</th>
-                <th scope="col">Total m³</th>
+                <th scope="col">Total consumo vivientes (m³)</th>
               </tr>
             </thead>
             <tbody>
