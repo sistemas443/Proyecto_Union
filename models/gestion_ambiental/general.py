@@ -863,7 +863,7 @@ INDICADORES_GENERAL = [
         sedes=('lourdes',), tema='agua', granularidad='mes',
         etiqueta_y='Consumo promedio (m³/día)',
         nota='Promedio mensual del consumo diario de agua doméstica medido '
-             'en el contador de lavandería (diferencia entre lecturas).',
+             'en el contador doméstico (diferencia entre lecturas).',
     ),
 
 ]

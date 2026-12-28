@@ -28,7 +28,7 @@ SEDES = {
             ('ptap', 'lectura_contador_agua_salida_ptap', 'Salida PTAP', True),
             ('galpon_1', 'lectura_galpon_1', 'Galpón 1', True),
             ('galpon_2', 'lectura_galpon_2', 'Galpón 2', True),
-            ('lavanderia', 'lectura_lavanderia_lourdes', 'Lavandería', True),
+            ('lavanderia', 'lectura_lavanderia_lourdes', 'Contador doméstico', True),
         ],
     },
     'vargas': {
@@ -77,10 +77,10 @@ COLUMNAS_HISTORICO = {
          'calc': ('lectura_galpon_2', 1)},
         {'clave': 'consumo_l_galpon_2', 'titulo': 'Consumo litros galpón 2', 'tipo': 'num',
          'calc': ('lectura_galpon_2', 1000)},
-        {'clave': 'lectura_lavanderia_lourdes', 'titulo': 'Lectura lavandería', 'tipo': 'num4'},
-        {'clave': 'consumo_m3_lavanderia', 'titulo': 'Consumo m³ lavandería', 'tipo': 'num4',
+        {'clave': 'lectura_lavanderia_lourdes', 'titulo': 'Lectura contador doméstico', 'tipo': 'num4'},
+        {'clave': 'consumo_m3_lavanderia', 'titulo': 'Consumo m³ contador doméstico', 'tipo': 'num4',
          'calc': ('lectura_lavanderia_lourdes', 1)},
-        {'clave': 'consumo_l_lavanderia', 'titulo': 'Consumo litros lavandería', 'tipo': 'num',
+        {'clave': 'consumo_l_lavanderia', 'titulo': 'Consumo litros contador doméstico', 'tipo': 'num',
          'calc': ('lectura_lavanderia_lourdes', 1000)},
         {'clave': 'cantidad_ganado', 'titulo': 'Cantidad ganado', 'tipo': 'entero'},
         {'clave': 'numero_aves_final', 'titulo': 'Número de aves final', 'tipo': 'entero'},
@@ -733,7 +733,7 @@ def balance_hidrico(sede, anio):
       - Pérdidas anuales = salidas del año - entradas del año.
     Lourdes / Levante (BALANCE HÍDRICO LEVANT):
       - Entrada mensual = salida PTAP (m3).
-      - Salida mensual = aves (galpón 1 + galpón 2) + doméstico (lavandería) (m3).
+      - Salida mensual = aves (galpón 1 + galpón 2) + doméstico (contador doméstico) (m3).
       - Total salidas = salidas del año + almacenamiento + consumo vivientes.
       - Pérdidas anuales = total entradas - total salidas.
     Común a ambas sedes:
@@ -858,8 +858,8 @@ def balance_hidrico(sede, anio):
             diferencia = salida - entrada
         else:
             aves = datos_mes['galpon_1'] + datos_mes['galpon_2']
-            # En Levante el consumo doméstico se mide con el contador de
-            # lavandería (ver indicador de agua doméstica de Levante).
+            # En Levante el consumo doméstico se mide con el contador doméstico
+            # (columna lectura_lavanderia_lourdes).
             domestico = datos_mes['lavanderia']
             lavanderia = 0.0
             entrada = datos_mes['ptap']
