@@ -37,6 +37,10 @@ CLAVES = {
     'procedimientos_luxometria',
     'procedimientos_histopatologias',
     'procedimientos_hisopados',
+    # Tarjetas del hub de Indicadores de necropsias
+    'necropsias_ind_condiciones',
+    'necropsias_ind_lesiones',
+    'necropsias_ind_causa_muerte',
     # Pestañas del registro de clasificación de huevo (Etapa 1)
     'clasif_principal',
     'clasif_pre',

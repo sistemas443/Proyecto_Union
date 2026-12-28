@@ -8,6 +8,38 @@
   #tablaMortGeneral .col-cant { width: 86px; min-width: 86px; max-width: 86px; }
   #tablaMortGeneral .col-pct { width: 96px; min-width: 96px; max-width: 96px; }
   #tablaMortGeneral .col-lotes { width: 62px; min-width: 62px; max-width: 62px; }
+  #tablaMortGeneral th.col-lotes-lista,
+  #tablaMortGeneral td.col-lotes-lista {
+    width: 300px;
+    min-width: 240px;
+    max-width: 340px;
+    white-space: normal;
+    text-align: left;
+    overflow: visible;
+  }
+  #tablaMortGeneral td.col-lotes-lista { padding: 4px 8px; }
+  .mg-lotes { display: flex; flex-wrap: wrap; gap: 4px; }
+  .mg-lote {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 1px 7px;
+    border: 1px solid rgba(151, 39, 28, 0.28);
+    border-radius: 999px;
+    background: rgba(151, 39, 28, 0.06);
+    color: var(--bs-body-color);
+    font-size: 0.68rem;
+    line-height: 1.45;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .mg-lote b { font-weight: 700; }
+  .mg-lote span { color: var(--bs-secondary-color); font-weight: 600; }
+  .mg-lote span::before { content: '· '; }
+  html[data-bs-theme="dark"] .mg-lote {
+    border-color: rgba(255, 180, 168, 0.32);
+    background: rgba(255, 180, 168, 0.10);
+  }
   #tablaMortGeneral tbody tr:nth-child(even) td { background-color: rgba(0, 0, 0, 0.02); }
   html[data-bs-theme="dark"] #tablaMortGeneral tbody tr:nth-child(even) td {
     background-color: rgba(255, 255, 255, 0.025);
@@ -29,8 +61,11 @@
   html[data-bs-theme="dark"] .anio-pill.activo { background: #97271c; border-color: #97271c; color: #ffffff; }
   .grafico-mortalidad {
     position: relative;
-    height: 300px;
-    min-height: 220px;
+    height: 390px;
+    min-height: 300px;
+  }
+  @media (max-width: 768px) {
+    .grafico-mortalidad { height: 340px; }
   }
 </style>
 
@@ -96,7 +131,7 @@
   <div class="card border-0 shadow-sm my-3">
     <div class="card-body py-2">
       <div class="grafico-mortalidad">
-        <canvas id="graficoMortGeneral"></canvas>
+        <div id="graficoMortGeneral"></div>
       </div>
     </div>
   </div>
@@ -117,6 +152,7 @@
           <th class="col-cant">SALDO AVES</th>
           <th class="col-pct">% MORTALIDAD GENERAL</th>
           <th class="col-lotes">LOTES</th>
+          <th class="col-lotes-lista">LOTES INCLUIDOS <small class="fw-normal text-uppercase">(muertes)</small></th>
           <th class="col-cant">Σ SEMANAS</th>
         </tr>
       </thead>
@@ -129,11 +165,24 @@
           <td class="col-cant num">{{ '{:,.0f}'.format(f.saldo).replace(',', '.') }}</td>
           <td class="col-pct num fw-bold">{{ '{:,.3f}%'.format(f.pct * 100) if f.pct is not none else '' }}</td>
           <td class="col-lotes">{{ f.lotes }}</td>
+          <td class="col-lotes-lista">
+            {% if f.lotes_detalle %}
+            <div class="mg-lotes">
+              {% for d in f.lotes_detalle %}
+              <span class="mg-lote" title="Lote {{ d.lote }}: {{ '{:,.0f}'.format(d.muertes).replace(',', '.') }} muertes">
+                <b>{{ d.lote }}</b><span>{{ '{:,.0f}'.format(d.muertes).replace(',', '.') }}</span>
+              </span>
+              {% endfor %}
+            </div>
+            {% else %}
+            <span class="text-body-secondary">—</span>
+            {% endif %}
+          </td>
           <td class="col-cant num">{{ '{:,.0f}'.format(f.suma_sem).replace(',', '.') }}</td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="7" class="text-center py-4 text-body-secondary">No hay semanas con datos de mortalidad.</td>
+          <td colspan="8" class="text-center py-4 text-body-secondary">No hay semanas con datos de mortalidad.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -142,8 +191,10 @@
 
   <p class="text-body-secondary mt-2 mb-0" style="font-size: 0.72rem;">
     Las muertes y el saldo se suman por fecha de cierre de semana sobre los lotes
-    visibles (SAN MARTÍN y levante externo). El PROM es el promedio de los
-    porcentajes semanales válidos del año seleccionado.
+    visibles (SAN MARTÍN y levante externo). La columna LOTES INCLUIDOS lista, para
+    cada fecha, los lotes que aportan muertes o saldo a esa suma, con las muertes
+    que aporta cada uno. El PROM es el promedio de los porcentajes semanales válidos
+    del año seleccionado.
   </p>
 </div>
 
@@ -165,128 +216,137 @@
   'valores': datos.filas | map(attribute='pct') | list,
   'prom': datos.prom
 } | tojson }}</script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     const fuente = document.getElementById('mortGeneralDatos');
-    const canvas = document.getElementById('graficoMortGeneral');
-    if (!fuente || !canvas || typeof Chart === 'undefined') return;
+    const cont = document.getElementById('graficoMortGeneral');
+    if (!fuente || !cont || typeof Plotly === 'undefined') return;
 
-    const datos = JSON.parse(fuente.textContent);
-    if (!datos.etiquetas || !datos.etiquetas.length) return;
+    let datos;
+    try {
+      datos = JSON.parse(fuente.textContent || '{}');
+    } catch (e) {
+      datos = {};
+    }
+    const fechas = (datos.etiquetas || []).map(function (f) { return String(f).slice(0, 10); });
+    const valores = (datos.valores || []).map(function (v) {
+      return v === null || v === undefined ? null : Number(v) * 100;
+    });
+    const prom = datos.prom === null || datos.prom === undefined ? null : Number(datos.prom) * 100;
 
-    if (window.ChartDataLabels && Chart.register) {
-      Chart.register(window.ChartDataLabels);
+    if (!fechas.length) {
+      cont.innerHTML = '<div class="text-center text-body-secondary py-5">No hay semanas con datos de mortalidad.</div>';
+      return;
     }
 
-    const etiquetas = datos.etiquetas.map(function (f) {
-      return f.slice(8, 10) + '/' + f.slice(5, 7);
-    });
-    const valores = datos.valores.map(function (v) { return v === null ? null : v * 100; });
-    const prom = datos.prom === null || datos.prom === undefined ? null : datos.prom * 100;
-
-    const colores = function () {
+    function colores() {
       const oscuro = document.documentElement.getAttribute('data-bs-theme') === 'dark';
       const css = getComputedStyle(document.documentElement);
-      const texto = (css.getPropertyValue('--bs-body-color') || '').trim();
-      const borde = (css.getPropertyValue('--bs-border-color') || '').trim();
+      const texto = (css.getPropertyValue('--bs-body-color') || '').trim()
+        || (oscuro ? '#e9edf2' : '#212529');
+      const borde = (css.getPropertyValue('--bs-border-color') || '').trim()
+        || (oscuro ? '#38424d' : '#dee2e6');
       return {
-        barra: oscuro ? '#dbe3ea' : '#212529',
-        linea: oscuro ? '#ffb4a8' : '#97271c',
-        texto: texto || (oscuro ? '#dbe3ea' : '#212529'),
-        grid: borde || (oscuro ? '#38424d' : '#dee2e6')
+        oscuro: oscuro,
+        texto: texto,
+        linea: oscuro ? '#ff9b8f' : '#97271c',
+        relleno: oscuro ? 'rgba(255, 155, 143, 0.14)' : 'rgba(151, 39, 28, 0.10)',
+        promedio: oscuro ? '#cbd5e1' : '#495057',
+        grilla: borde,
+        fondoPunto: oscuro ? '#212529' : '#ffffff',
+        hoverBg: oscuro ? '#2b333d' : '#ffffff',
+        hoverTexto: oscuro ? '#f1f3f5' : '#1f2430'
       };
-    };
-    const inicial = colores();
+    }
 
-    const grafico = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: etiquetas,
-        datasets: [
-          {
-            type: 'bar',
-            label: '% DE MORTALIDAD SEMANAL',
-            data: valores,
-            backgroundColor: inicial.barra,
-            borderWidth: 0,
-            order: 2,
-            datalabels: {
-              display: true,
-              anchor: 'end',
-              align: 'top',
-              offset: 1,
-              clip: false,
-              font: { size: 6 },
-              color: inicial.texto,
-              formatter: function (v) { return v === null ? '' : Number(v).toFixed(2); }
-            }
-          },
-          {
-            type: 'line',
-            label: 'PROMEDIO DE MORTALIDAD GENERAL',
-            data: etiquetas.map(function () { return prom; }),
-            borderColor: inicial.linea,
-            backgroundColor: inicial.linea,
-            borderWidth: 2,
-            pointRadius: 0,
-            pointHoverRadius: 0,
-            order: 1,
-            datalabels: { display: false }
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        layout: { padding: { top: 18 } },
-        scales: {
-          x: {
-            grid: { display: false },
-            ticks: { color: inicial.texto, maxRotation: 90, minRotation: 90, font: { size: 7 } }
-          },
-          y: {
-            beginAtZero: true,
-            grid: { color: inicial.grid },
-            ticks: {
-              color: inicial.texto,
-              font: { size: 8 },
-              callback: function (v) { return Number(v).toFixed(3); }
-            }
-          }
-        },
-        plugins: {
-          legend: {
-            position: 'right',
-            labels: { color: inicial.texto, boxWidth: 12, font: { size: 10 } }
-          },
-          tooltip: {
-            callbacks: {
-              label: function (ctx) {
-                const v = ctx.parsed.y;
-                return ctx.dataset.label + ': ' + (v === null ? '' : Number(v).toFixed(3) + ' %');
-              }
-            }
-          }
-        }
-      }
-    });
-
-    const observador = new MutationObserver(function () {
+    function dibujar() {
       const c = colores();
-      grafico.data.datasets[0].backgroundColor = c.barra;
-      grafico.data.datasets[0].datalabels.color = c.texto;
-      grafico.data.datasets[1].borderColor = c.linea;
-      grafico.data.datasets[1].backgroundColor = c.linea;
-      grafico.options.scales.x.ticks.color = c.texto;
-      grafico.options.scales.y.ticks.color = c.texto;
-      grafico.options.scales.y.grid.color = c.grid;
-      grafico.options.plugins.legend.labels.color = c.texto;
-      grafico.update('none');
-    });
+      const trazas = [{
+        type: 'scatter',
+        mode: 'lines+markers',
+        name: '% de mortalidad general',
+        x: fechas,
+        y: valores,
+        connectgaps: false,
+        line: { color: c.linea, width: 2.6 },
+        marker: { size: 6, color: c.linea, line: { width: 1.5, color: c.fondoPunto } },
+        fill: 'tozeroy',
+        fillcolor: c.relleno,
+        hovertemplate: '<b>%{x|%d/%m/%Y}</b><br>Mortalidad general: <b>%{y:.3f} %</b><extra></extra>'
+      }];
+
+      if (prom !== null && !isNaN(prom)) {
+        trazas.push({
+          type: 'scatter',
+          mode: 'lines',
+          name: 'Promedio de mortalidad general',
+          x: [fechas[0], fechas[fechas.length - 1]],
+          y: [prom, prom],
+          line: { color: c.promedio, width: 2, dash: 'dash' },
+          hovertemplate: '<b>Promedio</b><br>%{y:.3f} %<extra></extra>'
+        });
+      }
+
+      const layout = {
+        margin: { l: 68, r: 24, t: 44, b: 86 },
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { family: 'Segoe UI, system-ui, -apple-system, Arial, sans-serif', size: 12, color: c.texto },
+        hovermode: 'closest',
+        hoverlabel: {
+          bgcolor: c.hoverBg,
+          bordercolor: c.linea,
+          align: 'left',
+          font: { family: 'Segoe UI, system-ui, -apple-system, Arial, sans-serif', size: 12, color: c.hoverTexto }
+        },
+        xaxis: {
+          type: 'date',
+          tickformat: '%d/%m/%Y',
+          tickangle: -45,
+          nticks: 12,
+          tickfont: { size: 12, color: c.texto },
+          automargin: true,
+          gridcolor: c.grilla,
+          zeroline: false,
+          showline: true,
+          linecolor: c.grilla,
+          ticklen: 6,
+          ticks: 'outside',
+          tickcolor: c.grilla
+        },
+        yaxis: {
+          title: { text: '% de mortalidad general', standoff: 10, font: { size: 12 } },
+          tickformat: '.3f',
+          tickfont: { size: 12, color: c.texto },
+          gridcolor: c.grilla,
+          zeroline: false,
+          rangemode: 'tozero',
+          automargin: true
+        },
+        legend: {
+          orientation: 'h',
+          x: 0,
+          y: 1.08,
+          xanchor: 'left',
+          yanchor: 'bottom',
+          font: { size: 12 }
+        }
+      };
+
+      Plotly.react(cont, trazas, layout, {
+        responsive: true,
+        displaylogo: false,
+        modeBarButtonsToRemove: ['lasso2d', 'select2d', 'toggleSpikelines']
+      });
+    }
+
+    dibujar();
+    const observador = new MutationObserver(function () { dibujar(); });
     observador.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+    window.addEventListener('resize', function () {
+      if (window.Plotly) Plotly.Plots.resize(cont);
+    });
   });
 </script>
 <script src="{{ url_for('static', filename='js/consolidados_tabla.js') }}"></script>

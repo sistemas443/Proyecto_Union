@@ -81,6 +81,13 @@ def proceso_seguimiento_lotes():
     return render_template('necropsias/proceso_seguimiento_lotes.html')
 
 
+@necropsias_bp.route('/proceso-seguimiento-lotes/evaluacion-sistema-digestivo')
+@login_requerido
+def evaluacion_sistema_digestivo():
+    """Vista con las dos opciones de evaluación del sistema digestivo."""
+    return render_template('necropsias/proceso_digestivo.html')
+
+
 @necropsias_bp.route('/necropsias')
 @necropsias_bp.route('/necropsias/')
 @login_requerido

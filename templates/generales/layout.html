@@ -1273,18 +1273,24 @@
     });
 
     function aplicarIcono(icono, src) {
-      const anterior = icono.querySelector('img, i');
-      if (!anterior) return;
-      if (src) {
-        const img = document.createElement('img');
-        img.src = src;
-        img.alt = '';
-        anterior.replaceWith(img);
-      } else {
-        const i = document.createElement('i');
-        i.className = claseIcono(icono.dataset.iconoDefault || '');
-        anterior.replaceWith(i);
-      }
+      const clave = icono.dataset.iconoClave || '';
+      const destinos = clave
+        ? document.querySelectorAll('.page-icon[data-icono-clave="' + clave + '"]')
+        : [icono];
+      destinos.forEach(function (destino) {
+        const anterior = destino.querySelector('img, i');
+        if (!anterior) return;
+        if (src) {
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = '';
+          anterior.replaceWith(img);
+        } else {
+          const i = document.createElement('i');
+          i.className = claseIcono(destino.dataset.iconoDefault || '');
+          anterior.replaceWith(i);
+        }
+      });
     }
 
     btnGuardar.addEventListener('click', async function () {

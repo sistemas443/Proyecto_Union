@@ -887,6 +887,12 @@ def get_mort_general_detalle(anio: int = None) -> dict:
     meta = _meta_todos_los_lotes()
     filas = [f for f in model.fetch_mort_general() if f['lote'] in meta]
 
+    def _clave_lote(nombre):
+        partes = str(nombre).split('-')
+        pref = int(partes[0]) if partes and partes[0].isdigit() else 0
+        cons = int(partes[1]) if len(partes) > 1 and partes[1].isdigit() else 0
+        return (pref, cons, str(nombre))
+
     semanas = {}
     for f in filas:
         fecha = str(f['fecha_fin_sem']).strip()[:10]
@@ -899,12 +905,20 @@ def get_mort_general_detalle(anio: int = None) -> dict:
             'saldo': 0.0,
             'suma_sem': 0.0,
             'lotes_nombres': set(),
+            'lotes_muertes': {},
         })
-        fila['muertes'] += _a_num(f.get('mort_sem')) or 0.0
-        fila['saldo'] += _a_num(f.get('saldo_ave')) or 0.0
+        mort = _a_num(f.get('mort_sem'))
+        saldo = _a_num(f.get('saldo_ave'))
+        fila['muertes'] += mort or 0.0
+        fila['saldo'] += saldo or 0.0
         fila['suma_sem'] += _a_num(f.get('sem_prod')) or 0.0
-        if f['lote']:
+        # Solo se listan los lotes que realmente aportan a la mortalidad o al
+        # saldo de la semana; se excluyen filas vacías y lotes en cero.
+        if f['lote'] and ((mort is not None and mort > 0) or (saldo is not None and saldo > 0)):
             fila['lotes_nombres'].add(f['lote'])
+            fila['lotes_muertes'][f['lote']] = (
+                fila['lotes_muertes'].get(f['lote'], 0.0) + (mort or 0.0)
+            )
 
     resultado = []
     hoy = date.today().isoformat()
@@ -917,6 +931,15 @@ def get_mort_general_detalle(anio: int = None) -> dict:
             continue
         fila['pct'] = (fila['muertes'] / fila['saldo']) if fila['saldo'] else None
         fila['lotes'] = len(fila['lotes_nombres'])
+        lotes_ordenados = sorted(fila['lotes_nombres'], key=_clave_lote)
+        fila['lotes_lista'] = lotes_ordenados
+        fila['lotes_detalle'] = [
+            {
+                'lote': lote,
+                'muertes': int(round(fila['lotes_muertes'].get(lote, 0.0))),
+            }
+            for lote in lotes_ordenados
+        ]
         resultado.append(fila)
 
     anios = sorted({f['anio'] for f in resultado if f['anio']}, reverse=True)
@@ -932,6 +955,7 @@ def get_mort_general_detalle(anio: int = None) -> dict:
         lotes_anio |= f['lotes_nombres']
     for f in resultado:
         f.pop('lotes_nombres', None)
+        f.pop('lotes_muertes', None)
 
     return {
         'filas': filas_anio,
