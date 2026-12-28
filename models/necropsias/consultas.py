@@ -12,16 +12,16 @@ from decimal import Decimal
 import psycopg2
 import psycopg2.extras
 
+from models import archivos
 from models.base import get_db_connection
 from models.catalogos_comunes import (
     mensaje_duplicado, mensaje_registro_en_uso, normalizar_detalle_catalogo,
     normalizar_nombre_catalogo, validar_nombre_disponible,
 )
 
-PROYECTO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RAIZ_ARCHIVOS = os.environ.get(
-    'NECROPSIAS_ARCHIVOS',
-    os.path.join(PROYECTO, 'respaldos', 'appsheet_necropsias', 'fotos'),
+RAIZ_ARCHIVOS = (
+    os.environ.get('NECROPSIAS_ARCHIVOS')
+    or archivos.ruta_necropsias()
 )
 
 

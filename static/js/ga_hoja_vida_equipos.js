@@ -127,7 +127,7 @@
 
   function origenFotoEquipo(equipo) {
     if (!equipo.imagen_url) return FOTO_PLACEHOLDER;
-    if (/^(data:|blob:|https?:)/i.test(String(equipo.imagen_url))) {
+    if (/^(data:|blob:|https?:|\/)/i.test(String(equipo.imagen_url))) {
       return equipo.imagen_url;
     }
     return STATIC + equipo.imagen_url;
@@ -540,7 +540,9 @@
     function evidencia(titulo, url, ref) {
       var contenido = '';
       if (url) {
-        contenido = '<img src="' + esc(STATIC + url) +
+        var origen = /^(data:|blob:|https?:|\/)/i.test(String(url))
+          ? url : STATIC + url;
+        contenido = '<img src="' + esc(origen) +
           '" alt="' + esc(titulo) + '" loading="lazy" onerror="this.remove()">';
       } else if (ref) {
         contenido = '<code>' + esc(ref) + '</code>';

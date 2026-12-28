@@ -35,6 +35,7 @@ from flask import (
     url_for,
 )
 
+from models import archivos
 from models.base import get_ga_connection
 from models.gestion_ambiental import services
 from models.gestion_ambiental.consultas import anios_con_datos
@@ -517,9 +518,8 @@ def api_hoja_vida_equipo_foto(equipo_id):
 
     id_limpio = re.sub(r'[^A-Za-z0-9_-]+', '_', equipo_id)[:80] or 'equipo'
     nombre = 'equipo_%s_%s.%s' % (id_limpio, uuid.uuid4().hex[:8], tipo_real)
-    carpeta = os.path.join(
-        current_app.static_folder, 'uploads', 'ga', 'equipos')
-    os.makedirs(carpeta, exist_ok=True)
+    carpeta = archivos.ruta_uploads('ga', 'equipos')
+    archivos.asegurar(carpeta)
     destino = os.path.join(carpeta, nombre)
     with open(destino, 'wb') as salida:
         salida.write(datos)
@@ -548,7 +548,7 @@ def api_hoja_vida_equipo_foto(equipo_id):
     return jsonify({
         'status': 'ok',
         'msg': 'Foto actualizada.',
-        'imagen_url': ruta_publica,
+        'imagen_url': archivos.url_publica(ruta_publica),
         'imagen_ref': ruta_publica,
     })
 
@@ -1216,7 +1216,7 @@ def api_consumo_agua_existente():
         return jsonify({'status': 'error', 'msg': 'Datos no válidos.'}), 400
 
     datos = captura.obtener(sede, fecha)
-    datos['firma_url'] = (url_for('static', filename=datos['firma'])
+    datos['firma_url'] = (archivos.url_publica(datos['firma'])
                           if datos.get('firma') else None)
     datos['status'] = 'ok'
     return jsonify(datos)

@@ -25,6 +25,7 @@ from routes.talento_humano.vistas import talento_humano_bp  # NUEVO: Talento Hum
 from routes.gestion_ambiental.vistas import gestion_ambiental_bp  # NUEVO: Gestion Ambiental
 from routes.necropsias.api import necropsias_bp  # NUEVO: Necropsias y mortalidad (API)
 from routes.hisopados.vistas import hisopados_bp  # Hisopados de arrastre (Procedimientos Lotes)
+from routes.archivos import archivos_bp  # Archivos centralizados (/archivos/...)
 
 # --- INICIO DEL FILTRO INFALIBLE PARA OCULTAR GET ---
 class ManejadorSilencioso(werkzeug.serving.WSGIRequestHandler):
@@ -309,6 +310,7 @@ def create_app():
     app.register_blueprint(gestion_ambiental_bp)   # NUEVO: Gestion Ambiental (master_ga)
     app.register_blueprint(necropsias_bp)          # NUEVO: Necropsias y mortalidad
     app.register_blueprint(hisopados_bp)           # Hisopados de arrastre (Procedimientos Lotes)
+    app.register_blueprint(archivos_bp)            # Archivos centralizados fuera del código
 
     # --- CANDADO GLOBAL: el rol Gestion Ambiental solo puede navegar su modulo ---
     @app.before_request
@@ -316,7 +318,9 @@ def create_app():
         if session.get('user_rol') != 'Gestion Ambiental':
             return None
         endpoint = request.endpoint or ''
-        if endpoint.startswith('gestion_ambiental.') or endpoint.startswith('static'):
+        if (endpoint.startswith('gestion_ambiental.')
+                or endpoint.startswith('static')
+                or endpoint.startswith('archivos.')):
             return None
         if endpoint in ('main.logout', 'main.login', 'main.login_page',
                         'main.foto_usuario', 'main.estado_sesion',
@@ -343,7 +347,7 @@ def create_app():
         endpoint = request.endpoint or ''
         if endpoint.startswith('clasificacion.') and endpoint != 'clasificacion.clas_prod':
             return None
-        if endpoint.startswith('static'):
+        if endpoint.startswith('static') or endpoint.startswith('archivos.'):
             return None
         if endpoint in ('main.logout', 'main.login', 'main.login_page',
                         'main.foto_usuario', 'main.estado_sesion',
@@ -363,6 +367,22 @@ def create_app():
     # --- COMPRESION GZIP DE LAS RESPUESTAS DE TEXTO ---
     configurar_compresion(app)
     # --------------------------------------------------
+
+    # --- ARCHIVOS CENTRALIZADOS (URL autenticada) ---
+    @app.context_processor
+    def _inyectar_archivo_url():
+        from models import archivos
+
+        def archivo_url(ruta_bd):
+            if not ruta_bd:
+                return ''
+            canonica = archivos.ruta_publica_desde_bd(ruta_bd)
+            if not canonica:
+                return ''
+            return url_for('archivos.ver', ruta=canonica)
+
+        return {'archivo_url': archivo_url}
+    # ------------------------------------------------
 
     # --- ICONOS PERSONALIZADOS DE LOS ENCABEZADOS DE PRODUCCION ---
     # Se incrustan en el HTML para que el encabezado no pida imagenes al cargar.

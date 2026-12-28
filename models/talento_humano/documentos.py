@@ -2,8 +2,9 @@
 """
 Modelo para Documentos de Colaboradores - Talento Humano
 
-Los archivos se guardan en static/uploads/documentos/<colaborador_id>/
-y en la BD solo se almacena la ruta relativa a static/.
+Los archivos se guardan en el almacén central de archivos
+(`AVICOLA_ARCHIVOS_DIR/uploads/documentos/<colaborador_id>/`) y en la BD solo
+se almacena la ruta relativa `uploads/documentos/...`.
 """
 import os
 import uuid
@@ -12,13 +13,14 @@ from datetime import datetime
 
 import psycopg2.extras
 
+from models import archivos
 from models.base import get_db_connection, parse_empty
 
 
 class Documento:
     """CRUD de documentos del colaborador (con archivo físico)"""
 
-    UPLOAD_ROOT = 'static/uploads/documentos'
+    UPLOAD_ROOT = 'uploads/documentos'
     MAX_SIZE_MB = 10
     EXTENSIONES = {
         '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif',
@@ -37,17 +39,11 @@ class Documento:
     # Utilidades de archivos
     # ------------------------------------------------------------
     @staticmethod
-    def _base_static() -> str:
-        return os.path.abspath(
-            os.path.join(os.path.dirname(os.path.dirname(__file__)), '..', 'static')
-        )
-
-    @staticmethod
     def ruta_absoluta(ruta_relativa: str) -> str:
-        """Convierte 'uploads/documentos/...' en ruta absoluta."""
+        """Convierte 'uploads/documentos/...' en ruta absoluta del almacén."""
         if not ruta_relativa:
             return ''
-        return os.path.join(Documento._base_static(), ruta_relativa)
+        return archivos.ruta_desde_bd(ruta_relativa)
 
     @staticmethod
     def _guardar_archivo(file_storage, colaborador_id: int) -> tuple:
@@ -98,8 +94,8 @@ class Documento:
 
         hash_sha256 = hashlib.sha256(contenido).hexdigest()
 
-        carpeta = os.path.join(Documento._base_static(), 'uploads', 'documentos', str(colaborador_id))
-        os.makedirs(carpeta, exist_ok=True)
+        carpeta = archivos.asegurar(
+            archivos.ruta_uploads('documentos', str(colaborador_id)))
 
         nombre_archivo = f'{uuid.uuid4().hex}{ext}'
         with open(os.path.join(carpeta, nombre_archivo), 'wb') as f:

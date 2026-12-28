@@ -1542,7 +1542,12 @@
     if (col.tipo === 'firma') {
       var htmlFirma = '';
       if (fila.firma_url) {
-        htmlFirma = '<img class="reg-firma" src="' + esc(staticUrl + fila.firma_url) +
+        var urlFirma = /^(data:|blob:|https?:|\/)/i.test(String(fila.firma_url))
+          ? fila.firma_url
+          : (String(fila.firma_url).indexOf('uploads/') === 0
+            ? '/archivos/' + fila.firma_url
+            : '/archivos/uploads/' + fila.firma_url);
+        htmlFirma = '<img class="reg-firma" src="' + esc(urlFirma) +
           '" alt="Firma del registro">';
       } else if (fila.firma_texto === 'No disponible') {
         htmlFirma = '<span class="reg-firma-nodisponible">' +

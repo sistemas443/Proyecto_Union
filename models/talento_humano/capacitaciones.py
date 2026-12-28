@@ -6,6 +6,7 @@ Cursos obligatorios avícola: Altura, Espacios Confinados, HACCP, Bioseguridad, 
 import psycopg2
 import psycopg2.extras
 
+from models import archivos
 from models.base import get_db_connection, parse_empty, to_float_safe
 from models.talento_humano.colaborador import Colaborador
 
@@ -208,11 +209,8 @@ class Capacitacion:
         colab = Colaborador.get_by_id(capacitacion_id) if capacitacion_id else None
         # Si no tenemos capacitacion_id, buscar por colaborador_id
         # Para simplificar, usamos colaborador_id directo en la ruta
-        folder = f"static/uploads/colaboradores/{colaborador_id}/capacitaciones"
-        import os
-        base_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '..')
-        abs_folder = os.path.join(base_path, folder)
-        os.makedirs(abs_folder, exist_ok=True)
+        abs_folder = archivos.asegurar(archivos.ruta_uploads(
+            'colaboradores', str(colaborador_id), 'capacitaciones'))
 
         # Nombre único
         import datetime
@@ -225,19 +223,16 @@ class Capacitacion:
         # Guardar
         file_storage.save(filepath)
 
-        # Retornar ruta relativa a static/
-        rel_path = os.path.relpath(filepath, os.path.join(os.path.dirname(os.path.dirname(__file__)), '..', 'static'))
-        return rel_path.replace('\\', '/')
+        # Ruta relativa a uploads/ que se guarda en la base de datos.
+        return f'uploads/colaboradores/{colaborador_id}/capacitaciones/{filename}'
 
     @staticmethod
     def _eliminar_certificado(ruta_relativa: str):
         """Elimina archivo físico si existe"""
         if not ruta_relativa:
             return
-        import os
-        base_static = os.path.join(os.path.dirname(os.path.dirname(__file__)), '..', 'static')
-        abs_path = os.path.join(base_static, ruta_relativa)
-        if os.path.exists(abs_path):
+        abs_path = archivos.ruta_desde_bd(ruta_relativa)
+        if abs_path and os.path.exists(abs_path):
             try:
                 os.remove(abs_path)
             except Exception:

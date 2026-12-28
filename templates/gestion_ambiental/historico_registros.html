@@ -621,9 +621,9 @@
           {% endfor %}
           <td class="hist-firma">
             {% if fila.firma_url %}
-            <a href="{{ url_for('static', filename=fila.firma_url) }}"
+            <a href="{{ archivo_url(fila.firma_url) }}"
                target="_blank" rel="noopener" title="Abrir firma">
-              <img class="hist-firma-img" src="{{ url_for('static', filename=fila.firma_url) }}"
+              <img class="hist-firma-img" src="{{ archivo_url(fila.firma_url) }}"
                    alt="Firma" loading="lazy">
             </a>
             {% elif fila.firma_texto == 'No disponible' %}

@@ -11,11 +11,8 @@ import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+from models import archivos
 from models.base import get_ga_connection
-
-BASE_PROYECTO = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))))
-RUTA_ESTATICA = os.path.join(BASE_PROYECTO, 'static')
 
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
          'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -260,14 +257,12 @@ def _url_firma(sede, ruta):
     ruta = str(ruta)
     if ruta.startswith('uploads/'):
         # Algunas firmas capturadas desde la web pueden faltar en disco.
-        if os.path.exists(os.path.join(RUTA_ESTATICA,
-                                       ruta.replace('/', os.sep))):
+        if archivos.existe_bd(ruta):
             return ruta
         return None
     nombre = os.path.basename(ruta)
     candidato = f'uploads/ga/firmas/appsheet/{sede}/{nombre}'
-    if os.path.exists(os.path.join(RUTA_ESTATICA,
-                                   candidato.replace('/', os.sep))):
+    if archivos.existe_bd(candidato):
         return candidato
     return None
 
@@ -935,8 +930,8 @@ def _guardar_firma(data_url, uid):
         crudo = base64.b64decode(m.group(2))
     except Exception:
         return None
-    ruta_abs = os.path.join(RUTA_ESTATICA, 'uploads', 'ga', 'firmas')
-    os.makedirs(ruta_abs, exist_ok=True)
+    ruta_abs = archivos.ruta_uploads('ga', 'firmas')
+    archivos.asegurar(ruta_abs)
     nombre = f'{uid}.png'
     with open(os.path.join(ruta_abs, nombre), 'wb') as fh:
         fh.write(crudo)
@@ -944,7 +939,7 @@ def _guardar_firma(data_url, uid):
 
 
 def _guardar_foto(data_url, sede, uid):
-    """Guarda una foto (data URL) en static/uploads/ga/fotos/<sede>/."""
+    """Guarda una foto (data URL) en el almacenamiento central de GA."""
     if not data_url or not isinstance(data_url, str):
         return None
     m = re.match(r'^data:image/(png|jpeg|jpg|webp);base64,(.+)$', data_url, re.S)
@@ -954,8 +949,8 @@ def _guardar_foto(data_url, sede, uid):
         crudo = base64.b64decode(m.group(2))
     except Exception:
         return None
-    ruta_abs = os.path.join(RUTA_ESTATICA, 'uploads', 'ga', 'fotos', sede)
-    os.makedirs(ruta_abs, exist_ok=True)
+    ruta_abs = archivos.ruta_uploads('ga', 'fotos', sede)
+    archivos.asegurar(ruta_abs)
     ext = 'jpg' if m.group(1) in ('jpeg', 'jpg') else m.group(1)
     nombre = f'{uid}.{ext}'
     with open(os.path.join(ruta_abs, nombre), 'wb') as fh:

@@ -344,9 +344,9 @@ def respaldar_tabla_lote(tabla, id_lote):
         cur.execute('SELECT * FROM "%s" WHERE id_lote = %%s' % tabla, (id_lote,))
         filas = cur.fetchall()
         columnas = [desc[0] for desc in cur.description]
-        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        carpeta = os.path.join(base_dir, 'respaldos')
-        os.makedirs(carpeta, exist_ok=True)
+        from models import archivos
+
+        carpeta = archivos.asegurar(archivos.ruta_respaldos())
         nombre = f'{tabla}_{id_lote}_{datetime.now():%Y%m%d_%H%M%S}.csv'
         ruta = os.path.join(carpeta, nombre)
         with open(ruta, 'w', newline='', encoding='utf-8') as archivo:

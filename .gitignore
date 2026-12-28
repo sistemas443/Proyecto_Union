@@ -7,11 +7,10 @@ __pycache__/
 # Respaldos locales (archivos .bak y volcados de BD)
 respaldos/
 
-# Fotos cargadas por usuarios del modulo digestivo
-static/uploads/digestivo/
-
-# Fotos cargadas por usuarios del modulo de hisopados de arrastre
-static/uploads/hisopados/
+# Archivos de usuarios: viven en el almacén central (AVICOLA_ARCHIVOS_DIR)
+# fuera del repositorio. No deben volver a subirse a Git.
+static/uploads/
+CONTROL DE EXPEDIENTES (CORNARE)/
 
 # Archivos de configuración de OpenCode (no subir a producción)
 AGENTS.md

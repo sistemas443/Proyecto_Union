@@ -139,14 +139,25 @@
       ' value="' + esc(texto) + '"' + req + '>';
   }
 
+  function urlArchivo(ruta) {
+    ruta = String(ruta || '');
+    if (/^(data:|blob:|https?:|\/)/i.test(ruta)) return ruta;
+    if (ruta.indexOf('uploads/') === 0) return '/archivos/' + ruta;
+    if (ruta.indexOf('digestivo/') === 0 || ruta.indexOf('hisopados/') === 0) {
+      return '/archivos/uploads/' + ruta;
+    }
+    return '/archivos/uploads/' + ruta;
+  }
+
   function firmaHtml(fila) {
     var enlace = capturaUrl
       ? ' <a class="reg-link-firma" href="' + esc(capturaUrl + '?fecha=' +
           encodeURIComponent(fila.fecha_iso || '')) + '"><i class="bx bx-edit"></i> Cambiar firma</a>'
       : '';
     if (fila.firma_url) {
-      return '<a href="' + esc(staticUrl + fila.firma_url) + '" target="_blank" rel="noopener">' +
-        '<img class="reg-firma" src="' + esc(staticUrl + fila.firma_url) + '" alt="Firma"></a>' + enlace;
+      var url = urlArchivo(fila.firma_url);
+      return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' +
+        '<img class="reg-firma" src="' + esc(url) + '" alt="Firma"></a>' + enlace;
     }
     if (fila.firma_texto === 'No disponible') {
       return '<span class="hist-firma-nodisponible"><i class="bx bx-error-circle"></i> Firma no disponible</span>' + enlace;

@@ -11,13 +11,10 @@ import os
 import re
 from datetime import date, datetime
 
+from models import archivos
 from models.base import get_ga_connection
 
-BASE_PROYECTO = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RAIZ_EXPEDIENTES = os.path.join(
-    BASE_PROYECTO, 'CONTROL DE EXPEDIENTES (CORNARE)')
-RAIZ_VERTIMIENTOS = os.path.join(RAIZ_EXPEDIENTES, 'VERTIMIENTOS')
+RAIZ_VERTIMIENTOS = archivos.ruta_expedientes('VERTIMIENTOS')
 
 EXTENSIONES_PERMITIDAS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx')
 TAMANO_MAXIMO = 200 * 1024 * 1024  # 200 MB por archivo

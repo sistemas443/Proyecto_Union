@@ -89,8 +89,8 @@
       <label>Evidencia del panel de la máquina</label>
       {% if datos and datos.foto_panel %}
       <div style="margin-bottom:6px">
-        <a href="{{ url_for('static', filename='uploads/clasificacion/' ~ datos.foto_panel) }}" target="_blank" rel="noopener">
-          <img src="{{ url_for('static', filename='uploads/clasificacion/' ~ datos.foto_panel) }}"
+        <a href="{{ archivo_url('uploads/clasificacion/' ~ datos.foto_panel) }}" target="_blank" rel="noopener">
+          <img src="{{ archivo_url('uploads/clasificacion/' ~ datos.foto_panel) }}"
                alt="Evidencia del panel de la máquina"
                style="max-height:130px;max-width:100%;border-radius:8px;border:1px solid var(--cl-line)">
         </a>
