@@ -5,22 +5,31 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
 <style>
-  .ga-tema-art.page-icon { position: relative; }
+  .ga-tema-art.page-icon {
+    position: relative;
+    height: 132px;
+    border: 1px solid color-mix(in srgb, var(--ga-brand) 14%, transparent);
+    background: color-mix(in srgb, var(--ga-brand) 11%, #fff);
+  }
   .ga-tema-art.page-icon > img {
-    width: 64px;
-    height: 64px;
-    max-width: 72%;
-    max-height: 72%;
+    width: 100px;
+    height: 100px;
+    max-width: 86%;
+    max-height: 86%;
     object-fit: contain;
     display: block;
+  }
+  .ga-tema-art.page-icon > i {
+    font-size: 4.25rem;
+    line-height: 1;
   }
   .ga-tema-art.page-icon-editable { cursor: pointer; }
   .ga-tema-art.page-icon .page-icon-edit {
     right: 8px;
     bottom: 8px;
-    width: 25px;
-    height: 25px;
-    font-size: 0.64rem;
+    width: 28px;
+    height: 28px;
+    font-size: 0.7rem;
   }
   /* En la tarjeta deshabilitada el lapiz debe seguir visible y pulsable. */
   .ga-tema-card.is-disabled .ga-tema-art.page-icon-editable {
@@ -29,7 +38,7 @@
   }
   .ga-tema-card.is-disabled .ga-tema-art.page-icon-editable > img,
   .ga-tema-card.is-disabled .ga-tema-art.page-icon-editable > i {
-    opacity: 0.3;
+    opacity: 0.42;
     filter: grayscale(1);
   }
   .ga-tema-art.page-icon-editable .page-icon-edit {
