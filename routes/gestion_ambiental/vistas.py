@@ -54,6 +54,7 @@ from models.gestion_ambiental.general import (
     indicadores_de_submodulo,
     indicadores_general,
     submodulos_de,
+    temas_indicadores_de,
 )
 from models.gestion_ambiental.general_services import (
     construir_tablero_general,
@@ -603,7 +604,9 @@ def linea_temas(linea):
         return redirect(url_for('gestion_ambiental.inicio'), code=302)
 
     info = LINEAS_GENERAL[linea_actual]
-    activos = sum(1 for tema in info['temas'].values() if tema['activo'])
+    activos = sum(
+        1 for tema in temas_indicadores_de(linea_actual).values()
+        if tema['activo'])
     return render_template(
         'gestion_ambiental/linea_inicio.html',
         linea=info,
@@ -632,8 +635,9 @@ def linea_indicadores(linea):
         return redirect(url_for('gestion_ambiental.inicio'), code=302)
 
     info = LINEAS_GENERAL[linea_actual]
+    temas_visibles = temas_indicadores_de(linea_actual)
     etiquetas = {}
-    for clave, tema in info['temas'].items():
+    for clave, tema in temas_visibles.items():
         if not tema['activo']:
             etiquetas[clave] = 'En construcción'
         elif submodulos_de(linea_actual, clave):
@@ -648,7 +652,7 @@ def linea_indicadores(linea):
         'gestion_ambiental/general_temas.html',
         linea=info,
         linea_slug=linea_actual,
-        temas=info['temas'],
+        temas=temas_visibles,
         etiquetas=etiquetas,
         volver_url=url_for('gestion_ambiental.linea_temas', linea=linea_actual),
         volver_texto=info['nombre'],
@@ -678,7 +682,24 @@ def linea_capturacion(linea):
     for item in capturas_de(linea_actual):
         tarjeta = dict(item)
         clave_modulo = '%s-%s' % (item.get('clave'), linea_actual)
-        if item.get('clave') == 'agua-consumo':
+        if item.get('tipo') == 'tablero':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.linea_tablero',
+                linea=linea_actual, tema=item.get('tema'))
+            tarjeta['accion'] = item.get('accion') or 'Ver indicadores'
+        elif item.get('clave') == 'expedientes-ambientales':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.expedientes_ambientales',
+                linea=linea_actual)
+            tarjeta['accion'] = item.get('accion') or 'Abrir'
+        elif item.get('clave') == 'huella-carbono':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.huella_carbono', linea=linea_actual)
+            tarjeta['accion'] = item.get('accion') or 'Abrir'
+        elif item.get('proximamente'):
+            tarjeta['url'] = None
+            tarjeta['accion'] = item.get('accion') or 'Próximamente'
+        elif item.get('clave') == 'agua-consumo':
             planta = 'lourdes' if linea_actual == 'levante' else 'vargas'
             tarjeta['url'] = url_for(
                 'gestion_ambiental.captura_consumo_agua', sede=planta)
@@ -691,7 +712,7 @@ def linea_capturacion(linea):
             # Formatos que aún no tienen captura en la web: se dejan
             # inhabilitados para no enviar al usuario a otro tablero.
             tarjeta['url'] = None
-            tarjeta['accion'] = 'En construcción'
+            tarjeta['accion'] = item.get('accion') or 'En construcción'
         tarjetas.append(tarjeta)
 
     return render_template(
@@ -708,6 +729,72 @@ def linea_capturacion(linea):
             ('Capturación de datos', None),
         ),
     )
+
+
+MODULOS_BASE_CAPTURA = {
+    'expedientes-ambientales': {
+        'nombre': 'Expedientes ambientales',
+        'descripcion': 'Expedientes y documentos ambientales de la planta.',
+        'icono': 'bx-folder',
+        'detalle': (
+            'Módulo base creado. Aquí se agregará el formulario para registrar '
+            'y consultar los expedientes ambientales.'
+        ),
+    },
+    'huella-carbono': {
+        'nombre': 'Huella de carbono',
+        'descripcion': 'Registro y seguimiento de la huella de carbono.',
+        'icono': 'bx-globe',
+        'detalle': (
+            'Módulo base creado. Aquí se agregará el formulario para registrar '
+            'y consultar la huella de carbono.'
+        ),
+    },
+}
+
+
+def _render_modulo_base(clave):
+    modulo = MODULOS_BASE_CAPTURA.get(clave)
+    if not modulo:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+    return render_template(
+        'gestion_ambiental/modulo_base.html',
+        modulo=modulo,
+        modulo_clave=clave,
+        linea=info,
+        linea_slug=linea_slug,
+        volver_url=url_for(
+            'gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            (modulo['nombre'], None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/expedientes-ambientales')
+@login_requerido
+@gestion_ambiental_requerido
+def expedientes_ambientales():
+    """Pagina base de Expedientes ambientales."""
+    return _render_modulo_base('expedientes-ambientales')
+
+
+@gestion_ambiental_bp.route('/ga/huella-carbono')
+@login_requerido
+@gestion_ambiental_requerido
+def huella_carbono():
+    """Pagina base de Huella de carbono."""
+    return _render_modulo_base('huella-carbono')
 
 
 @gestion_ambiental_bp.route('/ga/captura/consumo-agua')

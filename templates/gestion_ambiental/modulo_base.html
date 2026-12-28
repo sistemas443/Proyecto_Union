@@ -1,0 +1,50 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}{{ modulo.nombre }} · {{ linea.nombre }} — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ linea.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Capturación de datos</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Módulo base</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <div class="ga-temas">
+    <div class="ga-tema-card" style="cursor: default; max-width: 520px;">
+      <span class="ga-tema-art" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+      <span class="ga-tema-name">{{ modulo.nombre }}</span>
+      <span class="ga-tema-desc">{{ modulo.descripcion }}</span>
+      <span class="ga-tema-meta">Módulo base · formulario pendiente por definir</span>
+      <p style="margin: 4px 0 0; font-size: 0.8rem; line-height: 1.5; color: var(--ga-ink-2);">
+        {{ modulo.detalle }}
+      </p>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

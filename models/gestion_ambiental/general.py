@@ -78,6 +78,21 @@ LINEAS_GENERAL = {
     },
 }
 
+# Temas de indicadores que ahora se consultan desde Capturacion de datos.
+TEMAS_MIGRADOS_A_CAPTURA = {
+    'produccion': ('mortalidad', 'gallinaza'),
+}
+
+
+def temas_indicadores_de(linea):
+    """Temas que permanecen en la pantalla de Indicadores de una linea."""
+    clave = (linea or '').strip().lower()
+    info = LINEAS_GENERAL.get(clave) or {}
+    temas = info.get('temas') or {}
+    ocultos = TEMAS_MIGRADOS_A_CAPTURA.get(clave, ())
+    return {k: v for k, v in temas.items() if k not in ocultos}
+
+
 LINEA_GENERAL_POR_DEFECTO = 'produccion'
 
 TEMA_GENERAL_POR_DEFECTO = 'agua'
@@ -156,6 +171,16 @@ CAPTURAS_POR_LINEA = {
         {'clave': 'pollinaza-traz', 'nombre': 'Trazabilidad de pollinaza',
          'detalle': 'Seguimiento del abono producido y vendido.',
          'icono': 'bx-line-chart', 'tema': None},
+        {'clave': 'expedientes-ambientales', 'nombre': 'Expedientes ambientales',
+         'detalle': 'Expedientes y documentos ambientales de la planta.',
+         'icono': 'bx-folder', 'tema': None},
+        {'clave': 'huella-carbono', 'nombre': 'Huella de carbono',
+         'detalle': 'Registro y seguimiento de la huella de carbono.',
+         'icono': 'bx-globe', 'tema': None},
+        {'clave': 'control-roedores', 'nombre': 'Expediente de control de roedores',
+         'detalle': 'Programa y registros de control de roedores.',
+         'icono': 'bx-shield-alt-2', 'tema': None, 'proximamente': True,
+         'accion': 'Próximamente'},
     ],
     'produccion': [
         {'clave': 'agua-consumo', 'nombre': 'Consumo de agua Vargas',
@@ -182,6 +207,24 @@ CAPTURAS_POR_LINEA = {
         {'clave': 'gallinaza', 'nombre': 'Parámetros gallinaza',
          'detalle': 'Abono producido por ave y ventas de abono.',
          'icono': 'bx-leaf', 'tema': 'gallinaza'},
+        {'clave': 'mortalidad-indicador', 'nombre': 'Mortalidad producción',
+         'detalle': 'Aves muertas y porcentaje de mortalidad del ciclo.',
+         'icono': 'bx-pulse', 'tema': 'mortalidad', 'tipo': 'tablero',
+         'accion': 'Ver indicadores'},
+        {'clave': 'gallinaza-ave', 'nombre': 'Gallinaza ave',
+         'detalle': 'Abono producido por ave y ventas de abono.',
+         'icono': 'bx-leaf', 'tema': 'gallinaza', 'tipo': 'tablero',
+         'accion': 'Ver indicadores'},
+        {'clave': 'expedientes-ambientales', 'nombre': 'Expedientes ambientales',
+         'detalle': 'Expedientes y documentos ambientales de la planta.',
+         'icono': 'bx-folder', 'tema': None},
+        {'clave': 'huella-carbono', 'nombre': 'Huella de carbono',
+         'detalle': 'Registro y seguimiento de la huella de carbono.',
+         'icono': 'bx-globe', 'tema': None},
+        {'clave': 'control-roedores', 'nombre': 'Expediente de control de roedores',
+         'detalle': 'Programa y registros de control de roedores.',
+         'icono': 'bx-shield-alt-2', 'tema': None, 'proximamente': True,
+         'accion': 'Próximamente'},
     ],
 }
 

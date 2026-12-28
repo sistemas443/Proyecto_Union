@@ -42,7 +42,7 @@
         <span class="ga-tema-art" aria-hidden="true"><i class='bx {{ t.icono }}'></i></span>
         <span class="ga-tema-name">{{ t.nombre }}</span>
         <span class="ga-tema-desc">{{ t.detalle }}</span>
-        <span class="ga-tema-meta">En construcción</span>
+        <span class="ga-tema-meta">{{ t.accion or 'En construcción' }}</span>
       </span>
       {% endif %}
     {% endfor %}
