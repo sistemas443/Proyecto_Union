@@ -682,6 +682,8 @@ def linea_capturacion(linea):
     for item in capturas_de(linea_actual):
         tarjeta = dict(item)
         clave_modulo = '%s-%s' % (item.get('clave'), linea_actual)
+        slug_icono = re.sub(r'[^a-z0-9]+', '_', (item.get('clave') or '').lower()).strip('_')
+        tarjeta['icono_clave'] = 'ga_captura_%s_%s' % (linea_actual, slug_icono)
         if item.get('tipo') == 'tablero':
             tarjeta['url'] = url_for(
                 'gestion_ambiental.linea_tablero',

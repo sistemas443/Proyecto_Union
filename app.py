@@ -371,7 +371,7 @@ def create_app():
         try:
             if not session.get('user_id'):
                 return {'produccion_iconos': {}}
-            if session.get('user_rol') in ('Talento humano', 'Gestion Ambiental'):
+            if session.get('user_rol') == 'Talento humano':
                 return {'produccion_iconos': {}}
             from models.produccion_iconos import iconos_inline
             return {'produccion_iconos': iconos_inline()}
