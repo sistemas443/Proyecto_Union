@@ -35,6 +35,12 @@ MIME_POR_EXT = {
     '.jpeg': 'image/jpeg',
     '.gif': 'image/gif',
     '.webp': 'image/webp',
+    '.mp4': 'video/mp4',
+    '.m4v': 'video/mp4',
+    '.webm': 'video/webm',
+    '.ogv': 'video/ogg',
+    '.ogg': 'video/ogg',
+    '.mov': 'video/quicktime',
 }
 
 TIPOS_ARCHIVO = {
@@ -50,7 +56,12 @@ TIPOS_ARCHIVO = {
     '.webp': ('Imagen', 'bx-image', 'img', True),
     '.zip': ('ZIP', 'bx-archive', 'archive', False),
     '.rar': ('RAR', 'bx-archive', 'archive', False),
-    '.mp4': ('Video', 'bx-video', 'video', False),
+    '.mp4': ('Video', 'bx-video', 'video', True),
+    '.m4v': ('Video', 'bx-video', 'video', True),
+    '.webm': ('Video', 'bx-video', 'video', True),
+    '.ogv': ('Video', 'bx-video', 'video', True),
+    '.ogg': ('Video', 'bx-video', 'video', True),
+    '.mov': ('Video', 'bx-video', 'video', True),
     '.kmz': ('KMZ', 'bx-map', 'otro', False),
     '.lpk': ('LPK', 'bx-map', 'otro', False),
 }

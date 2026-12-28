@@ -326,6 +326,12 @@
     max-height: 70vh;
     margin: 0 auto;
   }
+  .vert-ver-preview video {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
+    background: #000;
+  }
   .vert-ver-nopreview {
     display: flex;
     flex-direction: column;
@@ -830,6 +836,19 @@
           iframe.src = url;
           iframe.title = titulo;
           verPreview.appendChild(iframe);
+        } else if (
+          ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov'].indexOf(extension) !== -1
+        ) {
+          var video = document.createElement('video');
+          video.src = url;
+          video.controls = true;
+          video.preload = 'metadata';
+          video.playsInline = true;
+          video.setAttribute('controls', 'controls');
+          video.setAttribute('playsinline', 'playsinline');
+          video.appendChild(document.createTextNode(
+            'Tu navegador no puede reproducir este video. Descárgalo para verlo.'));
+          verPreview.appendChild(video);
         } else {
           var img = document.createElement('img');
           img.src = url;
@@ -846,7 +865,7 @@
         var tipo = btn.dataset.tipo || 'este archivo';
         verNoPreviewTexto.textContent =
           'El formato ' + tipo + ' no se puede previsualizar en el navegador. ' +
-          'Descárgalo para abrirlo en Word o Excel.';
+          'Descárgalo para abrirlo en su aplicación.';
         verNueva.hidden = true;
         verNueva.removeAttribute('href');
       }
@@ -854,6 +873,10 @@
     });
 
     modalVer.addEventListener('hidden.bs.modal', function () {
+      var videoActivo = verPreview.querySelector('video');
+      if (videoActivo) {
+        try { videoActivo.pause(); } catch (e) {}
+      }
       verPreview.innerHTML = '';
     });
   }
