@@ -238,6 +238,43 @@ def huella_carbono_de(linea):
         (linea or '').strip().lower(), [])]
 
 
+# Submódulos de Expedientes ambientales (Producción).
+EXPEDIENTES_AMBIENTALES_POR_LINEA = {
+    'produccion': [
+        {'clave': 'licencias-construccion',
+         'nombre': 'Licencias de construcción',
+         'detalle': 'Licencias y permisos de construcción.',
+         'icono': 'bx-buildings'},
+        {'clave': 'archivos-planeacion',
+         'nombre': 'Archivos planeación',
+         'detalle': 'Documentos de planeación ambiental.',
+         'icono': 'bx-file'},
+        {'clave': 'olor',
+         'nombre': 'Olor',
+         'detalle': 'Registro y seguimiento de olores.',
+         'icono': 'bx-wind'},
+        {'clave': 'uso-suelos',
+         'nombre': 'Uso de suelos',
+         'detalle': 'Soportes y seguimiento del uso del suelo.',
+         'icono': 'bx-map'},
+        {'clave': 'vertimientos',
+         'nombre': 'Vertimientos',
+         'detalle': 'Permisos y seguimiento de vertimientos.',
+         'icono': 'bx-water'},
+        {'clave': 'otros',
+         'nombre': 'Otros',
+         'detalle': 'Otros expedientes y documentos ambientales.',
+         'icono': 'bx-folder'},
+    ],
+}
+
+
+def expedientes_ambientales_de(linea):
+    """Submódulos de Expedientes ambientales para la línea."""
+    return [dict(item) for item in EXPEDIENTES_AMBIENTALES_POR_LINEA.get(
+        (linea or '').strip().lower(), [])]
+
+
 def _gind(id_, nombre, corto, grupo, unidad, decimales, fisico, criterio,
           limite_min=None, limite_max=None, vistas=None, fuente_unica=None,
           col_fecha='fecha', col_valor='valor_real', col_tipo=None,

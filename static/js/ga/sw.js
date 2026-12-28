@@ -1,7 +1,7 @@
 /* Service worker de Gestion Ambiental.
    Alcance limitado a /ga. Cachea pantallas del modulo, formularios,
    estaticos y librerias CDN; las capturas sin red se guardan en IndexedDB. */
-const VERSION = 'ga-v7';
+const VERSION = 'ga-v8';
 const CACHE = VERSION;
 const BASE = '/ga';
 
@@ -34,6 +34,8 @@ const PRECACHE = [
   BASE + '/levante',
   BASE + '/levante/capturacion',
   BASE + '/huella-carbono?linea=levante',
+  BASE + '/expedientes-ambientales?linea=produccion',
+  BASE + '/expedientes-ambientales?linea=levante',
   ...FORMULARIOS,
   '/static/manifest_gestion_ambiental.webmanifest',
   '/static/css/ga.css',

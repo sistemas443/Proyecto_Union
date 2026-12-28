@@ -51,6 +51,7 @@ from models.gestion_ambiental.general import (
     SEDES_GENERAL,
     capturas_de,
     conteo_general,
+    expedientes_ambientales_de,
     huella_carbono_de,
     indicadores_de_submodulo,
     indicadores_general,
@@ -792,8 +793,94 @@ def _render_modulo_base(clave):
 @login_requerido
 @gestion_ambiental_requerido
 def expedientes_ambientales():
-    """Pagina base de Expedientes ambientales."""
-    return _render_modulo_base('expedientes-ambientales')
+    """Expedientes ambientales: en Producción muestra sus submódulos."""
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return _render_modulo_base('expedientes-ambientales')
+
+    modulo = MODULOS_BASE_CAPTURA['expedientes-ambientales']
+    info = LINEAS_GENERAL[linea_slug]
+    tarjetas = []
+    for item in expedientes_ambientales_de(linea_slug):
+        tarjeta = dict(item)
+        slug_icono = re.sub(
+            r'[^a-z0-9]+', '_', (item.get('clave') or '').lower()).strip('_')
+        tarjeta['icono_clave'] = 'ga_expedientes_%s_%s' % (
+            linea_slug, slug_icono)
+        tarjeta['url'] = url_for(
+            'gestion_ambiental.expediente_ambiental_detalle',
+            clave=item['clave'], linea=linea_slug)
+        tarjeta['meta'] = 'Abrir'
+        tarjetas.append(tarjeta)
+
+    return render_template(
+        'gestion_ambiental/expedientes_ambientales.html',
+        modulo=modulo,
+        linea=info,
+        linea_slug=linea_slug,
+        tarjetas=tarjetas,
+        volver_url=url_for(
+            'gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            (modulo['nombre'], None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/expedientes-ambientales/<clave>')
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_ambiental_detalle(clave):
+    """Página base de una categoría de Expedientes ambientales."""
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=302)
+
+    modulo = next((
+        item for item in expedientes_ambientales_de(linea_slug)
+        if item['clave'] == (clave or '').strip().lower()
+    ), None)
+    if not modulo:
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=302)
+
+    info = LINEAS_GENERAL[linea_slug]
+    slug_icono = re.sub(
+        r'[^a-z0-9]+', '_', (modulo.get('clave') or '').lower()).strip('_')
+    return render_template(
+        'gestion_ambiental/expediente_modulo.html',
+        modulo=modulo,
+        icono_clave='ga_expedientes_%s_%s' % (linea_slug, slug_icono),
+        linea=info,
+        linea_slug=linea_slug,
+        volver_url=url_for(
+            'gestion_ambiental.expedientes_ambientales', linea=linea_slug),
+        volver_texto='Expedientes ambientales',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            ('Expedientes ambientales', url_for(
+                'gestion_ambiental.expedientes_ambientales',
+                linea=linea_slug)),
+            (modulo['nombre'], None),
+        ),
+    )
 
 
 @gestion_ambiental_bp.route('/ga/huella-carbono')

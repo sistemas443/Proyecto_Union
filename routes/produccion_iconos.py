@@ -76,6 +76,13 @@ CLAVES = {
     'ga_captura_levante_expedientes_ambientales',
     'ga_captura_levante_huella_carbono',
     'ga_captura_levante_control_roedores',
+    # Tarjetas de Expedientes ambientales (Producción)
+    'ga_expedientes_produccion_licencias_construccion',
+    'ga_expedientes_produccion_archivos_planeacion',
+    'ga_expedientes_produccion_olor',
+    'ga_expedientes_produccion_uso_suelos',
+    'ga_expedientes_produccion_vertimientos',
+    'ga_expedientes_produccion_otros',
 }
 
 PERMITIDOS = {
@@ -282,7 +289,8 @@ def guardar(clave):
     # A las tarjetas de Gestion Ambiental se les quita el fondo solido de la
     # imagen para que el icono se integre con el recuadro de la tarjeta.
     thumb, thumb_mime = _crear_thumb(
-        data, mime, quitar_fondo=clave.startswith('ga_captura_'))
+        data, mime,
+        quitar_fondo=clave.startswith(('ga_captura_', 'ga_expedientes_')))
 
     try:
         guardar_icono(
