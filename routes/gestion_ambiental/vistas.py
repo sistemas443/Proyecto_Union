@@ -1164,10 +1164,8 @@ def historico_consumo_agua():
 
     datos = captura.historico(sede, desde, hasta, solo, pagina)
     anios = _anios_de_tabla(conf['tabla'], conf['fecha']) or [hoy.year]
-    balance = None
-    if sede == 'vargas':
-        balance_anio = anio_sel or max(anios)
-        balance = captura.balance_hidrico(sede, balance_anio)
+    balance_anio = anio_sel or max(anios)
+    balance = captura.balance_hidrico(sede, balance_anio)
 
     return render_template(
         'gestion_ambiental/captura_consumo_agua_historico.html',

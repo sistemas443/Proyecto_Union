@@ -125,8 +125,10 @@ COLUMNAS_HISTORICO = {
 
 
 # Configuración del balance hídrico por sede.
-# Los tanques corresponden a la hoja BALANCE HÍDRICO PROD:
-# 5 m3 x 0 + 10 m3 x 1 + 20 m3 x 17 = 350 m3.
+# Vargas (BALANCE HÍDRICO PROD):
+#   5 m3 x 0 + 10 m3 x 1 + 20 m3 x 17 = 350 m3.
+# Lourdes (BALANCE HÍDRICO LEVANT):
+#   1 m3 x 2 + 20 m3 x 4 = 82 m3; vivientes: 3 + 0.15 = 3.15 m3 (E12+F12).
 BALANCE_HIDRICO_CONFIG = {
     'vargas': {
         'tanques': [
@@ -134,6 +136,29 @@ BALANCE_HIDRICO_CONFIG = {
             {'capacidad_m3': 10, 'cantidad': 1},
             {'capacidad_m3': 20, 'cantidad': 17},
         ],
+        'etiquetas': {
+            'entrada_sub': 'Aves + Doméstico',
+            'salida_sub': 'Aves + Doméstico + Lavandería',
+            'diferencia_sub': 'Salida − Entrada',
+            'total_salidas_nota': 'Salidas del año + almacenamiento',
+            'perdidas_desc': 'Salidas - entradas',
+            'porcentaje_desc': 'Pérdidas / total entrada',
+        },
+    },
+    'lourdes': {
+        'tanques': [
+            {'capacidad_m3': 1, 'cantidad': 2},
+            {'capacidad_m3': 20, 'cantidad': 4},
+        ],
+        'vivientes': {'personas': 3, 'm3_dia': 0.15},
+        'etiquetas': {
+            'entrada_sub': 'Salida PTAP',
+            'salida_sub': 'Aves (G1 + G2) + Doméstico',
+            'diferencia_sub': 'Entrada − Salida',
+            'total_salidas_nota': 'Salidas del año + almacenamiento + vivientes',
+            'perdidas_desc': 'Entrada - total salidas',
+            'porcentaje_desc': 'Pérdidas / total entrada',
+        },
     },
 }
 
@@ -699,12 +724,19 @@ def _mediana_balance(valores):
 def balance_hidrico(sede, anio):
     """Balance hídrico anual de consumo de agua con datos reales.
 
-    Replica la lógica de la hoja BALANCE HÍDRICO PROD:
-      - Entrada mensual = consumo de aves + consumo doméstico (m3).
-      - Salida mensual = consumo de aves + doméstico + lavandería (m3).
-      - Almacenamiento = suma de capacidad x cantidad de los tanques (m3).
+    Replica la lógica de las hojas de balance de cada sede:
+    Vargas / Producción (BALANCE HÍDRICO PROD):
+      - Entrada mensual = aves + doméstico (m3).
+      - Salida mensual = aves + doméstico + lavandería (m3).
       - Total salidas = salidas del año + almacenamiento.
       - Pérdidas anuales = salidas del año - entradas del año.
+    Lourdes / Levante (BALANCE HÍDRICO LEVANT):
+      - Entrada mensual = salida PTAP (m3).
+      - Salida mensual = aves (galpón 1 + galpón 2) + doméstico (lavandería) (m3).
+      - Total salidas = salidas del año + almacenamiento + consumo vivientes.
+      - Pérdidas anuales = total entradas - total salidas.
+    Común a ambas sedes:
+      - Almacenamiento = suma de capacidad x cantidad de los tanques (m3).
       - Pérdidas mensuales = pérdidas anuales / 12.
       - Pérdidas diarias = pérdidas anuales / 365.
       - Porcentaje de pérdidas = pérdidas anuales / total entradas * 100.
@@ -745,6 +777,32 @@ def balance_hidrico(sede, anio):
                 FROM base
                 ORDER BY fecha_registro
             """)
+            claves = ('aves', 'domestico', 'lavanderia')
+        elif sede == 'lourdes':
+            cur.execute("""
+                WITH base AS (
+                    SELECT fecha,
+                           (lectura_contador_agua_salida_ptap
+                            - LAG(lectura_contador_agua_salida_ptap) OVER w
+                           ) AS ptap,
+                           (lectura_galpon_1
+                            - LAG(lectura_galpon_1) OVER w
+                           ) AS galpon_1,
+                           (lectura_galpon_2
+                            - LAG(lectura_galpon_2) OVER w
+                           ) AS galpon_2,
+                           (lectura_lavanderia_lourdes
+                            - LAG(lectura_lavanderia_lourdes) OVER w
+                           ) AS lavanderia
+                    FROM lourdes_consumo_agua
+                    WHERE fecha IS NOT NULL
+                    WINDOW w AS (ORDER BY fecha, lourdes_consumo_agua_id)
+                )
+                SELECT fecha, ptap, galpon_1, galpon_2, lavanderia
+                FROM base
+                ORDER BY fecha
+            """)
+            claves = ('ptap', 'galpon_1', 'galpon_2', 'lavanderia')
         else:
             return None
         filas = cur.fetchall()
@@ -752,7 +810,6 @@ def balance_hidrico(sede, anio):
         cur.close()
         conn.close()
 
-    claves = ('aves', 'domestico', 'lavanderia')
     topes = {}
     for indice, clave in enumerate(claves, start=1):
         positivos = [
@@ -785,23 +842,40 @@ def balance_hidrico(sede, anio):
     meses = []
     total_entrada = 0.0
     total_salidas_base = 0.0
+    total_diferencia = 0.0
     for mes in range(1, 13):
         datos_mes = acumulado[mes]
-        entrada = datos_mes['aves'] + datos_mes['domestico']
-        salida = entrada + datos_mes['lavanderia']
+        if sede == 'vargas':
+            aves = datos_mes['aves']
+            domestico = datos_mes['domestico']
+            lavanderia = datos_mes['lavanderia']
+            entrada = aves + domestico
+            salida = entrada + lavanderia
+            diferencia = salida - entrada
+        else:
+            aves = datos_mes['galpon_1'] + datos_mes['galpon_2']
+            # En Levante el consumo doméstico se mide con el contador de
+            # lavandería (ver indicador de agua doméstica de Levante).
+            domestico = datos_mes['lavanderia']
+            lavanderia = 0.0
+            entrada = datos_mes['ptap']
+            salida = aves + domestico
+            diferencia = entrada - salida
         total_entrada += entrada
         total_salidas_base += salida
+        total_diferencia += diferencia
         meses.append({
             'mes': mes,
             'nombre': MESES[mes - 1].capitalize(),
-            'aves': round(datos_mes['aves'], 4),
-            'domestico': round(datos_mes['domestico'], 4),
-            'lavanderia': round(datos_mes['lavanderia'], 4),
+            'aves': round(aves, 4),
+            'domestico': round(domestico, 4),
+            'lavanderia': round(lavanderia, 4),
             'entrada': round(entrada, 4),
             'salida': round(salida, 4),
+            'diferencia': round(diferencia, 4),
             'entrada_txt': _formato_numero(entrada, 2),
             'salida_txt': _formato_numero(salida, 2),
-            'diferencia_txt': _formato_numero(salida - entrada, 2),
+            'diferencia_txt': _formato_numero(diferencia, 2),
         })
 
     tanques = []
@@ -822,18 +896,45 @@ def balance_hidrico(sede, anio):
             'total_txt': _formato_numero(total, 2),
         })
 
-    perdidas_anual = total_salidas_base - total_entrada
-    total_salidas = total_salidas_base + almacenamiento
+    vivientes = None
+    consumo_vivientes = 0.0
+    if conf.get('vivientes'):
+        datos_viv = conf['vivientes']
+        personas = float(datos_viv.get('personas') or 0)
+        m3_dia = float(datos_viv.get('m3_dia') or 0)
+        # La hoja de Levante suma ambos valores: G12 = E12 + F12 = 3.15.
+        consumo_vivientes = personas + m3_dia
+        vivientes = {
+            'personas_txt': _formato_numero(
+                personas, 0 if personas.is_integer() else 2),
+            'm3_dia_txt': _formato_numero(m3_dia, 2),
+            'total_txt': _formato_numero(consumo_vivientes, 2),
+        }
+
+    total_salidas = (
+        total_salidas_base + almacenamiento + consumo_vivientes)
+    if sede == 'vargas':
+        perdidas_anual = total_salidas_base - total_entrada
+    else:
+        perdidas_anual = total_entrada - total_salidas
     perdidas_mensuales = perdidas_anual / 12.0
     perdidas_diarias = perdidas_anual / 365.0
     porcentaje = (
         perdidas_anual / total_entrada * 100.0 if total_entrada else 0.0
     )
+    etiquetas = conf.get('etiquetas') or {}
 
     return {
         'anio': anio,
         'meses': meses,
         'tanques': tanques,
+        'vivientes': vivientes,
+        'entrada_sub': etiquetas.get('entrada_sub', ''),
+        'salida_sub': etiquetas.get('salida_sub', ''),
+        'diferencia_sub': etiquetas.get('diferencia_sub', ''),
+        'total_salidas_nota': etiquetas.get('total_salidas_nota', ''),
+        'perdidas_desc': etiquetas.get('perdidas_desc', ''),
+        'porcentaje_desc': etiquetas.get('porcentaje_desc', ''),
         'total_entrada': round(total_entrada, 4),
         'total_entrada_txt': _formato_numero(total_entrada, 2),
         'total_salidas_base': round(total_salidas_base, 4),
@@ -842,6 +943,8 @@ def balance_hidrico(sede, anio):
         'almacenamiento_txt': _formato_numero(almacenamiento, 2),
         'total_salidas': round(total_salidas, 4),
         'total_salidas_txt': _formato_numero(total_salidas, 2),
+        'diferencia_total': round(total_diferencia, 4),
+        'diferencia_total_txt': _formato_numero(total_diferencia, 2),
         'perdidas_anual': round(perdidas_anual, 4),
         'perdidas_anual_txt': _formato_numero(perdidas_anual, 2),
         'perdidas_mensuales': round(perdidas_mensuales, 4),
@@ -853,7 +956,6 @@ def balance_hidrico(sede, anio):
         'porcentaje_perdidas_txt': _formato_numero(porcentaje, 2),
         'tiene_datos': total_entrada > 0 or total_salidas_base > 0,
     }
-
 
 def obtener(sede, fecha):
     """Datos del registro existente para una fecha y la lectura anterior.

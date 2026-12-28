@@ -651,6 +651,7 @@
   [data-bs-theme="dark"] .hb-tabla tfoot td.hb-col-entrada { color: #7fc3cf; }
   [data-bs-theme="dark"] .hb-tabla tfoot td.hb-col-dif { color: #e0b055; }
   .hb-bloque { padding: 13px; }
+  .hb-bloque + .hb-bloque { margin-top: 10px; }
   .hb-bloque h3 {
     margin: 0 0 8px; font-size: .72rem; font-weight: 800;
     letter-spacing: .07em; text-transform: uppercase; color: var(--ga-brand-dark);
@@ -1042,9 +1043,9 @@
           <thead>
             <tr>
               <th scope="col">Mes</th>
-              <th scope="col" class="hb-col-entrada">Entrada (m³)<small>Aves + Doméstico</small></th>
-              <th scope="col" class="hb-col-salida">Salidas (m³)<small>Aves + Doméstico + Lavandería</small></th>
-              <th scope="col" class="hb-col-dif">Diferencia (m³)<small>Salida − Entrada</small></th>
+              <th scope="col" class="hb-col-entrada">Entrada (m³)<small>{{ balance.entrada_sub }}</small></th>
+              <th scope="col" class="hb-col-salida">Salidas (m³)<small>{{ balance.salida_sub }}</small></th>
+              <th scope="col" class="hb-col-dif">Diferencia (m³)<small>{{ balance.diferencia_sub }}</small></th>
             </tr>
           </thead>
           <tbody>
@@ -1062,7 +1063,7 @@
               <th scope="row">Total {{ balance.anio }}</th>
               <td class="hb-col-entrada">{{ balance.total_entrada_txt }}</td>
               <td class="hb-col-salida">{{ balance.total_salidas_base_txt }}</td>
-              <td class="hb-col-dif">{{ balance.perdidas_anual_txt }}</td>
+              <td class="hb-col-dif">{{ balance.diferencia_total_txt }}</td>
             </tr>
           </tfoot>
         </table>
@@ -1097,10 +1098,32 @@
           </table>
         </div>
 
+        {% if balance.vivientes %}
+        <div class="hb-bloque hb-vivientes-wrap">
+          <h3>Consumo vivientes</h3>
+          <table class="hb-tanques" aria-label="Consumo vivientes">
+            <thead>
+              <tr>
+                <th scope="col">Personas vivientes</th>
+                <th scope="col">m³/d</th>
+                <th scope="col">Total m³</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{{ balance.vivientes.personas_txt }}</td>
+                <td>{{ balance.vivientes.m3_dia_txt }}</td>
+                <td>{{ balance.vivientes.total_txt }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+
         <div class="hb-resultado is-destacado hb-total-salidas">
           <span>Total salidas (m³)</span>
           <strong>{{ balance.total_salidas_txt }}</strong>
-          <small>Salidas del año + almacenamiento</small>
+          <small>{{ balance.total_salidas_nota }}</small>
         </div>
 
         <div class="hb-bloque hb-resultados-tabla-wrap">
@@ -1111,7 +1134,7 @@
               <tr>
                 <th scope="row">
                   <span>Pérdidas anuales (m³)</span>
-                  <small>Salidas - entradas</small>
+                  <small>{{ balance.perdidas_desc }}</small>
                 </th>
                 <td>{{ balance.perdidas_anual_txt }}</td>
               </tr>
@@ -1132,7 +1155,7 @@
               <tr>
                 <th scope="row">
                   <span>Porcentaje de pérdidas</span>
-                  <small>Pérdidas / total entrada</small>
+                  <small>{{ balance.porcentaje_desc }}</small>
                 </th>
                 <td>{{ balance.porcentaje_perdidas_txt }} %</td>
               </tr>
