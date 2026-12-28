@@ -576,7 +576,7 @@
   }
   .hb-tabla thead th {
     background: linear-gradient(135deg, #252a30 0%, #3a4047 100%);
-    color: #f4f1ec; text-align: right;
+    color: #f4f1ec; text-align: center;
     padding: 11px 14px 12px;
     font-size: .66rem; text-transform: uppercase; letter-spacing: .055em;
     font-weight: 700; vertical-align: bottom;
@@ -665,8 +665,10 @@
   .hb-tanques thead th {
     font-size: .62rem; text-transform: uppercase; letter-spacing: .04em;
     color: var(--ga-ink-3); border-bottom: 1px solid var(--ga-line);
+    text-align: center;
   }
-  .hb-tanques th:first-child, .hb-tanques td:first-child { text-align: left; }
+  .hb-tanques thead th:first-child { text-align: center; }
+  .hb-tanques tbody th:first-child, .hb-tanques tbody td:first-child { text-align: left; }
   .hb-tanques tfoot th, .hb-tanques tfoot td {
     border-bottom: 0; font-weight: 800; padding-top: 8px;
   }
