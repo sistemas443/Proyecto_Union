@@ -514,6 +514,115 @@
     #modalRegistroAgua .reg-campos { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   }
 
+  /* Balance hídrico */
+  .hist-balance {
+    margin: 0 0 16px; padding: 16px;
+    background: var(--ga-surface, #fff); border: 1px solid var(--ga-line);
+    border-top: 3px solid #2f6f7b;
+    border-radius: var(--ga-radius);
+  }
+  [data-bs-theme="dark"] .hist-balance { background: #1e242b; }
+  .hist-balance .hist-grafica-head { margin-bottom: 12px; }
+  .hist-balance .hist-grafica-head h2 {
+    display: flex; align-items: center; gap: 7px;
+  }
+  .hb-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(280px, .85fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .hb-tabla-wrap, .hb-bloque {
+    border: 1px solid var(--ga-line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--ga-surface, #fff);
+  }
+  [data-bs-theme="dark"] .hb-tabla-wrap,
+  [data-bs-theme="dark"] .hb-bloque { background: #232a32; }
+  .hb-tabla { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  .hb-tabla th, .hb-tabla td {
+    padding: 8px 12px; border-bottom: 1px solid var(--ga-line);
+    text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .hb-tabla thead th {
+    background: #34383d; color: #f4f1ec; text-align: right;
+    font-size: .66rem; text-transform: uppercase; letter-spacing: .05em;
+    font-weight: 600; vertical-align: bottom;
+  }
+  .hb-tabla thead th:first-child,
+  .hb-tabla tbody th { text-align: left; }
+  .hb-tabla thead th small {
+    display: block; margin-top: 2px; font-size: .58rem;
+    font-weight: 500; text-transform: none; letter-spacing: 0; opacity: .82;
+  }
+  .hb-tabla tbody th {
+    padding-left: 12px; font-weight: 650; color: var(--ga-ink);
+    background: transparent;
+  }
+  .hb-tabla tbody td { color: var(--ga-ink); font-weight: 600; }
+  .hb-tabla tbody tr.is-activo th,
+  .hb-tabla tbody tr.is-activo td { background: var(--ga-brand-soft); }
+  .hb-tabla tfoot th, .hb-tabla tfoot td {
+    background: var(--ga-none-soft); border-bottom: 0;
+    font-weight: 800; color: var(--ga-ink);
+  }
+  .hb-tabla tfoot th { text-align: left; padding-left: 12px; }
+  [data-bs-theme="dark"] .hb-tabla tfoot th,
+  [data-bs-theme="dark"] .hb-tabla tfoot td { background: #2b333d; }
+  .hb-bloque { padding: 12px; }
+  .hb-bloque h3 {
+    margin: 0 0 8px; font-size: .72rem; font-weight: 800;
+    letter-spacing: .07em; text-transform: uppercase; color: var(--ga-brand-dark);
+  }
+  [data-bs-theme="dark"] .hb-bloque h3 { color: #e0b055; }
+  .hb-tanques { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  .hb-tanques th, .hb-tanques td {
+    padding: 6px 6px; border-bottom: 1px dashed var(--ga-line);
+    text-align: right; color: var(--ga-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hb-tanques thead th {
+    font-size: .62rem; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--ga-ink-3); border-bottom: 1px solid var(--ga-line);
+  }
+  .hb-tanques th:first-child, .hb-tanques td:first-child { text-align: left; }
+  .hb-tanques tfoot th, .hb-tanques tfoot td {
+    border-bottom: 0; font-weight: 800; padding-top: 8px;
+  }
+  .hb-resultados {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px; margin-top: 10px;
+  }
+  .hb-resultado {
+    border: 1px solid var(--ga-line); border-radius: 9px;
+    padding: 9px 11px; background: var(--ga-surface, #fff);
+    min-width: 0;
+  }
+  [data-bs-theme="dark"] .hb-resultado { background: #232a32; }
+  .hb-resultado span {
+    display: block; font-size: .63rem; font-weight: 800;
+    letter-spacing: .05em; text-transform: uppercase; color: var(--ga-ink-3);
+  }
+  .hb-resultado strong {
+    display: block; margin-top: 3px; font-size: 1rem; font-weight: 800;
+    color: var(--ga-ink); font-variant-numeric: tabular-nums;
+  }
+  .hb-resultado small {
+    display: block; margin-top: 2px; font-size: .64rem; color: var(--ga-ink-3);
+  }
+  .hb-resultado.is-destacado {
+    border-color: color-mix(in srgb, var(--ga-brand) 45%, var(--ga-line));
+    background: var(--ga-brand-soft);
+  }
+  [data-bs-theme="dark"] .hb-resultado.is-destacado { background: #2e2617; }
+  .hb-nota {
+    margin: 10px 0 0; font-size: .7rem; color: var(--ga-ink-3); line-height: 1.45;
+  }
+  @media (max-width: 860px) {
+    .hb-grid { grid-template-columns: 1fr; }
+  }
+
   @media (max-width: 720px) {
     .hist-page { padding-left: 14px; padding-right: 14px; }
     .hist-page .ga-head { flex-wrap: wrap; gap: 12px; }
@@ -610,6 +719,138 @@
     </span>
     {% endif %}
   </div>
+
+  {% if balance %}
+  <section class="hist-balance" id="cardBalanceHidrico"
+           aria-label="Balance hídrico {{ balance.anio }}">
+    <div class="hist-grafica-head">
+      <div>
+        <h2><i class='bx bx-water' aria-hidden="true"></i> Balance hídrico</h2>
+        <p>
+          Entrada = aves + doméstico; salidas = aves + doméstico + lavandería.
+          Datos reales del histórico de consumo de agua de {{ conf.nombre }} para {{ balance.anio }}.
+        </p>
+      </div>
+      <div class="hist-grafica-acciones">
+        <form class="hist-grafica-periodo" method="get"
+              action="{{ url_for('gestion_ambiental.historico_consumo_agua') }}"
+              aria-label="Año del balance hídrico">
+          <input type="hidden" name="sede" value="{{ sede }}">
+          <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+          <label>
+            <span>Año</span>
+            <select name="anio" onchange="this.form.submit()">
+              {% for anio in anios %}
+              <option value="{{ anio }}"{{ ' selected' if balance.anio == anio }}>{{ anio }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </form>
+      </div>
+    </div>
+
+    {% if not balance.tiene_datos %}
+    <p class="hb-nota">
+      <i class='bx bx-info-circle' aria-hidden="true"></i>
+      No hay consumos registrados para {{ balance.anio }}.
+    </p>
+    {% endif %}
+
+    <div class="hb-grid">
+      <div class="hb-tabla-wrap">
+        <table class="hb-tabla"
+               aria-label="Balance hídrico mensual de {{ conf.nombre }} en {{ balance.anio }}">
+          <thead>
+            <tr>
+              <th scope="col">Mes</th>
+              <th scope="col">Entrada (m³)<small>Aves + Doméstico</small></th>
+              <th scope="col">Salidas (m³)<small>Aves + Doméstico + Lavandería</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in balance.meses %}
+            <tr{% if mes_sel == m.mes %} class="is-activo"{% endif %}>
+              <th scope="row">{{ m.nombre }}</th>
+              <td>{{ m.entrada_txt }}</td>
+              <td>{{ m.salida_txt }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total {{ balance.anio }}</th>
+              <td>{{ balance.total_entrada_txt }}</td>
+              <td>{{ balance.total_salidas_base_txt }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div>
+        <div class="hb-bloque">
+          <h3>Almacenamiento en tanques</h3>
+          <table class="hb-tanques" aria-label="Almacenamiento en tanques">
+            <thead>
+              <tr>
+                <th scope="col">Tanques (m³)</th>
+                <th scope="col">Cantidad</th>
+                <th scope="col">Total m³</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in balance.tanques %}
+              <tr>
+                <td>{{ t.capacidad_txt }}</td>
+                <td>{{ t.cantidad_txt }}</td>
+                <td>{{ t.total_txt }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colspan="2">Total almacenamiento</th>
+                <td>{{ balance.almacenamiento_txt }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="hb-resultados">
+          <div class="hb-resultado is-destacado" style="grid-column: 1 / -1;">
+            <span>Total salidas (m³)</span>
+            <strong>{{ balance.total_salidas_txt }}</strong>
+            <small>Salidas del año + almacenamiento</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Pérdidas anuales (m³)</span>
+            <strong>{{ balance.perdidas_anual_txt }}</strong>
+            <small>Salidas - entradas</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Pérdidas mensuales (m³)</span>
+            <strong>{{ balance.perdidas_mensuales_txt }}</strong>
+            <small>Pérdidas anuales / 12</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Pérdidas diarias (m³)</span>
+            <strong>{{ balance.perdidas_diarias_txt }}</strong>
+            <small>Pérdidas anuales / 365</small>
+          </div>
+          <div class="hb-resultado">
+            <span>Porcentaje de pérdidas</span>
+            <strong>{{ balance.porcentaje_perdidas_txt }} %</strong>
+            <small>Pérdidas / total entrada</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="hb-nota">
+      <i class='bx bx-info-circle' aria-hidden="true"></i>
+      Cálculo con las diferencias entre lecturas de los contadores. Se descartan diferencias negativas y picos atípicos por reinicios o errores de lectura.
+    </p>
+  </section>
+  {% endif %}
 
   {% if datos.filas %}
   <p class="hist-hint">

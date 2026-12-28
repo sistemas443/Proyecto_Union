@@ -1163,6 +1163,11 @@ def historico_consumo_agua():
         pagina = 1
 
     datos = captura.historico(sede, desde, hasta, solo, pagina)
+    anios = _anios_de_tabla(conf['tabla'], conf['fecha']) or [hoy.year]
+    balance = None
+    if sede == 'vargas':
+        balance_anio = anio_sel or max(anios)
+        balance = captura.balance_hidrico(sede, balance_anio)
 
     return render_template(
         'gestion_ambiental/captura_consumo_agua_historico.html',
@@ -1172,13 +1177,14 @@ def historico_consumo_agua():
         linea=info,
         datos=datos,
         grafica=captura.promedios_mensuales(sede, desde, hasta),
+        balance=balance,
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         desde_form=desde_param.isoformat() if desde_param else '',
         hasta_form=hasta_param.isoformat() if hasta_param else '',
         anio_sel=anio_sel,
         mes_sel=mes_sel,
-        anios=_anios_de_tabla(conf['tabla'], conf['fecha']) or [hoy.year],
+        anios=anios,
         meses=[(i, n) for i, n in enumerate(
             ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
              'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'), 1)],

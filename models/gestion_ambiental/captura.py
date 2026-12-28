@@ -127,6 +127,20 @@ COLUMNAS_HISTORICO = {
 }
 
 
+# Configuración del balance hídrico por sede.
+# Los tanques corresponden a la hoja BALANCE HÍDRICO PROD:
+# 5 m3 x 0 + 10 m3 x 1 + 20 m3 x 17 = 350 m3.
+BALANCE_HIDRICO_CONFIG = {
+    'vargas': {
+        'tanques': [
+            {'capacidad_m3': 5, 'cantidad': 0},
+            {'capacidad_m3': 10, 'cantidad': 1},
+            {'capacidad_m3': 20, 'cantidad': 17},
+        ],
+    },
+}
+
+
 def _num(valor):
     """Convierte '1.234,56', '1234.56' o '' en float/None."""
     if valor is None:
@@ -673,6 +687,176 @@ def promedios_mensuales(sede, desde=None, hasta=None):
     return {
         'meses': meses,
         'contadores': salida,
+    }
+
+
+def _mediana_balance(valores):
+    """Mediana de una lista de números (None si está vacía)."""
+    valores = sorted(valores)
+    if not valores:
+        return None
+    medio = len(valores) // 2
+    if len(valores) % 2:
+        return valores[medio]
+    return (valores[medio - 1] + valores[medio]) / 2.0
+
+
+def balance_hidrico(sede, anio):
+    """Balance hídrico anual de consumo de agua con datos reales.
+
+    Replica la lógica de la hoja BALANCE HÍDRICO PROD:
+      - Entrada mensual = consumo de aves + consumo doméstico (m3).
+      - Salida mensual = consumo de aves + doméstico + lavandería (m3).
+      - Almacenamiento = suma de capacidad x cantidad de los tanques (m3).
+      - Total salidas = salidas del año + almacenamiento.
+      - Pérdidas anuales = salidas del año - entradas del año.
+      - Pérdidas mensuales = pérdidas anuales / 12.
+      - Pérdidas diarias = pérdidas anuales / 365.
+      - Porcentaje de pérdidas = pérdidas anuales / total entradas * 100.
+
+    Los consumos diarios se calculan con la misma diferencia entre lecturas
+    que la tabla histórica. Siguiendo el criterio de la gráfica de promedios,
+    se descartan diferencias negativas o atípicas (cambios o errores de
+    contador) para que no distorsionen el balance.
+    """
+    conf = BALANCE_HIDRICO_CONFIG.get(sede)
+    if not conf:
+        return None
+    try:
+        anio = int(anio)
+    except (TypeError, ValueError):
+        anio = date.today().year
+
+    conn = get_ga_connection()
+    cur = conn.cursor()
+    try:
+        if sede == 'vargas':
+            cur.execute("""
+                WITH base AS (
+                    SELECT fecha_registro,
+                           (LEAD(lectura_contador_aves) OVER w
+                            - lectura_contador_aves) AS aves,
+                           (contador_agua_domestico_oficinas
+                            - LAG(contador_agua_domestico_oficinas) OVER w
+                           ) AS domestico,
+                           (lectura_contador_lavanderia
+                            - LAG(lectura_contador_lavanderia) OVER w
+                           ) AS lavanderia
+                    FROM vargas_consumo_agua
+                    WHERE fecha_registro IS NOT NULL
+                    WINDOW w AS (ORDER BY fecha_registro, vargas_id)
+                )
+                SELECT fecha_registro, aves, domestico, lavanderia
+                FROM base
+                ORDER BY fecha_registro
+            """)
+        else:
+            return None
+        filas = cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+    claves = ('aves', 'domestico', 'lavanderia')
+    topes = {}
+    for indice, clave in enumerate(claves, start=1):
+        positivos = [
+            float(fila[indice]) for fila in filas
+            if fila[indice] is not None and float(fila[indice]) > 0
+        ]
+        mediana = _mediana_balance(positivos)
+        topes[clave] = mediana * 10 if mediana else None
+
+    acumulado = {
+        mes: {clave: 0.0 for clave in claves} for mes in range(1, 13)
+    }
+    for fila in filas:
+        fecha = fila[0]
+        if not fecha or fecha.year != anio:
+            continue
+        mes = fecha.month
+        for indice, clave in enumerate(claves, start=1):
+            valor = fila[indice]
+            if valor is None:
+                continue
+            valor = float(valor)
+            if valor <= 0:
+                continue
+            tope = topes[clave]
+            if tope is not None and valor > tope:
+                continue
+            acumulado[mes][clave] += valor
+
+    meses = []
+    total_entrada = 0.0
+    total_salidas_base = 0.0
+    for mes in range(1, 13):
+        datos_mes = acumulado[mes]
+        entrada = datos_mes['aves'] + datos_mes['domestico']
+        salida = entrada + datos_mes['lavanderia']
+        total_entrada += entrada
+        total_salidas_base += salida
+        meses.append({
+            'mes': mes,
+            'nombre': MESES[mes - 1].capitalize(),
+            'aves': round(datos_mes['aves'], 4),
+            'domestico': round(datos_mes['domestico'], 4),
+            'lavanderia': round(datos_mes['lavanderia'], 4),
+            'entrada': round(entrada, 4),
+            'salida': round(salida, 4),
+            'entrada_txt': _formato_numero(entrada, 2),
+            'salida_txt': _formato_numero(salida, 2),
+            'diferencia_txt': _formato_numero(salida - entrada, 2),
+        })
+
+    tanques = []
+    almacenamiento = 0.0
+    for tanque in conf.get('tanques', []):
+        capacidad = float(tanque.get('capacidad_m3') or 0)
+        cantidad = float(tanque.get('cantidad') or 0)
+        total = capacidad * cantidad
+        almacenamiento += total
+        tanques.append({
+            'capacidad_m3': capacidad,
+            'capacidad_txt': _formato_numero(
+                capacidad, 0 if capacidad.is_integer() else 2),
+            'cantidad': int(cantidad) if cantidad.is_integer() else cantidad,
+            'cantidad_txt': _formato_numero(
+                cantidad, 0 if cantidad.is_integer() else 2),
+            'total': round(total, 4),
+            'total_txt': _formato_numero(total, 2),
+        })
+
+    perdidas_anual = total_salidas_base - total_entrada
+    total_salidas = total_salidas_base + almacenamiento
+    perdidas_mensuales = perdidas_anual / 12.0
+    perdidas_diarias = perdidas_anual / 365.0
+    porcentaje = (
+        perdidas_anual / total_entrada * 100.0 if total_entrada else 0.0
+    )
+
+    return {
+        'anio': anio,
+        'meses': meses,
+        'tanques': tanques,
+        'total_entrada': round(total_entrada, 4),
+        'total_entrada_txt': _formato_numero(total_entrada, 2),
+        'total_salidas_base': round(total_salidas_base, 4),
+        'total_salidas_base_txt': _formato_numero(total_salidas_base, 2),
+        'almacenamiento': round(almacenamiento, 4),
+        'almacenamiento_txt': _formato_numero(almacenamiento, 2),
+        'total_salidas': round(total_salidas, 4),
+        'total_salidas_txt': _formato_numero(total_salidas, 2),
+        'perdidas_anual': round(perdidas_anual, 4),
+        'perdidas_anual_txt': _formato_numero(perdidas_anual, 2),
+        'perdidas_mensuales': round(perdidas_mensuales, 4),
+        'perdidas_mensuales_txt': _formato_numero(
+            perdidas_mensuales, 2),
+        'perdidas_diarias': round(perdidas_diarias, 4),
+        'perdidas_diarias_txt': _formato_numero(perdidas_diarias, 2),
+        'porcentaje_perdidas': round(porcentaje, 4),
+        'porcentaje_perdidas_txt': _formato_numero(porcentaje, 2),
+        'tiene_datos': total_entrada > 0 or total_salidas_base > 0,
     }
 
 
