@@ -1,0 +1,447 @@
+"""Expedientes de Vertimientos: archivos y metadata en master_ga.
+
+Los documentos viven en la carpeta del proyecto
+`CONTROL DE EXPEDIENTES (CORNARE)/VERTIMIENTOS/<año>/...` y los datos del
+formulario (fecha, radicado, año, descripción) se guardan en la tabla
+`ga_expedientes_vertimientos` de master_ga.
+"""
+
+import mimetypes
+import os
+import re
+from datetime import date, datetime
+
+from models.base import get_ga_connection
+
+BASE_PROYECTO = os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+RAIZ_EXPEDIENTES = os.path.join(
+    BASE_PROYECTO, 'CONTROL DE EXPEDIENTES (CORNARE)')
+RAIZ_VERTIMIENTOS = os.path.join(RAIZ_EXPEDIENTES, 'VERTIMIENTOS')
+
+EXTENSIONES_PERMITIDAS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx')
+TAMANO_MAXIMO = 200 * 1024 * 1024  # 200 MB por archivo
+
+MIME_POR_EXT = {
+    '.pdf': 'application/pdf',
+    '.doc': 'application/msword',
+    '.docx': ('application/vnd.openxmlformats-officedocument.'
+              'wordprocessingml.document'),
+    '.xls': 'application/vnd.ms-excel',
+    '.xlsx': ('application/vnd.openxmlformats-officedocument.'
+              'spreadsheetml.sheet'),
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+}
+
+TIPOS_ARCHIVO = {
+    '.pdf': ('PDF', 'bxs-file-pdf', 'pdf', True),
+    '.doc': ('Word', 'bxs-file-doc', 'word', False),
+    '.docx': ('Word', 'bxs-file-doc', 'word', False),
+    '.xls': ('Excel', 'bxs-spreadsheet', 'excel', False),
+    '.xlsx': ('Excel', 'bxs-spreadsheet', 'excel', False),
+    '.png': ('Imagen', 'bx-image', 'img', True),
+    '.jpg': ('Imagen', 'bx-image', 'img', True),
+    '.jpeg': ('Imagen', 'bx-image', 'img', True),
+    '.gif': ('Imagen', 'bx-image', 'img', True),
+    '.webp': ('Imagen', 'bx-image', 'img', True),
+    '.zip': ('ZIP', 'bx-archive', 'archive', False),
+    '.rar': ('RAR', 'bx-archive', 'archive', False),
+    '.mp4': ('Video', 'bx-video', 'video', False),
+    '.kmz': ('KMZ', 'bx-map', 'otro', False),
+    '.lpk': ('LPK', 'bx-map', 'otro', False),
+}
+
+_TABLA_VERIFICADA = False
+
+
+def _texto(valor):
+    if valor is None:
+        return ''
+    return str(valor).strip()
+
+
+def _fecha_iso(valor):
+    if valor is None:
+        return ''
+    if hasattr(valor, 'isoformat'):
+        return valor.isoformat()[:10]
+    return str(valor).strip()[:10]
+
+
+def _tamano_txt(tamano):
+    try:
+        tamano = int(tamano or 0)
+    except (TypeError, ValueError):
+        tamano = 0
+    if tamano < 1024:
+        return '%d B' % tamano
+    if tamano < 1024 * 1024:
+        return '%.1f KB' % (tamano / 1024.0)
+    return '%.1f MB' % (tamano / (1024.0 * 1024.0))
+
+
+def _info_tipo(extension):
+    return TIPOS_ARCHIVO.get(
+        (extension or '').lower(),
+        ('Archivo', 'bx-file', 'otro', False),
+    )
+
+
+def es_previsualizable(extension):
+    return _info_tipo(extension)[3]
+
+
+def mime_de(ruta):
+    extension = os.path.splitext(ruta or '')[1].lower()
+    if extension in MIME_POR_EXT:
+        return MIME_POR_EXT[extension]
+    return mimetypes.guess_type(ruta or '')[0] or 'application/octet-stream'
+
+
+def _asegurar_tabla(conn):
+    """Crea la tabla de metadata la primera vez que se usa."""
+    global _TABLA_VERIFICADA
+    if _TABLA_VERIFICADA:
+        return
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS ga_expedientes_vertimientos (
+                id BIGSERIAL PRIMARY KEY,
+                fecha DATE NOT NULL,
+                radicado VARCHAR(160) NOT NULL,
+                anio INTEGER NOT NULL,
+                descripcion TEXT NOT NULL,
+                archivo_nombre VARCHAR(300) NOT NULL,
+                archivo_ruta VARCHAR(1000) NOT NULL UNIQUE,
+                archivo_mime VARCHAR(150),
+                archivo_tamano BIGINT,
+                creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+                creado_por INTEGER
+            )
+            """
+        )
+        cur.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_ga_exp_vert_anio
+            ON ga_expedientes_vertimientos (anio)
+            """
+        )
+        conn.commit()
+        _TABLA_VERIFICADA = True
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+
+
+def listar_metadatos():
+    """{ruta_relativa_en_minusculas: fila} de los registros del formulario."""
+    conn = None
+    cur = None
+    try:
+        conn = get_ga_connection()
+        _asegurar_tabla(conn)
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT id, fecha, radicado, anio, descripcion,
+                   archivo_nombre, archivo_ruta, archivo_mime,
+                   archivo_tamano, creado_en
+            FROM ga_expedientes_vertimientos
+            ORDER BY id DESC
+            """
+        )
+        filas = cur.fetchall()
+        conn.rollback()
+        salida = {}
+        for fila in filas:
+            clave = (fila[6] or '').replace('\\', '/').strip().lower()
+            if not clave:
+                continue
+            salida[clave] = {
+                'id': fila[0],
+                'fecha': _fecha_iso(fila[1]),
+                'radicado': _texto(fila[2]),
+                'anio': fila[3],
+                'descripcion': _texto(fila[4]),
+                'archivo_nombre': _texto(fila[5]),
+                'archivo_ruta': _texto(fila[6]).replace('\\', '/'),
+                'archivo_mime': _texto(fila[7]),
+                'archivo_tamano': fila[8],
+                'creado_en': _fecha_iso(fila[9]),
+            }
+        return salida
+    except Exception as e:
+        print(f"[GA VERTIMIENTOS] No se pudieron leer los registros: {e}")
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        return {}
+    finally:
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()
+
+
+def listar_documentos():
+    """Documentos agrupados por año: archivos existentes + metadata."""
+    if not os.path.isdir(RAIZ_VERTIMIENTOS):
+        return []
+    metadatos = listar_metadatos()
+    grupos = []
+
+    anios = []
+    try:
+        for entrada in os.listdir(RAIZ_VERTIMIENTOS):
+            ruta = os.path.join(RAIZ_VERTIMIENTOS, entrada)
+            if os.path.isdir(ruta) and re.fullmatch(r'\d{4}', entrada):
+                anios.append((int(entrada), entrada, ruta))
+    except OSError as e:
+        print(f"[GA VERTIMIENTOS] No se pudo leer la carpeta: {e}")
+        return []
+    anios.sort(key=lambda x: x[0], reverse=True)
+
+    for anio, nombre_anio, carpeta_anio in anios:
+        docs = []
+        for root, dirs, files in os.walk(carpeta_anio):
+            dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
+            for nombre in sorted(files):
+                minuscula = nombre.lower()
+                if (minuscula == 'desktop.ini' or minuscula.startswith('~$')
+                        or minuscula.endswith(('.ini', '.db'))):
+                    continue
+                ruta_abs = os.path.join(root, nombre)
+                try:
+                    estado = os.stat(ruta_abs)
+                except OSError:
+                    continue
+                extension = os.path.splitext(nombre)[1].lower()
+                rel = os.path.relpath(
+                    ruta_abs, RAIZ_VERTIMIENTOS).replace('\\', '/')
+                subruta = os.path.relpath(
+                    root, carpeta_anio).replace('\\', '/')
+                if subruta == '.':
+                    subruta = ''
+                meta = metadatos.get(rel.lower())
+                tipo, icono, tipo_clave, previsualizable = _info_tipo(extension)
+                if meta:
+                    titulo = meta['descripcion'] or nombre
+                    descripcion = meta['descripcion']
+                    radicado = meta['radicado']
+                    fecha = meta['fecha']
+                    subido = True
+                    mtime = meta['creado_en'] or ''
+                else:
+                    titulo = nombre
+                    descripcion = ''
+                    radicado = ''
+                    fecha = ''
+                    subido = False
+                    mtime = ''
+                docs.append({
+                    'id': meta['id'] if meta else None,
+                    'anio': anio,
+                    'nombre': nombre,
+                    'titulo': titulo,
+                    'descripcion': descripcion,
+                    'radicado': radicado,
+                    'fecha': fecha,
+                    'subruta': subruta,
+                    'ruta': rel,
+                    'extension': extension.lstrip('.'),
+                    'tipo': tipo,
+                    'tipo_clave': tipo_clave,
+                    'icono': icono,
+                    'previsualizable': previsualizable,
+                    'tamano': estado.st_size,
+                    'tamano_txt': _tamano_txt(estado.st_size),
+                    'subido': subido,
+                    'creado_en': mtime,
+                })
+        if docs:
+            # Primero los registros cargados desde la web; luego los existentes
+            # por subcarpeta y nombre de archivo.
+            docs.sort(key=lambda d: (
+                0 if d['subido'] else 1,
+                d['subruta'].lower(),
+                d['nombre'].lower(),
+            ))
+            grupos.append({'anio': anio, 'docs': docs, 'total': len(docs)})
+    return grupos
+
+
+def resolver_archivo(ruta):
+    """Devuelve la ruta absoluta segura dentro de VERTIMIENTOS o None."""
+    ruta = (ruta or '').replace('\\', '/').strip()
+    if not ruta or ruta.startswith('/') or '\x00' in ruta:
+        return None
+    base = os.path.realpath(RAIZ_VERTIMIENTOS)
+    if not ruta:
+        return None
+    candidato = os.path.realpath(os.path.join(
+        base, *[parte for parte in ruta.split('/') if parte]))
+    base_norm = os.path.normcase(base)
+    cand_norm = os.path.normcase(candidato)
+    try:
+        if os.path.commonpath([base_norm, cand_norm]) != base_norm:
+            return None
+    except ValueError:
+        return None
+    if not os.path.isfile(candidato):
+        return None
+    return candidato
+
+
+def _sanitizar_nombre(nombre):
+    nombre = os.path.basename((nombre or '').replace('\\', '/')).strip()
+    nombre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', nombre)
+    nombre = nombre.strip(' .')
+    if not nombre:
+        nombre = 'documento'
+    base, extension = os.path.splitext(nombre)
+    extension = extension.lower()
+    if len(base) > 140:
+        base = base[:140].rstrip(' .')
+    return (base or 'documento') + extension
+
+
+def _ruta_unica(carpeta, nombre):
+    candidato = os.path.join(carpeta, nombre)
+    if not os.path.exists(candidato):
+        return candidato
+    base, extension = os.path.splitext(nombre)
+    contador = 2
+    while True:
+        candidato = os.path.join(carpeta, '%s (%d)%s' % (
+            base, contador, extension))
+        if not os.path.exists(candidato):
+            return candidato
+        contador += 1
+
+
+def _validar_datos(fecha_texto, radicado_texto, anio_texto,
+                   descripcion_texto, archivos):
+    fecha_txt = _texto(fecha_texto)
+    try:
+        fecha = datetime.strptime(fecha_txt, '%Y-%m-%d').date()
+    except (TypeError, ValueError):
+        raise ValueError('Ingresa una fecha válida.')
+
+    radicado = re.sub(r'\s+', ' ', _texto(radicado_texto))
+    if not radicado:
+        raise ValueError('Ingresa el N° de radicado.')
+    if len(radicado) > 160:
+        raise ValueError('El N° de radicado no puede superar 160 caracteres.')
+
+    try:
+        anio = int(str(anio_texto or '').strip())
+    except (TypeError, ValueError):
+        raise ValueError('Ingresa un año válido.')
+    if not 2000 <= anio <= 2100:
+        raise ValueError('El año debe estar entre 2000 y 2100.')
+
+    descripcion = _texto(descripcion_texto)
+    if not descripcion:
+        raise ValueError('Ingresa la descripción.')
+    if len(descripcion) > 2000:
+        raise ValueError('La descripción no puede superar 2000 caracteres.')
+
+    validos = []
+    for archivo in archivos or []:
+        if not archivo or not (archivo.filename or '').strip():
+            continue
+        nombre = _sanitizar_nombre(archivo.filename)
+        extension = os.path.splitext(nombre)[1].lower()
+        if extension not in EXTENSIONES_PERMITIDAS:
+            raise ValueError(
+                'Formato no permitido: %s. Usa PDF, Word o Excel.' %
+                os.path.basename(archivo.filename))
+        validos.append((archivo, nombre, extension))
+    if not validos:
+        raise ValueError('Selecciona al menos un archivo.')
+    return fecha, radicado, anio, descripcion, validos
+
+
+def guardar_registros(fecha_texto, radicado_texto, anio_texto,
+                      descripcion_texto, archivos, usuario_id=None):
+    """Guarda archivos nuevos en la carpeta del año y su metadata."""
+    fecha, radicado, anio, descripcion, validos = _validar_datos(
+        fecha_texto, radicado_texto, anio_texto, descripcion_texto, archivos)
+
+    carpeta_anio = os.path.join(RAIZ_VERTIMIENTOS, str(anio))
+    os.makedirs(carpeta_anio, exist_ok=True)
+
+    conn = None
+    cur = None
+    rutas_guardadas = []
+    registros = []
+    try:
+        conn = get_ga_connection()
+        _asegurar_tabla(conn)
+        cur = conn.cursor()
+        for archivo, nombre, extension in validos:
+            destino = _ruta_unica(carpeta_anio, nombre)
+            archivo.save(destino)
+            rutas_guardadas.append(destino)
+            tamano = os.path.getsize(destino)
+            if tamano <= 0:
+                raise ValueError(
+                    'El archivo %s está vacío.' % nombre)
+            if tamano > TAMANO_MAXIMO:
+                raise ValueError(
+                    'El archivo %s supera el límite de 200 MB.' % nombre)
+            rel = '%d/%s' % (anio, os.path.basename(destino))
+            mime = MIME_POR_EXT.get(extension) or mime_de(nombre)
+            cur.execute(
+                """
+                INSERT INTO ga_expedientes_vertimientos
+                    (fecha, radicado, anio, descripcion, archivo_nombre,
+                     archivo_ruta, archivo_mime, archivo_tamano, creado_por)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (fecha, radicado, anio, descripcion,
+                 os.path.basename(destino), rel, mime, tamano, usuario_id),
+            )
+            nuevo_id = cur.fetchone()[0]
+            registros.append({
+                'id': nuevo_id,
+                'fecha': fecha.isoformat(),
+                'radicado': radicado,
+                'anio': anio,
+                'descripcion': descripcion,
+                'archivo_nombre': os.path.basename(destino),
+                'archivo_ruta': rel,
+                'archivo_mime': mime,
+                'archivo_tamano': tamano,
+            })
+        conn.commit()
+        return registros
+    except Exception:
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        for ruta in rutas_guardadas:
+            try:
+                if os.path.isfile(ruta):
+                    os.remove(ruta)
+            except OSError:
+                pass
+        raise
+    finally:
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            conn.close()

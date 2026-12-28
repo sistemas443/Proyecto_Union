@@ -23,6 +23,7 @@ from functools import wraps
 
 from flask import (
     Blueprint,
+    abort,
     current_app,
     flash,
     jsonify,
@@ -39,6 +40,7 @@ from models.gestion_ambiental import services
 from models.gestion_ambiental.consultas import anios_con_datos
 from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
+from models.gestion_ambiental import expedientes_vertimientos
 from models.gestion_ambiental import hoja_vida_equipos
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
@@ -809,10 +811,16 @@ def expedientes_ambientales():
             r'[^a-z0-9]+', '_', (item.get('clave') or '').lower()).strip('_')
         tarjeta['icono_clave'] = 'ga_expedientes_%s_%s' % (
             linea_slug, slug_icono)
-        tarjeta['url'] = url_for(
-            'gestion_ambiental.expediente_ambiental_detalle',
-            clave=item['clave'], linea=linea_slug)
-        tarjeta['meta'] = 'Abrir'
+        if item['clave'] == 'vertimientos':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.expediente_vertimientos',
+                linea=linea_slug)
+            tarjeta['meta'] = 'Documentos'
+        else:
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.expediente_ambiental_detalle',
+                clave=item['clave'], linea=linea_slug)
+            tarjeta['meta'] = 'Abrir'
         tarjetas.append(tarjeta)
 
     return render_template(
@@ -832,6 +840,142 @@ def expedientes_ambientales():
              url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
             (modulo['nombre'], None),
         ),
+    )
+
+
+def _contexto_expediente_vertimientos():
+    """Datos comunes de la página de Vertimientos (Producción)."""
+    linea_slug = 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+    modulo = next((
+        item for item in expedientes_ambientales_de(linea_slug)
+        if item['clave'] == 'vertimientos'
+    ), {
+        'clave': 'vertimientos',
+        'nombre': 'Vertimientos',
+        'detalle': 'Documentos y seguimiento de vertimientos.',
+        'icono': 'bx-water',
+    })
+    return linea_slug, info, modulo
+
+
+def _migas_expediente_vertimientos(info, linea_slug, modulo):
+    return _migas(
+        ('Módulos', url_for('gestion_ambiental.inicio')),
+        (info['nombre'],
+         url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+        ('Capturación de datos',
+         url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+        ('Expedientes ambientales', url_for(
+            'gestion_ambiental.expedientes_ambientales', linea=linea_slug)),
+        (modulo['nombre'], None),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/expedientes-ambientales/vertimientos')
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_vertimientos():
+    """Expedientes de Vertimientos: documentos por año y carga de archivos."""
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=302)
+
+    linea_slug, info, modulo = _contexto_expediente_vertimientos()
+    grupos = expedientes_vertimientos.listar_documentos()
+    anios = [grupo['anio'] for grupo in grupos]
+    total_docs = sum(grupo['total'] for grupo in grupos)
+    hoy = date.today()
+    return render_template(
+        'gestion_ambiental/expediente_vertimientos.html',
+        modulo=modulo,
+        linea=info,
+        linea_slug=linea_slug,
+        grupos=grupos,
+        anios=anios,
+        total_docs=total_docs,
+        hoy_iso=hoy.isoformat(),
+        anio_actual=hoy.year,
+        volver_url=url_for(
+            'gestion_ambiental.expedientes_ambientales', linea=linea_slug),
+        volver_texto='Expedientes ambientales',
+        migas=_migas_expediente_vertimientos(info, linea_slug, modulo),
+    )
+
+
+@gestion_ambiental_bp.route(
+    '/ga/expedientes-ambientales/vertimientos/guardar', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_vertimientos_guardar():
+    """Guarda un nuevo registro y sus archivos en la carpeta del año."""
+    linea_slug = (
+        request.args.get('linea') or request.form.get('linea')
+        or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=303)
+
+    archivos = request.files.getlist('archivos')
+    anio_redirect = (request.form.get('anio') or '').strip()
+    try:
+        guardados = expedientes_vertimientos.guardar_registros(
+            request.form.get('fecha'),
+            request.form.get('radicado'),
+            anio_redirect,
+            request.form.get('descripcion'),
+            archivos,
+            session.get('user_id'),
+        )
+    except ValueError as error:
+        flash(str(error), 'danger')
+    except Exception as error:
+        print(f"[GA VERTIMIENTOS] No se pudo guardar el registro: {error}")
+        flash('No se pudo guardar el registro. Inténtalo de nuevo.', 'danger')
+    else:
+        if len(guardados) == 1:
+            flash('Archivo guardado correctamente.', 'success')
+        else:
+            flash(
+                '%d archivos guardados correctamente.' % len(guardados),
+                'success')
+        anio_redirect = str(guardados[0]['anio']) if guardados else ''
+
+    destino = url_for(
+        'gestion_ambiental.expediente_vertimientos', linea=linea_slug)
+    if anio_redirect and anio_redirect.isdigit():
+        destino += '#anio-%s' % anio_redirect
+    return redirect(destino, code=303)
+
+
+@gestion_ambiental_bp.route(
+    '/ga/expedientes-ambientales/vertimientos/archivo/<path:ruta>')
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_vertimientos_archivo(ruta):
+    """Sirve un archivo de Vertimientos para verlo o descargarlo."""
+    ruta_abs = expedientes_vertimientos.resolver_archivo(ruta)
+    if not ruta_abs:
+        abort(404)
+    nombre = os.path.basename(ruta_abs)
+    extension = os.path.splitext(nombre)[1].lower()
+    descargar = request.args.get('descargar') == '1'
+    permitir_inline = (
+        expedientes_vertimientos.es_previsualizable(extension)
+        and not descargar)
+    return send_file(
+        ruta_abs,
+        mimetype=expedientes_vertimientos.mime_de(ruta_abs),
+        as_attachment=not permitir_inline,
+        download_name=nombre,
+        conditional=True,
     )
 
 
