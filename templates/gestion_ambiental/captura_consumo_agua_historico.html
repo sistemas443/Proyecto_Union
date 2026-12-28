@@ -670,12 +670,29 @@
   .hb-tanques thead th:first-child { text-align: center; }
   .hb-tanques tbody th:first-child, .hb-tanques tbody td:first-child { text-align: left; }
   .hb-tanques tfoot th, .hb-tanques tfoot td {
-    border-bottom: 0; font-weight: 800; padding-top: 8px;
+    border-bottom: 2px solid #2f6f7b;
+    border-top: 2px solid color-mix(in srgb, #2f6f7b 45%, var(--ga-line));
+    font-weight: 800; padding-top: 8px;
+    color: #245b66;
+    background: color-mix(in srgb, #2f6f7b 7%, transparent);
   }
-  .hb-resultados {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 8px; margin-top: 10px;
+  .hb-tanques tfoot th {
+    text-decoration: underline;
+    text-decoration-color: #2f6f7b;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
   }
+  [data-bs-theme="dark"] .hb-tanques tfoot th,
+  [data-bs-theme="dark"] .hb-tanques tfoot td {
+    color: #7fc3cf;
+    border-bottom-color: #7fc3cf;
+    border-top-color: color-mix(in srgb, #7fc3cf 35%, var(--ga-line));
+    background: color-mix(in srgb, #7fc3cf 8%, transparent);
+  }
+  [data-bs-theme="dark"] .hb-tanques tfoot th {
+    text-decoration-color: #7fc3cf;
+  }
+  .hb-total-salidas { margin-top: 10px; }
   .hb-resultado {
     border: 1px solid var(--ga-line); border-radius: 9px;
     padding: 9px 11px; background: var(--ga-surface, #fff);
@@ -698,6 +715,43 @@
     background: var(--ga-brand-soft);
   }
   [data-bs-theme="dark"] .hb-resultado.is-destacado { background: #2e2617; }
+  .hb-resultados-tabla-wrap { margin-top: 10px; }
+  .hb-resultados-tabla {
+    width: 100%; border-collapse: collapse; font-size: .78rem;
+  }
+  .hb-resultados-tabla th,
+  .hb-resultados-tabla td {
+    padding: 8px 6px; border-bottom: 1px dashed var(--ga-line);
+    vertical-align: middle;
+  }
+  .hb-resultados-tabla tbody tr:last-child th,
+  .hb-resultados-tabla tbody tr:last-child td {
+    border-bottom: 0; padding-bottom: 0;
+  }
+  .hb-resultados-tabla th {
+    text-align: left; font-weight: 700; color: var(--ga-ink);
+    white-space: normal;
+  }
+  .hb-resultados-tabla th span {
+    display: block; font-size: .68rem; font-weight: 800;
+    letter-spacing: .045em; text-transform: uppercase;
+    color: var(--ga-ink-2); line-height: 1.25;
+  }
+  .hb-resultados-tabla th small {
+    display: block; margin-top: 2px; font-size: .62rem;
+    font-weight: 500; color: var(--ga-ink-3); line-height: 1.3;
+  }
+  .hb-resultados-tabla td {
+    text-align: right; font-size: .92rem; font-weight: 800;
+    color: var(--ga-brand-dark); font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  [data-bs-theme="dark"] .hb-resultados-tabla th span { color: #d6dde4; }
+  [data-bs-theme="dark"] .hb-resultados-tabla td { color: #e0b055; }
+  .hb-resultados-tabla tbody tr:hover th,
+  .hb-resultados-tabla tbody tr:hover td {
+    background: color-mix(in srgb, var(--ga-brand) 4%, transparent);
+  }
   .hb-nota {
     margin: 10px 0 0; font-size: .7rem; color: var(--ga-ink-3); line-height: 1.45;
   }
@@ -830,10 +884,10 @@
             {% if col.tipo == 'firma' %}
             <td class="hist-firma">
               {% if fila.firma_url %}
-              <a href="{{ url_for('static', filename=fila.firma_url) }}"
+              <a href="{{ archivo_url(fila.firma_url) }}"
                  target="_blank" rel="noopener" title="Abrir firma">
                 <img class="hist-firma-img"
-                     src="{{ url_for('static', filename=fila.firma_url) }}"
+                     src="{{ archivo_url(fila.firma_url) }}"
                      alt="Firma" loading="lazy">
               </a>
               {% elif fila.firma_texto == 'No disponible' %}
@@ -1052,32 +1106,47 @@
           </table>
         </div>
 
-        <div class="hb-resultados">
-          <div class="hb-resultado is-destacado" style="grid-column: 1 / -1;">
-            <span>Total salidas (m³)</span>
-            <strong>{{ balance.total_salidas_txt }}</strong>
-            <small>Salidas del año + almacenamiento</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Pérdidas anuales (m³)</span>
-            <strong>{{ balance.perdidas_anual_txt }}</strong>
-            <small>Salidas - entradas</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Pérdidas mensuales (m³)</span>
-            <strong>{{ balance.perdidas_mensuales_txt }}</strong>
-            <small>Pérdidas anuales / 12</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Pérdidas diarias (m³)</span>
-            <strong>{{ balance.perdidas_diarias_txt }}</strong>
-            <small>Pérdidas anuales / 365</small>
-          </div>
-          <div class="hb-resultado">
-            <span>Porcentaje de pérdidas</span>
-            <strong>{{ balance.porcentaje_perdidas_txt }} %</strong>
-            <small>Pérdidas / total entrada</small>
-          </div>
+        <div class="hb-resultado is-destacado hb-total-salidas">
+          <span>Total salidas (m³)</span>
+          <strong>{{ balance.total_salidas_txt }}</strong>
+          <small>Salidas del año + almacenamiento</small>
+        </div>
+
+        <div class="hb-bloque hb-resultados-tabla-wrap">
+          <h3>Pérdidas</h3>
+          <table class="hb-resultados-tabla"
+                 aria-label="Pérdidas del balance hídrico">
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <span>Pérdidas anuales (m³)</span>
+                  <small>Salidas - entradas</small>
+                </th>
+                <td>{{ balance.perdidas_anual_txt }}</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span>Pérdidas mensuales (m³)</span>
+                  <small>Pérdidas anuales / 12</small>
+                </th>
+                <td>{{ balance.perdidas_mensuales_txt }}</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span>Pérdidas diarias (m³)</span>
+                  <small>Pérdidas anuales / 365</small>
+                </th>
+                <td>{{ balance.perdidas_diarias_txt }}</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span>Porcentaje de pérdidas</span>
+                  <small>Pérdidas / total entrada</small>
+                </th>
+                <td>{{ balance.porcentaje_perdidas_txt }} %</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
