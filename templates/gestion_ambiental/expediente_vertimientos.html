@@ -1,0 +1,937 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Vertimientos · Expedientes ambientales — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  [hidden] { display: none !important; }
+  .vert-page .ga-head { margin-bottom: 0; }
+  .vert-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+    padding: 10px 12px;
+    border: 1px solid var(--ga-line);
+    border-radius: 12px;
+    background: #fff;
+  }
+  .vert-filtro {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 11px;
+    border: 1px solid var(--ga-line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ga-ink-3);
+    font-size: 0.82rem;
+  }
+  .vert-filtro i { color: var(--ga-brand); font-size: 1.05rem; }
+  .vert-filtro input,
+  .vert-filtro select {
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ga-ink);
+    font-size: 0.82rem;
+    min-width: 0;
+  }
+  .vert-filtro-buscar { flex: 1 1 260px; }
+  .vert-filtro-buscar input { width: 100%; }
+  .vert-filtro select { min-width: 128px; cursor: pointer; }
+  .vert-filtro:focus-within { border-color: var(--ga-brand); }
+  .vert-contador {
+    margin-left: auto;
+    color: var(--ga-ink-3);
+    font-size: 0.75rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  .vert-grupos {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .vert-anio {
+    border: 1px solid var(--ga-line);
+    border-radius: 12px;
+    background: #fff;
+    overflow: hidden;
+  }
+  .vert-anio-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: color-mix(in srgb, var(--ga-brand) 6%, #fff);
+  }
+  .vert-anio-head::-webkit-details-marker { display: none; }
+  .vert-anio-num {
+    font-size: 1rem;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    color: var(--ga-ink);
+  }
+  .vert-anio-meta {
+    color: var(--ga-ink-3);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .vert-anio-chevron {
+    margin-left: auto;
+    color: var(--ga-brand);
+    font-size: 1.15rem;
+    transition: transform 160ms ease;
+  }
+  .vert-anio[open] .vert-anio-chevron { transform: rotate(180deg); }
+  .vert-lista { display: flex; flex-direction: column; }
+  .vert-doc {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--ga-line);
+  }
+  .vert-doc:first-child { border-top: 0; }
+  .vert-icono {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    background: var(--ga-brand-soft);
+    color: var(--ga-brand);
+  }
+  .vert-icono i { font-size: 1.15rem; line-height: 1; }
+  .vert-icono span {
+    font-size: 0.48rem;
+    font-weight: 750;
+    letter-spacing: 0.03em;
+  }
+  .vert-icono-pdf { background: #fdecec; color: #b42318; }
+  .vert-icono-word { background: #eaf1fb; color: #1d4ed8; }
+  .vert-icono-excel { background: #e9f7ef; color: #16794b; }
+  .vert-icono-img { background: #eef4fb; color: #2463a8; }
+  .vert-icono-archive { background: #fff4e5; color: #a15c07; }
+  .vert-icono-video { background: #f3edff; color: #6d3fc0; }
+  .vert-info { flex: 1 1 auto; min-width: 0; }
+  .vert-titulo {
+    margin: 0;
+    color: var(--ga-ink);
+    font-size: 0.87rem;
+    font-weight: 650;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .vert-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 4px;
+    color: var(--ga-ink-2);
+    font-size: 0.72rem;
+  }
+  .vert-meta span { display: inline-flex; align-items: center; gap: 4px; }
+  .vert-meta i { color: var(--ga-brand); font-size: 0.9rem; }
+  .vert-desc {
+    margin: 5px 0 0;
+    color: var(--ga-ink-2);
+    font-size: 0.76rem;
+    line-height: 1.4;
+    white-space: pre-line;
+  }
+  .vert-archivo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin-top: 5px;
+    color: var(--ga-ink-3);
+    font-size: 0.67rem;
+    word-break: break-word;
+  }
+  .vert-archivo i { color: var(--ga-brand); font-size: 0.9rem; }
+  .vert-punto { opacity: 0.6; }
+  .vert-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.58rem;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .vert-badge-nuevo { background: var(--ga-brand-soft); color: var(--ga-brand); }
+  .vert-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+  .vert-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--ga-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ga-ink);
+    font-size: 0.72rem;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+  .vert-btn:hover,
+  .vert-btn:focus-visible {
+    border-color: var(--ga-brand);
+    background: var(--ga-brand-soft);
+    color: var(--ga-brand);
+  }
+  .vert-btn i { font-size: 0.95rem; }
+  .vert-btn-ver { color: var(--ga-brand); border-color: color-mix(in srgb, var(--ga-brand) 35%, var(--ga-line)); }
+  .vert-carpeta {
+    margin: 9px 12px;
+    border: 1px solid var(--ga-line);
+    border-radius: 9px;
+    background: #fdfcf9;
+    overflow: hidden;
+  }
+  .vert-carpeta .vert-carpeta { margin: 8px 10px; }
+  .vert-carpeta-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    background: color-mix(in srgb, var(--ga-brand) 4%, #fff);
+  }
+  .vert-carpeta-head::-webkit-details-marker { display: none; }
+  .vert-carpeta-head > i:first-child {
+    flex: 0 0 auto;
+    color: var(--ga-brand);
+    font-size: 1rem;
+  }
+  .vert-carpeta-nombre {
+    color: var(--ga-ink);
+    font-size: 0.8rem;
+    font-weight: 650;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .vert-carpeta-meta {
+    color: var(--ga-ink-3);
+    font-size: 0.67rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .vert-carpeta-chevron {
+    margin-left: auto;
+    color: var(--ga-brand);
+    font-size: 1rem;
+    transition: transform 160ms ease;
+  }
+  .vert-carpeta[open] > .vert-carpeta-head .vert-carpeta-chevron {
+    transform: rotate(180deg);
+  }
+  .vert-carpeta-body {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--ga-line);
+  }
+  .vert-carpeta-vacia {
+    padding: 10px 12px;
+    color: var(--ga-ink-3);
+    font-size: 0.72rem;
+    font-style: italic;
+  }
+  .vert-vacio {
+    margin-top: 16px;
+    padding: 24px 16px;
+    border: 1px dashed var(--ga-line-strong);
+    border-radius: 12px;
+    text-align: center;
+    color: var(--ga-ink-2);
+    font-size: 0.85rem;
+    background: #fff;
+  }
+  /* Modal de documento */
+  .vert-modal .modal-content {
+    border: 1px solid var(--ga-line);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .vert-modal .modal-header {
+    border-bottom: 1px solid var(--ga-line);
+    padding: 13px 16px;
+  }
+  .vert-modal .modal-title {
+    color: var(--ga-ink);
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .vert-modal .modal-footer {
+    border-top: 1px solid var(--ga-line);
+    padding: 10px 16px;
+  }
+  .vert-ver-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+    margin-bottom: 10px;
+    color: var(--ga-ink-2);
+    font-size: 0.76rem;
+  }
+  .vert-ver-meta span { display: inline-flex; align-items: center; gap: 4px; }
+  .vert-ver-meta i { color: var(--ga-brand); font-size: 0.95rem; }
+  .vert-ver-desc {
+    margin: 0 0 10px;
+    color: var(--ga-ink-2);
+    font-size: 0.82rem;
+    line-height: 1.45;
+    white-space: pre-line;
+  }
+  .vert-ver-preview {
+    border: 1px solid var(--ga-line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #f5f5f3;
+  }
+  .vert-ver-preview iframe {
+    width: 100%;
+    height: 70vh;
+    border: 0;
+    display: block;
+  }
+  .vert-ver-preview img {
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    margin: 0 auto;
+  }
+  .vert-ver-preview video {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
+    background: #000;
+  }
+  .vert-ver-nopreview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 34px 16px;
+    border: 1px dashed var(--ga-line-strong);
+    border-radius: 10px;
+    background: #faf9f6;
+    color: var(--ga-ink-2);
+    text-align: center;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+  .vert-ver-nopreview i { color: var(--ga-brand); font-size: 2rem; }
+  /* Formulario nuevo registro */
+  .vert-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .vert-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--ga-ink);
+    font-size: 0.78rem;
+    font-weight: 650;
+  }
+  .vert-campo.full { grid-column: 1 / -1; }
+  .vert-campo input[type="text"],
+  .vert-campo input[type="date"],
+  .vert-campo input[type="number"],
+  .vert-campo textarea,
+  .vert-campo input[type="file"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--ga-line-strong);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ga-ink);
+    font-size: 0.85rem;
+    font-weight: 400;
+    outline: none;
+  }
+  .vert-campo textarea { resize: vertical; min-height: 78px; }
+  .vert-campo input:focus,
+  .vert-campo textarea:focus {
+    border-color: var(--ga-brand);
+    box-shadow: 0 0 0 3px var(--ga-brand-soft);
+  }
+  .vert-ayuda {
+    color: var(--ga-ink-3);
+    font-size: 0.7rem;
+    font-weight: 400;
+    line-height: 1.35;
+  }
+  .vert-filelist {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 10px;
+  }
+  .vert-fileitem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--ga-brand-soft);
+    color: var(--ga-ink-2);
+    font-size: 0.75rem;
+    word-break: break-word;
+  }
+  .vert-fileitem i { color: var(--ga-brand); font-size: 0.95rem; }
+  @media (max-width: 640px) {
+    .vert-contador { margin-left: 0; width: 100%; }
+    .vert-doc { flex-wrap: wrap; }
+    .vert-acciones { width: 100%; padding-left: 54px; }
+    .vert-form-grid { grid-template-columns: 1fr; }
+    .vert-ver-preview iframe { height: 58vh; }
+  }
+</style>
+{% endblock %}
+
+{% macro render_documento(d) %}
+        <article class="vert-doc"
+                 data-anio="{{ d.anio }}"
+                 data-buscar="{{ (d.titulo ~ ' ' ~ d.descripcion ~ ' ' ~ d.radicado ~ ' ' ~ d.nombre ~ ' ' ~ d.subruta)|lower }}">
+          <div class="vert-icono vert-icono-{{ d.tipo_clave }}" aria-hidden="true">
+            <i class='bx {{ d.icono }}'></i>
+            <span>{{ d.extension|upper }}</span>
+          </div>
+          <div class="vert-info">
+            <h2 class="vert-titulo">{{ d.titulo }}</h2>
+            {% if d.fecha or d.radicado or d.subruta %}
+            <div class="vert-meta">
+              {% if d.fecha %}
+              <span><i class='bx bx-calendar' aria-hidden="true"></i> {{ d.fecha }}</span>
+              {% endif %}
+              {% if d.radicado %}
+              <span><i class='bx bx-hash' aria-hidden="true"></i> Rad. {{ d.radicado }}</span>
+              {% endif %}
+              {% if d.subruta %}
+              <span><i class='bx bx-folder' aria-hidden="true"></i> {{ d.subruta }}</span>
+              {% endif %}
+            </div>
+            {% endif %}
+            {% if d.subido and d.descripcion and d.descripcion != d.titulo %}
+            <p class="vert-desc">{{ d.descripcion }}</p>
+            {% endif %}
+            <div class="vert-archivo">
+              <i class='bx bx-paperclip' aria-hidden="true"></i>
+              {% if d.titulo != d.nombre %}
+              <span>{{ d.nombre }}</span>
+              <span class="vert-punto" aria-hidden="true">·</span>
+              {% endif %}
+              <span>{{ d.tamano_txt }}</span>
+              {% if d.subido %}
+              <span class="vert-badge vert-badge-nuevo">Registrado</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="vert-acciones">
+            <button type="button"
+                    class="vert-btn vert-btn-ver js-ver-doc"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalVerDoc"
+                    data-titulo="{{ d.titulo }}"
+                    data-nombre="{{ d.nombre }}"
+                    data-tipo="{{ d.tipo }}"
+                    data-extension="{{ d.extension }}"
+                    data-fecha="{{ d.fecha or '' }}"
+                    data-radicado="{{ d.radicado or '' }}"
+                    data-descripcion="{{ d.descripcion or '' }}"
+                    data-subruta="{{ d.subruta or '' }}"
+                    data-tamano="{{ d.tamano_txt }}"
+                    data-preview="{{ '1' if d.previsualizable else '0' }}"
+                    data-url="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta) }}"
+                    data-descargar="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}">
+              <i class='bx bx-show' aria-hidden="true"></i> Ver
+            </button>
+            <a class="vert-btn vert-btn-descargar"
+               href="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}"
+               title="Descargar {{ d.nombre }}">
+              <i class='bx bx-download' aria-hidden="true"></i> Descargar
+            </a>
+          </div>
+        </article>
+{% endmacro %}
+
+{% macro render_carpeta(carpeta) %}
+        <details class="vert-carpeta" data-carpeta="{{ carpeta.ruta }}">
+          <summary class="vert-carpeta-head">
+            <i class='bx bxs-folder' aria-hidden="true"></i>
+            <span class="vert-carpeta-nombre">{{ carpeta.nombre }}</span>
+            <span class="vert-carpeta-meta">
+              {{ carpeta.total }} documento{% if carpeta.total != 1 %}s{% endif %}
+            </span>
+            <i class='bx bx-chevron-down vert-carpeta-chevron' aria-hidden="true"></i>
+          </summary>
+          <div class="vert-carpeta-body">
+            {% for sub in carpeta.carpetas %}{{ render_carpeta(sub) }}{% endfor %}
+            {% for d in carpeta.docs %}{{ render_documento(d) }}{% endfor %}
+            {% if not carpeta.carpetas and not carpeta.docs %}
+            <div class="vert-carpeta-vacia">Carpeta vacía</div>
+            {% endif %}
+          </div>
+        </details>
+{% endmacro %}
+
+{% block content %}
+<div class="ga-page vert-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ linea.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Expedientes ambientales</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>{{ total_docs }} documento{% if total_docs != 1 %}s{% endif %}</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      <button type="button"
+              class="ga-btn ga-btn-sm ga-btn--primary"
+              data-bs-toggle="modal"
+              data-bs-target="#modalNuevoVertimiento">
+        <i class='bx bx-plus'></i> Agregar registro
+      </button>
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <section class="vert-barra" aria-label="Filtros de documentos">
+    <label class="vert-filtro vert-filtro-buscar">
+      <i class='bx bx-search' aria-hidden="true"></i>
+      <input type="search" id="vertBuscar"
+             placeholder="Buscar por radicado, descripción o archivo..."
+             aria-label="Buscar documentos">
+    </label>
+    <label class="vert-filtro">
+      <i class='bx bx-calendar' aria-hidden="true"></i>
+      <select id="vertFiltroAnio" aria-label="Filtrar por año">
+        <option value="">Todos los años</option>
+        {% for anio in anios %}
+        <option value="{{ anio }}">{{ anio }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <span class="vert-contador" id="vertContador">
+      {{ total_docs }} documento{% if total_docs != 1 %}s{% endif %}
+    </span>
+  </section>
+
+  {% if grupos %}
+  <div class="vert-grupos" id="vertGrupos">
+    {% for grupo in grupos %}
+    <details class="vert-anio" id="anio-{{ grupo.anio }}"
+             data-anio="{{ grupo.anio }}"{% if loop.first %} open{% endif %}>
+      <summary class="vert-anio-head">
+        <span class="vert-anio-num">{{ grupo.anio }}</span>
+        <span class="vert-anio-meta">
+          {{ grupo.total }} documento{% if grupo.total != 1 %}s{% endif %}
+        </span>
+        <i class='bx bx-chevron-down vert-anio-chevron' aria-hidden="true"></i>
+      </summary>
+      <div class="vert-lista">
+        {% for carpeta in grupo.carpetas %}{{ render_carpeta(carpeta) }}{% endfor %}
+        {% for d in grupo.docs %}{{ render_documento(d) }}{% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  <div class="vert-vacio" id="vertSinResultados" hidden>
+    No se encontraron documentos con ese filtro.
+  </div>
+  {% else %}
+  <div class="vert-vacio">
+    Aún no hay documentos en la carpeta de Vertimientos.
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- Modal para visualizar un documento -->
+<div class="modal fade vert-modal" id="modalVerDoc" tabindex="-1"
+     aria-labelledby="verDocTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="verDocTitulo">Documento</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="vert-ver-meta" id="verDocMeta"></div>
+        <p class="vert-ver-desc" id="verDocDesc" hidden></p>
+        <div class="vert-ver-preview" id="verDocPreview" hidden></div>
+        <div class="vert-ver-nopreview" id="verDocNoPreview" hidden>
+          <i class='bx bx-file' aria-hidden="true"></i>
+          <span id="verDocNoPreviewTexto">
+            Este formato se descarga para abrirlo en su aplicación.
+          </span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a class="vert-btn" id="verDocNuevaVentana" target="_blank"
+           rel="noopener" hidden>
+          <i class='bx bx-link-external' aria-hidden="true"></i> Abrir en pestaña
+        </a>
+        <a class="ga-btn ga-btn-sm ga-btn--primary" id="verDocDescargar" href="#">
+          <i class='bx bx-download'></i> Descargar
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para agregar un nuevo registro -->
+<div class="modal fade vert-modal" id="modalNuevoVertimiento" tabindex="-1"
+     aria-labelledby="nuevoVertimientoTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post"
+            action="{{ url_for('gestion_ambiental.expediente_vertimientos_guardar', linea=linea_slug) }}"
+            enctype="multipart/form-data" id="formNuevoVertimiento">
+        <input type="hidden" name="linea" value="{{ linea_slug }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="nuevoVertimientoTitulo">
+            <i class='bx bx-plus-circle me-1' aria-hidden="true"></i>
+            Agregar registro de vertimiento
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"
+                  aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="vert-form-grid">
+            <label class="vert-campo">
+              Fecha *
+              <input type="date" name="fecha" id="vertFecha"
+                     value="{{ hoy_iso }}" required>
+            </label>
+            <label class="vert-campo">
+              Año *
+              <input type="number" name="anio" id="vertAnio"
+                     min="2000" max="2100" step="1"
+                     value="{{ anio_actual }}" required>
+            </label>
+            <label class="vert-campo full">
+              N° Radicado *
+              <input type="text" name="radicado" id="vertRadicado"
+                     maxlength="160" required
+                     placeholder="Ej. 112-3235-2018">
+            </label>
+            <label class="vert-campo full">
+              Descripción *
+              <textarea name="descripcion" id="vertDescripcion"
+                        rows="3" maxlength="2000" required
+                        placeholder="Describe el documento o trámite..."></textarea>
+            </label>
+            <label class="vert-campo full">
+              Archivos (PDF, Word o Excel) *
+              <input type="file" name="archivos" id="vertArchivos"
+                     accept=".pdf,.doc,.docx,.xls,.xlsx" multiple required>
+              <span class="vert-ayuda">
+                Puedes seleccionar varios archivos. Se guardarán en la carpeta
+                del año seleccionado.
+              </span>
+            </label>
+          </div>
+          <div class="vert-filelist" id="vertArchivosLista"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="ga-btn ga-btn-sm ga-btn--primary"
+                  id="vertBtnGuardar">
+            <i class='bx bx-upload'></i> Guardar registro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Filtros de año y búsqueda ---------- */
+  var buscar = document.getElementById('vertBuscar');
+  var filtroAnio = document.getElementById('vertFiltroAnio');
+  var contador = document.getElementById('vertContador');
+  var sinResultados = document.getElementById('vertSinResultados');
+  var grupos = Array.prototype.slice.call(
+    document.querySelectorAll('.vert-anio'));
+
+  function textoDocumento(n) {
+    return n + (n === 1 ? ' documento' : ' documentos');
+  }
+
+  function aplicarFiltros() {
+    if (!grupos.length) return;
+    var q = (buscar && buscar.value ? buscar.value : '')
+      .trim().toLowerCase();
+    var anio = filtroAnio ? filtroAnio.value : '';
+    var filtroActivo = !!(q || anio);
+    var visibles = 0;
+
+    grupos.forEach(function (grupo) {
+      var coincideAnio = !anio || grupo.dataset.anio === anio;
+      var n = 0;
+      Array.prototype.forEach.call(
+        grupo.querySelectorAll('.vert-doc'), function (doc) {
+          var texto = doc.dataset.buscar || '';
+          var ok = coincideAnio && (!q || texto.indexOf(q) !== -1);
+          doc.hidden = !ok;
+          if (ok) n += 1;
+        });
+      Array.prototype.forEach.call(
+        grupo.querySelectorAll('.vert-carpeta'), function (carpeta) {
+          var visiblesCarpeta = carpeta.querySelectorAll(
+            '.vert-doc:not([hidden])').length;
+          var head = null;
+          for (var i = 0; i < carpeta.children.length; i += 1) {
+            if (carpeta.children[i].classList.contains('vert-carpeta-head')) {
+              head = carpeta.children[i];
+              break;
+            }
+          }
+          var metaCarpeta = head
+            ? head.querySelector('.vert-carpeta-meta') : null;
+          if (metaCarpeta) {
+            metaCarpeta.textContent = textoDocumento(visiblesCarpeta);
+          }
+          if (filtroActivo) {
+            carpeta.hidden = visiblesCarpeta === 0;
+            if (visiblesCarpeta > 0) carpeta.open = true;
+          } else {
+            carpeta.hidden = false;
+          }
+        });
+      grupo.hidden = n === 0;
+      var meta = grupo.querySelector('.vert-anio-meta');
+      if (meta) meta.textContent = textoDocumento(n);
+      if (filtroActivo && n > 0) grupo.open = true;
+      visibles += n;
+    });
+
+    if (contador) contador.textContent = textoDocumento(visibles);
+    if (sinResultados) {
+      sinResultados.hidden = visibles > 0 || grupos.length === 0;
+    }
+  }
+
+  if (buscar) buscar.addEventListener('input', aplicarFiltros);
+  if (filtroAnio) filtroAnio.addEventListener('change', aplicarFiltros);
+
+  /* Abre el grupo de año indicado en el hash (por ejemplo tras guardar). */
+  function abrirAnioHash() {
+    var id = (window.location.hash || '').replace('#', '');
+    if (id.indexOf('anio-') !== 0) return;
+    var grupo = document.getElementById(id);
+    if (!grupo) return;
+    grupo.open = true;
+    try {
+      grupo.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (e) {
+      grupo.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', abrirAnioHash);
+  abrirAnioHash();
+
+  /* ---------- Modal de visualización ---------- */
+  var modalVer = document.getElementById('modalVerDoc');
+  if (modalVer) {
+    var verTitulo = document.getElementById('verDocTitulo');
+    var verMeta = document.getElementById('verDocMeta');
+    var verDesc = document.getElementById('verDocDesc');
+    var verPreview = document.getElementById('verDocPreview');
+    var verNoPreview = document.getElementById('verDocNoPreview');
+    var verNoPreviewTexto = document.getElementById('verDocNoPreviewTexto');
+    var verDescargar = document.getElementById('verDocDescargar');
+    var verNueva = document.getElementById('verDocNuevaVentana');
+
+    function agregarMeta(icono, texto) {
+      if (!texto) return;
+      var span = document.createElement('span');
+      var i = document.createElement('i');
+      i.className = 'bx ' + icono;
+      i.setAttribute('aria-hidden', 'true');
+      span.appendChild(i);
+      span.appendChild(document.createTextNode(' ' + texto));
+      verMeta.appendChild(span);
+    }
+
+    modalVer.addEventListener('show.bs.modal', function (evento) {
+      var btn = evento.relatedTarget;
+      if (!btn) return;
+      var titulo = btn.dataset.titulo || btn.dataset.nombre || 'Documento';
+      var extension = (btn.dataset.extension || '').toLowerCase();
+      var esPreview = btn.dataset.preview === '1';
+      var url = btn.dataset.url || '';
+      var descargar = btn.dataset.descargar || '#';
+
+      verTitulo.textContent = titulo;
+      verMeta.innerHTML = '';
+      agregarMeta('bx-calendar', btn.dataset.fecha || '');
+      agregarMeta('bx-hash', btn.dataset.radicado
+        ? 'Rad. ' + btn.dataset.radicado : '');
+      agregarMeta('bx-folder', btn.dataset.subruta || '');
+      agregarMeta('bx-paperclip', (btn.dataset.nombre || '') +
+        (btn.dataset.tamano ? ' · ' + btn.dataset.tamano : ''));
+
+      var descripcion = btn.dataset.descripcion || '';
+      if (descripcion && descripcion !== titulo) {
+        verDesc.textContent = descripcion;
+        verDesc.hidden = false;
+      } else {
+        verDesc.textContent = '';
+        verDesc.hidden = true;
+      }
+
+      verPreview.innerHTML = '';
+      if (esPreview && url) {
+        if (extension === 'pdf') {
+          var iframe = document.createElement('iframe');
+          iframe.src = url;
+          iframe.title = titulo;
+          verPreview.appendChild(iframe);
+        } else if (
+          ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov'].indexOf(extension) !== -1
+        ) {
+          var video = document.createElement('video');
+          video.src = url;
+          video.controls = true;
+          video.preload = 'metadata';
+          video.playsInline = true;
+          video.setAttribute('controls', 'controls');
+          video.setAttribute('playsinline', 'playsinline');
+          video.appendChild(document.createTextNode(
+            'Tu navegador no puede reproducir este video. Descárgalo para verlo.'));
+          verPreview.appendChild(video);
+        } else {
+          var img = document.createElement('img');
+          img.src = url;
+          img.alt = titulo;
+          verPreview.appendChild(img);
+        }
+        verPreview.hidden = false;
+        verNoPreview.hidden = true;
+        verNueva.href = url;
+        verNueva.hidden = false;
+      } else {
+        verPreview.hidden = true;
+        verNoPreview.hidden = false;
+        var tipo = btn.dataset.tipo || 'este archivo';
+        verNoPreviewTexto.textContent =
+          'El formato ' + tipo + ' no se puede previsualizar en el navegador. ' +
+          'Descárgalo para abrirlo en su aplicación.';
+        verNueva.hidden = true;
+        verNueva.removeAttribute('href');
+      }
+      verDescargar.href = descargar;
+    });
+
+    modalVer.addEventListener('hidden.bs.modal', function () {
+      var videoActivo = verPreview.querySelector('video');
+      if (videoActivo) {
+        try { videoActivo.pause(); } catch (e) {}
+      }
+      verPreview.innerHTML = '';
+    });
+  }
+
+  /* ---------- Lista de archivos seleccionados y año automático ---------- */
+  var inputArchivos = document.getElementById('vertArchivos');
+  var listaArchivos = document.getElementById('vertArchivosLista');
+  var campoFecha = document.getElementById('vertFecha');
+  var campoAnio = document.getElementById('vertAnio');
+  var anioEditado = false;
+
+  function formatoTamano(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  if (inputArchivos && listaArchivos) {
+    inputArchivos.addEventListener('change', function () {
+      listaArchivos.innerHTML = '';
+      Array.prototype.forEach.call(inputArchivos.files || [], function (f) {
+        var item = document.createElement('div');
+        item.className = 'vert-fileitem';
+        var icono = document.createElement('i');
+        icono.className = 'bx bx-file';
+        icono.setAttribute('aria-hidden', 'true');
+        item.appendChild(icono);
+        item.appendChild(document.createTextNode(
+          ' ' + f.name + ' · ' + formatoTamano(f.size)));
+        listaArchivos.appendChild(item);
+      });
+    });
+  }
+
+  if (campoAnio) {
+    campoAnio.addEventListener('input', function () { anioEditado = true; });
+  }
+  if (campoFecha) {
+    campoFecha.addEventListener('change', function () {
+      if (campoAnio && campoFecha.value && !anioEditado) {
+        campoAnio.value = campoFecha.value.slice(0, 4);
+      }
+    });
+  }
+
+  var formNuevo = document.getElementById('formNuevoVertimiento');
+  var btnGuardar = document.getElementById('vertBtnGuardar');
+  if (formNuevo && btnGuardar) {
+    formNuevo.addEventListener('submit', function () {
+      if (!formNuevo.checkValidity()) return;
+      btnGuardar.disabled = true;
+      btnGuardar.innerHTML =
+        "<i class='bx bx-loader-alt bx-spin'></i> Guardando...";
+    });
+  }
+})();
+</script>
+{% endblock %}

@@ -23,6 +23,7 @@ from functools import wraps
 
 from flask import (
     Blueprint,
+    abort,
     current_app,
     flash,
     jsonify,
@@ -34,11 +35,13 @@ from flask import (
     url_for,
 )
 
+from models import archivos
 from models.base import get_ga_connection
 from models.gestion_ambiental import services
 from models.gestion_ambiental.consultas import anios_con_datos
 from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
+from models.gestion_ambiental import expedientes_vertimientos
 from models.gestion_ambiental import hoja_vida_equipos
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
@@ -51,9 +54,12 @@ from models.gestion_ambiental.general import (
     SEDES_GENERAL,
     capturas_de,
     conteo_general,
+    expedientes_ambientales_de,
+    huella_carbono_de,
     indicadores_de_submodulo,
     indicadores_general,
     submodulos_de,
+    temas_indicadores_de,
 )
 from models.gestion_ambiental.general_services import (
     construir_tablero_general,
@@ -512,9 +518,8 @@ def api_hoja_vida_equipo_foto(equipo_id):
 
     id_limpio = re.sub(r'[^A-Za-z0-9_-]+', '_', equipo_id)[:80] or 'equipo'
     nombre = 'equipo_%s_%s.%s' % (id_limpio, uuid.uuid4().hex[:8], tipo_real)
-    carpeta = os.path.join(
-        current_app.static_folder, 'uploads', 'ga', 'equipos')
-    os.makedirs(carpeta, exist_ok=True)
+    carpeta = archivos.ruta_uploads('ga', 'equipos')
+    archivos.asegurar(carpeta)
     destino = os.path.join(carpeta, nombre)
     with open(destino, 'wb') as salida:
         salida.write(datos)
@@ -543,7 +548,7 @@ def api_hoja_vida_equipo_foto(equipo_id):
     return jsonify({
         'status': 'ok',
         'msg': 'Foto actualizada.',
-        'imagen_url': ruta_publica,
+        'imagen_url': archivos.url_publica(ruta_publica),
         'imagen_ref': ruta_publica,
     })
 
@@ -603,7 +608,9 @@ def linea_temas(linea):
         return redirect(url_for('gestion_ambiental.inicio'), code=302)
 
     info = LINEAS_GENERAL[linea_actual]
-    activos = sum(1 for tema in info['temas'].values() if tema['activo'])
+    activos = sum(
+        1 for tema in temas_indicadores_de(linea_actual).values()
+        if tema['activo'])
     return render_template(
         'gestion_ambiental/linea_inicio.html',
         linea=info,
@@ -632,8 +639,13 @@ def linea_indicadores(linea):
         return redirect(url_for('gestion_ambiental.inicio'), code=302)
 
     info = LINEAS_GENERAL[linea_actual]
+    temas_visibles = temas_indicadores_de(linea_actual)
+    if not temas_visibles:
+        return redirect(
+            url_for('gestion_ambiental.linea_temas', linea=linea_actual),
+            code=302)
     etiquetas = {}
-    for clave, tema in info['temas'].items():
+    for clave, tema in temas_visibles.items():
         if not tema['activo']:
             etiquetas[clave] = 'En construcción'
         elif submodulos_de(linea_actual, clave):
@@ -648,7 +660,7 @@ def linea_indicadores(linea):
         'gestion_ambiental/general_temas.html',
         linea=info,
         linea_slug=linea_actual,
-        temas=info['temas'],
+        temas=temas_visibles,
         etiquetas=etiquetas,
         volver_url=url_for('gestion_ambiental.linea_temas', linea=linea_actual),
         volver_texto=info['nombre'],
@@ -678,7 +690,26 @@ def linea_capturacion(linea):
     for item in capturas_de(linea_actual):
         tarjeta = dict(item)
         clave_modulo = '%s-%s' % (item.get('clave'), linea_actual)
-        if item.get('clave') == 'agua-consumo':
+        slug_icono = re.sub(r'[^a-z0-9]+', '_', (item.get('clave') or '').lower()).strip('_')
+        tarjeta['icono_clave'] = 'ga_captura_%s_%s' % (linea_actual, slug_icono)
+        if item.get('tipo') == 'tablero':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.linea_tablero',
+                linea=linea_actual, tema=item.get('tema'))
+            tarjeta['accion'] = item.get('accion') or 'Ver indicadores'
+        elif item.get('clave') == 'expedientes-ambientales':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.expedientes_ambientales',
+                linea=linea_actual)
+            tarjeta['accion'] = item.get('accion') or 'Abrir'
+        elif item.get('clave') == 'huella-carbono':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.huella_carbono', linea=linea_actual)
+            tarjeta['accion'] = item.get('accion') or 'Abrir'
+        elif item.get('proximamente'):
+            tarjeta['url'] = None
+            tarjeta['accion'] = item.get('accion') or 'Próximamente'
+        elif item.get('clave') == 'agua-consumo':
             planta = 'lourdes' if linea_actual == 'levante' else 'vargas'
             tarjeta['url'] = url_for(
                 'gestion_ambiental.captura_consumo_agua', sede=planta)
@@ -691,7 +722,7 @@ def linea_capturacion(linea):
             # Formatos que aún no tienen captura en la web: se dejan
             # inhabilitados para no enviar al usuario a otro tablero.
             tarjeta['url'] = None
-            tarjeta['accion'] = 'En construcción'
+            tarjeta['accion'] = item.get('accion') or 'En construcción'
         tarjetas.append(tarjeta)
 
     return render_template(
@@ -706,6 +737,343 @@ def linea_capturacion(linea):
             (info['nombre'],
              url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
             ('Capturación de datos', None),
+        ),
+    )
+
+
+MODULOS_BASE_CAPTURA = {
+    'expedientes-ambientales': {
+        'nombre': 'Expedientes ambientales',
+        'descripcion': 'Expedientes y documentos ambientales de la planta.',
+        'icono': 'bx-folder',
+        'detalle': (
+            'Módulo base creado. Aquí se agregará el formulario para registrar '
+            'y consultar los expedientes ambientales.'
+        ),
+    },
+    'huella-carbono': {
+        'nombre': 'Huella de carbono',
+        'descripcion': 'Registro y seguimiento de la huella de carbono.',
+        'icono': 'bx-globe',
+        'detalle': (
+            'Módulo base creado. Aquí se agregará el formulario para registrar '
+            'y consultar la huella de carbono.'
+        ),
+    },
+}
+
+
+def _render_modulo_base(clave):
+    modulo = MODULOS_BASE_CAPTURA.get(clave)
+    if not modulo:
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+    return render_template(
+        'gestion_ambiental/modulo_base.html',
+        modulo=modulo,
+        modulo_clave=clave,
+        linea=info,
+        linea_slug=linea_slug,
+        volver_url=url_for(
+            'gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            (modulo['nombre'], None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/expedientes-ambientales')
+@login_requerido
+@gestion_ambiental_requerido
+def expedientes_ambientales():
+    """Expedientes ambientales: en Producción muestra sus submódulos."""
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return _render_modulo_base('expedientes-ambientales')
+
+    modulo = MODULOS_BASE_CAPTURA['expedientes-ambientales']
+    info = LINEAS_GENERAL[linea_slug]
+    tarjetas = []
+    for item in expedientes_ambientales_de(linea_slug):
+        tarjeta = dict(item)
+        slug_icono = re.sub(
+            r'[^a-z0-9]+', '_', (item.get('clave') or '').lower()).strip('_')
+        tarjeta['icono_clave'] = 'ga_expedientes_%s_%s' % (
+            linea_slug, slug_icono)
+        if item['clave'] == 'vertimientos':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.expediente_vertimientos',
+                linea=linea_slug)
+            tarjeta['meta'] = 'Documentos'
+        else:
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.expediente_ambiental_detalle',
+                clave=item['clave'], linea=linea_slug)
+            tarjeta['meta'] = 'Abrir'
+        tarjetas.append(tarjeta)
+
+    return render_template(
+        'gestion_ambiental/expedientes_ambientales.html',
+        modulo=modulo,
+        linea=info,
+        linea_slug=linea_slug,
+        tarjetas=tarjetas,
+        volver_url=url_for(
+            'gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            (modulo['nombre'], None),
+        ),
+    )
+
+
+def _contexto_expediente_vertimientos():
+    """Datos comunes de la página de Vertimientos (Producción)."""
+    linea_slug = 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+    modulo = next((
+        item for item in expedientes_ambientales_de(linea_slug)
+        if item['clave'] == 'vertimientos'
+    ), {
+        'clave': 'vertimientos',
+        'nombre': 'Vertimientos',
+        'detalle': 'Documentos y seguimiento de vertimientos.',
+        'icono': 'bx-water',
+    })
+    return linea_slug, info, modulo
+
+
+def _migas_expediente_vertimientos(info, linea_slug, modulo):
+    return _migas(
+        ('Módulos', url_for('gestion_ambiental.inicio')),
+        (info['nombre'],
+         url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+        ('Capturación de datos',
+         url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+        ('Expedientes ambientales', url_for(
+            'gestion_ambiental.expedientes_ambientales', linea=linea_slug)),
+        (modulo['nombre'], None),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/expedientes-ambientales/vertimientos')
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_vertimientos():
+    """Expedientes de Vertimientos: documentos por año y carga de archivos."""
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=302)
+
+    linea_slug, info, modulo = _contexto_expediente_vertimientos()
+    grupos = expedientes_vertimientos.listar_documentos()
+    anios = [grupo['anio'] for grupo in grupos]
+    total_docs = sum(grupo['total'] for grupo in grupos)
+    hoy = date.today()
+    return render_template(
+        'gestion_ambiental/expediente_vertimientos.html',
+        modulo=modulo,
+        linea=info,
+        linea_slug=linea_slug,
+        grupos=grupos,
+        anios=anios,
+        total_docs=total_docs,
+        hoy_iso=hoy.isoformat(),
+        anio_actual=hoy.year,
+        volver_url=url_for(
+            'gestion_ambiental.expedientes_ambientales', linea=linea_slug),
+        volver_texto='Expedientes ambientales',
+        migas=_migas_expediente_vertimientos(info, linea_slug, modulo),
+    )
+
+
+@gestion_ambiental_bp.route(
+    '/ga/expedientes-ambientales/vertimientos/guardar', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_vertimientos_guardar():
+    """Guarda un nuevo registro y sus archivos en la carpeta del año."""
+    linea_slug = (
+        request.args.get('linea') or request.form.get('linea')
+        or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=303)
+
+    archivos = request.files.getlist('archivos')
+    anio_redirect = (request.form.get('anio') or '').strip()
+    try:
+        guardados = expedientes_vertimientos.guardar_registros(
+            request.form.get('fecha'),
+            request.form.get('radicado'),
+            anio_redirect,
+            request.form.get('descripcion'),
+            archivos,
+            session.get('user_id'),
+        )
+    except ValueError as error:
+        flash(str(error), 'danger')
+    except Exception as error:
+        print(f"[GA VERTIMIENTOS] No se pudo guardar el registro: {error}")
+        flash('No se pudo guardar el registro. Inténtalo de nuevo.', 'danger')
+    else:
+        if len(guardados) == 1:
+            flash('Archivo guardado correctamente.', 'success')
+        else:
+            flash(
+                '%d archivos guardados correctamente.' % len(guardados),
+                'success')
+        anio_redirect = str(guardados[0]['anio']) if guardados else ''
+
+    destino = url_for(
+        'gestion_ambiental.expediente_vertimientos', linea=linea_slug)
+    if anio_redirect and anio_redirect.isdigit():
+        destino += '#anio-%s' % anio_redirect
+    return redirect(destino, code=303)
+
+
+@gestion_ambiental_bp.route(
+    '/ga/expedientes-ambientales/vertimientos/archivo/<path:ruta>')
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_vertimientos_archivo(ruta):
+    """Sirve un archivo de Vertimientos para verlo o descargarlo."""
+    ruta_abs = expedientes_vertimientos.resolver_archivo(ruta)
+    if not ruta_abs:
+        abort(404)
+    nombre = os.path.basename(ruta_abs)
+    extension = os.path.splitext(nombre)[1].lower()
+    descargar = request.args.get('descargar') == '1'
+    permitir_inline = (
+        expedientes_vertimientos.es_previsualizable(extension)
+        and not descargar)
+    return send_file(
+        ruta_abs,
+        mimetype=expedientes_vertimientos.mime_de(ruta_abs),
+        as_attachment=not permitir_inline,
+        download_name=nombre,
+        conditional=True,
+    )
+
+
+@gestion_ambiental_bp.route('/ga/expedientes-ambientales/<clave>')
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_ambiental_detalle(clave):
+    """Página base de una categoría de Expedientes ambientales."""
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=302)
+
+    modulo = next((
+        item for item in expedientes_ambientales_de(linea_slug)
+        if item['clave'] == (clave or '').strip().lower()
+    ), None)
+    if not modulo:
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=302)
+
+    info = LINEAS_GENERAL[linea_slug]
+    slug_icono = re.sub(
+        r'[^a-z0-9]+', '_', (modulo.get('clave') or '').lower()).strip('_')
+    return render_template(
+        'gestion_ambiental/expediente_modulo.html',
+        modulo=modulo,
+        icono_clave='ga_expedientes_%s_%s' % (linea_slug, slug_icono),
+        linea=info,
+        linea_slug=linea_slug,
+        volver_url=url_for(
+            'gestion_ambiental.expedientes_ambientales', linea=linea_slug),
+        volver_texto='Expedientes ambientales',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            ('Expedientes ambientales', url_for(
+                'gestion_ambiental.expedientes_ambientales',
+                linea=linea_slug)),
+            (modulo['nombre'], None),
+        ),
+    )
+
+
+@gestion_ambiental_bp.route('/ga/huella-carbono')
+@login_requerido
+@gestion_ambiental_requerido
+def huella_carbono():
+    """Huella de carbono: combustible y energía por unidad de producción."""
+    modulo = MODULOS_BASE_CAPTURA['huella-carbono']
+    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    info = LINEAS_GENERAL[linea_slug]
+    tarjetas = []
+    for item in huella_carbono_de(linea_slug):
+        tarjeta = dict(item)
+        slug_icono = re.sub(
+            r'[^a-z0-9]+', '_', (item.get('clave') or '').lower()).strip('_')
+        tarjeta['icono_clave'] = 'ga_captura_%s_%s' % (
+            linea_slug, slug_icono)
+        if item.get('tipo') == 'tablero':
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.linea_tablero',
+                linea=linea_slug, tema=item.get('tema'))
+            n_ind = conteo_general(linea_slug, item.get('tema'))
+            tarjeta['meta'] = '%d indicador%s' % (
+                n_ind, '' if n_ind == 1 else 'es')
+        else:
+            tarjeta['url'] = url_for(
+                'gestion_ambiental.captura_registro',
+                clave='%s-%s' % (item.get('clave'), linea_slug))
+            tarjeta['meta'] = 'Capturar'
+        tarjetas.append(tarjeta)
+
+    return render_template(
+        'gestion_ambiental/huella_carbono.html',
+        modulo=modulo,
+        linea=info,
+        linea_slug=linea_slug,
+        tarjetas=tarjetas,
+        volver_url=url_for(
+            'gestion_ambiental.linea_capturacion', linea=linea_slug),
+        volver_texto='Capturación de datos',
+        migas=_migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_slug)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion', linea=linea_slug)),
+            (modulo['nombre'], None),
         ),
     )
 
@@ -795,6 +1163,9 @@ def historico_consumo_agua():
         pagina = 1
 
     datos = captura.historico(sede, desde, hasta, solo, pagina)
+    anios = _anios_de_tabla(conf['tabla'], conf['fecha']) or [hoy.year]
+    balance_anio = anio_sel or max(anios)
+    balance = captura.balance_hidrico(sede, balance_anio)
 
     return render_template(
         'gestion_ambiental/captura_consumo_agua_historico.html',
@@ -804,13 +1175,14 @@ def historico_consumo_agua():
         linea=info,
         datos=datos,
         grafica=captura.promedios_mensuales(sede, desde, hasta),
+        balance=balance,
         desde=desde.isoformat() if desde else '',
         hasta=hasta.isoformat() if hasta else '',
         desde_form=desde_param.isoformat() if desde_param else '',
         hasta_form=hasta_param.isoformat() if hasta_param else '',
         anio_sel=anio_sel,
         mes_sel=mes_sel,
-        anios=_anios_de_tabla(conf['tabla'], conf['fecha']) or [hoy.year],
+        anios=anios,
         meses=[(i, n) for i, n in enumerate(
             ('Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
              'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'), 1)],
@@ -842,7 +1214,7 @@ def api_consumo_agua_existente():
         return jsonify({'status': 'error', 'msg': 'Datos no válidos.'}), 400
 
     datos = captura.obtener(sede, fecha)
-    datos['firma_url'] = (url_for('static', filename=datos['firma'])
+    datos['firma_url'] = (archivos.url_publica(datos['firma'])
                           if datos.get('firma') else None)
     datos['status'] = 'ok'
     return jsonify(datos)
@@ -910,6 +1282,13 @@ def linea_tablero(linea, tema, resto=''):
         return redirect(url_for(
             'gestion_ambiental.linea_indicadores', linea=linea_actual), code=302)
 
+    en_capturacion = (linea_actual, tema_actual) in {
+        ('produccion', 'mortalidad'),
+        ('produccion', 'gallinaza'),
+        ('levante', 'mortalidad'),
+    }
+    en_huella_carbono = (
+        linea_actual == 'produccion' and tema_actual == 'energia')
     sede_filtro = info_linea['sede']
     partes = [p for p in (resto or '').split('/') if p]
     es_completo = (
@@ -1050,9 +1429,18 @@ def linea_tablero(linea, tema, resto=''):
         lista = indicadores_general(linea_actual, tema_actual)
         titulo = info_linea['temas'][tema_actual]['nombre']
         icono = info_linea['temas'][tema_actual]['icono']
-        volver_url = url_for(
-            'gestion_ambiental.linea_indicadores', linea=linea_actual)
-        volver_texto = 'Indicadores'
+        if en_huella_carbono:
+            volver_url = url_for(
+                'gestion_ambiental.huella_carbono', linea=linea_actual)
+            volver_texto = 'Huella de carbono'
+        elif en_capturacion:
+            volver_url = url_for(
+                'gestion_ambiental.linea_capturacion', linea=linea_actual)
+            volver_texto = 'Capturación de datos'
+        else:
+            volver_url = url_for(
+                'gestion_ambiental.linea_indicadores', linea=linea_actual)
+            volver_texto = 'Indicadores'
         indicador = partes[0] if partes else None
 
     disponibles = {i['id'] for i in lista}
@@ -1090,38 +1478,60 @@ def linea_tablero(linea, tema, resto=''):
             argumentos['r'] = codigo_rango
         return url_for('gestion_ambiental.linea_tablero', **argumentos)
 
-    migas = _migas(
-        ('Módulos', url_for('gestion_ambiental.inicio')),
-        (info_linea['nombre'],
-         url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
-        ('Indicadores',
-         url_for('gestion_ambiental.linea_indicadores', linea=linea_actual)),
-    )
-    if es_completo:
-        migas.append({
-            'nombre': info_linea['temas'][tema_actual]['nombre'],
-            'url': url_pagina(),
-        })
-        migas.append({'nombre': 'Vista completa', 'url': None})
-    elif submodulos:
-        migas.append({
-            'nombre': info_linea['temas'][tema_actual]['nombre'],
-            'url': url_pagina(),
-        })
-        if seccion:
-            if hijo:
-                migas.append({
-                    'nombre': seccion['nombre'],
-                    'url': url_pagina([seccion['clave']]),
-                })
-                migas.append({'nombre': hijo['nombre'], 'url': None})
-            else:
-                migas.append({'nombre': seccion['nombre'], 'url': None})
+    if en_huella_carbono:
+        migas = _migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info_linea['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Capturación de datos',
+             url_for('gestion_ambiental.linea_capturacion',
+                     linea=linea_actual)),
+            ('Huella de carbono', volver_url),
+            (info_linea['temas'][tema_actual]['nombre'], None),
+        )
+    elif en_capturacion:
+        migas = _migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info_linea['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Capturación de datos', volver_url),
+            (info_linea['temas'][tema_actual]['nombre'], None),
+        )
     else:
-        migas.append({
-            'nombre': info_linea['temas'][tema_actual]['nombre'],
-            'url': None,
-        })
+        migas = _migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info_linea['nombre'],
+             url_for('gestion_ambiental.linea_temas', linea=linea_actual)),
+            ('Indicadores',
+             url_for('gestion_ambiental.linea_indicadores',
+                     linea=linea_actual)),
+        )
+        if es_completo:
+            migas.append({
+                'nombre': info_linea['temas'][tema_actual]['nombre'],
+                'url': url_pagina(),
+            })
+            migas.append({'nombre': 'Vista completa', 'url': None})
+        elif submodulos:
+            migas.append({
+                'nombre': info_linea['temas'][tema_actual]['nombre'],
+                'url': url_pagina(),
+            })
+            if seccion:
+                if hijo:
+                    migas.append({
+                        'nombre': seccion['nombre'],
+                        'url': url_pagina([seccion['clave']]),
+                    })
+                    migas.append({'nombre': hijo['nombre'], 'url': None})
+                else:
+                    migas.append(
+                        {'nombre': seccion['nombre'], 'url': None})
+        else:
+            migas.append({
+                'nombre': info_linea['temas'][tema_actual]['nombre'],
+                'url': None,
+            })
 
     contexto = {
         'sedes_general': SEDES_GENERAL,
@@ -1230,6 +1640,7 @@ def linea_tablero(linea, tema, resto=''):
 def _contexto_registro(conf, clave, endpoint):
     info = LINEAS_GENERAL[conf['linea']]
     tema = clave.rsplit('-', 1)[0]
+    en_huella = tema == 'combustible'
     lineas_modulo = []
     for slug in ('produccion', 'levante'):
         otro = captura_registros.modulo('%s-%s' % (tema, slug))
@@ -1240,23 +1651,39 @@ def _contexto_registro(conf, clave, endpoint):
             'activa': slug == conf['linea'],
             'url': url_for(endpoint, clave='%s-%s' % (tema, slug)),
         })
+    if en_huella:
+        volver_url = url_for(
+            'gestion_ambiental.huella_carbono', linea=conf['linea'])
+        volver_texto = 'Huella de carbono'
+        migas = _migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'], url_for('gestion_ambiental.linea_temas',
+                                    linea=conf['linea'])),
+            ('Capturación de datos', url_for(
+                'gestion_ambiental.linea_capturacion', linea=conf['linea'])),
+            ('Huella de carbono', volver_url),
+            (conf['nombre'], None),
+        )
+    else:
+        volver_url = url_for(
+            'gestion_ambiental.linea_capturacion', linea=conf['linea'])
+        volver_texto = 'Capturación de datos'
+        migas = _migas(
+            ('Módulos', url_for('gestion_ambiental.inicio')),
+            (info['nombre'], url_for('gestion_ambiental.linea_temas',
+                                    linea=conf['linea'])),
+            ('Capturación de datos', volver_url),
+            (conf['nombre'], None),
+        )
     return {
         'modulo': conf,
         'modulo_clave': clave,
         'linea': info,
         'lineas_modulo': lineas_modulo,
         'opciones_galpon': captura_registros.OPCIONES_GALPON,
-        'volver_url': url_for('gestion_ambiental.linea_capturacion',
-                              linea=conf['linea']),
-        'volver_texto': 'Capturación de datos',
-        'migas': _migas(
-            ('Módulos', url_for('gestion_ambiental.inicio')),
-            (info['nombre'], url_for('gestion_ambiental.linea_temas',
-                                    linea=conf['linea'])),
-            ('Capturación de datos', url_for(
-                'gestion_ambiental.linea_capturacion', linea=conf['linea'])),
-            (conf['nombre'], None),
-        ),
+        'volver_url': volver_url,
+        'volver_texto': volver_texto,
+        'migas': migas,
     }
 
 

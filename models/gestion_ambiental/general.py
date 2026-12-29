@@ -32,7 +32,7 @@ SEDE_GENERAL_POR_DEFECTO = 'todas'
 LINEAS_GENERAL = {
     'produccion': {
         'nombre': 'Producción',
-        'descripcion': 'Planta Vargas · indicadores de la línea de producción',
+        'descripcion': 'Planta Vargas · capturación de datos de la línea de producción',
         'sede': 'vargas',
         'icono': 'bx-buildings',
         'temas': {
@@ -58,16 +58,10 @@ LINEAS_GENERAL = {
     },
     'levante': {
         'nombre': 'Levante',
-        'descripcion': 'Planta Lourdes · indicadores de la línea de levante',
+        'descripcion': 'Planta Lourdes · capturación de datos de la línea de levante',
         'sede': 'lourdes',
         'icono': 'bx-home-alt',
         'temas': {
-            'agua': {
-                'nombre': 'Parámetros del agua Lourdes',
-                'descripcion': 'Cloro, pH y análisis de laboratorio del agua de levante.',
-                'icono': 'bx-water',
-                'activo': True,
-            },
             'mortalidad': {
                 'nombre': 'Mortalidad',
                 'descripcion': 'Aves muertas y porcentaje de mortalidad del ciclo.',
@@ -77,6 +71,23 @@ LINEAS_GENERAL = {
         },
     },
 }
+
+# Temas de indicadores que ahora se consultan desde Capturacion de datos
+# (directamente o dentro de Huella de carbono).
+TEMAS_MIGRADOS_A_CAPTURA = {
+    'produccion': ('mortalidad', 'gallinaza', 'energia'),
+    'levante': ('agua', 'mortalidad'),
+}
+
+
+def temas_indicadores_de(linea):
+    """Temas que permanecen en la pantalla de Indicadores de una linea."""
+    clave = (linea or '').strip().lower()
+    info = LINEAS_GENERAL.get(clave) or {}
+    temas = info.get('temas') or {}
+    ocultos = TEMAS_MIGRADOS_A_CAPTURA.get(clave, ())
+    return {k: v for k, v in temas.items() if k not in ocultos}
+
 
 LINEA_GENERAL_POR_DEFECTO = 'produccion'
 
@@ -104,25 +115,7 @@ SECCIONES_GENERAL = {
 
 # Submódulos por tema. Cada entrada sin `hijos` abre un tablero; con `hijos`
 # abre una página de módulos.
-SUBMODULOS_POR_TEMA = {
-    ('levante', 'agua'): [
-        {
-            'clave': 'consumo',
-            'nombre': 'Consumo agua',
-            'descripcion': 'Consumo promedio de agua por ave.',
-            'icono': 'bx-droplet',
-            'hijos': [
-                {
-                    'clave': 'domestica',
-                    'nombre': 'Consumo prom. de agua doméstica levante',
-                    'descripcion': 'Consumo promedio diario de agua doméstica medido en lavandería (m³/día).',
-                    'icono': 'bx-water',
-                    'indicadores': ['g_consumo_agua_domestica_lev'],
-                },
-            ],
-        },
-    ],
-}
+SUBMODULOS_POR_TEMA = {}
 
 
 def submodulos_de(linea, tema):
@@ -147,15 +140,26 @@ CAPTURAS_POR_LINEA = {
         {'clave': 'pollinaza-lab', 'nombre': 'Análisis de laboratorio en pollinaza',
          'detalle': 'Laboratorio de abono de la línea de levante.',
          'icono': 'bx-test-tube', 'tema': None},
+        {'clave': 'mortalidad-indicador', 'nombre': 'Mortalidad',
+         'detalle': 'Aves muertas y porcentaje de mortalidad del ciclo.',
+         'icono': 'bx-pulse', 'tema': 'mortalidad', 'tipo': 'tablero',
+         'accion': 'Ver indicadores'},
         {'clave': 'residuos', 'nombre': 'Residuos sólidos Lourdes',
          'detalle': 'Orgánicos, ordinarios, especiales y reciclables.',
          'icono': 'bx-recycle', 'tema': 'residuos'},
-        {'clave': 'combustible', 'nombre': 'Consumo de combustible',
-         'detalle': 'Consumo de GLP de la operación.',
-         'icono': 'bx-gas-pump', 'tema': 'combustibles'},
         {'clave': 'pollinaza-traz', 'nombre': 'Trazabilidad de pollinaza',
          'detalle': 'Seguimiento del abono producido y vendido.',
          'icono': 'bx-line-chart', 'tema': None},
+        {'clave': 'expedientes-ambientales', 'nombre': 'Expedientes ambientales',
+         'detalle': 'Expedientes y documentos ambientales de la planta.',
+         'icono': 'bx-folder', 'tema': None},
+        {'clave': 'huella-carbono', 'nombre': 'Huella de carbono',
+         'detalle': 'Registro y seguimiento de la huella de carbono.',
+         'icono': 'bx-globe', 'tema': None},
+        {'clave': 'control-roedores', 'nombre': 'Expediente de control de roedores',
+         'detalle': 'Programa y registros de control de roedores.',
+         'icono': 'bx-shield-alt-2', 'tema': None, 'proximamente': True,
+         'accion': 'Próximamente'},
     ],
     'produccion': [
         {'clave': 'agua-consumo', 'nombre': 'Consumo de agua Vargas',
@@ -176,12 +180,27 @@ CAPTURAS_POR_LINEA = {
         {'clave': 'residuos', 'nombre': 'Residuos sólidos Vargas',
          'detalle': 'Orgánicos, ordinarios, especiales y reciclables.',
          'icono': 'bx-recycle', 'tema': 'residuos'},
-        {'clave': 'combustible', 'nombre': 'Consumo de combustible',
-         'detalle': 'Consumo de gasolina y ACPM de la operación.',
-         'icono': 'bx-gas-pump', 'tema': 'combustibles'},
         {'clave': 'gallinaza', 'nombre': 'Parámetros gallinaza',
          'detalle': 'Abono producido por ave y ventas de abono.',
          'icono': 'bx-leaf', 'tema': 'gallinaza'},
+        {'clave': 'mortalidad-indicador', 'nombre': 'Mortalidad producción',
+         'detalle': 'Aves muertas y porcentaje de mortalidad del ciclo.',
+         'icono': 'bx-pulse', 'tema': 'mortalidad', 'tipo': 'tablero',
+         'accion': 'Ver indicadores'},
+        {'clave': 'gallinaza-ave', 'nombre': 'Gallinaza ave',
+         'detalle': 'Abono producido por ave y ventas de abono.',
+         'icono': 'bx-leaf', 'tema': 'gallinaza', 'tipo': 'tablero',
+         'accion': 'Ver indicadores'},
+        {'clave': 'expedientes-ambientales', 'nombre': 'Expedientes ambientales',
+         'detalle': 'Expedientes y documentos ambientales de la planta.',
+         'icono': 'bx-folder', 'tema': None},
+        {'clave': 'huella-carbono', 'nombre': 'Huella de carbono',
+         'detalle': 'Registro y seguimiento de la huella de carbono.',
+         'icono': 'bx-globe', 'tema': None},
+        {'clave': 'control-roedores', 'nombre': 'Expediente de control de roedores',
+         'detalle': 'Programa y registros de control de roedores.',
+         'icono': 'bx-shield-alt-2', 'tema': None, 'proximamente': True,
+         'accion': 'Próximamente'},
     ],
 }
 
@@ -189,6 +208,71 @@ CAPTURAS_POR_LINEA = {
 def capturas_de(linea):
     """Formatos de captura configurados para la línea."""
     return CAPTURAS_POR_LINEA.get((linea or '').strip().lower(), [])
+
+
+# Módulos que se consultan dentro de Huella de carbono.
+HUELLA_CARBONO_POR_LINEA = {
+    'produccion': [
+        {'clave': 'combustible',
+         'nombre': 'Consumo de combustible',
+         'detalle': 'Consumo de gasolina y ACPM de la operación.',
+         'icono': 'bx-gas-pump'},
+        {'clave': 'energia',
+         'nombre': 'Consumo de energía por unidad de producción',
+         'detalle': 'Consumo eléctrico por huevo producido.',
+         'icono': 'bx-bolt-circle', 'tema': 'energia',
+         'tipo': 'tablero'},
+    ],
+    'levante': [
+        {'clave': 'combustible',
+         'nombre': 'Consumo de combustible',
+         'detalle': 'Consumo de GLP de la operación.',
+         'icono': 'bx-gas-pump'},
+    ],
+}
+
+
+def huella_carbono_de(linea):
+    """Módulos que pertenecen a Huella de carbono para la línea."""
+    return [dict(item) for item in HUELLA_CARBONO_POR_LINEA.get(
+        (linea or '').strip().lower(), [])]
+
+
+# Submódulos de Expedientes ambientales (Producción).
+EXPEDIENTES_AMBIENTALES_POR_LINEA = {
+    'produccion': [
+        {'clave': 'licencias-construccion',
+         'nombre': 'Licencias de construcción',
+         'detalle': 'Licencias y permisos de construcción.',
+         'icono': 'bx-buildings'},
+        {'clave': 'archivos-planeacion',
+         'nombre': 'Archivos planeación',
+         'detalle': 'Documentos de planeación ambiental.',
+         'icono': 'bx-file'},
+        {'clave': 'olor',
+         'nombre': 'Olor',
+         'detalle': 'Registro y seguimiento de olores.',
+         'icono': 'bx-wind'},
+        {'clave': 'uso-suelos',
+         'nombre': 'Uso de suelos',
+         'detalle': 'Soportes y seguimiento del uso del suelo.',
+         'icono': 'bx-map'},
+        {'clave': 'vertimientos',
+         'nombre': 'Vertimientos',
+         'detalle': 'Permisos y seguimiento de vertimientos.',
+         'icono': 'bx-water'},
+        {'clave': 'otros',
+         'nombre': 'Otros',
+         'detalle': 'Otros expedientes y documentos ambientales.',
+         'icono': 'bx-folder'},
+    ],
+}
+
+
+def expedientes_ambientales_de(linea):
+    """Submódulos de Expedientes ambientales para la línea."""
+    return [dict(item) for item in EXPEDIENTES_AMBIENTALES_POR_LINEA.get(
+        (linea or '').strip().lower(), [])]
 
 
 def _gind(id_, nombre, corto, grupo, unidad, decimales, fisico, criterio,

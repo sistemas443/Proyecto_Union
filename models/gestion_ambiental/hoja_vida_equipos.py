@@ -1,19 +1,18 @@
 # -*- coding: utf-8 -*-
 """Lectura del consolidado Hoja de vida equipos de Gestion Ambiental.
 
-Los datos se migran desde AppSheet a las tablas `general_hoja_vida_equipos` y
-`general_hoja_vida_mantenimientos` con `migrar_hoja_vida_equipos.py`.
+Los datos viven en las tablas `general_hoja_vida_equipos` y
+`general_hoja_vida_mantenimientos` de master_ga y las fotos en el almacén
+central de archivos (`AVICOLA_ARCHIVOS_DIR`).
 """
 
 import os
 from collections import defaultdict
 
+from models import archivos
 from models.base import get_ga_connection
 
-BASE_PROYECTO = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RAIZ_EQUIPOS = os.path.join(
-    BASE_PROYECTO, 'static', 'uploads', 'ga', 'equipos')
+RAIZ_EQUIPOS = archivos.ruta_uploads('ga', 'equipos')
 
 ORDEN_AREAS = [
     'Oficina', 'Laboratorio', 'PTAP', 'Mortalidad', 'Jardinería',
@@ -47,12 +46,16 @@ def _fecha_iso(valor):
 
 
 def _resolver_imagen(ref):
-    """Devuelve la ruta estatica de una imagen si se copio al proyecto."""
+    """Devuelve la URL pública de una imagen guardada en el almacén central."""
     limpio = _texto(ref)
     if not limpio:
         return None
+    if limpio.startswith(('data:', 'blob:', 'http://', 'https://')):
+        return limpio
+    if limpio.startswith('/archivos/'):
+        return limpio
     limpio = limpio.replace('\\', '/')
-    raiz = os.path.normpath(RAIZ_EQUIPOS)
+    raiz = os.path.normpath(archivos.ruta_uploads('ga', 'equipos'))
     candidatos = [limpio, os.path.basename(limpio)]
     for candidato in candidatos:
         candidato = candidato.lstrip('/')
@@ -63,7 +66,7 @@ def _resolver_imagen(ref):
             dentro = False
         if dentro and os.path.isfile(ruta):
             rel = os.path.relpath(ruta, raiz).replace('\\', '/')
-            return 'uploads/ga/equipos/' + rel
+            return archivos.url_publica('uploads/ga/equipos/' + rel)
     return None
 
 

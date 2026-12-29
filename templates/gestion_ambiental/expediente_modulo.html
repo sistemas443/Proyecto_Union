@@ -1,0 +1,87 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}{{ modulo.nombre }} · Expedientes ambientales — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .expediente-detalle-art {
+    position: relative;
+    width: 104px;
+    height: 104px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: var(--ga-brand);
+    font-size: 3rem;
+    background: color-mix(in srgb, var(--ga-brand) 11%, #fff);
+    border: 1px solid color-mix(in srgb, var(--ga-brand) 14%, transparent);
+  }
+  .expediente-detalle-art > img {
+    width: 80px;
+    height: 80px;
+    max-width: 82%;
+    max-height: 82%;
+    object-fit: contain;
+    display: block;
+  }
+  .expediente-detalle-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 520px;
+    padding: 16px;
+    border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius);
+  }
+  .expediente-detalle-card .ga-tema-name { font-size: 1rem; }
+  .expediente-detalle-card .ga-tema-desc { font-size: 0.82rem; }
+  .expediente-detalle-card .ga-tema-meta { font-size: 0.68rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set src = produccion_iconos.get(icono_clave) if (produccion_iconos is defined and produccion_iconos and icono_clave) else None %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ linea.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Expedientes ambientales</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Módulo base</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <div class="ga-temas">
+    <div class="expediente-detalle-card">
+      <span class="expediente-detalle-art" aria-hidden="true">
+        {% if src %}<img src="{{ src }}" alt="">{% else %}<i class='bx {{ modulo.icono }}'></i>{% endif %}
+      </span>
+      <span class="ga-tema-name">{{ modulo.nombre }}</span>
+      <span class="ga-tema-desc">{{ modulo.detalle }}</span>
+      <span class="ga-tema-meta">Módulo base · formulario pendiente por definir</span>
+      <p style="margin: 4px 0 0; font-size: 0.8rem; line-height: 1.5; color: var(--ga-ink-2);">
+        Aquí se agregará el formulario y la información de {{ modulo.nombre }}.
+      </p>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

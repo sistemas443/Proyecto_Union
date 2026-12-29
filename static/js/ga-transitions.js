@@ -21,6 +21,12 @@
       return;
     }
 
+    // Los botones internos (como el lapiz para cambiar el icono) no deben
+    // disparar la transicion ni navegar al enlace de la tarjeta.
+    if (evento.target.closest('button, .page-icon-edit')) {
+      return;
+    }
+
     var enlace = evento.target.closest('a[data-vt], a.ga-back, a.ga-crumb');
     if (!enlace) return;
     if (enlace.target && enlace.target !== '_self') return;

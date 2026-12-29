@@ -1,6 +1,7 @@
 """Endpoints de los iconos personalizados de los encabezados de Produccion."""
 
 import io
+from collections import deque
 
 from flask import Blueprint, Response, abort, jsonify, request, session
 
@@ -48,6 +49,40 @@ CLAVES = {
     'clasif_maquina',
     'clasif_fisico',
     'clasif_historial',
+    # Tarjetas de Capturación de datos de Gestión Ambiental
+    'ga_captura_produccion_agua_consumo',
+    'ga_captura_produccion_agua_lab',
+    'ga_captura_produccion_agua_insitu',
+    'ga_captura_produccion_agua_residual',
+    'ga_captura_produccion_abono_lab',
+    'ga_captura_produccion_residuos',
+    'ga_captura_produccion_combustible',
+    'ga_captura_produccion_energia',
+    'ga_captura_produccion_gallinaza',
+    'ga_captura_produccion_mortalidad_indicador',
+    'ga_captura_produccion_gallinaza_ave',
+    'ga_captura_produccion_expedientes_ambientales',
+    'ga_captura_produccion_huella_carbono',
+    'ga_captura_produccion_control_roedores',
+    'ga_captura_levante_agua_consumo',
+    'ga_captura_levante_agua_lab',
+    'ga_captura_levante_agua_insitu',
+    'ga_captura_levante_agua_residual',
+    'ga_captura_levante_pollinaza_lab',
+    'ga_captura_levante_mortalidad_indicador',
+    'ga_captura_levante_residuos',
+    'ga_captura_levante_combustible',
+    'ga_captura_levante_pollinaza_traz',
+    'ga_captura_levante_expedientes_ambientales',
+    'ga_captura_levante_huella_carbono',
+    'ga_captura_levante_control_roedores',
+    # Tarjetas de Expedientes ambientales (Producción)
+    'ga_expedientes_produccion_licencias_construccion',
+    'ga_expedientes_produccion_archivos_planeacion',
+    'ga_expedientes_produccion_olor',
+    'ga_expedientes_produccion_uso_suelos',
+    'ga_expedientes_produccion_vertimientos',
+    'ga_expedientes_produccion_otros',
 }
 
 PERMITIDOS = {
@@ -59,7 +94,88 @@ TAMANO_THUMB = 128
 LIMITE_INLINE = 16 * 1024
 
 
-def _crear_thumb(data, mime):
+def _quitar_fondo_uniforme(imagen, tolerancia=42):
+    """Hace transparente el fondo solido conectado a los bordes.
+
+    Solo elimina el fondo continuo que llega hasta el borde de la imagen; los
+    blancos interiores (por ejemplo el cuerpo de un ave o el brillo de un
+    objeto) se conservan. Si la imagen ya trae transparencia o el borde no es
+    de un color uniforme, se devuelve sin cambios.
+    """
+    rgba = imagen.convert('RGBA')
+    ancho, alto = rgba.size
+    if ancho < 4 or alto < 4:
+        return rgba
+    if rgba.split()[3].getextrema()[0] < 250:
+        return rgba
+
+    pix = rgba.load()
+    borde = []
+    for x in range(ancho):
+        borde.append(pix[x, 0])
+        borde.append(pix[x, alto - 1])
+    for y in range(1, alto - 1):
+        borde.append(pix[0, y])
+        borde.append(pix[ancho - 1, y])
+
+    # Color dominante del borde agrupado en bloques para tolerar ruido JPEG.
+    cubos = {}
+    for r, g, b, _ in borde:
+        cubo = (r // 16, g // 16, b // 16)
+        cubos[cubo] = cubos.get(cubo, 0) + 1
+    cubo_bg, veces = max(cubos.items(), key=lambda kv: kv[1])
+    if veces < len(borde) * 0.55:
+        return rgba
+
+    cercanos = [
+        p for p in borde
+        if (p[0] // 16, p[1] // 16, p[2] // 16) == cubo_bg
+    ]
+    bgr = sum(p[0] for p in cercanos) // len(cercanos)
+    bgg = sum(p[1] for p in cercanos) // len(cercanos)
+    bgb = sum(p[2] for p in cercanos) // len(cercanos)
+
+    def es_fondo(r, g, b):
+        return (abs(r - bgr) <= tolerancia and
+                abs(g - bgg) <= tolerancia and
+                abs(b - bgb) <= tolerancia)
+
+    visitado = bytearray(ancho * alto)
+    cola = deque()
+
+    def intentar(x, y):
+        indice = y * ancho + x
+        if visitado[indice]:
+            return
+        visitado[indice] = 1
+        r, g, b, _ = pix[x, y]
+        if es_fondo(r, g, b):
+            cola.append((x, y))
+
+    for x in range(ancho):
+        intentar(x, 0)
+        intentar(x, alto - 1)
+    for y in range(1, alto - 1):
+        intentar(0, y)
+        intentar(ancho - 1, y)
+
+    while cola:
+        x, y = cola.popleft()
+        r, g, b, _ = pix[x, y]
+        pix[x, y] = (r, g, b, 0)
+        if x > 0:
+            intentar(x - 1, y)
+        if x < ancho - 1:
+            intentar(x + 1, y)
+        if y > 0:
+            intentar(x, y - 1)
+        if y < alto - 1:
+            intentar(x, y + 1)
+
+    return rgba
+
+
+def _crear_thumb(data, mime, quitar_fondo=False):
     """Miniatura cuadrada para incrustar en el HTML."""
     if not data or not mime:
         return None, None
@@ -79,6 +195,10 @@ def _crear_thumb(data, mime):
                 resample = Image.LANCZOS
             if imagen.mode != 'RGBA':
                 imagen = imagen.convert('RGBA')
+            if quitar_fondo:
+                # Se analiza a un tamano manejable y luego se recorta.
+                imagen.thumbnail((512, 512), resample)
+                imagen = _quitar_fondo_uniforme(imagen)
             # Recorta el margen transparente: el dibujo debe llenar el icono.
             caja = imagen.split()[3].getbbox()
             if caja and caja != (0, 0, *imagen.size):
@@ -166,7 +286,11 @@ def guardar(clave):
         if '<svg' not in inicio:
             return jsonify(ok=False, error='El SVG no es valido'), 400
 
-    thumb, thumb_mime = _crear_thumb(data, mime)
+    # A las tarjetas de Gestion Ambiental se les quita el fondo solido de la
+    # imagen para que el icono se integre con el recuadro de la tarjeta.
+    thumb, thumb_mime = _crear_thumb(
+        data, mime,
+        quitar_fondo=clave.startswith(('ga_captura_', 'ga_expedientes_')))
 
     try:
         guardar_icono(

@@ -87,7 +87,7 @@
                         <!-- Foto -->
                         <td>
                             {% if c.foto_perfil %}
-                            <img src="{{ url_for('static', filename=c.foto_perfil) }}" class="avatar-colab" alt="{{ c.nombre_completo }}">
+                            <img src="{{ archivo_url(c.foto_perfil) }}" class="avatar-colab" alt="{{ c.nombre_completo }}">
                             {% else %}
                             <span class="avatar-colab-fallback"><i class='bx bxs-user'></i></span>
                             {% endif %}
@@ -180,7 +180,7 @@
         <div class="colab-card" data-id="{{ c.id }}">
             <div class="colab-card-header">
                 {% if c.foto_perfil %}
-                <img src="{{ url_for('static', filename=c.foto_perfil) }}" class="colab-card-avatar" alt="{{ c.nombre_completo }}">
+                <img src="{{ archivo_url(c.foto_perfil) }}" class="colab-card-avatar" alt="{{ c.nombre_completo }}">
                 {% else %}
                 <div class="colab-card-avatar"><i class='bx bxs-user'></i></div>
                 {% endif %}

@@ -1,7 +1,7 @@
 /* Service worker de Gestion Ambiental.
    Alcance limitado a /ga. Cachea pantallas del modulo, formularios,
    estaticos y librerias CDN; las capturas sin red se guardan en IndexedDB. */
-const VERSION = 'ga-v3';
+const VERSION = 'ga-v9';
 const CACHE = VERSION;
 const BASE = '/ga';
 
@@ -30,8 +30,12 @@ const PRECACHE = [
   BASE + '/general/hoja-vida-equipos',
   BASE + '/produccion',
   BASE + '/produccion/capturacion',
+  BASE + '/huella-carbono?linea=produccion',
   BASE + '/levante',
   BASE + '/levante/capturacion',
+  BASE + '/huella-carbono?linea=levante',
+  BASE + '/expedientes-ambientales?linea=produccion',
+  BASE + '/expedientes-ambientales?linea=levante',
   ...FORMULARIOS,
   '/static/manifest_gestion_ambiental.webmanifest',
   '/static/css/ga.css',
@@ -69,6 +73,7 @@ function excluido(url) {
   return url.pathname.startsWith('/ga/api/') ||
          url.pathname.startsWith('/api/') ||
          url.pathname.startsWith('/logout') ||
+         url.pathname.startsWith('/archivos/') ||
          url.pathname.startsWith('/static/uploads/ga/firmas/');
 }
 

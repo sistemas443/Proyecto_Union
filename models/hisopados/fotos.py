@@ -8,12 +8,12 @@ from pathlib import Path
 from PIL import Image, ImageOps
 from werkzeug.utils import secure_filename
 
+from models import archivos
 from models.hisopados.schemas import (
     MAX_FOTO_BYTES, MIMES_PERMITIDOS, ErrorValidacion,
 )
 
-RAIZ_PROYECTO = Path(__file__).resolve().parents[2]
-CARPETA_SUBIDAS = RAIZ_PROYECTO / 'static' / 'uploads'
+CARPETA_SUBIDAS = Path(archivos.ruta_uploads())
 CARPETA_HISOPADOS = CARPETA_SUBIDAS / 'hisopados'
 LADO_MAXIMO = 1600
 CALIDAD_JPEG = 85
@@ -79,7 +79,7 @@ def guardar_foto(archivo, id_reporte):
 
 def ruta_fisica(ruta_relativa):
     """Convierte la ruta guardada en base de datos a ruta absoluta."""
-    return CARPETA_SUBIDAS / Path(ruta_relativa)
+    return Path(archivos.ruta_desde_bd(ruta_relativa))
 
 
 def eliminar_archivo(ruta_relativa):
@@ -88,7 +88,8 @@ def eliminar_archivo(ruta_relativa):
         return
     ruta = ruta_fisica(ruta_relativa)
     try:
-        if ruta.is_file() and CARPETA_SUBIDAS in ruta.parents:
+        base = Path(archivos.ruta_uploads()).resolve()
+        if ruta.is_file() and base in ruta.resolve().parents:
             os.remove(ruta)
     except OSError as error:
         print(f'[HISOPADOS FOTOS] No se pudo borrar {ruta}: {error}')

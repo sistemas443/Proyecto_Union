@@ -46,7 +46,7 @@
     <div class="ficha-portada mb-4">
         <i class='bx bx-id-card ficha-marca' aria-hidden="true"></i>
         {% if c.foto_perfil %}
-        <img src="{{ url_for('static', filename=c.foto_perfil) }}" alt="{{ c.nombre_completo }}" class="ficha-foto">
+        <img src="{{ archivo_url(c.foto_perfil) }}" alt="{{ c.nombre_completo }}" class="ficha-foto">
         {% else %}
         <div class="ficha-foto-vacia"><i class='bx bxs-user' style="font-size:2.8rem;"></i></div>
         {% endif %}
@@ -342,7 +342,7 @@
                                     <td>{% if e.esta_cursando %}<span class="badge bg-warning text-dark">En curso</span>{% else %}<span class="badge bg-success">Finalizado</span>{% endif %}</td>
                                     <td>
                                         {% if e.certificado_ruta %}
-                                        <a href="{{ url_for('static', filename=e.certificado_ruta) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2"><i class='bx bx-file'></i></a>
+                                        <a href="{{ archivo_url(e.certificado_ruta) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2"><i class='bx bx-file'></i></a>
                                         {% else %}—{% endif %}
                                     </td>
                                 </tr>
@@ -382,7 +382,7 @@
                                     <td>{% if cu.aprobado %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
                                     <td>
                                         {% if cu.certificado_ruta %}
-                                        <a href="{{ url_for('static', filename=cu.certificado_ruta) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2"><i class='bx bx-file'></i></a>
+                                        <a href="{{ archivo_url(cu.certificado_ruta) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2"><i class='bx bx-file'></i></a>
                                         {% else %}—{% endif %}
                                     </td>
                                 </tr>
@@ -468,7 +468,7 @@
                                     <td>{% if cp.aprobado %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
                                     <td>
                                         {% if cp.certificado_ruta %}
-                                        <a href="{{ url_for('static', filename=cp.certificado_ruta) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2"><i class='bx bx-file'></i></a>
+                                        <a href="{{ archivo_url(cp.certificado_ruta) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2"><i class='bx bx-file'></i></a>
                                         {% else %}—{% endif %}
                                     </td>
                                 </tr>

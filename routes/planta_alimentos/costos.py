@@ -5,6 +5,7 @@ from datetime import datetime
 import psycopg2.extras
 from flask import render_template, request, redirect, url_for, flash, jsonify, session
 
+from models import archivos
 from models.base import get_db_connection
 from routes.planta_alimentos.catalogo_a import planta_bp  # O la ruta donde tengas definido el Blueprint
 from routes.routes import login_requerido
@@ -14,7 +15,7 @@ from models.lotes.services import get_lotes_agrupados
 from models.auditoria.services import registrar_cambio
 
 ROLES_PRECIOS = ('Superadmin', 'Director de Planta')
-CARPETA_RESPALDOS = 'respaldos'
+CARPETA_RESPALDOS = archivos.ruta_respaldos()
 
 
 def _fecha_o_hoy(valor):

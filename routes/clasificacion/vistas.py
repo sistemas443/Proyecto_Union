@@ -17,6 +17,7 @@ from models.clasificacion.services import get_clasificacion_all, get_semana_actu
 from models.cabecera.services import get_cabecera_info
 from models.lotes.services import get_lotes_distintos, get_lotes_agrupados
 from models.comparador_lotes import construir_paneles, datos_lotes
+from models import archivos
 from models.clasificacion_etapa1 import services as etapa1
 
 clasificacion_bp = Blueprint('clasificacion', __name__)
@@ -54,8 +55,7 @@ def _guardar_evidencia_data_url(data_url):
         raise etapa1.ValidacionError('La evidencia de la captura offline está dañada.')
     if len(binario) > 8 * 1024 * 1024:
         raise etapa1.ValidacionError('La imagen de evidencia no puede superar 8 MB.')
-    carpeta = os.path.join(current_app.root_path, 'static', 'uploads', 'clasificacion')
-    os.makedirs(carpeta, exist_ok=True)
+    carpeta = archivos.asegurar(archivos.ruta_uploads('clasificacion'))
     nombre = f"{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:8]}.{extension}"
     with open(os.path.join(carpeta, nombre), 'wb') as archivo:
         archivo.write(binario)
@@ -67,7 +67,7 @@ def _eliminar_evidencia_archivo(nombre):
     try:
         if not nombre:
             return
-        carpeta = os.path.join(current_app.root_path, 'static', 'uploads', 'clasificacion')
+        carpeta = archivos.ruta_uploads('clasificacion')
         ruta = os.path.join(carpeta, os.path.basename(str(nombre)))
         if os.path.isfile(ruta):
             os.remove(ruta)
@@ -91,8 +91,7 @@ def _guardar_evidencia_archivo():
         tamano = 0
     if tamano > 8 * 1024 * 1024:
         raise etapa1.ValidacionError('La imagen de evidencia no puede superar 8 MB.')
-    carpeta = os.path.join(current_app.root_path, 'static', 'uploads', 'clasificacion')
-    os.makedirs(carpeta, exist_ok=True)
+    carpeta = archivos.asegurar(archivos.ruta_uploads('clasificacion'))
     nombre = f"{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:8]}.{extension}"
     archivo.save(os.path.join(carpeta, nombre))
     return nombre

@@ -9,6 +9,7 @@ from datetime import datetime
 from werkzeug.utils import secure_filename
 from PIL import Image, ImageOps
 
+from models import archivos
 from models.base import get_db_connection, parse_empty, to_float_safe
 import psycopg2
 import psycopg2.extras
@@ -21,7 +22,6 @@ class Colaborador:
     FOTO_MAX_SIZE = 5 * 1024 * 1024  # 5 MB
     FOTO_DIMS = (300, 300)
     FOTO_QUALITY = 85
-    UPLOAD_ROOT = 'static/uploads/colaboradores'
 
     # Tipos de documento válidos
     TIPOS_DOC = ('CC', 'CE', 'PAS', 'TI', 'NIT')
@@ -96,9 +96,9 @@ class Colaborador:
 
     @staticmethod
     def _get_upload_folder(num_doc: str) -> str:
-        """Ruta absoluta de la carpeta del colaborador"""
-        base = os.path.join(os.path.dirname(os.path.dirname(__file__)), '..', Colaborador.UPLOAD_ROOT, num_doc)
-        return os.path.abspath(base)
+        """Ruta absoluta de la carpeta del colaborador en el almacén central."""
+        return archivos.asegurar(
+            archivos.ruta_uploads('colaboradores', str(num_doc)))
 
     @staticmethod
     def _procesar_foto(file_storage, num_doc: str) -> str | None:
@@ -137,18 +137,16 @@ class Colaborador:
         img_cuadrada = ImageOps.fit(img, Colaborador.FOTO_DIMS, Image.Resampling.LANCZOS)
         img_cuadrada.save(filepath, format='JPEG', optimize=True, quality=Colaborador.FOTO_QUALITY)
 
-        # Retornar ruta relativa a static/
-        rel_path = os.path.relpath(filepath, os.path.join(os.path.dirname(os.path.dirname(__file__)), '..', 'static'))
-        return rel_path.replace('\\', '/')
+        # Ruta relativa que se guarda en la base de datos.
+        return f'uploads/colaboradores/{num_doc}/{filename}'
 
     @staticmethod
     def _eliminar_foto_anterior(ruta_relativa: str):
         """Elimina archivo físico si existe"""
         if not ruta_relativa:
             return
-        base_static = os.path.join(os.path.dirname(os.path.dirname(__file__)), '..', 'static')
-        abs_path = os.path.join(base_static, ruta_relativa)
-        if os.path.exists(abs_path):
+        abs_path = archivos.ruta_desde_bd(ruta_relativa)
+        if abs_path and os.path.exists(abs_path):
             try:
                 os.remove(abs_path)
             except Exception:
@@ -495,7 +493,7 @@ class Colaborador:
     @staticmethod
     def _mover_carpeta_colaborador(num_doc_viejo: str, num_doc_nuevo: str):
         """Renombra carpeta de uploads al cambiar num_doc"""
-        base = os.path.join(os.path.dirname(os.path.dirname(__file__)), '..', Colaborador.UPLOAD_ROOT)
+        base = archivos.ruta_uploads('colaboradores')
         vieja = os.path.join(base, num_doc_viejo)
         nueva = os.path.join(base, num_doc_nuevo)
         if os.path.exists(vieja) and not os.path.exists(nueva):

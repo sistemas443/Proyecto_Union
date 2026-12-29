@@ -1,0 +1,117 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Huella de carbono · {{ linea.nombre }} — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .ga-tema-art.page-icon {
+    position: relative;
+    height: 132px;
+    border: 1px solid color-mix(in srgb, var(--ga-brand) 14%, transparent);
+    background: color-mix(in srgb, var(--ga-brand) 11%, #fff);
+  }
+  .ga-tema-art.page-icon > img {
+    width: 100px;
+    height: 100px;
+    max-width: 86%;
+    max-height: 86%;
+    object-fit: contain;
+    display: block;
+  }
+  .ga-tema-art.page-icon > i {
+    font-size: 4.25rem;
+    line-height: 1;
+  }
+  .ga-tema-art.page-icon-editable { cursor: pointer; }
+  .ga-tema-art.page-icon .page-icon-edit {
+    right: 8px;
+    bottom: 8px;
+    width: 28px;
+    height: 28px;
+    font-size: 0.7rem;
+  }
+  .ga-tema-card.is-disabled .ga-tema-art.page-icon-editable {
+    opacity: 1;
+    filter: none;
+  }
+  .ga-tema-card.is-disabled .ga-tema-art.page-icon-editable > img,
+  .ga-tema-card.is-disabled .ga-tema-art.page-icon-editable > i {
+    opacity: 0.42;
+    filter: grayscale(1);
+  }
+  .ga-tema-art.page-icon-editable .page-icon-edit {
+    opacity: 1;
+    filter: none;
+    cursor: pointer;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set editable_iconos = session.get('user_rol') == 'Superadmin' %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ linea.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Capturación de datos</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Selecciona el módulo que quieres capturar o consultar</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  {% if tarjetas %}
+  <div class="ga-temas">
+    {% for t in tarjetas %}
+      {% set src = produccion_iconos.get(t.icono_clave) if (produccion_iconos is defined and produccion_iconos and t.icono_clave) else None %}
+      <a class="ga-tema-card" data-vt href="{{ t.url }}">
+        <span class="ga-tema-art page-icon{% if editable_iconos and t.icono_clave %} page-icon-editable{% endif %}"
+              {% if editable_iconos and t.icono_clave %}data-icono-clave="{{ t.icono_clave }}"
+              data-icono-default="{{ t.icono }}"
+              data-url-edit="{{ url_for('produccion_iconos.guardar', clave=t.icono_clave) }}"
+              data-url-quitar="{{ url_for('produccion_iconos.quitar', clave=t.icono_clave) }}"{% else %}aria-hidden="true"{% endif %}>
+          {% if src %}<img src="{{ src }}" alt="">{% else %}<i class='bx {{ t.icono }}'></i>{% endif %}
+          {% if editable_iconos and t.icono_clave %}
+          <button type="button" class="page-icon-edit"
+                  title="Cambiar icono de {{ t.nombre }}"
+                  aria-label="Cambiar icono de {{ t.nombre }}">
+            <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+          </button>
+          {% endif %}
+        </span>
+        <span class="ga-tema-name">{{ t.nombre }}</span>
+        <span class="ga-tema-desc">{{ t.detalle }}</span>
+        <span class="ga-tema-meta">{{ t.meta or t.accion or 'Abrir' }}</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="ga-temas">
+    <div class="ga-tema-card" style="cursor: default; max-width: 520px;">
+      <span class="ga-tema-art" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+      <span class="ga-tema-name">{{ modulo.nombre }}</span>
+      <span class="ga-tema-desc">{{ modulo.descripcion }}</span>
+      <span class="ga-tema-meta">Sin módulos disponibles para esta línea</span>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}

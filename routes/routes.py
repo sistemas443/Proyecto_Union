@@ -579,8 +579,9 @@ def foto_usuario(id):
             return Response(bytes(r[0]), mimetype='image/jpeg')
         # Fallback: archivo fisico subido antes de la migracion a BD
         if r and r[1] and r[1] not in ('', '1'):
-            ruta = os.path.join(current_app.root_path, 'static', 'uploads', 'usuarios', r[1])
-            if os.path.exists(ruta):
+            from models import archivos
+            ruta = archivos.ruta_desde_bd('uploads/usuarios/' + r[1])
+            if ruta and os.path.exists(ruta):
                 with open(ruta, 'rb') as fh:
                     return Response(fh.read(), mimetype='image/jpeg')
         return redirect(url_for('static', filename='img/placeholder-catalogo.png'))

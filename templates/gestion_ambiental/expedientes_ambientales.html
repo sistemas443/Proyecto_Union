@@ -1,0 +1,147 @@
+{% extends 'generales/layout.html' %}
+
+{% block title %}Expedientes ambientales · {{ linea.nombre }} — Gestión Ambiental{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .expedientes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+    max-width: 680px;
+  }
+  .expediente-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    border: 1px solid var(--ga-line);
+    border-radius: 10px;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .expediente-card:hover {
+    border-color: var(--ga-brand);
+    background: var(--ga-brand-soft);
+  }
+  .expediente-art {
+    position: relative;
+    height: 62px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-size: 1.85rem;
+    color: var(--ga-brand);
+    background: color-mix(in srgb, var(--ga-brand) 11%, #fff);
+    border: 1px solid color-mix(in srgb, var(--ga-brand) 14%, transparent);
+  }
+  .expediente-art > img {
+    width: 44px;
+    height: 44px;
+    max-width: 76%;
+    max-height: 76%;
+    object-fit: contain;
+    display: block;
+  }
+  .expediente-art.page-icon-editable { cursor: pointer; }
+  .expediente-art.page-icon .page-icon-edit {
+    right: 4px;
+    bottom: 4px;
+    width: 20px;
+    height: 20px;
+    font-size: 0.55rem;
+  }
+  .expediente-art.page-icon-editable .page-icon-edit {
+    opacity: 1;
+    filter: none;
+    cursor: pointer;
+  }
+  .expediente-name {
+    font-size: 0.82rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    color: var(--ga-ink);
+  }
+  .expediente-desc {
+    font-size: 0.68rem;
+    line-height: 1.35;
+    color: var(--ga-ink-2);
+  }
+  .expediente-meta {
+    margin-top: auto;
+    padding-top: 2px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ga-ink-3);
+  }
+  @media (max-width: 480px) {
+    .expedientes-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set editable_iconos = session.get('user_rol') == 'Superadmin' %}
+<div class="ga-page">
+
+  <header class="ga-head">
+    <div>
+      {% include 'gestion_ambiental/_migas.html' %}
+      <h1 class="ga-title">
+        <span class="ga-head-icon" aria-hidden="true"><i class='bx {{ modulo.icono }}'></i></span>
+        <span class="ga-title-text">{{ modulo.nombre }}</span>
+      </h1>
+      <p class="ga-subtitle">
+        <span>{{ linea.nombre }}</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Capturación de datos</span>
+        <span class="ga-dot-sep" aria-hidden="true"></span>
+        <span>Selecciona una categoría</span>
+      </p>
+    </div>
+
+    <div class="ga-filters">
+      {% include 'gestion_ambiental/_volver.html' %}
+    </div>
+  </header>
+
+  <div class="expedientes-grid">
+    {% for t in tarjetas %}
+      {% set src = produccion_iconos.get(t.icono_clave) if (produccion_iconos is defined and produccion_iconos and t.icono_clave) else None %}
+      <a class="expediente-card" data-vt href="{{ t.url }}">
+        <span class="expediente-art page-icon{% if editable_iconos and t.icono_clave %} page-icon-editable{% endif %}"
+              {% if editable_iconos and t.icono_clave %}data-icono-clave="{{ t.icono_clave }}"
+              data-icono-default="{{ t.icono }}"
+              data-url-edit="{{ url_for('produccion_iconos.guardar', clave=t.icono_clave) }}"
+              data-url-quitar="{{ url_for('produccion_iconos.quitar', clave=t.icono_clave) }}"{% else %}aria-hidden="true"{% endif %}>
+          {% if src %}<img src="{{ src }}" alt="">{% else %}<i class='bx {{ t.icono }}'></i>{% endif %}
+          {% if editable_iconos and t.icono_clave %}
+          <button type="button" class="page-icon-edit"
+                  title="Cambiar icono de {{ t.nombre }}"
+                  aria-label="Cambiar icono de {{ t.nombre }}">
+            <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+          </button>
+          {% endif %}
+        </span>
+        <span class="expediente-name">{{ t.nombre }}</span>
+        <span class="expediente-desc">{{ t.detalle }}</span>
+        <span class="expediente-meta">{{ t.meta or 'Abrir' }}</span>
+      </a>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+{% endblock %}
