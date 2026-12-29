@@ -117,9 +117,10 @@ def get_lotes_agrupados(rol=None):
     de SAN MARTIN o externos con levante externo = SI.
     """
     from models.lotes.clasificacion import fetch_clasificacion_lotes
+    from models.permisos_roles import normalizar_rol, es_veterinario
 
     info = fetch_clasificacion_lotes()
-    es_produccion = (rol or '').strip().upper() == 'PRODUCCION'
+    es_produccion = normalizar_rol(rol) == 'produccion' or es_veterinario(rol)
     grupos = {'ACTIVO': [], 'CONCLUIDO': []}
     for lote, datos in info.items():
         empresa = (datos.get('empresa') or '').strip().upper()
