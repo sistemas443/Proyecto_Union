@@ -63,6 +63,24 @@ TIPOS_ARCHIVO = {
     '.lpk': ('LPK', 'bx-map', 'otro', False),
 }
 
+# Grupos para organizar los documentos por tipo dentro de cada carpeta.
+CATEGORIAS_DOCUMENTO = (
+    ('pdf', 'PDF', 'bxs-file-pdf', ('.pdf',)),
+    ('word', 'Word', 'bxs-file-doc', ('.doc', '.docx')),
+    ('excel', 'Excel', 'bxs-spreadsheet', ('.xls', '.xlsx')),
+    ('imagenes', 'Imágenes', 'bx-image',
+     ('.png', '.jpg', '.jpeg', '.gif', '.webp')),
+    ('videos', 'Videos', 'bx-video',
+     ('.mp4', '.m4v', '.webm', '.ogv', '.ogg', '.mov')),
+    ('comprimidos', 'Archivos comprimidos', 'bx-archive', ('.zip', '.rar')),
+    ('mapas', 'Mapas / GIS', 'bx-map', ('.kmz', '.lpk')),
+    ('otros', 'Otros', 'bx-file', ()),
+)
+_ORDEN_CATEGORIAS = {
+    clave: indice for indice, (clave, _n, _i, _e)
+    in enumerate(CATEGORIAS_DOCUMENTO)
+}
+
 _TABLA_VERIFICADA = False
 
 
@@ -97,6 +115,38 @@ def _info_tipo(extension):
         (extension or '').lower(),
         ('Archivo', 'bx-file', 'otro', False),
     )
+
+
+def _categoria_documento(extension):
+    """Devuelve (clave, nombre, icono) del grupo al que pertenece el archivo."""
+    ext = (extension or '').lower()
+    for clave, nombre, icono, extensiones in CATEGORIAS_DOCUMENTO:
+        if ext in extensiones:
+            return clave, nombre, icono
+    return 'otros', 'Otros', 'bx-file'
+
+
+def _agrupar_documentos(docs):
+    """Agrupa documentos por tipo conservando el orden de las categorías."""
+    agrupados = {}
+    for doc in docs:
+        clave = doc.get('grupo') or 'otros'
+        if clave not in agrupados:
+            agrupados[clave] = {
+                'clave': clave,
+                'nombre': doc.get('grupo_nombre') or 'Otros',
+                'icono': doc.get('grupo_icono') or 'bx-file',
+                'docs': [],
+                'total': 0,
+            }
+        agrupados[clave]['docs'].append(doc)
+    salida = sorted(
+        agrupados.values(),
+        key=lambda g: _ORDEN_CATEGORIAS.get(g['clave'], 99),
+    )
+    for grupo in salida:
+        grupo['total'] = len(grupo['docs'])
+    return salida
 
 
 def es_previsualizable(extension):
@@ -219,6 +269,7 @@ def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos):
         subruta = ''
     meta = metadatos.get(rel.lower())
     tipo, icono, tipo_clave, previsualizable = _info_tipo(extension)
+    grupo, grupo_nombre, grupo_icono = _categoria_documento(extension)
     if meta:
         titulo = meta['descripcion'] or nombre
         descripcion = meta['descripcion']
@@ -247,6 +298,9 @@ def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos):
         'tipo': tipo,
         'tipo_clave': tipo_clave,
         'icono': icono,
+        'grupo': grupo,
+        'grupo_nombre': grupo_nombre,
+        'grupo_icono': grupo_icono,
         'previsualizable': previsualizable,
         'tamano': estado.st_size,
         'tamano_txt': _tamano_txt(estado.st_size),
@@ -268,14 +322,15 @@ def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos):
         if os.path.isdir(ruta):
             if nombre.startswith('.'):
                 continue
-            sub_docs, sub_carpetas, sub_total = _leer_carpeta(
-                ruta, anio, carpeta_anio, metadatos)
+            sub_docs, sub_docs_grupos, sub_carpetas, sub_total = (
+                _leer_carpeta(ruta, anio, carpeta_anio, metadatos))
             rel_carpeta = os.path.relpath(
                 ruta, RAIZ_VERTIMIENTOS).replace('\\', '/')
             carpetas.append({
                 'nombre': nombre,
                 'ruta': rel_carpeta,
                 'docs': sub_docs,
+                'docs_grupos': sub_docs_grupos,
                 'carpetas': sub_carpetas,
                 'total': sub_total,
             })
@@ -289,9 +344,10 @@ def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos):
         0 if d['subido'] else 1,
         d['nombre'].lower(),
     ))
+    docs_grupos = _agrupar_documentos(docs)
     carpetas.sort(key=lambda c: c['nombre'].lower())
     total = len(docs) + sum(c['total'] for c in carpetas)
-    return docs, carpetas, total
+    return docs, docs_grupos, carpetas, total
 
 
 def listar_documentos():
@@ -313,12 +369,13 @@ def listar_documentos():
     anios.sort(key=lambda x: x[0], reverse=True)
 
     for anio, _nombre_anio, carpeta_anio in anios:
-        docs, carpetas, total = _leer_carpeta(
+        docs, docs_grupos, carpetas, total = _leer_carpeta(
             carpeta_anio, anio, carpeta_anio, metadatos)
         if total or carpetas:
             grupos.append({
                 'anio': anio,
                 'docs': docs,
+                'docs_grupos': docs_grupos,
                 'carpetas': carpetas,
                 'total': total,
             })

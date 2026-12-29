@@ -261,6 +261,54 @@
     font-size: 0.72rem;
     font-style: italic;
   }
+  .vert-tipo-grupo {
+    border-top: 1px solid var(--ga-line);
+    background: #fff;
+  }
+  .vert-tipo-grupo:first-child { border-top: 0; }
+  .vert-carpeta-body > .vert-tipo-grupo:first-child { border-top: 0; }
+  .vert-tipo-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px 4px;
+    color: var(--ga-ink-3);
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .vert-tipo-head i { color: var(--ga-brand); font-size: 0.9rem; }
+  .vert-tipo-meta {
+    margin-left: auto;
+    color: var(--ga-ink-3);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .vert-tipo-docs { display: flex; flex-direction: column; }
+  .vert-tipo-docs .vert-doc {
+    border-top: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .vert-tipo-docs .vert-doc + .vert-doc {
+    border-top: 1px dashed color-mix(in srgb, var(--ga-line) 75%, transparent);
+  }
+  .vert-lista > .vert-tipo-grupo {
+    margin: 0 12px 9px;
+    border: 1px solid var(--ga-line);
+    border-radius: 9px;
+    overflow: hidden;
+    background: #fdfcf9;
+  }
+  .vert-lista > .vert-tipo-grupo:first-child { margin-top: 9px; }
+  .vert-lista > .vert-carpeta + .vert-tipo-grupo { margin-top: 2px; }
+  .vert-lista > .vert-tipo-grupo .vert-tipo-head {
+    padding: 8px 11px 5px;
+    background: color-mix(in srgb, var(--ga-brand) 4%, #fff);
+  }
   .vert-vacio {
     margin-top: 16px;
     padding: 24px 16px;
@@ -484,6 +532,23 @@
         </article>
 {% endmacro %}
 
+{% macro render_grupos_documentos(grupos_docs) %}
+  {% for g in grupos_docs %}
+  <div class="vert-tipo-grupo" data-tipo-grupo="{{ g.clave }}">
+    <div class="vert-tipo-head">
+      <i class='bx {{ g.icono }}' aria-hidden="true"></i>
+      <span>{{ g.nombre }}</span>
+      <span class="vert-tipo-meta">
+        {{ g.total }} documento{% if g.total != 1 %}s{% endif %}
+      </span>
+    </div>
+    <div class="vert-tipo-docs">
+      {% for d in g.docs %}{{ render_documento(d) }}{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+{% endmacro %}
+
 {% macro render_carpeta(carpeta) %}
         <details class="vert-carpeta" data-carpeta="{{ carpeta.ruta }}">
           <summary class="vert-carpeta-head">
@@ -496,7 +561,7 @@
           </summary>
           <div class="vert-carpeta-body">
             {% for sub in carpeta.carpetas %}{{ render_carpeta(sub) }}{% endfor %}
-            {% for d in carpeta.docs %}{{ render_documento(d) }}{% endfor %}
+            {{ render_grupos_documentos(carpeta.docs_grupos) }}
             {% if not carpeta.carpetas and not carpeta.docs %}
             <div class="vert-carpeta-vacia">Carpeta vacía</div>
             {% endif %}
@@ -559,7 +624,7 @@
   <div class="vert-grupos" id="vertGrupos">
     {% for grupo in grupos %}
     <details class="vert-anio" id="anio-{{ grupo.anio }}"
-             data-anio="{{ grupo.anio }}"{% if loop.first %} open{% endif %}>
+             data-anio="{{ grupo.anio }}">
       <summary class="vert-anio-head">
         <span class="vert-anio-num">{{ grupo.anio }}</span>
         <span class="vert-anio-meta">
@@ -569,7 +634,7 @@
       </summary>
       <div class="vert-lista">
         {% for carpeta in grupo.carpetas %}{{ render_carpeta(carpeta) }}{% endfor %}
-        {% for d in grupo.docs %}{{ render_documento(d) }}{% endfor %}
+        {{ render_grupos_documentos(grupo.docs_grupos) }}
       </div>
     </details>
     {% endfor %}
@@ -746,6 +811,20 @@
           } else {
             carpeta.hidden = false;
           }
+        });
+      Array.prototype.forEach.call(
+        grupo.querySelectorAll('.vert-tipo-grupo'), function (tipoGrupo) {
+          var nTipo = tipoGrupo.querySelectorAll(
+            '.vert-doc:not([hidden])').length;
+          var metaTipo = null;
+          for (var j = 0; j < tipoGrupo.children.length; j += 1) {
+            if (tipoGrupo.children[j].classList.contains('vert-tipo-head')) {
+              metaTipo = tipoGrupo.children[j].querySelector('.vert-tipo-meta');
+              break;
+            }
+          }
+          if (metaTipo) metaTipo.textContent = textoDocumento(nTipo);
+          tipoGrupo.hidden = nTipo === 0;
         });
       grupo.hidden = n === 0;
       var meta = grupo.querySelector('.vert-anio-meta');
