@@ -58,10 +58,12 @@ def vista_lotes():
         cur.close()
         conn.close()
 
-    # El rol PRODUCCION ve SAN MARTIN y los externos con Levante externo = SI
+    # Los roles PRODUCCION y Veterinario ven SAN MARTIN y los externos con Levante externo = SI
+    from models.permisos_roles import normalizar_rol, es_veterinario
     rol = (session.get('user_rol') or '').strip()
+    es_produccion = normalizar_rol(rol) == 'produccion' or es_veterinario(rol)
     empresa_filtro = None
-    if rol == 'PRODUCCION':
+    if es_produccion:
         empresa_filtro = next(
             (e['id'] for e in lista_empresas
              if e['nombre'].strip().upper() == 'SAN MARTIN'), None)
@@ -174,9 +176,11 @@ def guardar_lote():
     # Reglas de empresa:
     # - PRODUCCION crea solo lotes SAN MARTIN y conserva la empresa al editar.
     # - SAN MARTIN nunca lleva Levante externo.
+    from models.permisos_roles import normalizar_rol, es_veterinario
     rol = (session.get('user_rol') or '').strip()
+    es_produccion = normalizar_rol(rol) == 'produccion' or es_veterinario(rol)
     san_martin_id = _empresa_id_por_nombre('SAN MARTIN')
-    if rol == 'PRODUCCION':
+    if es_produccion:
         if id_lote:
             existente = lotes_model.fetch_lote_por_id(id_lote)
             if existente and existente.get('empresa_id'):
@@ -282,8 +286,10 @@ def actualizar_cabecera():
     if not lote or not columna:
         return jsonify({'status': 'error', 'msg': 'Faltan datos'}), 400
 
-    # Un usuario de PRODUCCION no puede mover el lote a otra empresa
-    if (session.get('user_rol') or '').strip() == 'PRODUCCION' and columna == 'empresa_id':
+    # Un usuario de PRODUCCION o Veterinario no puede mover el lote a otra empresa
+    from models.permisos_roles import normalizar_rol, es_veterinario
+    rol_actual = session.get('user_rol')
+    if (normalizar_rol(rol_actual) == 'produccion' or es_veterinario(rol_actual)) and columna == 'empresa_id':
         return jsonify({
             'status': 'error',
             'msg': 'No tiene permisos para cambiar la empresa del lote.'

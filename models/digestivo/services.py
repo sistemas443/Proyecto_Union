@@ -509,7 +509,8 @@ def listar_lotes(semana, solo_evaluados=False, solo_activos=False,
     """Lotes disponibles para registrar o consultar, con su estado."""
     with model.conexion_lectura_digestivo():
         lotes = model.listar_lotes(semana, incluir_peso=incluir_peso)
-        if (rol or '').strip().upper() == 'PRODUCCION':
+        from models.permisos_roles import normalizar_rol, es_veterinario
+        if normalizar_rol(rol) == 'produccion' or es_veterinario(rol):
             nombre = 'SAN MARTIN'
             lotes = [
                 l for l in lotes
