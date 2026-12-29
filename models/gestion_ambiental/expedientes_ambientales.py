@@ -1,9 +1,9 @@
-"""Expedientes de Vertimientos: archivos y metadata en master_ga.
+"""Expedientes ambientales: archivos y metadata en master_ga.
 
-Los documentos viven en la carpeta del proyecto
-`CONTROL DE EXPEDIENTES (CORNARE)/VERTIMIENTOS/<año>/...` y los datos del
-formulario (fecha, radicado, año, descripción) se guardan en la tabla
-`ga_expedientes_vertimientos` de master_ga.
+Los documentos viven en la carpeta central de archivos
+(`AVICOLA_ARCHIVOS_DIR/expedientes/CONTROL DE EXPEDIENTES (CORNARE)/...`) y los
+datos del formulario se guardan en la tabla `ga_expedientes_documentos` de
+master_ga, separados por `categoria` (Vertimientos, Uso de suelos, etc.).
 """
 
 import mimetypes
@@ -14,7 +14,39 @@ from datetime import date, datetime
 from models import archivos
 from models.base import get_ga_connection
 
-RAIZ_VERTIMIENTOS = archivos.ruta_expedientes('VERTIMIENTOS')
+CATEGORIA_POR_DEFECTO = 'vertimientos'
+CATEGORIAS_EXPEDIENTES = {
+    'vertimientos': {
+        'nombre': 'Vertimientos',
+        'carpeta': 'VERTIMIENTOS',
+    },
+    'uso-suelos': {
+        'nombre': 'Uso de suelos',
+        'carpeta': 'USOS DE SUELO (PLANEACIÓN)',
+    },
+}
+TABLA_DOCUMENTOS = 'ga_expedientes_documentos'
+
+
+def es_categoria(clave):
+    return (clave or '').strip().lower() in CATEGORIAS_EXPEDIENTES
+
+
+def categoria_info(categoria):
+    return CATEGORIAS_EXPEDIENTES.get(
+        (categoria or '').strip().lower() or CATEGORIA_POR_DEFECTO)
+
+
+def nombre_categoria(categoria):
+    info = categoria_info(categoria) or {}
+    return info.get('nombre') or 'Expedientes'
+
+
+def raiz_categoria(categoria):
+    info = categoria_info(categoria)
+    if not info:
+        raise ValueError('Categoría de expediente no válida.')
+    return archivos.ruta_expedientes(info['carpeta'])
 
 EXTENSIONES_PERMITIDAS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx')
 TAMANO_MAXIMO = 200 * 1024 * 1024  # 200 MB por archivo
@@ -169,25 +201,46 @@ def _asegurar_tabla(conn):
     try:
         cur.execute(
             """
-            CREATE TABLE IF NOT EXISTS ga_expedientes_vertimientos (
+            CREATE TABLE IF NOT EXISTS ga_expedientes_documentos (
                 id BIGSERIAL PRIMARY KEY,
+                categoria VARCHAR(80) NOT NULL DEFAULT 'vertimientos',
                 fecha DATE NOT NULL,
                 radicado VARCHAR(160) NOT NULL,
                 anio INTEGER NOT NULL,
                 descripcion TEXT NOT NULL,
                 archivo_nombre VARCHAR(300) NOT NULL,
-                archivo_ruta VARCHAR(1000) NOT NULL UNIQUE,
+                archivo_ruta VARCHAR(1000) NOT NULL,
                 archivo_mime VARCHAR(150),
                 archivo_tamano BIGINT,
                 creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
-                creado_por INTEGER
+                creado_por INTEGER,
+                UNIQUE (categoria, archivo_ruta)
             )
             """
         )
         cur.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_ga_exp_vert_anio
-            ON ga_expedientes_vertimientos (anio)
+            CREATE INDEX IF NOT EXISTS idx_ga_exp_doc_cat_anio
+            ON ga_expedientes_documentos (categoria, anio)
+            """
+        )
+        # Conserva registros de la tabla anterior de Vertimientos si existían.
+        cur.execute(
+            """
+            DO $$
+            BEGIN
+                IF to_regclass('public.ga_expedientes_vertimientos') IS NOT NULL THEN
+                    INSERT INTO ga_expedientes_documentos
+                        (categoria, fecha, radicado, anio, descripcion,
+                         archivo_nombre, archivo_ruta, archivo_mime,
+                         archivo_tamano, creado_en, creado_por)
+                    SELECT 'vertimientos', fecha, radicado, anio, descripcion,
+                           archivo_nombre, archivo_ruta, archivo_mime,
+                           archivo_tamano, creado_en, creado_por
+                    FROM ga_expedientes_vertimientos
+                    ON CONFLICT (categoria, archivo_ruta) DO NOTHING;
+                END IF;
+            END $$
             """
         )
         conn.commit()
@@ -199,8 +252,8 @@ def _asegurar_tabla(conn):
         cur.close()
 
 
-def listar_metadatos():
-    """{ruta_relativa_en_minusculas: fila} de los registros del formulario."""
+def listar_metadatos(categoria=CATEGORIA_POR_DEFECTO):
+    """{ruta_relativa_en_minusculas: fila} de los registros de la categoría."""
     conn = None
     cur = None
     try:
@@ -212,9 +265,11 @@ def listar_metadatos():
             SELECT id, fecha, radicado, anio, descripcion,
                    archivo_nombre, archivo_ruta, archivo_mime,
                    archivo_tamano, creado_en
-            FROM ga_expedientes_vertimientos
+            FROM ga_expedientes_documentos
+            WHERE categoria = %s
             ORDER BY id DESC
-            """
+            """,
+            (categoria,),
         )
         filas = cur.fetchall()
         conn.rollback()
@@ -251,7 +306,8 @@ def listar_metadatos():
             conn.close()
 
 
-def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos):
+def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos,
+                    raiz_categoria):
     nombre = os.path.basename(ruta_abs)
     minuscula = nombre.lower()
     if (minuscula == 'desktop.ini' or minuscula.startswith('~$')
@@ -262,7 +318,7 @@ def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos):
     except OSError:
         return None
     extension = os.path.splitext(nombre)[1].lower()
-    rel = os.path.relpath(ruta_abs, RAIZ_VERTIMIENTOS).replace('\\', '/')
+    rel = os.path.relpath(ruta_abs, raiz_categoria).replace('\\', '/')
     subruta = os.path.relpath(
         os.path.dirname(ruta_abs), carpeta_anio).replace('\\', '/')
     if subruta == '.':
@@ -286,7 +342,7 @@ def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos):
         creado_en = ''
     return {
         'id': meta['id'] if meta else None,
-        'anio': anio,
+        'anio': (meta['anio'] if meta and meta.get('anio') else anio),
         'nombre': nombre,
         'titulo': titulo,
         'descripcion': descripcion,
@@ -309,7 +365,8 @@ def _doc_desde_ruta(anio, ruta_abs, carpeta_anio, metadatos):
     }
 
 
-def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos):
+def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos,
+                  raiz_categoria):
     """Devuelve (documentos, subcarpetas, total) de una carpeta."""
     docs = []
     carpetas = []
@@ -323,9 +380,10 @@ def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos):
             if nombre.startswith('.'):
                 continue
             sub_docs, sub_docs_grupos, sub_carpetas, sub_total = (
-                _leer_carpeta(ruta, anio, carpeta_anio, metadatos))
+                _leer_carpeta(
+                    ruta, anio, carpeta_anio, metadatos, raiz_categoria))
             rel_carpeta = os.path.relpath(
-                ruta, RAIZ_VERTIMIENTOS).replace('\\', '/')
+                ruta, raiz_categoria).replace('\\', '/')
             carpetas.append({
                 'nombre': nombre,
                 'ruta': rel_carpeta,
@@ -336,7 +394,7 @@ def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos):
             })
         elif os.path.isfile(ruta):
             doc = _doc_desde_ruta(
-                anio, ruta, carpeta_anio, metadatos)
+                anio, ruta, carpeta_anio, metadatos, raiz_categoria)
             if doc:
                 docs.append(doc)
 
@@ -350,35 +408,79 @@ def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos):
     return docs, docs_grupos, carpetas, total
 
 
-def listar_documentos():
-    """Árbol por año y carpetas: archivos existentes + metadata."""
-    if not os.path.isdir(RAIZ_VERTIMIENTOS):
+def listar_documentos(categoria=CATEGORIA_POR_DEFECTO):
+    """Árbol por años/carpetas: archivos existentes + metadata."""
+    raiz = raiz_categoria(categoria)
+    if not os.path.isdir(raiz):
         return []
-    metadatos = listar_metadatos()
-    grupos = []
-
+    metadatos = listar_metadatos(categoria)
     anios = []
+    otras = []
+    docs_raiz = []
     try:
-        for entrada in os.listdir(RAIZ_VERTIMIENTOS):
-            ruta = os.path.join(RAIZ_VERTIMIENTOS, entrada)
-            if os.path.isdir(ruta) and re.fullmatch(r'\d{4}', entrada):
-                anios.append((int(entrada), entrada, ruta))
+        entradas = os.listdir(raiz)
     except OSError as e:
-        print(f"[GA VERTIMIENTOS] No se pudo leer la carpeta: {e}")
+        print(f"[GA EXPEDIENTES] No se pudo leer la carpeta: {e}")
         return []
-    anios.sort(key=lambda x: x[0], reverse=True)
 
-    for anio, _nombre_anio, carpeta_anio in anios:
-        docs, docs_grupos, carpetas, total = _leer_carpeta(
-            carpeta_anio, anio, carpeta_anio, metadatos)
-        if total or carpetas:
-            grupos.append({
-                'anio': anio,
-                'docs': docs,
-                'docs_grupos': docs_grupos,
-                'carpetas': carpetas,
-                'total': total,
-            })
+    for entrada in entradas:
+        if entrada.startswith('.'):
+            continue
+        ruta = os.path.join(raiz, entrada)
+        if os.path.isdir(ruta):
+            if re.fullmatch(r'\d{4}', entrada):
+                anio = int(entrada)
+                docs, docs_grupos, carpetas, total = _leer_carpeta(
+                    ruta, anio, ruta, metadatos, raiz)
+                if total or carpetas:
+                    anios.append({
+                        'anio': anio,
+                        'id': entrada,
+                        'nombre': entrada,
+                        'tipo': 'anio',
+                        'docs': docs,
+                        'docs_grupos': docs_grupos,
+                        'carpetas': carpetas,
+                        'total': total,
+                    })
+            else:
+                docs, docs_grupos, carpetas, total = _leer_carpeta(
+                    ruta, None, ruta, metadatos, raiz)
+                if total or carpetas:
+                    otras.append({
+                        'anio': None,
+                        'id': entrada,
+                        'nombre': entrada,
+                        'tipo': 'carpeta',
+                        'docs': docs,
+                        'docs_grupos': docs_grupos,
+                        'carpetas': carpetas,
+                        'total': total,
+                    })
+        elif os.path.isfile(ruta):
+            doc = _doc_desde_ruta(
+                None, ruta, raiz, metadatos, raiz)
+            if doc:
+                docs_raiz.append(doc)
+
+    anios.sort(key=lambda g: g['anio'], reverse=True)
+    otras.sort(key=lambda g: g['nombre'].lower())
+    grupos = anios + otras
+    if docs_raiz:
+        docs_raiz.sort(key=lambda d: (
+            0 if d['subido'] else 1,
+            d['nombre'].lower(),
+        ))
+        grupos.append({
+            'anio': None,
+            'id': '_general',
+            'nombre': 'Documentos generales',
+            'tipo': 'general',
+            'docs': docs_raiz,
+            'docs_grupos': _agrupar_documentos(docs_raiz),
+            'carpetas': [],
+            'total': len(docs_raiz),
+        })
     return grupos
 
 
@@ -392,15 +494,13 @@ def _normalizar_carpeta(carpeta):
     return '/'.join(partes)
 
 
-def resolver_carpeta(carpeta):
+def resolver_carpeta(carpeta, categoria=CATEGORIA_POR_DEFECTO):
     """Devuelve (ruta_absoluta, ruta_relativa) si la carpeta existe y es segura."""
     rel = _normalizar_carpeta(carpeta)
     if rel is None or not rel:
         return None, rel or ''
     partes = rel.split('/')
-    if not re.fullmatch(r'\d{4}', partes[0]):
-        return None, rel
-    base = os.path.realpath(RAIZ_VERTIMIENTOS)
+    base = os.path.realpath(raiz_categoria(categoria))
     candidato = os.path.realpath(os.path.join(base, *partes))
     base_norm = os.path.normcase(base)
     cand_norm = os.path.normcase(candidato)
@@ -414,9 +514,9 @@ def resolver_carpeta(carpeta):
     return candidato, rel
 
 
-def crear_carpeta(carpeta_padre, nombre):
-    """Crea una subcarpeta dentro de VERTIMIENTOS y devuelve su ruta relativa."""
-    padre_abs, padre_rel = resolver_carpeta(carpeta_padre)
+def crear_carpeta(carpeta_padre, nombre, categoria=CATEGORIA_POR_DEFECTO):
+    """Crea una subcarpeta dentro de la categoría y devuelve su ruta relativa."""
+    padre_abs, padre_rel = resolver_carpeta(carpeta_padre, categoria)
     if not padre_abs:
         raise ValueError('Selecciona una ubicación válida para la nueva carpeta.')
     nombre_original = str(nombre or '').strip()
@@ -452,19 +552,22 @@ def crear_carpeta(carpeta_padre, nombre):
     return '%s/%s' % (padre_rel, nombre_limpio)
 
 
-def _preparar_destino(carpeta_texto, anio_texto):
+def _preparar_destino(carpeta_texto, anio_texto,
+                      categoria=CATEGORIA_POR_DEFECTO):
     """Resuelve (año, carpeta_absoluta, carpeta_relativa) para guardar."""
     if (carpeta_texto or '').strip():
-        carpeta_abs, carpeta_rel = resolver_carpeta(carpeta_texto)
+        carpeta_abs, carpeta_rel = resolver_carpeta(carpeta_texto, categoria)
         if not carpeta_abs:
             raise ValueError('Selecciona una carpeta destino válida.')
-        try:
-            anio = int(carpeta_rel.split('/')[0])
-        except (TypeError, ValueError):
-            raise ValueError('Selecciona una carpeta destino válida.')
-        if not 2000 <= anio <= 2100:
-            raise ValueError('El año debe estar entre 2000 y 2100.')
-        return anio, carpeta_abs, carpeta_rel
+        primera = carpeta_rel.split('/')[0]
+        if re.fullmatch(r'\d{4}', primera):
+            anio = int(primera)
+            if not 2000 <= anio <= 2100:
+                raise ValueError('El año debe estar entre 2000 y 2100.')
+            return anio, carpeta_abs, carpeta_rel
+        # Carpetas generales sin año (por ejemplo Mapas de zonificación):
+        # el año del registro se deriva de la fecha.
+        return None, carpeta_abs, carpeta_rel
 
     try:
         anio = int(str(anio_texto or '').strip())
@@ -472,17 +575,17 @@ def _preparar_destino(carpeta_texto, anio_texto):
         raise ValueError('Ingresa un año válido.')
     if not 2000 <= anio <= 2100:
         raise ValueError('El año debe estar entre 2000 y 2100.')
-    carpeta_abs = os.path.join(RAIZ_VERTIMIENTOS, str(anio))
+    carpeta_abs = os.path.join(raiz_categoria(categoria), str(anio))
     os.makedirs(carpeta_abs, exist_ok=True)
     return anio, carpeta_abs, str(anio)
 
 
-def resolver_archivo(ruta):
-    """Devuelve la ruta absoluta segura dentro de VERTIMIENTOS o None."""
+def resolver_archivo(ruta, categoria=CATEGORIA_POR_DEFECTO):
+    """Devuelve la ruta absoluta segura dentro de la categoría o None."""
     ruta = (ruta or '').replace('\\', '/').strip()
     if not ruta or ruta.startswith('/') or '\x00' in ruta:
         return None
-    base = os.path.realpath(RAIZ_VERTIMIENTOS)
+    base = os.path.realpath(raiz_categoria(categoria))
     if not ruta:
         return None
     candidato = os.path.realpath(os.path.join(
@@ -540,10 +643,14 @@ def _validar_datos(fecha_texto, radicado_texto, anio_texto,
     if len(radicado) > 160:
         raise ValueError('El N° de radicado no puede superar 160 caracteres.')
 
-    try:
-        anio = int(str(anio_texto or '').strip())
-    except (TypeError, ValueError):
-        raise ValueError('Ingresa un año válido.')
+    anio_txt = str(anio_texto or '').strip()
+    if not anio_txt:
+        anio = fecha.year
+    else:
+        try:
+            anio = int(anio_txt)
+        except (TypeError, ValueError):
+            raise ValueError('Ingresa un año válido.')
     if not 2000 <= anio <= 2100:
         raise ValueError('El año debe estar entre 2000 y 2100.')
 
@@ -571,12 +678,15 @@ def _validar_datos(fecha_texto, radicado_texto, anio_texto,
 
 def guardar_registros(fecha_texto, radicado_texto, anio_texto,
                       descripcion_texto, archivos, usuario_id=None,
-                      carpeta_texto=None):
+                      carpeta_texto=None, categoria=CATEGORIA_POR_DEFECTO):
     """Guarda archivos nuevos en la carpeta destino y su metadata."""
     anio_destino, carpeta_anio, carpeta_rel = _preparar_destino(
-        carpeta_texto, anio_texto)
+        carpeta_texto, anio_texto, categoria)
     fecha, radicado, anio, descripcion, validos = _validar_datos(
-        fecha_texto, radicado_texto, str(anio_destino), descripcion_texto, archivos)
+        fecha_texto, radicado_texto,
+        '' if anio_destino is None else str(anio_destino),
+        descripcion_texto, archivos)
+    anio_final = anio_destino if anio_destino is not None else anio
 
     os.makedirs(carpeta_anio, exist_ok=True)
 
@@ -603,13 +713,14 @@ def guardar_registros(fecha_texto, radicado_texto, anio_texto,
             mime = MIME_POR_EXT.get(extension) or mime_de(nombre)
             cur.execute(
                 """
-                INSERT INTO ga_expedientes_vertimientos
-                    (fecha, radicado, anio, descripcion, archivo_nombre,
-                     archivo_ruta, archivo_mime, archivo_tamano, creado_por)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO ga_expedientes_documentos
+                    (categoria, fecha, radicado, anio, descripcion,
+                     archivo_nombre, archivo_ruta, archivo_mime,
+                     archivo_tamano, creado_por)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
-                (fecha, radicado, anio_destino, descripcion,
+                (categoria, fecha, radicado, anio_final, descripcion,
                  os.path.basename(destino), rel, mime, tamano, usuario_id),
             )
             nuevo_id = cur.fetchone()[0]
@@ -617,7 +728,7 @@ def guardar_registros(fecha_texto, radicado_texto, anio_texto,
                 'id': nuevo_id,
                 'fecha': fecha.isoformat(),
                 'radicado': radicado,
-                'anio': anio_destino,
+                'anio': anio_final,
                 'carpeta': carpeta_rel,
                 'descripcion': descripcion,
                 'archivo_nombre': os.path.basename(destino),

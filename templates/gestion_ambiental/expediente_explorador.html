@@ -1,6 +1,6 @@
 {% extends 'generales/layout.html' %}
 
-{% block title %}Vertimientos · Expedientes ambientales — Gestión Ambiental{% endblock %}
+{% block title %}{{ modulo.nombre }} · Expedientes ambientales — Gestión Ambiental{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
@@ -728,7 +728,7 @@
   </header>
 
   <div class="vexplorador">
-    <aside class="vexplorador-arbol" aria-label="Carpetas de Vertimientos">
+    <aside class="vexplorador-arbol" aria-label="Carpetas de {{ modulo.nombre }}">
       <div class="vexplorador-arbol-head">
         <span><i class='bx bx-folder-open' aria-hidden="true"></i> Carpetas</span>
         <span class="vexplorador-arbol-total" id="arbolTotal">
@@ -816,13 +816,13 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <form method="post"
-            action="{{ url_for('gestion_ambiental.expediente_vertimientos_guardar', linea=linea_slug) }}"
+            action="{{ url_for('gestion_ambiental.expediente_categoria_guardar', categoria=categoria, linea=linea_slug) }}"
             enctype="multipart/form-data" id="formNuevoVertimiento">
         <input type="hidden" name="linea" value="{{ linea_slug }}">
         <div class="modal-header">
           <h5 class="modal-title" id="nuevoVertimientoTitulo">
             <i class='bx bx-cloud-upload me-1' aria-hidden="true"></i>
-            Subir archivo de vertimiento
+            Subir archivo
           </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"
                   aria-label="Cerrar"></button>
@@ -893,7 +893,7 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <form method="post"
-            action="{{ url_for('gestion_ambiental.expediente_vertimientos_carpeta', linea=linea_slug) }}"
+            action="{{ url_for('gestion_ambiental.expediente_categoria_carpeta', categoria=categoria, linea=linea_slug) }}"
             id="formNuevaCarpeta">
         <input type="hidden" name="linea" value="{{ linea_slug }}">
         <input type="hidden" name="carpeta_padre" id="nuevaCarpetaPadre" value="">
@@ -945,7 +945,7 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
 <script type="application/json" id="vertDatos">{{ datos_explorador | tojson }}</script>
-<script type="application/json" id="vertConfig">{{ {'carpeta_inicial': carpeta_inicial, 'hoy': hoy_iso, 'anio_actual': anio_actual} | tojson }}</script>
+<script type="application/json" id="vertConfig">{{ config_explorador | tojson }}</script>
 <script>
 (function () {
   'use strict';
@@ -990,6 +990,13 @@
       if (nodo.carpetas) indexar(nodo.carpetas, nodo.id);
     });
   })(ARBOL, null);
+
+  var DOCS_GENERALES = [];
+  (DOCS['_general'] || []).forEach(function (doc) {
+    doc._carpeta = '';
+    DOCS_GENERALES.push(doc);
+    TODOS_LOS_DOCS.push(doc);
+  });
 
   var estado = {
     carpeta: null,
@@ -1054,7 +1061,7 @@
     raizFila.setAttribute('role', 'treeitem');
     raizFila.innerHTML = '<span class="varbol-toggle is-invisible"></span>' +
       '<i class="bx bx-folder-open varbol-icono" aria-hidden="true"></i>' +
-      '<span class="varbol-nombre">VERTIMIENTOS</span>' +
+      '<span class="varbol-nombre">' + escapeHtml(CONFIG.raiz_nombre || 'Expedientes') + '</span>' +
       '<span class="varbol-count">' + (DATOS.total || 0) + '</span>';
     raizFila.addEventListener('click', function () { seleccionarCarpeta(null); });
     cont.appendChild(raizFila);
@@ -1089,7 +1096,8 @@
       });
     }
 
-    var icono = crear('i', 'bx bx-folder varbol-icono');
+    var icono = crear('i', 'bx ' +
+      (nodo.tipo === 'anio' ? 'bx-calendar' : 'bx-folder') + ' varbol-icono');
     icono.setAttribute('aria-hidden', 'true');
     var nombre = crear('span', 'varbol-nombre', nodo.nombre);
     nombre.title = nodo.nombre;
@@ -1221,7 +1229,7 @@
         cont.appendChild(btn);
       }
     }
-    agregar('VERTIMIENTOS', null, !estado.carpeta);
+    agregar(CONFIG.raiz_nombre || 'Expedientes', null, !estado.carpeta);
     if (estado.carpeta) {
       var partes = estado.carpeta.split('/');
       var ruta = '';
@@ -1483,19 +1491,42 @@
     }
 
     if (!estado.carpeta) {
-      if (!ARBOL.length) {
-        cont.appendChild(crear('div', 'vert-vacio', 'Aún no hay carpetas en Vertimientos.'));
+      if (!ARBOL.length && !DOCS_GENERALES.length) {
+        cont.appendChild(crear('div', 'vert-vacio',
+          'Aún no hay carpetas en ' + (CONFIG.raiz_nombre || 'este expediente') + '.'));
         return;
       }
-      var tituloAnios = crear('h2', 'vert-subtitulo');
-      tituloAnios.innerHTML = '<i class="bx bx-calendar" aria-hidden="true"></i> Años <span>' +
-        ARBOL.length + '</span>';
-      cont.appendChild(tituloAnios);
-      var gridAnios = crear('div', 'vexplorador-carpetas');
-      ARBOL.forEach(function (nodo) {
-        gridAnios.appendChild(crearCarpetaCard(nodo, true));
-      });
-      cont.appendChild(gridAnios);
+      var aniosNodos = ARBOL.filter(function (n) { return n.tipo === 'anio'; });
+      var otrasCarpetas = ARBOL.filter(function (n) { return n.tipo !== 'anio'; });
+      if (aniosNodos.length) {
+        var tituloAnios = crear('h2', 'vert-subtitulo');
+        tituloAnios.innerHTML = '<i class="bx bx-calendar" aria-hidden="true"></i> Años <span>' +
+          aniosNodos.length + '</span>';
+        cont.appendChild(tituloAnios);
+        var gridAnios = crear('div', 'vexplorador-carpetas');
+        aniosNodos.forEach(function (nodo) {
+          gridAnios.appendChild(crearCarpetaCard(nodo, true));
+        });
+        cont.appendChild(gridAnios);
+      }
+      if (otrasCarpetas.length) {
+        var tituloCarpetasRaiz = crear('h2', 'vert-subtitulo');
+        tituloCarpetasRaiz.innerHTML = '<i class="bx bx-folder" aria-hidden="true"></i> Carpetas <span>' +
+          otrasCarpetas.length + '</span>';
+        cont.appendChild(tituloCarpetasRaiz);
+        var gridCarpetasRaiz = crear('div', 'vexplorador-carpetas');
+        otrasCarpetas.forEach(function (nodo) {
+          gridCarpetasRaiz.appendChild(crearCarpetaCard(nodo, false));
+        });
+        cont.appendChild(gridCarpetasRaiz);
+      }
+      if (DOCS_GENERALES.length) {
+        var tituloGenerales = crear('h2', 'vert-subtitulo');
+        tituloGenerales.innerHTML = '<i class="bx bx-file" aria-hidden="true"></i> Documentos generales <span>' +
+          DOCS_GENERALES.length + '</span>';
+        cont.appendChild(tituloGenerales);
+        cont.appendChild(renderGrupos(DOCS_GENERALES, false));
+      }
       return;
     }
 
@@ -1701,7 +1732,15 @@
   function actualizarAnio() {
     if (!selectDestino || !campoAnio) return;
     var valor = selectDestino.value || '';
-    campoAnio.value = valor.split('/')[0] || '';
+    var primero = valor.split('/')[0] || '';
+    if (/^\d{4}$/.test(primero)) {
+      campoAnio.value = primero;
+      return;
+    }
+    var fecha = $('vertFecha');
+    var anioFecha = (fecha && /^\d{4}/.test(fecha.value || ''))
+      ? fecha.value.slice(0, 4) : String(CONFIG.anio_actual || '');
+    campoAnio.value = anioFecha;
   }
 
   function formatoTamano(bytes) {
@@ -1759,6 +1798,10 @@
   }
   if (selectDestino) {
     selectDestino.addEventListener('change', actualizarAnio);
+  }
+  var campoFechaSubida = $('vertFecha');
+  if (campoFechaSubida) {
+    campoFechaSubida.addEventListener('change', actualizarAnio);
   }
   if (dropzone && inputArchivos) {
     dropzone.addEventListener('click', function () { inputArchivos.click(); });

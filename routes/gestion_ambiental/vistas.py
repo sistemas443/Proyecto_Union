@@ -41,7 +41,7 @@ from models.gestion_ambiental import services
 from models.gestion_ambiental.consultas import anios_con_datos
 from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
-from models.gestion_ambiental import expedientes_vertimientos
+from models.gestion_ambiental import expedientes_ambientales as expedientes_docs
 from models.gestion_ambiental import hoja_vida_equipos
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
@@ -811,16 +811,12 @@ def expedientes_ambientales():
             r'[^a-z0-9]+', '_', (item.get('clave') or '').lower()).strip('_')
         tarjeta['icono_clave'] = 'ga_expedientes_%s_%s' % (
             linea_slug, slug_icono)
-        if item['clave'] == 'vertimientos':
-            tarjeta['url'] = url_for(
-                'gestion_ambiental.expediente_vertimientos',
-                linea=linea_slug)
-            tarjeta['meta'] = 'Documentos'
-        else:
-            tarjeta['url'] = url_for(
-                'gestion_ambiental.expediente_ambiental_detalle',
-                clave=item['clave'], linea=linea_slug)
-            tarjeta['meta'] = 'Abrir'
+        tarjeta['url'] = url_for(
+            'gestion_ambiental.expediente_ambiental_detalle',
+            clave=item['clave'], linea=linea_slug)
+        tarjeta['meta'] = (
+            'Documentos' if expedientes_docs.es_categoria(item['clave'])
+            else 'Abrir')
         tarjetas.append(tarjeta)
 
     return render_template(
@@ -843,23 +839,23 @@ def expedientes_ambientales():
     )
 
 
-def _contexto_expediente_vertimientos():
-    """Datos comunes de la página de Vertimientos (Producción)."""
+def _contexto_expediente_explorador(categoria):
+    """Datos comunes del explorador de una categoría de expedientes."""
     linea_slug = 'produccion'
     info = LINEAS_GENERAL[linea_slug]
     modulo = next((
         item for item in expedientes_ambientales_de(linea_slug)
-        if item['clave'] == 'vertimientos'
+        if item['clave'] == categoria
     ), {
-        'clave': 'vertimientos',
-        'nombre': 'Vertimientos',
-        'detalle': 'Documentos y seguimiento de vertimientos.',
-        'icono': 'bx-water',
+        'clave': categoria,
+        'nombre': expedientes_docs.nombre_categoria(categoria),
+        'detalle': '',
+        'icono': 'bx-folder',
     })
     return linea_slug, info, modulo
 
 
-def _migas_expediente_vertimientos(info, linea_slug, modulo):
+def _migas_expediente_explorador(info, linea_slug, modulo):
     return _migas(
         ('Módulos', url_for('gestion_ambiental.inicio')),
         (info['nombre'],
@@ -872,7 +868,7 @@ def _migas_expediente_vertimientos(info, linea_slug, modulo):
     )
 
 
-def _datos_explorador_vertimientos(grupos):
+def _datos_explorador_expedientes(grupos, categoria):
     """Datos compactos para el explorador de carpetas y documentos."""
     docs_por_carpeta = {}
     total_docs = 0
@@ -888,7 +884,8 @@ def _datos_explorador_vertimientos(grupos):
             'fecha': d.get('fecha'),
             'subruta': d.get('subruta'),
             'ruta': d.get('ruta'),
-            'carpeta': (d.get('ruta') or '').rsplit('/', 1)[0],
+            'carpeta': ((d.get('ruta') or '').rsplit('/', 1)[0]
+                        if '/' in (d.get('ruta') or '') else ''),
             'extension': d.get('extension'),
             'tipo': d.get('tipo'),
             'tipo_clave': d.get('tipo_clave'),
@@ -901,11 +898,11 @@ def _datos_explorador_vertimientos(grupos):
             'tamano_txt': d.get('tamano_txt'),
             'subido': bool(d.get('subido')),
             'url': url_for(
-                'gestion_ambiental.expediente_vertimientos_archivo',
-                ruta=d.get('ruta')),
+                'gestion_ambiental.expediente_categoria_archivo',
+                categoria=categoria, ruta=d.get('ruta')),
             'url_descarga': url_for(
-                'gestion_ambiental.expediente_vertimientos_archivo',
-                ruta=d.get('ruta'), descargar=1),
+                'gestion_ambiental.expediente_categoria_archivo',
+                categoria=categoria, ruta=d.get('ruta'), descargar=1),
         }
 
     def nodo_carpeta(carpeta, anio):
@@ -927,15 +924,20 @@ def _datos_explorador_vertimientos(grupos):
 
     arbol = []
     for grupo in grupos:
-        anio = grupo['anio']
-        anio_id = str(anio)
-        docs_por_carpeta[anio_id] = [
-            doc_json(d) for d in grupo.get('docs') or []]
+        tipo = grupo.get('tipo') or 'anio'
+        anio = grupo.get('anio')
+        id_grupo = grupo.get('id') or str(anio)
         total_docs += grupo.get('total') or 0
+        if tipo == 'general':
+            docs_por_carpeta['_general'] = [
+                doc_json(d) for d in grupo.get('docs') or []]
+            continue
+        docs_por_carpeta[id_grupo] = [
+            doc_json(d) for d in grupo.get('docs') or []]
         arbol.append({
-            'id': anio_id,
-            'nombre': anio_id,
-            'tipo': 'anio',
+            'id': id_grupo,
+            'nombre': grupo.get('nombre') or id_grupo,
+            'tipo': tipo,
             'anio': anio,
             'total': grupo.get('total') or 0,
             'docs_count': len(grupo.get('docs') or []),
@@ -951,11 +953,11 @@ def _datos_explorador_vertimientos(grupos):
     }
 
 
-@gestion_ambiental_bp.route('/ga/expedientes-ambientales/vertimientos')
-@login_requerido
-@gestion_ambiental_requerido
-def expediente_vertimientos():
-    """Explorador de Expedientes de Vertimientos."""
+def _render_explorador_expedientes(categoria):
+    """Renderiza el explorador centralizado de una categoría de expedientes."""
+    categoria = (categoria or '').strip().lower()
+    if not expedientes_docs.es_categoria(categoria):
+        return redirect(url_for('gestion_ambiental.inicio'), code=302)
     linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
     if linea_slug not in LINEAS_GENERAL:
         linea_slug = 'produccion'
@@ -964,42 +966,57 @@ def expediente_vertimientos():
             'gestion_ambiental.expedientes_ambientales',
             linea=linea_slug), code=302)
 
-    linea_slug, info, modulo = _contexto_expediente_vertimientos()
-    grupos = expedientes_vertimientos.listar_documentos()
-    datos_explorador = _datos_explorador_vertimientos(grupos)
-    carpeta_abs, carpeta_inicial = expedientes_vertimientos.resolver_carpeta(
-        request.args.get('carpeta') or '')
+    linea_slug, info, modulo = _contexto_expediente_explorador(categoria)
+    grupos = expedientes_docs.listar_documentos(categoria)
+    datos_explorador = _datos_explorador_expedientes(grupos, categoria)
+    carpeta_abs, carpeta_inicial = expedientes_docs.resolver_carpeta(
+        request.args.get('carpeta') or '', categoria)
     if not carpeta_abs:
         carpeta_inicial = ''
     hoy = date.today()
+    config_explorador = {
+        'carpeta_inicial': carpeta_inicial,
+        'hoy': hoy.isoformat(),
+        'anio_actual': hoy.year,
+        'categoria': categoria,
+        'raiz_nombre': modulo['nombre'],
+    }
     return render_template(
-        'gestion_ambiental/expediente_vertimientos.html',
+        'gestion_ambiental/expediente_explorador.html',
         modulo=modulo,
         linea=info,
         linea_slug=linea_slug,
+        categoria=categoria,
         datos_explorador=datos_explorador,
-        carpeta_inicial=carpeta_inicial,
+        config_explorador=config_explorador,
         total_docs=datos_explorador['total'],
         hoy_iso=hoy.isoformat(),
         anio_actual=hoy.year,
         volver_url=url_for(
             'gestion_ambiental.expedientes_ambientales', linea=linea_slug),
         volver_texto='Expedientes ambientales',
-        migas=_migas_expediente_vertimientos(info, linea_slug, modulo),
+        migas=_migas_expediente_explorador(info, linea_slug, modulo),
     )
 
 
+def _linea_expediente_valida(linea_slug):
+    if linea_slug not in LINEAS_GENERAL:
+        return 'produccion'
+    return linea_slug
+
+
 @gestion_ambiental_bp.route(
-    '/ga/expedientes-ambientales/vertimientos/guardar', methods=['POST'])
+    '/ga/expedientes-ambientales/<categoria>/guardar', methods=['POST'])
 @login_requerido
 @gestion_ambiental_requerido
-def expediente_vertimientos_guardar():
-    """Guarda un nuevo registro y sus archivos en la carpeta seleccionada."""
-    linea_slug = (
+def expediente_categoria_guardar(categoria):
+    """Guarda un registro y sus archivos en la categoría indicada."""
+    categoria = (categoria or '').strip().lower()
+    if not expedientes_docs.es_categoria(categoria):
+        return redirect(url_for('gestion_ambiental.inicio'), code=303)
+    linea_slug = _linea_expediente_valida((
         request.args.get('linea') or request.form.get('linea')
-        or 'produccion').strip().lower()
-    if linea_slug not in LINEAS_GENERAL:
-        linea_slug = 'produccion'
+        or 'produccion').strip().lower())
     if linea_slug != 'produccion':
         return redirect(url_for(
             'gestion_ambiental.expedientes_ambientales',
@@ -1010,7 +1027,7 @@ def expediente_vertimientos_guardar():
     carpeta_form = (request.form.get('carpeta') or '').strip()
     carpeta_redirect = ''
     try:
-        guardados = expedientes_vertimientos.guardar_registros(
+        guardados = expedientes_docs.guardar_registros(
             request.form.get('fecha'),
             request.form.get('radicado'),
             anio_form,
@@ -1018,11 +1035,12 @@ def expediente_vertimientos_guardar():
             archivos,
             session.get('user_id'),
             carpeta_texto=carpeta_form or None,
+            categoria=categoria,
         )
     except ValueError as error:
         flash(str(error), 'danger')
     except Exception as error:
-        print(f"[GA VERTIMIENTOS] No se pudo guardar el registro: {error}")
+        print(f"[GA EXPEDIENTES] No se pudo guardar el registro: {error}")
         flash('No se pudo guardar el registro. Inténtalo de nuevo.', 'danger')
     else:
         if len(guardados) == 1:
@@ -1034,28 +1052,30 @@ def expediente_vertimientos_guardar():
         carpeta_redirect = guardados[0].get('carpeta') if guardados else ''
 
     if not carpeta_redirect:
-        _, carpeta_valida = expedientes_vertimientos.resolver_carpeta(
-            carpeta_form)
+        _, carpeta_valida = expedientes_docs.resolver_carpeta(
+            carpeta_form, categoria)
         if carpeta_valida:
             carpeta_redirect = carpeta_valida
-    parametros = {'linea': linea_slug}
+    parametros = {'linea': linea_slug, 'clave': categoria}
     if carpeta_redirect:
         parametros['carpeta'] = carpeta_redirect
     return redirect(url_for(
-        'gestion_ambiental.expediente_vertimientos', **parametros), code=303)
+        'gestion_ambiental.expediente_ambiental_detalle', **parametros),
+        code=303)
 
 
 @gestion_ambiental_bp.route(
-    '/ga/expedientes-ambientales/vertimientos/carpeta', methods=['POST'])
+    '/ga/expedientes-ambientales/<categoria>/carpeta', methods=['POST'])
 @login_requerido
 @gestion_ambiental_requerido
-def expediente_vertimientos_carpeta():
-    """Crea una subcarpeta dentro de la estructura de Vertimientos."""
-    linea_slug = (
+def expediente_categoria_carpeta(categoria):
+    """Crea una subcarpeta dentro de la estructura de la categoría."""
+    categoria = (categoria or '').strip().lower()
+    if not expedientes_docs.es_categoria(categoria):
+        return redirect(url_for('gestion_ambiental.inicio'), code=303)
+    linea_slug = _linea_expediente_valida((
         request.args.get('linea') or request.form.get('linea')
-        or 'produccion').strip().lower()
-    if linea_slug not in LINEAS_GENERAL:
-        linea_slug = 'produccion'
+        or 'produccion').strip().lower())
     if linea_slug != 'produccion':
         return redirect(url_for(
             'gestion_ambiental.expedientes_ambientales',
@@ -1065,45 +1085,51 @@ def expediente_vertimientos_carpeta():
     nombre = request.form.get('nombre') or ''
     carpeta_redirect = ''
     try:
-        nueva = expedientes_vertimientos.crear_carpeta(padre_form, nombre)
+        nueva = expedientes_docs.crear_carpeta(
+            padre_form, nombre, categoria)
     except ValueError as error:
         flash(str(error), 'danger')
     except Exception as error:
-        print(f"[GA VERTIMIENTOS] No se pudo crear la carpeta: {error}")
+        print(f"[GA EXPEDIENTES] No se pudo crear la carpeta: {error}")
         flash('No se pudo crear la carpeta. Inténtalo de nuevo.', 'danger')
     else:
         carpeta_redirect = nueva
         flash('Carpeta creada correctamente.', 'success')
 
     if not carpeta_redirect:
-        _, padre_valido = expedientes_vertimientos.resolver_carpeta(padre_form)
+        _, padre_valido = expedientes_docs.resolver_carpeta(
+            padre_form, categoria)
         if padre_valido:
             carpeta_redirect = padre_valido
-    parametros = {'linea': linea_slug}
+    parametros = {'linea': linea_slug, 'clave': categoria}
     if carpeta_redirect:
         parametros['carpeta'] = carpeta_redirect
     return redirect(url_for(
-        'gestion_ambiental.expediente_vertimientos', **parametros), code=303)
+        'gestion_ambiental.expediente_ambiental_detalle', **parametros),
+        code=303)
 
 
 @gestion_ambiental_bp.route(
-    '/ga/expedientes-ambientales/vertimientos/archivo/<path:ruta>')
+    '/ga/expedientes-ambientales/<categoria>/archivo/<path:ruta>')
 @login_requerido
 @gestion_ambiental_requerido
-def expediente_vertimientos_archivo(ruta):
-    """Sirve un archivo de Vertimientos para verlo o descargarlo."""
-    ruta_abs = expedientes_vertimientos.resolver_archivo(ruta)
+def expediente_categoria_archivo(categoria, ruta):
+    """Sirve un archivo de una categoría de expedientes."""
+    categoria = (categoria or '').strip().lower()
+    if not expedientes_docs.es_categoria(categoria):
+        abort(404)
+    ruta_abs = expedientes_docs.resolver_archivo(ruta, categoria)
     if not ruta_abs:
         abort(404)
     nombre = os.path.basename(ruta_abs)
     extension = os.path.splitext(nombre)[1].lower()
     descargar = request.args.get('descargar') == '1'
     permitir_inline = (
-        expedientes_vertimientos.es_previsualizable(extension)
+        expedientes_docs.es_previsualizable(extension)
         and not descargar)
     return send_file(
         ruta_abs,
-        mimetype=expedientes_vertimientos.mime_de(ruta_abs),
+        mimetype=expedientes_docs.mime_de(ruta_abs),
         as_attachment=not permitir_inline,
         download_name=nombre,
         conditional=True,
@@ -1114,7 +1140,10 @@ def expediente_vertimientos_archivo(ruta):
 @login_requerido
 @gestion_ambiental_requerido
 def expediente_ambiental_detalle(clave):
-    """Página base de una categoría de Expedientes ambientales."""
+    """Explorador o página base de una categoría de Expedientes ambientales."""
+    clave_norm = (clave or '').strip().lower()
+    if expedientes_docs.es_categoria(clave_norm):
+        return _render_explorador_expedientes(clave_norm)
     linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
     if linea_slug not in LINEAS_GENERAL:
         linea_slug = 'produccion'
@@ -1125,7 +1154,7 @@ def expediente_ambiental_detalle(clave):
 
     modulo = next((
         item for item in expedientes_ambientales_de(linea_slug)
-        if item['clave'] == (clave or '').strip().lower()
+        if item['clave'] == clave_norm
     ), None)
     if not modulo:
         return redirect(url_for(
