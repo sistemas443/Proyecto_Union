@@ -872,11 +872,90 @@ def _migas_expediente_vertimientos(info, linea_slug, modulo):
     )
 
 
+def _datos_explorador_vertimientos(grupos):
+    """Datos compactos para el explorador de carpetas y documentos."""
+    docs_por_carpeta = {}
+    total_docs = 0
+
+    def doc_json(d):
+        return {
+            'id': d.get('id'),
+            'anio': d.get('anio'),
+            'nombre': d.get('nombre'),
+            'titulo': d.get('titulo'),
+            'descripcion': d.get('descripcion'),
+            'radicado': d.get('radicado'),
+            'fecha': d.get('fecha'),
+            'subruta': d.get('subruta'),
+            'ruta': d.get('ruta'),
+            'carpeta': (d.get('ruta') or '').rsplit('/', 1)[0],
+            'extension': d.get('extension'),
+            'tipo': d.get('tipo'),
+            'tipo_clave': d.get('tipo_clave'),
+            'icono': d.get('icono'),
+            'grupo': d.get('grupo'),
+            'grupo_nombre': d.get('grupo_nombre'),
+            'grupo_icono': d.get('grupo_icono'),
+            'previsualizable': bool(d.get('previsualizable')),
+            'tamano': d.get('tamano'),
+            'tamano_txt': d.get('tamano_txt'),
+            'subido': bool(d.get('subido')),
+            'url': url_for(
+                'gestion_ambiental.expediente_vertimientos_archivo',
+                ruta=d.get('ruta')),
+            'url_descarga': url_for(
+                'gestion_ambiental.expediente_vertimientos_archivo',
+                ruta=d.get('ruta'), descargar=1),
+        }
+
+    def nodo_carpeta(carpeta, anio):
+        ruta = carpeta.get('ruta') or ''
+        docs_por_carpeta[ruta] = [
+            doc_json(d) for d in carpeta.get('docs') or []]
+        return {
+            'id': ruta,
+            'nombre': carpeta.get('nombre') or '',
+            'tipo': 'carpeta',
+            'anio': anio,
+            'total': carpeta.get('total') or 0,
+            'docs_count': len(carpeta.get('docs') or []),
+            'carpetas': [
+                nodo_carpeta(sub, anio)
+                for sub in carpeta.get('carpetas') or []
+            ],
+        }
+
+    arbol = []
+    for grupo in grupos:
+        anio = grupo['anio']
+        anio_id = str(anio)
+        docs_por_carpeta[anio_id] = [
+            doc_json(d) for d in grupo.get('docs') or []]
+        total_docs += grupo.get('total') or 0
+        arbol.append({
+            'id': anio_id,
+            'nombre': anio_id,
+            'tipo': 'anio',
+            'anio': anio,
+            'total': grupo.get('total') or 0,
+            'docs_count': len(grupo.get('docs') or []),
+            'carpetas': [
+                nodo_carpeta(c, anio)
+                for c in grupo.get('carpetas') or []
+            ],
+        })
+    return {
+        'arbol': arbol,
+        'docs': docs_por_carpeta,
+        'total': total_docs,
+    }
+
+
 @gestion_ambiental_bp.route('/ga/expedientes-ambientales/vertimientos')
 @login_requerido
 @gestion_ambiental_requerido
 def expediente_vertimientos():
-    """Expedientes de Vertimientos: documentos por año y carga de archivos."""
+    """Explorador de Expedientes de Vertimientos."""
     linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
     if linea_slug not in LINEAS_GENERAL:
         linea_slug = 'produccion'
@@ -887,17 +966,20 @@ def expediente_vertimientos():
 
     linea_slug, info, modulo = _contexto_expediente_vertimientos()
     grupos = expedientes_vertimientos.listar_documentos()
-    anios = [grupo['anio'] for grupo in grupos]
-    total_docs = sum(grupo['total'] for grupo in grupos)
+    datos_explorador = _datos_explorador_vertimientos(grupos)
+    carpeta_abs, carpeta_inicial = expedientes_vertimientos.resolver_carpeta(
+        request.args.get('carpeta') or '')
+    if not carpeta_abs:
+        carpeta_inicial = ''
     hoy = date.today()
     return render_template(
         'gestion_ambiental/expediente_vertimientos.html',
         modulo=modulo,
         linea=info,
         linea_slug=linea_slug,
-        grupos=grupos,
-        anios=anios,
-        total_docs=total_docs,
+        datos_explorador=datos_explorador,
+        carpeta_inicial=carpeta_inicial,
+        total_docs=datos_explorador['total'],
         hoy_iso=hoy.isoformat(),
         anio_actual=hoy.year,
         volver_url=url_for(
@@ -912,7 +994,7 @@ def expediente_vertimientos():
 @login_requerido
 @gestion_ambiental_requerido
 def expediente_vertimientos_guardar():
-    """Guarda un nuevo registro y sus archivos en la carpeta del año."""
+    """Guarda un nuevo registro y sus archivos en la carpeta seleccionada."""
     linea_slug = (
         request.args.get('linea') or request.form.get('linea')
         or 'produccion').strip().lower()
@@ -924,15 +1006,18 @@ def expediente_vertimientos_guardar():
             linea=linea_slug), code=303)
 
     archivos = request.files.getlist('archivos')
-    anio_redirect = (request.form.get('anio') or '').strip()
+    anio_form = (request.form.get('anio') or '').strip()
+    carpeta_form = (request.form.get('carpeta') or '').strip()
+    carpeta_redirect = ''
     try:
         guardados = expedientes_vertimientos.guardar_registros(
             request.form.get('fecha'),
             request.form.get('radicado'),
-            anio_redirect,
+            anio_form,
             request.form.get('descripcion'),
             archivos,
             session.get('user_id'),
+            carpeta_texto=carpeta_form or None,
         )
     except ValueError as error:
         flash(str(error), 'danger')
@@ -946,13 +1031,59 @@ def expediente_vertimientos_guardar():
             flash(
                 '%d archivos guardados correctamente.' % len(guardados),
                 'success')
-        anio_redirect = str(guardados[0]['anio']) if guardados else ''
+        carpeta_redirect = guardados[0].get('carpeta') if guardados else ''
 
-    destino = url_for(
-        'gestion_ambiental.expediente_vertimientos', linea=linea_slug)
-    if anio_redirect and anio_redirect.isdigit():
-        destino += '#anio-%s' % anio_redirect
-    return redirect(destino, code=303)
+    if not carpeta_redirect:
+        _, carpeta_valida = expedientes_vertimientos.resolver_carpeta(
+            carpeta_form)
+        if carpeta_valida:
+            carpeta_redirect = carpeta_valida
+    parametros = {'linea': linea_slug}
+    if carpeta_redirect:
+        parametros['carpeta'] = carpeta_redirect
+    return redirect(url_for(
+        'gestion_ambiental.expediente_vertimientos', **parametros), code=303)
+
+
+@gestion_ambiental_bp.route(
+    '/ga/expedientes-ambientales/vertimientos/carpeta', methods=['POST'])
+@login_requerido
+@gestion_ambiental_requerido
+def expediente_vertimientos_carpeta():
+    """Crea una subcarpeta dentro de la estructura de Vertimientos."""
+    linea_slug = (
+        request.args.get('linea') or request.form.get('linea')
+        or 'produccion').strip().lower()
+    if linea_slug not in LINEAS_GENERAL:
+        linea_slug = 'produccion'
+    if linea_slug != 'produccion':
+        return redirect(url_for(
+            'gestion_ambiental.expedientes_ambientales',
+            linea=linea_slug), code=303)
+
+    padre_form = (request.form.get('carpeta_padre') or '').strip()
+    nombre = request.form.get('nombre') or ''
+    carpeta_redirect = ''
+    try:
+        nueva = expedientes_vertimientos.crear_carpeta(padre_form, nombre)
+    except ValueError as error:
+        flash(str(error), 'danger')
+    except Exception as error:
+        print(f"[GA VERTIMIENTOS] No se pudo crear la carpeta: {error}")
+        flash('No se pudo crear la carpeta. Inténtalo de nuevo.', 'danger')
+    else:
+        carpeta_redirect = nueva
+        flash('Carpeta creada correctamente.', 'success')
+
+    if not carpeta_redirect:
+        _, padre_valido = expedientes_vertimientos.resolver_carpeta(padre_form)
+        if padre_valido:
+            carpeta_redirect = padre_valido
+    parametros = {'linea': linea_slug}
+    if carpeta_redirect:
+        parametros['carpeta'] = carpeta_redirect
+    return redirect(url_for(
+        'gestion_ambiental.expediente_vertimientos', **parametros), code=303)
 
 
 @gestion_ambiental_bp.route(

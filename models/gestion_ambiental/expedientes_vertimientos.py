@@ -382,6 +382,101 @@ def listar_documentos():
     return grupos
 
 
+def _normalizar_carpeta(carpeta):
+    rel = (carpeta or '').replace('\\', '/').strip().strip('/')
+    if not rel:
+        return ''
+    partes = [p for p in rel.split('/') if p not in ('', '.')]
+    if not partes or any(p == '..' for p in partes):
+        return None
+    return '/'.join(partes)
+
+
+def resolver_carpeta(carpeta):
+    """Devuelve (ruta_absoluta, ruta_relativa) si la carpeta existe y es segura."""
+    rel = _normalizar_carpeta(carpeta)
+    if rel is None or not rel:
+        return None, rel or ''
+    partes = rel.split('/')
+    if not re.fullmatch(r'\d{4}', partes[0]):
+        return None, rel
+    base = os.path.realpath(RAIZ_VERTIMIENTOS)
+    candidato = os.path.realpath(os.path.join(base, *partes))
+    base_norm = os.path.normcase(base)
+    cand_norm = os.path.normcase(candidato)
+    try:
+        if os.path.commonpath([base_norm, cand_norm]) != base_norm:
+            return None, rel
+    except ValueError:
+        return None, rel
+    if not os.path.isdir(candidato):
+        return None, rel
+    return candidato, rel
+
+
+def crear_carpeta(carpeta_padre, nombre):
+    """Crea una subcarpeta dentro de VERTIMIENTOS y devuelve su ruta relativa."""
+    padre_abs, padre_rel = resolver_carpeta(carpeta_padre)
+    if not padre_abs:
+        raise ValueError('Selecciona una ubicación válida para la nueva carpeta.')
+    nombre_original = str(nombre or '').strip()
+    if not nombre_original:
+        raise ValueError('Ingresa el nombre de la carpeta.')
+    if re.search(r'[<>:"/\\|?*\x00-\x1f]', nombre_original):
+        raise ValueError(
+            'El nombre de la carpeta contiene caracteres no permitidos.')
+    nombre_limpio = nombre_original.strip(' .')
+    if not nombre_limpio or nombre_limpio in ('.', '..'):
+        raise ValueError('Ingresa un nombre de carpeta válido.')
+    if len(nombre_limpio) > 100:
+        raise ValueError(
+            'El nombre de la carpeta no puede superar 100 caracteres.')
+    reservados = {'CON', 'PRN', 'AUX', 'NUL'}
+    reservados |= {'COM%d' % i for i in range(1, 10)}
+    reservados |= {'LPT%d' % i for i in range(1, 10)}
+    if nombre_limpio.split('.')[0].upper() in reservados:
+        raise ValueError('Ese nombre de carpeta está reservado por el sistema.')
+    try:
+        existentes = os.listdir(padre_abs)
+    except OSError:
+        existentes = []
+    if any(nombre.lower() == nombre_limpio.lower() for nombre in existentes):
+        raise ValueError('Ya existe una carpeta con ese nombre en esa ubicación.')
+    nueva_abs = os.path.join(padre_abs, nombre_limpio)
+    try:
+        os.makedirs(nueva_abs, exist_ok=False)
+    except FileExistsError:
+        raise ValueError('Ya existe una carpeta con ese nombre en esa ubicación.')
+    except OSError:
+        raise ValueError('No se pudo crear la carpeta en el almacenamiento.')
+    return '%s/%s' % (padre_rel, nombre_limpio)
+
+
+def _preparar_destino(carpeta_texto, anio_texto):
+    """Resuelve (año, carpeta_absoluta, carpeta_relativa) para guardar."""
+    if (carpeta_texto or '').strip():
+        carpeta_abs, carpeta_rel = resolver_carpeta(carpeta_texto)
+        if not carpeta_abs:
+            raise ValueError('Selecciona una carpeta destino válida.')
+        try:
+            anio = int(carpeta_rel.split('/')[0])
+        except (TypeError, ValueError):
+            raise ValueError('Selecciona una carpeta destino válida.')
+        if not 2000 <= anio <= 2100:
+            raise ValueError('El año debe estar entre 2000 y 2100.')
+        return anio, carpeta_abs, carpeta_rel
+
+    try:
+        anio = int(str(anio_texto or '').strip())
+    except (TypeError, ValueError):
+        raise ValueError('Ingresa un año válido.')
+    if not 2000 <= anio <= 2100:
+        raise ValueError('El año debe estar entre 2000 y 2100.')
+    carpeta_abs = os.path.join(RAIZ_VERTIMIENTOS, str(anio))
+    os.makedirs(carpeta_abs, exist_ok=True)
+    return anio, carpeta_abs, str(anio)
+
+
 def resolver_archivo(ruta):
     """Devuelve la ruta absoluta segura dentro de VERTIMIENTOS o None."""
     ruta = (ruta or '').replace('\\', '/').strip()
@@ -475,12 +570,14 @@ def _validar_datos(fecha_texto, radicado_texto, anio_texto,
 
 
 def guardar_registros(fecha_texto, radicado_texto, anio_texto,
-                      descripcion_texto, archivos, usuario_id=None):
-    """Guarda archivos nuevos en la carpeta del año y su metadata."""
+                      descripcion_texto, archivos, usuario_id=None,
+                      carpeta_texto=None):
+    """Guarda archivos nuevos en la carpeta destino y su metadata."""
+    anio_destino, carpeta_anio, carpeta_rel = _preparar_destino(
+        carpeta_texto, anio_texto)
     fecha, radicado, anio, descripcion, validos = _validar_datos(
-        fecha_texto, radicado_texto, anio_texto, descripcion_texto, archivos)
+        fecha_texto, radicado_texto, str(anio_destino), descripcion_texto, archivos)
 
-    carpeta_anio = os.path.join(RAIZ_VERTIMIENTOS, str(anio))
     os.makedirs(carpeta_anio, exist_ok=True)
 
     conn = None
@@ -502,7 +599,7 @@ def guardar_registros(fecha_texto, radicado_texto, anio_texto,
             if tamano > TAMANO_MAXIMO:
                 raise ValueError(
                     'El archivo %s supera el límite de 200 MB.' % nombre)
-            rel = '%d/%s' % (anio, os.path.basename(destino))
+            rel = '%s/%s' % (carpeta_rel, os.path.basename(destino))
             mime = MIME_POR_EXT.get(extension) or mime_de(nombre)
             cur.execute(
                 """
@@ -512,7 +609,7 @@ def guardar_registros(fecha_texto, radicado_texto, anio_texto,
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
-                (fecha, radicado, anio, descripcion,
+                (fecha, radicado, anio_destino, descripcion,
                  os.path.basename(destino), rel, mime, tamano, usuario_id),
             )
             nuevo_id = cur.fetchone()[0]
@@ -520,7 +617,8 @@ def guardar_registros(fecha_texto, radicado_texto, anio_texto,
                 'id': nuevo_id,
                 'fecha': fecha.isoformat(),
                 'radicado': radicado,
-                'anio': anio,
+                'anio': anio_destino,
+                'carpeta': carpeta_rel,
                 'descripcion': descripcion,
                 'archivo_nombre': os.path.basename(destino),
                 'archivo_ruta': rel,

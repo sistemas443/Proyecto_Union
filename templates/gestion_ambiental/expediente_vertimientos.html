@@ -7,100 +7,350 @@
 <style>
   [hidden] { display: none !important; }
   .vert-page .ga-head { margin-bottom: 0; }
-  .vert-barra {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
+  .vexplorador {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 14px;
     margin-top: 18px;
-    padding: 10px 12px;
+    align-items: start;
+  }
+  .vexplorador-arbol {
+    position: sticky;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 130px);
     border: 1px solid var(--ga-line);
     border-radius: 12px;
     background: #fff;
+    overflow: hidden;
   }
-  .vert-filtro {
+  .vexplorador-arbol-head {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--ga-line);
+    background: color-mix(in srgb, var(--ga-brand) 6%, #fff);
+    color: var(--ga-ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .vexplorador-arbol-head span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+  .vexplorador-arbol-head i { color: var(--ga-brand); font-size: 1rem; }
+  .vexplorador-arbol-total {
+    color: var(--ga-ink-3);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+  .vexplorador-arbol-lista {
+    padding: 6px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .varbol-fila {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    min-height: 32px;
+    padding: 5px 7px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ga-ink);
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .varbol-fila:hover { background: var(--ga-brand-soft); color: var(--ga-brand); }
+  .varbol-fila.is-selected {
+    border-color: color-mix(in srgb, var(--ga-brand) 35%, var(--ga-line));
+    background: var(--ga-brand-soft);
+    color: var(--ga-brand);
+    font-weight: 650;
+  }
+  .varbol-toggle {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ga-ink-3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  .varbol-toggle:hover { background: rgba(0, 0, 0, 0.05); color: var(--ga-brand); }
+  .varbol-toggle i { transition: transform 140ms ease; }
+  .varbol-toggle.is-open i { transform: rotate(90deg); }
+  .varbol-toggle.is-invisible { visibility: hidden; pointer-events: none; }
+  .varbol-icono { flex: 0 0 auto; color: var(--ga-brand); font-size: 1rem; }
+  .varbol-nombre {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .varbol-count {
+    flex: 0 0 auto;
+    min-width: 22px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(150, 101, 11, 0.1);
+    color: var(--ga-ink-3);
+    font-size: 0.62rem;
+    font-weight: 650;
+    text-align: center;
+  }
+  .varbol-fila.is-selected .varbol-count { background: #fff; color: var(--ga-brand); }
+  .vexplorador-panel {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .vexplorador-ruta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    min-height: 24px;
+    color: var(--ga-ink-2);
+    font-size: 0.78rem;
+  }
+  .vruta-btn {
+    padding: 2px 5px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ga-brand);
+    font-size: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .vruta-btn:hover { background: var(--ga-brand-soft); }
+  .vruta-actual { color: var(--ga-ink); font-weight: 700; }
+  .vruta-sep { color: var(--ga-ink-3); }
+  .vexplorador-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .vert-busca {
+    flex: 1 1 240px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
     height: 36px;
     padding: 0 11px;
     border: 1px solid var(--ga-line);
     border-radius: 9px;
     background: #fff;
     color: var(--ga-ink-3);
-    font-size: 0.82rem;
   }
-  .vert-filtro i { color: var(--ga-brand); font-size: 1.05rem; }
-  .vert-filtro input,
-  .vert-filtro select {
+  .vert-busca:focus-within { border-color: var(--ga-brand); }
+  .vert-busca i { color: var(--ga-brand); font-size: 1.05rem; }
+  .vert-busca input {
+    width: 100%;
     border: 0;
-    outline: none;
+    outline: 0;
     background: transparent;
     color: var(--ga-ink);
     font-size: 0.82rem;
     min-width: 0;
   }
-  .vert-filtro-buscar { flex: 1 1 260px; }
-  .vert-filtro-buscar input { width: 100%; }
-  .vert-filtro select { min-width: 128px; cursor: pointer; }
-  .vert-filtro:focus-within { border-color: var(--ga-brand); }
-  .vert-contador {
-    margin-left: auto;
-    color: var(--ga-ink-3);
-    font-size: 0.75rem;
-    font-weight: 650;
+  .vert-scope {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ga-ink-2);
+    font-size: 0.74rem;
     white-space: nowrap;
+    cursor: pointer;
   }
-  .vert-grupos {
+  .vert-scope.is-disabled { opacity: 0.45; cursor: default; }
+  .vert-orden {
+    height: 36px;
+    padding: 0 9px;
+    border: 1px solid var(--ga-line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ga-ink);
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .vert-vista-toggle {
+    display: inline-flex;
+    border: 1px solid var(--ga-line);
+    border-radius: 9px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .vert-vista-btn {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    background: transparent;
+    color: var(--ga-ink-3);
+    font-size: 1.05rem;
+    cursor: pointer;
+  }
+  .vert-vista-btn:hover { color: var(--ga-brand); background: var(--ga-brand-soft); }
+  .vert-vista-btn.is-active { background: var(--ga-brand); color: #fff; }
+  .vert-tipos {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 16px;
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .vert-anio {
+  .vert-tipo-chip {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--ga-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ga-ink-2);
+    font-size: 0.7rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .vert-tipo-chip:hover { border-color: var(--ga-brand); color: var(--ga-brand); }
+  .vert-tipo-chip.is-active {
+    border-color: var(--ga-brand);
+    background: var(--ga-brand);
+    color: #fff;
+  }
+  .vert-contexto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 28px;
+    color: var(--ga-ink-2);
+    font-size: 0.75rem;
+  }
+  .vert-contexto-texto b { color: var(--ga-ink); }
+  .vert-contexto-acciones { display: inline-flex; gap: 6px; }
+  .vert-contenido {
+    min-height: 240px;
+    padding: 12px;
     border: 1px solid var(--ga-line);
     border-radius: 12px;
     background: #fff;
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
-  .vert-anio-head {
+  .vexplorador-carpetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 9px;
+  }
+  .vert-contenido[data-vista="lista"] .vexplorador-carpetas {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .vcarpeta-card {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 11px 14px;
-    cursor: pointer;
-    list-style: none;
-    user-select: none;
-    background: color-mix(in srgb, var(--ga-brand) 6%, #fff);
-  }
-  .vert-anio-head::-webkit-details-marker { display: none; }
-  .vert-anio-num {
-    font-size: 1rem;
-    font-weight: 750;
-    letter-spacing: -0.01em;
+    width: 100%;
+    padding: 10px 11px;
+    border: 1px solid var(--ga-line);
+    border-radius: 10px;
+    background: #fdfcf9;
     color: var(--ga-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease;
   }
-  .vert-anio-meta {
-    color: var(--ga-ink-3);
-    font-size: 0.75rem;
-    font-weight: 600;
+  .vcarpeta-card:hover {
+    border-color: var(--ga-brand);
+    background: var(--ga-brand-soft);
   }
-  .vert-anio-chevron {
-    margin-left: auto;
+  .vcarpeta-card > i:first-child {
+    flex: 0 0 auto;
     color: var(--ga-brand);
-    font-size: 1.15rem;
-    transition: transform 160ms ease;
+    font-size: 1.5rem;
   }
-  .vert-anio[open] .vert-anio-chevron { transform: rotate(180deg); }
-  .vert-lista { display: flex; flex-direction: column; }
+  .vcarpeta-card-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .vcarpeta-card-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.82rem;
+    font-weight: 650;
+  }
+  .vcarpeta-card-meta {
+    color: var(--ga-ink-3);
+    font-size: 0.66rem;
+    font-weight: 500;
+  }
+  .vcarpeta-card > i:last-child {
+    flex: 0 0 auto;
+    color: var(--ga-brand);
+    font-size: 1.05rem;
+  }
+  .vert-subtitulo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--ga-ink-3);
+    font-size: 0.68rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .vert-subtitulo i { color: var(--ga-brand); font-size: 0.95rem; }
+  .vert-subtitulo span { margin-left: auto; font-size: 0.62rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .vert-grupo-tipo { display: flex; flex-direction: column; gap: 6px; }
+  .vert-grupo-tipo + .vert-grupo-tipo { padding-top: 12px; border-top: 1px dashed var(--ga-line); }
+  .vert-grupo-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ga-ink-3);
+    font-size: 0.68rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .vert-grupo-head i { color: var(--ga-brand); font-size: 0.95rem; }
+  .vert-grupo-meta {
+    margin-left: auto;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .vert-docs { display: flex; flex-direction: column; gap: 6px; }
   .vert-doc {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    padding: 12px 14px;
-    border-top: 1px solid var(--ga-line);
+    gap: 11px;
+    padding: 10px 11px;
+    border: 1px solid var(--ga-line);
+    border-radius: 10px;
+    background: #fff;
   }
-  .vert-doc:first-child { border-top: 0; }
+  .vert-doc:hover { border-color: color-mix(in srgb, var(--ga-brand) 35%, var(--ga-line)); }
   .vert-icono {
     flex: 0 0 42px;
     width: 42px;
@@ -113,13 +363,11 @@
     gap: 1px;
     background: var(--ga-brand-soft);
     color: var(--ga-brand);
+    overflow: hidden;
   }
-  .vert-icono i { font-size: 1.15rem; line-height: 1; }
-  .vert-icono span {
-    font-size: 0.48rem;
-    font-weight: 750;
-    letter-spacing: 0.03em;
-  }
+  .vert-icono > i { font-size: 1.15rem; line-height: 1; }
+  .vert-icono > span { font-size: 0.48rem; font-weight: 750; letter-spacing: 0.03em; }
+  .vert-icono > img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .vert-icono-pdf { background: #fdecec; color: #b42318; }
   .vert-icono-word { background: #eaf1fb; color: #1d4ed8; }
   .vert-icono-excel { background: #e9f7ef; color: #16794b; }
@@ -130,7 +378,7 @@
   .vert-titulo {
     margin: 0;
     color: var(--ga-ink);
-    font-size: 0.87rem;
+    font-size: 0.85rem;
     font-weight: 650;
     line-height: 1.35;
     word-break: break-word;
@@ -138,17 +386,17 @@
   .vert-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-top: 4px;
+    gap: 4px 11px;
+    margin-top: 3px;
     color: var(--ga-ink-2);
-    font-size: 0.72rem;
+    font-size: 0.71rem;
   }
-  .vert-meta span { display: inline-flex; align-items: center; gap: 4px; }
-  .vert-meta i { color: var(--ga-brand); font-size: 0.9rem; }
+  .vert-meta > span { display: inline-flex; align-items: center; gap: 4px; }
+  .vert-meta i { color: var(--ga-brand); font-size: 0.88rem; }
   .vert-desc {
-    margin: 5px 0 0;
+    margin: 4px 0 0;
     color: var(--ga-ink-2);
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     line-height: 1.4;
     white-space: pre-line;
   }
@@ -157,40 +405,57 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 6px;
-    margin-top: 5px;
+    margin-top: 4px;
     color: var(--ga-ink-3);
-    font-size: 0.67rem;
+    font-size: 0.66rem;
     word-break: break-word;
   }
-  .vert-archivo i { color: var(--ga-brand); font-size: 0.9rem; }
+  .vert-archivo i { color: var(--ga-brand); font-size: 0.88rem; }
   .vert-punto { opacity: 0.6; }
   .vert-badge {
     display: inline-block;
     padding: 1px 6px;
     border-radius: 999px;
-    font-size: 0.58rem;
+    font-size: 0.57rem;
     font-weight: 750;
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
   .vert-badge-nuevo { background: var(--ga-brand-soft); color: var(--ga-brand); }
+  .vert-link-carpeta {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+    padding: 1px 5px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ga-brand);
+    font-size: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .vert-link-carpeta:hover { background: var(--ga-brand-soft); }
   .vert-acciones {
+    flex: 0 0 auto;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    flex: 0 0 auto;
+    gap: 5px;
   }
   .vert-btn {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    height: 30px;
-    padding: 0 10px;
+    height: 29px;
+    padding: 0 9px;
     border: 1px solid var(--ga-line);
     border-radius: 999px;
     background: #fff;
     color: var(--ga-ink);
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 650;
     text-decoration: none;
     cursor: pointer;
@@ -202,124 +467,43 @@
     background: var(--ga-brand-soft);
     color: var(--ga-brand);
   }
-  .vert-btn i { font-size: 0.95rem; }
+  .vert-btn i { font-size: 0.92rem; }
   .vert-btn-ver { color: var(--ga-brand); border-color: color-mix(in srgb, var(--ga-brand) 35%, var(--ga-line)); }
-  .vert-carpeta {
-    margin: 9px 12px;
-    border: 1px solid var(--ga-line);
-    border-radius: 9px;
-    background: #fdfcf9;
-    overflow: hidden;
+  /* Vista cuadrícula */
+  .vert-contenido[data-vista="cuadricula"] .vert-docs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
   }
-  .vert-carpeta .vert-carpeta { margin: 8px 10px; }
-  .vert-carpeta-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 11px;
-    cursor: pointer;
-    list-style: none;
-    user-select: none;
-    background: color-mix(in srgb, var(--ga-brand) 4%, #fff);
-  }
-  .vert-carpeta-head::-webkit-details-marker { display: none; }
-  .vert-carpeta-head > i:first-child {
-    flex: 0 0 auto;
-    color: var(--ga-brand);
-    font-size: 1rem;
-  }
-  .vert-carpeta-nombre {
-    color: var(--ga-ink);
-    font-size: 0.8rem;
-    font-weight: 650;
-    line-height: 1.3;
-    word-break: break-word;
-  }
-  .vert-carpeta-meta {
-    color: var(--ga-ink-3);
-    font-size: 0.67rem;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .vert-carpeta-chevron {
-    margin-left: auto;
-    color: var(--ga-brand);
-    font-size: 1rem;
-    transition: transform 160ms ease;
-  }
-  .vert-carpeta[open] > .vert-carpeta-head .vert-carpeta-chevron {
-    transform: rotate(180deg);
-  }
-  .vert-carpeta-body {
-    display: flex;
+  .vert-contenido[data-vista="cuadricula"] .vert-doc {
     flex-direction: column;
-    border-top: 1px solid var(--ga-line);
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
   }
-  .vert-carpeta-vacia {
-    padding: 10px 12px;
-    color: var(--ga-ink-3);
-    font-size: 0.72rem;
-    font-style: italic;
+  .vert-contenido[data-vista="cuadricula"] .vert-icono {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 92px;
+    border-radius: 8px;
   }
-  .vert-tipo-grupo {
-    border-top: 1px solid var(--ga-line);
-    background: #fff;
+  .vert-contenido[data-vista="cuadricula"] .vert-icono > i { font-size: 2rem; }
+  .vert-contenido[data-vista="cuadricula"] .vert-icono > span { font-size: 0.58rem; }
+  .vert-contenido[data-vista="cuadricula"] .vert-acciones {
+    width: 100%;
+    margin-top: auto;
   }
-  .vert-tipo-grupo:first-child { border-top: 0; }
-  .vert-carpeta-body > .vert-tipo-grupo:first-child { border-top: 0; }
-  .vert-tipo-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 14px 4px;
-    color: var(--ga-ink-3);
-    font-size: 0.66rem;
-    font-weight: 750;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .vert-tipo-head i { color: var(--ga-brand); font-size: 0.9rem; }
-  .vert-tipo-meta {
-    margin-left: auto;
-    color: var(--ga-ink-3);
-    font-size: 0.62rem;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .vert-tipo-docs { display: flex; flex-direction: column; }
-  .vert-tipo-docs .vert-doc {
-    border-top: 0;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-  .vert-tipo-docs .vert-doc + .vert-doc {
-    border-top: 1px dashed color-mix(in srgb, var(--ga-line) 75%, transparent);
-  }
-  .vert-lista > .vert-tipo-grupo {
-    margin: 0 12px 9px;
-    border: 1px solid var(--ga-line);
-    border-radius: 9px;
-    overflow: hidden;
-    background: #fdfcf9;
-  }
-  .vert-lista > .vert-tipo-grupo:first-child { margin-top: 9px; }
-  .vert-lista > .vert-carpeta + .vert-tipo-grupo { margin-top: 2px; }
-  .vert-lista > .vert-tipo-grupo .vert-tipo-head {
-    padding: 8px 11px 5px;
-    background: color-mix(in srgb, var(--ga-brand) 4%, #fff);
-  }
+  .vert-contenido[data-vista="cuadricula"] .vert-acciones .vert-btn { flex: 1 1 auto; justify-content: center; }
   .vert-vacio {
-    margin-top: 16px;
     padding: 24px 16px;
     border: 1px dashed var(--ga-line-strong);
-    border-radius: 12px;
+    border-radius: 10px;
     text-align: center;
     color: var(--ga-ink-2);
-    font-size: 0.85rem;
-    background: #fff;
+    font-size: 0.84rem;
+    background: #faf9f6;
   }
-  /* Modal de documento */
+  /* Modales */
   .vert-modal .modal-content {
     border: 1px solid var(--ga-line);
     border-radius: 14px;
@@ -362,24 +546,9 @@
     overflow: hidden;
     background: #f5f5f3;
   }
-  .vert-ver-preview iframe {
-    width: 100%;
-    height: 70vh;
-    border: 0;
-    display: block;
-  }
-  .vert-ver-preview img {
-    display: block;
-    max-width: 100%;
-    max-height: 70vh;
-    margin: 0 auto;
-  }
-  .vert-ver-preview video {
-    display: block;
-    width: 100%;
-    max-height: 70vh;
-    background: #000;
-  }
+  .vert-ver-preview iframe { width: 100%; height: 70vh; border: 0; display: block; }
+  .vert-ver-preview img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; }
+  .vert-ver-preview video { display: block; width: 100%; max-height: 70vh; background: #000; }
   .vert-ver-nopreview {
     display: flex;
     flex-direction: column;
@@ -396,7 +565,6 @@
     line-height: 1.5;
   }
   .vert-ver-nopreview i { color: var(--ga-brand); font-size: 2rem; }
-  /* Formulario nuevo registro */
   .vert-form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -414,10 +582,11 @@
   .vert-campo input[type="text"],
   .vert-campo input[type="date"],
   .vert-campo input[type="number"],
-  .vert-campo textarea,
-  .vert-campo input[type="file"] {
+  .vert-campo select,
+  .vert-campo textarea {
     width: 100%;
-    padding: 8px 10px;
+    min-height: 36px;
+    padding: 7px 10px;
     border: 1px solid var(--ga-line-strong);
     border-radius: 8px;
     background: #fff;
@@ -426,8 +595,10 @@
     font-weight: 400;
     outline: none;
   }
+  .vert-campo input[readonly] { background: #f5f3ee; color: var(--ga-ink-2); }
   .vert-campo textarea { resize: vertical; min-height: 78px; }
   .vert-campo input:focus,
+  .vert-campo select:focus,
   .vert-campo textarea:focus {
     border-color: var(--ga-brand);
     box-shadow: 0 0 0 3px var(--ga-brand-soft);
@@ -438,11 +609,36 @@
     font-weight: 400;
     line-height: 1.35;
   }
+  .vert-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px 12px;
+    border: 1.5px dashed var(--ga-line-strong);
+    border-radius: 10px;
+    background: #faf9f6;
+    color: var(--ga-ink-2);
+    font-size: 0.76rem;
+    font-weight: 400;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .vert-dropzone:hover,
+  .vert-dropzone.is-over {
+    border-color: var(--ga-brand);
+    background: var(--ga-brand-soft);
+  }
+  .vert-dropzone > i { color: var(--ga-brand); font-size: 1.7rem; }
+  .vert-dropzone strong { color: var(--ga-ink); font-size: 0.8rem; font-weight: 650; }
+  .vert-dropzone input[type="file"] { display: none; }
   .vert-filelist {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    margin-top: 10px;
+    margin-top: 8px;
   }
   .vert-fileitem {
     display: flex;
@@ -452,122 +648,27 @@
     border-radius: 6px;
     background: var(--ga-brand-soft);
     color: var(--ga-ink-2);
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     word-break: break-word;
   }
   .vert-fileitem i { color: var(--ga-brand); font-size: 0.95rem; }
+  @media (max-width: 900px) {
+    .vexplorador { grid-template-columns: 1fr; }
+    .vexplorador-arbol { position: static; max-height: 250px; }
+    .vert-contenido[data-vista="cuadricula"] .vert-docs {
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    }
+  }
   @media (max-width: 640px) {
-    .vert-contador { margin-left: 0; width: 100%; }
+    .vert-scope { display: none; }
     .vert-doc { flex-wrap: wrap; }
-    .vert-acciones { width: 100%; padding-left: 54px; }
+    .vert-acciones { width: 100%; padding-left: 53px; }
+    .vert-contenido[data-vista="cuadricula"] .vert-acciones { padding-left: 0; }
     .vert-form-grid { grid-template-columns: 1fr; }
     .vert-ver-preview iframe { height: 58vh; }
   }
 </style>
 {% endblock %}
-
-{% macro render_documento(d) %}
-        <article class="vert-doc"
-                 data-anio="{{ d.anio }}"
-                 data-buscar="{{ (d.titulo ~ ' ' ~ d.descripcion ~ ' ' ~ d.radicado ~ ' ' ~ d.nombre ~ ' ' ~ d.subruta)|lower }}">
-          <div class="vert-icono vert-icono-{{ d.tipo_clave }}" aria-hidden="true">
-            <i class='bx {{ d.icono }}'></i>
-            <span>{{ d.extension|upper }}</span>
-          </div>
-          <div class="vert-info">
-            <h2 class="vert-titulo">{{ d.titulo }}</h2>
-            {% if d.fecha or d.radicado or d.subruta %}
-            <div class="vert-meta">
-              {% if d.fecha %}
-              <span><i class='bx bx-calendar' aria-hidden="true"></i> {{ d.fecha }}</span>
-              {% endif %}
-              {% if d.radicado %}
-              <span><i class='bx bx-hash' aria-hidden="true"></i> Rad. {{ d.radicado }}</span>
-              {% endif %}
-              {% if d.subruta %}
-              <span><i class='bx bx-folder' aria-hidden="true"></i> {{ d.subruta }}</span>
-              {% endif %}
-            </div>
-            {% endif %}
-            {% if d.subido and d.descripcion and d.descripcion != d.titulo %}
-            <p class="vert-desc">{{ d.descripcion }}</p>
-            {% endif %}
-            <div class="vert-archivo">
-              <i class='bx bx-paperclip' aria-hidden="true"></i>
-              {% if d.titulo != d.nombre %}
-              <span>{{ d.nombre }}</span>
-              <span class="vert-punto" aria-hidden="true">·</span>
-              {% endif %}
-              <span>{{ d.tamano_txt }}</span>
-              {% if d.subido %}
-              <span class="vert-badge vert-badge-nuevo">Registrado</span>
-              {% endif %}
-            </div>
-          </div>
-          <div class="vert-acciones">
-            <button type="button"
-                    class="vert-btn vert-btn-ver js-ver-doc"
-                    data-bs-toggle="modal"
-                    data-bs-target="#modalVerDoc"
-                    data-titulo="{{ d.titulo }}"
-                    data-nombre="{{ d.nombre }}"
-                    data-tipo="{{ d.tipo }}"
-                    data-extension="{{ d.extension }}"
-                    data-fecha="{{ d.fecha or '' }}"
-                    data-radicado="{{ d.radicado or '' }}"
-                    data-descripcion="{{ d.descripcion or '' }}"
-                    data-subruta="{{ d.subruta or '' }}"
-                    data-tamano="{{ d.tamano_txt }}"
-                    data-preview="{{ '1' if d.previsualizable else '0' }}"
-                    data-url="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta) }}"
-                    data-descargar="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}">
-              <i class='bx bx-show' aria-hidden="true"></i> Ver
-            </button>
-            <a class="vert-btn vert-btn-descargar"
-               href="{{ url_for('gestion_ambiental.expediente_vertimientos_archivo', ruta=d.ruta, descargar=1) }}"
-               title="Descargar {{ d.nombre }}">
-              <i class='bx bx-download' aria-hidden="true"></i> Descargar
-            </a>
-          </div>
-        </article>
-{% endmacro %}
-
-{% macro render_grupos_documentos(grupos_docs) %}
-  {% for g in grupos_docs %}
-  <div class="vert-tipo-grupo" data-tipo-grupo="{{ g.clave }}">
-    <div class="vert-tipo-head">
-      <i class='bx {{ g.icono }}' aria-hidden="true"></i>
-      <span>{{ g.nombre }}</span>
-      <span class="vert-tipo-meta">
-        {{ g.total }} documento{% if g.total != 1 %}s{% endif %}
-      </span>
-    </div>
-    <div class="vert-tipo-docs">
-      {% for d in g.docs %}{{ render_documento(d) }}{% endfor %}
-    </div>
-  </div>
-  {% endfor %}
-{% endmacro %}
-
-{% macro render_carpeta(carpeta) %}
-        <details class="vert-carpeta" data-carpeta="{{ carpeta.ruta }}">
-          <summary class="vert-carpeta-head">
-            <i class='bx bxs-folder' aria-hidden="true"></i>
-            <span class="vert-carpeta-nombre">{{ carpeta.nombre }}</span>
-            <span class="vert-carpeta-meta">
-              {{ carpeta.total }} documento{% if carpeta.total != 1 %}s{% endif %}
-            </span>
-            <i class='bx bx-chevron-down vert-carpeta-chevron' aria-hidden="true"></i>
-          </summary>
-          <div class="vert-carpeta-body">
-            {% for sub in carpeta.carpetas %}{{ render_carpeta(sub) }}{% endfor %}
-            {{ render_grupos_documentos(carpeta.docs_grupos) }}
-            {% if not carpeta.carpetas and not carpeta.docs %}
-            <div class="vert-carpeta-vacia">Carpeta vacía</div>
-            {% endif %}
-          </div>
-        </details>
-{% endmacro %}
 
 {% block content %}
 <div class="ga-page vert-page">
@@ -589,65 +690,63 @@
     </div>
 
     <div class="ga-filters">
-      <button type="button"
-              class="ga-btn ga-btn-sm ga-btn--primary"
-              data-bs-toggle="modal"
-              data-bs-target="#modalNuevoVertimiento">
-        <i class='bx bx-plus'></i> Agregar registro
+      <button type="button" class="ga-btn ga-btn-sm" id="btnNuevaCarpetaHeader">
+        <i class='bx bx-folder-plus'></i> Nueva carpeta
+      </button>
+      <button type="button" class="ga-btn ga-btn-sm ga-btn--primary" id="btnSubirHeader">
+        <i class='bx bx-cloud-upload'></i> Subir archivo
       </button>
       {% include 'gestion_ambiental/_volver.html' %}
     </div>
   </header>
 
-  <section class="vert-barra" aria-label="Filtros de documentos">
-    <label class="vert-filtro vert-filtro-buscar">
-      <i class='bx bx-search' aria-hidden="true"></i>
-      <input type="search" id="vertBuscar"
-             placeholder="Buscar por radicado, descripción o archivo..."
-             aria-label="Buscar documentos">
-    </label>
-    <label class="vert-filtro">
-      <i class='bx bx-calendar' aria-hidden="true"></i>
-      <select id="vertFiltroAnio" aria-label="Filtrar por año">
-        <option value="">Todos los años</option>
-        {% for anio in anios %}
-        <option value="{{ anio }}">{{ anio }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <span class="vert-contador" id="vertContador">
-      {{ total_docs }} documento{% if total_docs != 1 %}s{% endif %}
-    </span>
-  </section>
-
-  {% if grupos %}
-  <div class="vert-grupos" id="vertGrupos">
-    {% for grupo in grupos %}
-    <details class="vert-anio" id="anio-{{ grupo.anio }}"
-             data-anio="{{ grupo.anio }}">
-      <summary class="vert-anio-head">
-        <span class="vert-anio-num">{{ grupo.anio }}</span>
-        <span class="vert-anio-meta">
-          {{ grupo.total }} documento{% if grupo.total != 1 %}s{% endif %}
+  <div class="vexplorador">
+    <aside class="vexplorador-arbol" aria-label="Carpetas de Vertimientos">
+      <div class="vexplorador-arbol-head">
+        <span><i class='bx bx-folder-open' aria-hidden="true"></i> Carpetas</span>
+        <span class="vexplorador-arbol-total" id="arbolTotal">
+          {{ total_docs }} doc.
         </span>
-        <i class='bx bx-chevron-down vert-anio-chevron' aria-hidden="true"></i>
-      </summary>
-      <div class="vert-lista">
-        {% for carpeta in grupo.carpetas %}{{ render_carpeta(carpeta) }}{% endfor %}
-        {{ render_grupos_documentos(grupo.docs_grupos) }}
       </div>
-    </details>
-    {% endfor %}
-  </div>
-  <div class="vert-vacio" id="vertSinResultados" hidden>
-    No se encontraron documentos con ese filtro.
-  </div>
-  {% else %}
-  <div class="vert-vacio">
-    Aún no hay documentos en la carpeta de Vertimientos.
-  </div>
-  {% endif %}
+      <div class="vexplorador-arbol-lista" id="arbolCarpetas" role="tree"></div>
+    </aside>
 
+    <main class="vexplorador-panel">
+      <nav class="vexplorador-ruta" id="panelRuta" aria-label="Ruta de carpeta"></nav>
+      <div class="vexplorador-barra">
+        <label class="vert-busca">
+          <i class='bx bx-search' aria-hidden="true"></i>
+          <input type="search" id="vertBuscar"
+                 placeholder="Buscar radicado, descripción, archivo o carpeta..."
+                 aria-label="Buscar documentos" autocomplete="off">
+        </label>
+        <label class="vert-scope is-disabled" id="vertScopeLabel">
+          <input type="checkbox" id="vertSoloCarpeta" disabled>
+          Solo en esta carpeta
+        </label>
+        <select class="vert-orden" id="vertOrden" aria-label="Ordenar documentos">
+          <option value="fecha">Fecha reciente</option>
+          <option value="nombre">Nombre A-Z</option>
+          <option value="radicado">N.° radicado</option>
+          <option value="tamano">Tamaño</option>
+        </select>
+        <div class="vert-vista-toggle" role="group" aria-label="Vista">
+          <button type="button" class="vert-vista-btn is-active" data-vista="lista"
+                  title="Vista lista" aria-label="Vista lista">
+            <i class='bx bx-list-ul' aria-hidden="true"></i>
+          </button>
+          <button type="button" class="vert-vista-btn" data-vista="cuadricula"
+                  title="Vista cuadrícula" aria-label="Vista cuadrícula">
+            <i class='bx bx-grid-alt' aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="vert-tipos" id="vertTiposFiltro" role="group" aria-label="Filtrar por tipo"></div>
+      <div class="vert-contexto" id="vertContexto"></div>
+      <div class="vert-contenido" id="vertContenido" data-vista="lista"></div>
+    </main>
+  </div>
 </div>
 
 <!-- Modal para visualizar un documento -->
@@ -684,7 +783,7 @@
   </div>
 </div>
 
-<!-- Modal para agregar un nuevo registro -->
+<!-- Modal para subir un registro -->
 <div class="modal fade vert-modal" id="modalNuevoVertimiento" tabindex="-1"
      aria-labelledby="nuevoVertimientoTitulo" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -695,8 +794,8 @@
         <input type="hidden" name="linea" value="{{ linea_slug }}">
         <div class="modal-header">
           <h5 class="modal-title" id="nuevoVertimientoTitulo">
-            <i class='bx bx-plus-circle me-1' aria-hidden="true"></i>
-            Agregar registro de vertimiento
+            <i class='bx bx-cloud-upload me-1' aria-hidden="true"></i>
+            Subir archivo de vertimiento
           </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"
                   aria-label="Cerrar"></button>
@@ -712,7 +811,7 @@
               Año *
               <input type="number" name="anio" id="vertAnio"
                      min="2000" max="2100" step="1"
-                     value="{{ anio_actual }}" required>
+                     value="{{ anio_actual }}" readonly required>
             </label>
             <label class="vert-campo full">
               N° Radicado *
@@ -727,16 +826,25 @@
                         placeholder="Describe el documento o trámite..."></textarea>
             </label>
             <label class="vert-campo full">
-              Archivos (PDF, Word o Excel) *
-              <input type="file" name="archivos" id="vertArchivos"
-                     accept=".pdf,.doc,.docx,.xls,.xlsx" multiple required>
+              Carpeta destino *
+              <select name="carpeta" id="vertCarpetaDestino" required></select>
               <span class="vert-ayuda">
-                Puedes seleccionar varios archivos. Se guardarán en la carpeta
-                del año seleccionado.
+                El archivo se guardará en la carpeta seleccionada.
               </span>
             </label>
+            <div class="vert-campo full">
+              Archivos (PDF, Word o Excel) *
+              <div class="vert-dropzone" id="vertDropzone" tabindex="0" role="button"
+                   aria-label="Seleccionar archivos para subir">
+                <i class='bx bx-cloud-upload' aria-hidden="true"></i>
+                <strong>Arrastra los archivos aquí o haz clic para seleccionar</strong>
+                <span>PDF, Word o Excel · máximo 200 MB por archivo</span>
+                <input type="file" name="archivos" id="vertArchivos"
+                       accept=".pdf,.doc,.docx,.xls,.xlsx" multiple required>
+              </div>
+              <div class="vert-filelist" id="vertArchivosLista"></div>
+            </div>
           </div>
-          <div class="vert-filelist" id="vertArchivosLista"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">
@@ -751,157 +859,723 @@
     </div>
   </div>
 </div>
+
+<!-- Modal para crear una carpeta -->
+<div class="modal fade vert-modal" id="modalNuevaCarpeta" tabindex="-1"
+     aria-labelledby="nuevaCarpetaTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post"
+            action="{{ url_for('gestion_ambiental.expediente_vertimientos_carpeta', linea=linea_slug) }}"
+            id="formNuevaCarpeta">
+        <input type="hidden" name="linea" value="{{ linea_slug }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="nuevaCarpetaTitulo">
+            <i class='bx bx-folder-plus me-1' aria-hidden="true"></i>
+            Nueva carpeta
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"
+                  aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="vert-form-grid">
+            <label class="vert-campo full">
+              Ubicación padre *
+              <select name="carpeta_padre" id="nuevaCarpetaPadre" required></select>
+              <span class="vert-ayuda">
+                La carpeta nueva se creará dentro de la ubicación seleccionada.
+              </span>
+            </label>
+            <label class="vert-campo full">
+              Nombre de la carpeta *
+              <input type="text" name="nombre" id="nuevaCarpetaNombre"
+                     maxlength="100" required
+                     placeholder="Ej. Informes 2026">
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ga-btn ga-btn-sm" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="ga-btn ga-btn-sm ga-btn--primary"
+                  id="nuevaCarpetaBtnGuardar">
+            <i class='bx bx-folder-plus'></i> Crear carpeta
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/ga-transitions.js') }}" defer></script>
+<script type="application/json" id="vertDatos">{{ datos_explorador | tojson }}</script>
+<script type="application/json" id="vertConfig">{{ {'carpeta_inicial': carpeta_inicial, 'hoy': hoy_iso, 'anio_actual': anio_actual} | tojson }}</script>
 <script>
 (function () {
   'use strict';
 
-  /* ---------- Filtros de año y búsqueda ---------- */
-  var buscar = document.getElementById('vertBuscar');
-  var filtroAnio = document.getElementById('vertFiltroAnio');
-  var contador = document.getElementById('vertContador');
-  var sinResultados = document.getElementById('vertSinResultados');
-  var grupos = Array.prototype.slice.call(
-    document.querySelectorAll('.vert-anio'));
+  var datosEl = document.getElementById('vertDatos');
+  var configEl = document.getElementById('vertConfig');
+  if (!datosEl) return;
+  var DATOS = JSON.parse(datosEl.textContent || '{}');
+  var CONFIG = configEl ? JSON.parse(configEl.textContent || '{}') : {};
+  var ARBOL = DATOS.arbol || [];
+  var DOCS = DATOS.docs || {};
 
+  var CATEGORIAS = {
+    pdf: { nombre: 'PDF', icono: 'bxs-file-pdf' },
+    word: { nombre: 'Word', icono: 'bxs-file-doc' },
+    excel: { nombre: 'Excel', icono: 'bxs-spreadsheet' },
+    imagenes: { nombre: 'Imágenes', icono: 'bx-image' },
+    videos: { nombre: 'Videos', icono: 'bx-video' },
+    comprimidos: { nombre: 'Archivos comprimidos', icono: 'bx-archive' },
+    mapas: { nombre: 'Mapas / GIS', icono: 'bx-map' },
+    otros: { nombre: 'Otros', icono: 'bx-file' }
+  };
+  var ORDEN_GRUPOS = [
+    'pdf', 'word', 'excel', 'imagenes', 'videos', 'comprimidos', 'mapas', 'otros'
+  ];
+  var EXT_VIDEO = ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov'];
+
+  var CARPETAS = {};
+  var PADRES = {};
+  var TODOS_LOS_DOCS = [];
+  var ANIOS = [];
+
+  (function indexar(nodos, padre) {
+    (nodos || []).forEach(function (nodo) {
+      CARPETAS[nodo.id] = nodo;
+      PADRES[nodo.id] = padre;
+      if (nodo.tipo === 'anio') ANIOS.push(nodo.id);
+      (DOCS[nodo.id] || []).forEach(function (doc) {
+        doc._carpeta = nodo.id;
+        TODOS_LOS_DOCS.push(doc);
+      });
+      if (nodo.carpetas) indexar(nodo.carpetas, nodo.id);
+    });
+  })(ARBOL, null);
+
+  var estado = {
+    carpeta: null,
+    buscar: '',
+    soloCarpeta: false,
+    tipo: 'todos',
+    orden: 'fecha',
+    vista: 'lista',
+    abiertos: {}
+  };
+
+  var nodoInicial = CONFIG.carpeta_inicial || '';
+  if (nodoInicial && CARPETAS[nodoInicial]) {
+    estado.carpeta = nodoInicial;
+    abrirAncestros(nodoInicial);
+    estado.abiertos[nodoInicial] = true;
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function crear(tag, clase, texto) {
+    var el = document.createElement(tag);
+    if (clase) el.className = clase;
+    if (texto !== undefined && texto !== null) el.textContent = String(texto);
+    return el;
+  }
+  function normalizarTexto(texto) {
+    return String(texto == null ? '' : texto)
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
   function textoDocumento(n) {
     return n + (n === 1 ? ' documento' : ' documentos');
   }
+  function textoCarpeta(n) {
+    return n + (n === 1 ? ' subcarpeta' : ' subcarpetas');
+  }
+  function abrirAncestros(id) {
+    var actual = id;
+    while (actual && PADRES[actual]) {
+      estado.abiertos[PADRES[actual]] = true;
+      actual = PADRES[actual];
+    }
+  }
+  function actualizarUrl() {
+    try {
+      var url = new URL(window.location.href);
+      if (estado.carpeta) url.searchParams.set('carpeta', estado.carpeta);
+      else url.searchParams.delete('carpeta');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    } catch (e) { /* sin historial */ }
+  }
 
-  function aplicarFiltros() {
-    if (!grupos.length) return;
-    var q = (buscar && buscar.value ? buscar.value : '')
-      .trim().toLowerCase();
-    var anio = filtroAnio ? filtroAnio.value : '';
-    var filtroActivo = !!(q || anio);
-    var visibles = 0;
+  /* ---------------- Árbol de carpetas ---------------- */
+  function renderArbol() {
+    var cont = $('arbolCarpetas');
+    if (!cont) return;
+    cont.innerHTML = '';
 
-    grupos.forEach(function (grupo) {
-      var coincideAnio = !anio || grupo.dataset.anio === anio;
-      var n = 0;
-      Array.prototype.forEach.call(
-        grupo.querySelectorAll('.vert-doc'), function (doc) {
-          var texto = doc.dataset.buscar || '';
-          var ok = coincideAnio && (!q || texto.indexOf(q) !== -1);
-          doc.hidden = !ok;
-          if (ok) n += 1;
+    var raizFila = document.createElement('button');
+    raizFila.type = 'button';
+    raizFila.className = 'varbol-fila' + (!estado.carpeta ? ' is-selected' : '');
+    raizFila.setAttribute('role', 'treeitem');
+    raizFila.innerHTML = '<span class="varbol-toggle is-invisible"></span>' +
+      '<i class="bx bx-folder-open varbol-icono" aria-hidden="true"></i>' +
+      '<span class="varbol-nombre">VERTIMIENTOS</span>' +
+      '<span class="varbol-count">' + (DATOS.total || 0) + '</span>';
+    raizFila.addEventListener('click', function () { seleccionarCarpeta(null); });
+    cont.appendChild(raizFila);
+
+    ARBOL.forEach(function (nodo) {
+      cont.appendChild(crearNodoArbol(nodo, 0));
+    });
+  }
+
+  function crearNodoArbol(nodo, nivel) {
+    var wrap = crear('div', 'varbol-nodo');
+    var fila = document.createElement('button');
+    fila.type = 'button';
+    fila.className = 'varbol-fila' + (estado.carpeta === nodo.id ? ' is-selected' : '');
+    fila.style.paddingLeft = (7 + nivel * 14) + 'px';
+    fila.setAttribute('role', 'treeitem');
+    fila.dataset.carpeta = nodo.id;
+
+    var tieneHijos = !!(nodo.carpetas && nodo.carpetas.length);
+    var toggle = document.createElement('span');
+    toggle.className = 'varbol-toggle' +
+      (estado.abiertos[nodo.id] ? ' is-open' : '') +
+      (tieneHijos ? '' : ' is-invisible');
+    toggle.innerHTML = '<i class="bx bx-chevron-right" aria-hidden="true"></i>';
+    if (tieneHijos) {
+      toggle.setAttribute('role', 'button');
+      toggle.setAttribute('aria-label', 'Expandir o contraer carpeta');
+      toggle.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        estado.abiertos[nodo.id] = !estado.abiertos[nodo.id];
+        renderArbol();
+      });
+    }
+
+    var icono = crear('i', 'bx bx-folder varbol-icono');
+    icono.setAttribute('aria-hidden', 'true');
+    var nombre = crear('span', 'varbol-nombre', nodo.nombre);
+    nombre.title = nodo.nombre;
+    var count = crear('span', 'varbol-count', nodo.total || 0);
+
+    fila.appendChild(toggle);
+    fila.appendChild(icono);
+    fila.appendChild(nombre);
+    fila.appendChild(count);
+    fila.addEventListener('click', function () { seleccionarCarpeta(nodo.id); });
+    wrap.appendChild(fila);
+
+    if (tieneHijos) {
+      var hijos = crear('div', 'varbol-hijos');
+      hijos.setAttribute('role', 'group');
+      hijos.hidden = !estado.abiertos[nodo.id];
+      nodo.carpetas.forEach(function (sub) {
+        hijos.appendChild(crearNodoArbol(sub, nivel + 1));
+      });
+      wrap.appendChild(hijos);
+    }
+    return wrap;
+  }
+
+  function seleccionarCarpeta(id) {
+    estado.carpeta = id && CARPETAS[id] ? id : null;
+    if (estado.carpeta) {
+      abrirAncestros(estado.carpeta);
+      estado.abiertos[estado.carpeta] = true;
+    }
+    estado.tipo = 'todos';
+    actualizarUrl();
+    renderArbol();
+    renderPanel();
+  }
+
+  /* ---------------- Datos y filtros ---------------- */
+  function docsDeSubarbol(id) {
+    var salida = [];
+    var nodo = CARPETAS[id];
+    if (!nodo) return salida;
+    (function recorrer(n) {
+      (DOCS[n.id] || []).forEach(function (d) { salida.push(d); });
+      (n.carpetas || []).forEach(recorrer);
+    })(nodo);
+    return salida;
+  }
+
+  function obtenerBaseDocs() {
+    var q = normalizarTexto(estado.buscar);
+    if (q) {
+      var origen = (estado.soloCarpeta && estado.carpeta)
+        ? docsDeSubarbol(estado.carpeta)
+        : TODOS_LOS_DOCS.slice();
+      return origen.filter(function (d) {
+        var texto = [
+          d.titulo, d.descripcion, d.radicado, d.nombre, d.subruta,
+          d.carpeta, (d.carpeta || '').replace(/\//g, ' '),
+          d.tipo, d.grupo_nombre
+        ].join(' ');
+        return normalizarTexto(texto).indexOf(q) !== -1;
+      });
+    }
+    if (!estado.carpeta) return [];
+    return (DOCS[estado.carpeta] || []).slice();
+  }
+
+  function ordenarDocs(docs) {
+    var arr = docs.slice();
+    if (estado.orden === 'fecha') {
+      arr.sort(function (a, b) {
+        return String(b.fecha || '').localeCompare(String(a.fecha || '')) ||
+          String(a.titulo || '').localeCompare(String(b.titulo || ''), 'es', { sensitivity: 'base' });
+      });
+    } else if (estado.orden === 'radicado') {
+      arr.sort(function (a, b) {
+        var ra = String(a.radicado || '').toLowerCase();
+        var rb = String(b.radicado || '').toLowerCase();
+        if (!ra && rb) return 1;
+        if (ra && !rb) return -1;
+        return ra.localeCompare(rb, 'es', { numeric: true }) ||
+          String(a.titulo || '').localeCompare(String(b.titulo || ''), 'es', { sensitivity: 'base' });
+      });
+    } else if (estado.orden === 'tamano') {
+      arr.sort(function (a, b) {
+        return (Number(b.tamano) || 0) - (Number(a.tamano) || 0) ||
+          String(a.titulo || '').localeCompare(String(b.titulo || ''), 'es', { sensitivity: 'base' });
+      });
+    } else {
+      arr.sort(function (a, b) {
+        return String(a.titulo || '').localeCompare(String(b.titulo || ''), 'es', { numeric: true, sensitivity: 'base' });
+      });
+    }
+    return arr;
+  }
+
+  function agruparDocs(docs) {
+    var mapa = {};
+    docs.forEach(function (d) {
+      var clave = CATEGORIAS[d.grupo] ? d.grupo : 'otros';
+      if (!mapa[clave]) mapa[clave] = [];
+      mapa[clave].push(d);
+    });
+    return ORDEN_GRUPOS.filter(function (k) { return mapa[k]; })
+      .map(function (k) {
+        return {
+          clave: k,
+          nombre: CATEGORIAS[k].nombre,
+          icono: CATEGORIAS[k].icono,
+          docs: ordenarDocs(mapa[k])
+        };
+      });
+  }
+
+  /* ---------------- Render del panel ---------------- */
+  function renderRuta() {
+    var cont = $('panelRuta');
+    cont.innerHTML = '';
+    function agregar(texto, destino, esActual) {
+      if (cont.children.length) {
+        cont.appendChild(crear('span', 'vruta-sep', '/'));
+      }
+      if (destino === undefined) {
+        cont.appendChild(crear('span', 'vruta-actual', texto));
+      } else {
+        var btn = crear('button', 'vruta-btn' + (esActual ? ' vruta-actual' : ''), texto);
+        btn.type = 'button';
+        btn.addEventListener('click', function () { seleccionarCarpeta(destino); });
+        cont.appendChild(btn);
+      }
+    }
+    agregar('VERTIMIENTOS', null, !estado.carpeta);
+    if (estado.carpeta) {
+      var partes = estado.carpeta.split('/');
+      var ruta = '';
+      partes.forEach(function (parte, indice) {
+        ruta = ruta ? ruta + '/' + parte : parte;
+        var nodo = CARPETAS[ruta];
+        var nombre = nodo ? nodo.nombre : parte;
+        var esUltimo = indice === partes.length - 1;
+        agregar(nombre, ruta, esUltimo);
+      });
+    }
+    if (estado.buscar) {
+      agregar('Resultados de búsqueda', undefined, true);
+    }
+  }
+
+  function renderTipos(baseDocs, visible) {
+    var cont = $('vertTiposFiltro');
+    cont.innerHTML = '';
+    cont.hidden = !visible;
+    if (!visible) return;
+    var counts = {};
+    baseDocs.forEach(function (d) {
+      var k = CATEGORIAS[d.grupo] ? d.grupo : 'otros';
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    var claves = ['todos'].concat(ORDEN_GRUPOS.filter(function (k) {
+      return counts[k] || estado.tipo === k;
+    }));
+    claves.forEach(function (clave) {
+      var nombre = clave === 'todos' ? 'Todos' : CATEGORIAS[clave].nombre;
+      var n = clave === 'todos' ? baseDocs.length : (counts[clave] || 0);
+      var btn = crear('button', 'vert-tipo-chip' + (estado.tipo === clave ? ' is-active' : ''),
+        nombre + ' (' + n + ')');
+      btn.type = 'button';
+      btn.addEventListener('click', function () {
+        estado.tipo = clave;
+        renderPanel();
+      });
+      cont.appendChild(btn);
+    });
+  }
+
+  function crearCarpetaCard(nodo, esAnio) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vcarpeta-card';
+    var icono = crear('i', 'bx ' + (esAnio ? 'bx-calendar' : 'bxs-folder'));
+    icono.setAttribute('aria-hidden', 'true');
+    var info = crear('span', 'vcarpeta-card-info');
+    var nombre = crear('span', 'vcarpeta-card-name', nodo.nombre);
+    var nSub = (nodo.carpetas || []).length;
+    var meta = textoDocumento(nodo.total || 0);
+    if (nSub) meta += ' · ' + textoCarpeta(nSub);
+    var metaEl = crear('span', 'vcarpeta-card-meta', meta);
+    info.appendChild(nombre);
+    info.appendChild(metaEl);
+    var chevron = crear('i', 'bx bx-chevron-right');
+    chevron.setAttribute('aria-hidden', 'true');
+    btn.appendChild(icono);
+    btn.appendChild(info);
+    btn.appendChild(chevron);
+    btn.addEventListener('click', function () { seleccionarCarpeta(nodo.id); });
+    return btn;
+  }
+
+  function crearIconoDoc(d) {
+    var cont = crear('div', 'vert-icono vert-icono-' + (d.tipo_clave || 'otro'));
+    if (d.tipo_clave === 'img' && d.url) {
+      var img = document.createElement('img');
+      img.src = d.url;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.addEventListener('error', function () {
+        cont.innerHTML = '';
+        var i = crear('i', 'bx ' + (d.icono || 'bx-file'));
+        cont.appendChild(i);
+        cont.appendChild(crear('span', '', (d.extension || '').toUpperCase()));
+      });
+      cont.appendChild(img);
+    } else {
+      var i = crear('i', 'bx ' + (d.icono || 'bx-file'));
+      cont.appendChild(i);
+      cont.appendChild(crear('span', '', (d.extension || '').toUpperCase()));
+    }
+    return cont;
+  }
+
+  function crearDocElemento(d, mostrarCarpeta) {
+    var article = crear('article', 'vert-doc');
+    article.appendChild(crearIconoDoc(d));
+    var info = crear('div', 'vert-info');
+
+    var titulo = crear('h3', 'vert-titulo', d.titulo || d.nombre || 'Documento');
+    info.appendChild(titulo);
+
+    var mostrarMeta = d.fecha || d.radicado || d.subruta || (mostrarCarpeta && d._carpeta);
+    if (mostrarMeta) {
+      var meta = crear('div', 'vert-meta');
+      if (d.fecha) {
+        var sf = crear('span');
+        sf.innerHTML = '<i class="bx bx-calendar" aria-hidden="true"></i> ';
+        sf.appendChild(document.createTextNode(d.fecha));
+        meta.appendChild(sf);
+      }
+      if (d.radicado) {
+        var sr = crear('span');
+        sr.innerHTML = '<i class="bx bx-hash" aria-hidden="true"></i> Rad. ';
+        sr.appendChild(document.createTextNode(d.radicado));
+        meta.appendChild(sr);
+      }
+      if (d.subruta) {
+        var ss = crear('span');
+        ss.innerHTML = '<i class="bx bx-folder" aria-hidden="true"></i> ';
+        ss.appendChild(document.createTextNode(d.subruta));
+        meta.appendChild(ss);
+      }
+      if (mostrarCarpeta && d._carpeta) {
+        var btnCarpeta = crear('button', 'vert-link-carpeta');
+        btnCarpeta.type = 'button';
+        btnCarpeta.title = 'Abrir carpeta';
+        btnCarpeta.innerHTML = '<i class="bx bx-folder-open" aria-hidden="true"></i>';
+        btnCarpeta.appendChild(document.createTextNode(' ' + d._carpeta.replace(/\//g, ' / ')));
+        btnCarpeta.addEventListener('click', function () {
+          limpiarBusqueda();
+          seleccionarCarpeta(d._carpeta);
         });
-      Array.prototype.forEach.call(
-        grupo.querySelectorAll('.vert-carpeta'), function (carpeta) {
-          var visiblesCarpeta = carpeta.querySelectorAll(
-            '.vert-doc:not([hidden])').length;
-          var head = null;
-          for (var i = 0; i < carpeta.children.length; i += 1) {
-            if (carpeta.children[i].classList.contains('vert-carpeta-head')) {
-              head = carpeta.children[i];
-              break;
-            }
-          }
-          var metaCarpeta = head
-            ? head.querySelector('.vert-carpeta-meta') : null;
-          if (metaCarpeta) {
-            metaCarpeta.textContent = textoDocumento(visiblesCarpeta);
-          }
-          if (filtroActivo) {
-            carpeta.hidden = visiblesCarpeta === 0;
-            if (visiblesCarpeta > 0) carpeta.open = true;
-          } else {
-            carpeta.hidden = false;
-          }
-        });
-      Array.prototype.forEach.call(
-        grupo.querySelectorAll('.vert-tipo-grupo'), function (tipoGrupo) {
-          var nTipo = tipoGrupo.querySelectorAll(
-            '.vert-doc:not([hidden])').length;
-          var metaTipo = null;
-          for (var j = 0; j < tipoGrupo.children.length; j += 1) {
-            if (tipoGrupo.children[j].classList.contains('vert-tipo-head')) {
-              metaTipo = tipoGrupo.children[j].querySelector('.vert-tipo-meta');
-              break;
-            }
-          }
-          if (metaTipo) metaTipo.textContent = textoDocumento(nTipo);
-          tipoGrupo.hidden = nTipo === 0;
-        });
-      grupo.hidden = n === 0;
-      var meta = grupo.querySelector('.vert-anio-meta');
-      if (meta) meta.textContent = textoDocumento(n);
-      if (filtroActivo && n > 0) grupo.open = true;
-      visibles += n;
+        meta.appendChild(btnCarpeta);
+      }
+      info.appendChild(meta);
+    }
+
+    if (d.subido && d.descripcion && d.descripcion !== d.titulo) {
+      info.appendChild(crear('p', 'vert-desc', d.descripcion));
+    }
+
+    var archivo = crear('div', 'vert-archivo');
+    var clip = crear('i', 'bx bx-paperclip');
+    clip.setAttribute('aria-hidden', 'true');
+    archivo.appendChild(clip);
+    if (d.titulo !== d.nombre) {
+      archivo.appendChild(crear('span', '', d.nombre));
+      archivo.appendChild(crear('span', 'vert-punto', '·'));
+    }
+    archivo.appendChild(crear('span', '', d.tamano_txt || ''));
+    if (d.subido) {
+      archivo.appendChild(crear('span', 'vert-badge vert-badge-nuevo', 'Registrado'));
+    }
+    info.appendChild(archivo);
+    article.appendChild(info);
+
+    var acciones = crear('div', 'vert-acciones');
+    var btnVer = document.createElement('button');
+    btnVer.type = 'button';
+    btnVer.className = 'vert-btn vert-btn-ver';
+    btnVer.innerHTML = '<i class="bx bx-show" aria-hidden="true"></i> Ver';
+    btnVer.addEventListener('click', function () { abrirPreview(d); });
+    var enlaceDesc = document.createElement('a');
+    enlaceDesc.className = 'vert-btn vert-btn-descargar';
+    enlaceDesc.href = d.url_descarga || '#';
+    enlaceDesc.title = 'Descargar ' + (d.nombre || 'documento');
+    enlaceDesc.innerHTML = '<i class="bx bx-download" aria-hidden="true"></i> Descargar';
+    acciones.appendChild(btnVer);
+    acciones.appendChild(enlaceDesc);
+    article.appendChild(acciones);
+    return article;
+  }
+
+  function renderGrupos(docs, mostrarCarpeta) {
+    var fragmento = document.createDocumentFragment();
+    agruparDocs(docs).forEach(function (grupo) {
+      var seccion = crear('section', 'vert-grupo-tipo');
+      var head = crear('div', 'vert-grupo-head');
+      var icono = crear('i', 'bx ' + grupo.icono);
+      icono.setAttribute('aria-hidden', 'true');
+      head.appendChild(icono);
+      head.appendChild(crear('span', '', grupo.nombre));
+      head.appendChild(crear('span', 'vert-grupo-meta', textoDocumento(grupo.docs.length)));
+      seccion.appendChild(head);
+      var lista = crear('div', 'vert-docs');
+      grupo.docs.forEach(function (d) {
+        lista.appendChild(crearDocElemento(d, mostrarCarpeta));
+      });
+      seccion.appendChild(lista);
+      fragmento.appendChild(seccion);
+    });
+    return fragmento;
+  }
+
+  function renderPanel() {
+    var baseDocs = obtenerBaseDocs();
+    var enBusqueda = estado.buscar.length > 0;
+    var docsFiltrados = baseDocs.filter(function (d) {
+      return estado.tipo === 'todos' || d.grupo === estado.tipo;
+    });
+    var cont = $('vertContenido');
+    var ctx = $('vertContexto');
+    var contador = $('vertContador');
+    var scopeInput = $('vertSoloCarpeta');
+    var scopeLabel = $('vertScopeLabel');
+
+    renderRuta();
+    cont.dataset.vista = estado.vista;
+
+    if (scopeInput) {
+      scopeInput.disabled = !estado.carpeta;
+      scopeInput.checked = estado.soloCarpeta && !!estado.carpeta;
+    }
+    if (scopeLabel) {
+      scopeLabel.classList.toggle('is-disabled', !estado.carpeta);
+    }
+
+    renderTipos(baseDocs, !!estado.carpeta || enBusqueda);
+
+    // Contexto
+    ctx.innerHTML = '';
+    var textoCtx = crear('div', 'vert-contexto-texto');
+    var accionesCtx = crear('div', 'vert-contexto-acciones');
+    if (enBusqueda) {
+      textoCtx.innerHTML = '<b>' + docsFiltrados.length + '</b> resultado' +
+        (docsFiltrados.length === 1 ? '' : 's') + ' para <b>"' +
+        escapeHtml(estado.buscar) + '"</b>';
+      if (estado.soloCarpeta && estado.carpeta) {
+        textoCtx.appendChild(document.createTextNode(' en ' + estado.carpeta.replace(/\//g, ' / ')));
+      }
+    } else if (!estado.carpeta) {
+      textoCtx.textContent = 'Selecciona un año o una carpeta del árbol para consultar sus documentos.';
+    } else {
+      var nodo = CARPETAS[estado.carpeta];
+      textoCtx.innerHTML = '<b>' + (nodo ? nodo.nombre : estado.carpeta) + '</b> · ' +
+        (nodo ? textoDocumento(nodo.docs_count || 0) : '') +
+        (nodo && nodo.total > (nodo.docs_count || 0)
+          ? ' en esta carpeta · ' + textoDocumento(nodo.total) + ' en total'
+          : '');
+      var btnSubirAqui = document.createElement('button');
+      btnSubirAqui.type = 'button';
+      btnSubirAqui.className = 'ga-btn ga-btn-sm ga-btn--primary';
+      btnSubirAqui.innerHTML = '<i class="bx bx-cloud-upload"></i> Subir en esta carpeta';
+      btnSubirAqui.addEventListener('click', function () {
+        prepararSubida(estado.carpeta);
+      });
+      accionesCtx.appendChild(btnSubirAqui);
+    }
+    ctx.appendChild(textoCtx);
+    ctx.appendChild(accionesCtx);
+
+    // Contador de barra (opcional en contexto)
+    if (contador) contador.textContent = textoDocumento(enBusqueda ? docsFiltrados.length : (DATOS.total || 0));
+
+    cont.innerHTML = '';
+    if (enBusqueda) {
+      if (!docsFiltrados.length) {
+        cont.appendChild(crear('div', 'vert-vacio',
+          'No se encontraron documentos con ese criterio de búsqueda.'));
+        return;
+      }
+      cont.appendChild(renderGrupos(docsFiltrados, true));
+      return;
+    }
+
+    if (!estado.carpeta) {
+      if (!ARBOL.length) {
+        cont.appendChild(crear('div', 'vert-vacio', 'Aún no hay carpetas en Vertimientos.'));
+        return;
+      }
+      var tituloAnios = crear('h2', 'vert-subtitulo');
+      tituloAnios.innerHTML = '<i class="bx bx-calendar" aria-hidden="true"></i> Años <span>' +
+        ARBOL.length + '</span>';
+      cont.appendChild(tituloAnios);
+      var gridAnios = crear('div', 'vexplorador-carpetas');
+      ARBOL.forEach(function (nodo) {
+        gridAnios.appendChild(crearCarpetaCard(nodo, true));
+      });
+      cont.appendChild(gridAnios);
+      return;
+    }
+
+    var nodoActual = CARPETAS[estado.carpeta];
+    if (!nodoActual) {
+      cont.appendChild(crear('div', 'vert-vacio', 'La carpeta no está disponible.'));
+      return;
+    }
+    var subcarpetas = nodoActual.carpetas || [];
+    var docsDirectos = (DOCS[estado.carpeta] || []).filter(function (d) {
+      return estado.tipo === 'todos' || d.grupo === estado.tipo;
+    });
+    if (subcarpetas.length) {
+      var tituloCarpetas = crear('h2', 'vert-subtitulo');
+      tituloCarpetas.innerHTML = '<i class="bx bx-folder" aria-hidden="true"></i> Carpetas <span>' +
+        subcarpetas.length + '</span>';
+      cont.appendChild(tituloCarpetas);
+      var gridCarpetas = crear('div', 'vexplorador-carpetas');
+      subcarpetas.forEach(function (sub) {
+        gridCarpetas.appendChild(crearCarpetaCard(sub, false));
+      });
+      cont.appendChild(gridCarpetas);
+    }
+    if (docsDirectos.length) {
+      cont.appendChild(renderGrupos(docsDirectos, false));
+    }
+    if (!subcarpetas.length && !docsDirectos.length) {
+      var mensaje = (nodoActual.docs_count || 0) > 0 && estado.tipo !== 'todos'
+        ? 'No hay documentos de ese tipo en esta carpeta.'
+        : 'Esta carpeta está vacía.';
+      cont.appendChild(crear('div', 'vert-vacio', mensaje));
+    }
+  }
+
+  function escapeHtml(texto) {
+    return String(texto == null ? '' : texto).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* ---------------- Eventos de búsqueda y barra ---------------- */
+  var buscar = $('vertBuscar');
+  if (buscar) {
+    buscar.addEventListener('input', function () {
+      estado.buscar = buscar.value || '';
+      renderPanel();
+    });
+  }
+  var soloCarpeta = $('vertSoloCarpeta');
+  if (soloCarpeta) {
+    soloCarpeta.addEventListener('change', function () {
+      estado.soloCarpeta = soloCarpeta.checked;
+      renderPanel();
+    });
+  }
+  var orden = $('vertOrden');
+  if (orden) {
+    orden.addEventListener('change', function () {
+      estado.orden = orden.value || 'fecha';
+      renderPanel();
+    });
+  }
+  Array.prototype.forEach.call(
+    document.querySelectorAll('.vert-vista-btn'), function (btn) {
+      btn.addEventListener('click', function () {
+        estado.vista = btn.dataset.vista === 'cuadricula' ? 'cuadricula' : 'lista';
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.vert-vista-btn'), function (otro) {
+            otro.classList.toggle('is-active', otro === btn);
+          });
+        renderPanel();
+      });
     });
 
-    if (contador) contador.textContent = textoDocumento(visibles);
-    if (sinResultados) {
-      sinResultados.hidden = visibles > 0 || grupos.length === 0;
-    }
+  function limpiarBusqueda() {
+    estado.buscar = '';
+    if (buscar) buscar.value = '';
   }
 
-  if (buscar) buscar.addEventListener('input', aplicarFiltros);
-  if (filtroAnio) filtroAnio.addEventListener('change', aplicarFiltros);
-
-  /* Abre el grupo de año indicado en el hash (por ejemplo tras guardar). */
-  function abrirAnioHash() {
-    var id = (window.location.hash || '').replace('#', '');
-    if (id.indexOf('anio-') !== 0) return;
-    var grupo = document.getElementById(id);
-    if (!grupo) return;
-    grupo.open = true;
-    try {
-      grupo.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    } catch (e) {
-      grupo.scrollIntoView();
-    }
-  }
-  window.addEventListener('hashchange', abrirAnioHash);
-  abrirAnioHash();
-
-  /* ---------- Modal de visualización ---------- */
-  var modalVer = document.getElementById('modalVerDoc');
+  /* ---------------- Modal de visualización ---------------- */
+  var modalVer = $('modalVerDoc');
   if (modalVer) {
-    var verTitulo = document.getElementById('verDocTitulo');
-    var verMeta = document.getElementById('verDocMeta');
-    var verDesc = document.getElementById('verDocDesc');
-    var verPreview = document.getElementById('verDocPreview');
-    var verNoPreview = document.getElementById('verDocNoPreview');
-    var verNoPreviewTexto = document.getElementById('verDocNoPreviewTexto');
-    var verDescargar = document.getElementById('verDocDescargar');
-    var verNueva = document.getElementById('verDocNuevaVentana');
+    var verTitulo = $('verDocTitulo');
+    var verMeta = $('verDocMeta');
+    var verDesc = $('verDocDesc');
+    var verPreview = $('verDocPreview');
+    var verNoPreview = $('verDocNoPreview');
+    var verNoPreviewTexto = $('verDocNoPreviewTexto');
+    var verDescargar = $('verDocDescargar');
+    var verNueva = $('verDocNuevaVentana');
 
     function agregarMeta(icono, texto) {
       if (!texto) return;
       var span = document.createElement('span');
-      var i = document.createElement('i');
-      i.className = 'bx ' + icono;
+      var i = crear('i', 'bx ' + icono);
       i.setAttribute('aria-hidden', 'true');
       span.appendChild(i);
       span.appendChild(document.createTextNode(' ' + texto));
       verMeta.appendChild(span);
     }
 
-    modalVer.addEventListener('show.bs.modal', function (evento) {
-      var btn = evento.relatedTarget;
-      if (!btn) return;
-      var titulo = btn.dataset.titulo || btn.dataset.nombre || 'Documento';
-      var extension = (btn.dataset.extension || '').toLowerCase();
-      var esPreview = btn.dataset.preview === '1';
-      var url = btn.dataset.url || '';
-      var descargar = btn.dataset.descargar || '#';
-
-      verTitulo.textContent = titulo;
+    window.abrirPreview = function (d) {
+      verTitulo.textContent = d.titulo || d.nombre || 'Documento';
       verMeta.innerHTML = '';
-      agregarMeta('bx-calendar', btn.dataset.fecha || '');
-      agregarMeta('bx-hash', btn.dataset.radicado
-        ? 'Rad. ' + btn.dataset.radicado : '');
-      agregarMeta('bx-folder', btn.dataset.subruta || '');
-      agregarMeta('bx-paperclip', (btn.dataset.nombre || '') +
-        (btn.dataset.tamano ? ' · ' + btn.dataset.tamano : ''));
-
-      var descripcion = btn.dataset.descripcion || '';
-      if (descripcion && descripcion !== titulo) {
-        verDesc.textContent = descripcion;
+      agregarMeta('bx-calendar', d.fecha || '');
+      agregarMeta('bx-hash', d.radicado ? 'Rad. ' + d.radicado : '');
+      if (d._carpeta) {
+        agregarMeta('bx-folder', d._carpeta.replace(/\//g, ' / '));
+      }
+      agregarMeta('bx-paperclip', (d.nombre || '') +
+        (d.tamano_txt ? ' · ' + d.tamano_txt : ''));
+      if (d.descripcion && d.descripcion !== d.titulo) {
+        verDesc.textContent = d.descripcion;
         verDesc.hidden = false;
       } else {
         verDesc.textContent = '';
@@ -909,17 +1583,16 @@
       }
 
       verPreview.innerHTML = '';
-      if (esPreview && url) {
-        if (extension === 'pdf') {
+      var ext = String(d.extension || '').toLowerCase();
+      if (d.previsualizable && d.url) {
+        if (ext === 'pdf') {
           var iframe = document.createElement('iframe');
-          iframe.src = url;
-          iframe.title = titulo;
+          iframe.src = d.url;
+          iframe.title = d.titulo || 'Documento';
           verPreview.appendChild(iframe);
-        } else if (
-          ['mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov'].indexOf(extension) !== -1
-        ) {
+        } else if (EXT_VIDEO.indexOf(ext) !== -1) {
           var video = document.createElement('video');
-          video.src = url;
+          video.src = d.url;
           video.controls = true;
           video.preload = 'metadata';
           video.playsInline = true;
@@ -930,26 +1603,28 @@
           verPreview.appendChild(video);
         } else {
           var img = document.createElement('img');
-          img.src = url;
-          img.alt = titulo;
+          img.src = d.url;
+          img.alt = d.titulo || '';
           verPreview.appendChild(img);
         }
         verPreview.hidden = false;
         verNoPreview.hidden = true;
-        verNueva.href = url;
+        verNueva.href = d.url;
         verNueva.hidden = false;
       } else {
         verPreview.hidden = true;
         verNoPreview.hidden = false;
-        var tipo = btn.dataset.tipo || 'este archivo';
         verNoPreviewTexto.textContent =
-          'El formato ' + tipo + ' no se puede previsualizar en el navegador. ' +
-          'Descárgalo para abrirlo en su aplicación.';
+          'El formato ' + (d.tipo || 'este archivo') +
+          ' no se puede previsualizar en el navegador. Descárgalo para abrirlo en su aplicación.';
         verNueva.hidden = true;
         verNueva.removeAttribute('href');
       }
-      verDescargar.href = descargar;
-    });
+      verDescargar.href = d.url_descarga || '#';
+      if (window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalVer).show();
+      }
+    };
 
     modalVer.addEventListener('hidden.bs.modal', function () {
       var videoActivo = verPreview.querySelector('video');
@@ -960,12 +1635,42 @@
     });
   }
 
-  /* ---------- Lista de archivos seleccionados y año automático ---------- */
-  var inputArchivos = document.getElementById('vertArchivos');
-  var listaArchivos = document.getElementById('vertArchivosLista');
-  var campoFecha = document.getElementById('vertFecha');
-  var campoAnio = document.getElementById('vertAnio');
-  var anioEditado = false;
+  /* ---------------- Opciones de carpetas para formularios ---------------- */
+  function llenarSelectCarpetas(select, prefijoRaiz) {
+    if (!select) return;
+    select.innerHTML = '';
+    function agregar(nodos, nivel) {
+      (nodos || []).forEach(function (nodo) {
+        var opt = document.createElement('option');
+        opt.value = nodo.id;
+        var etiqueta = nodo.id.replace(/\//g, ' / ');
+        if (nodo.tipo === 'anio') etiqueta += ' (raíz del año)';
+        opt.textContent = etiqueta;
+        select.appendChild(opt);
+        if (nodo.carpetas) agregar(nodo.carpetas, nivel + 1);
+      });
+    }
+    agregar(ARBOL, 0);
+  }
+
+  /* ---------------- Subida de archivos ---------------- */
+  var modalSubir = $('modalNuevoVertimiento');
+  var formSubir = $('formNuevoVertimiento');
+  var selectDestino = $('vertCarpetaDestino');
+  var campoAnio = $('vertAnio');
+  var inputArchivos = $('vertArchivos');
+  var dropzone = $('vertDropzone');
+  var listaArchivos = $('vertArchivosLista');
+  var btnGuardar = $('vertBtnGuardar');
+
+  llenarSelectCarpetas(selectDestino, true);
+  llenarSelectCarpetas($('nuevaCarpetaPadre'), true);
+
+  function actualizarAnio() {
+    if (!selectDestino || !campoAnio) return;
+    var valor = selectDestino.value || '';
+    campoAnio.value = valor.split('/')[0] || '';
+  }
 
   function formatoTamano(bytes) {
     if (bytes < 1024) return bytes + ' B';
@@ -973,44 +1678,136 @@
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
-  if (inputArchivos && listaArchivos) {
-    inputArchivos.addEventListener('change', function () {
-      listaArchivos.innerHTML = '';
-      Array.prototype.forEach.call(inputArchivos.files || [], function (f) {
-        var item = document.createElement('div');
-        item.className = 'vert-fileitem';
-        var icono = document.createElement('i');
-        icono.className = 'bx bx-file';
-        icono.setAttribute('aria-hidden', 'true');
-        item.appendChild(icono);
-        item.appendChild(document.createTextNode(
-          ' ' + f.name + ' · ' + formatoTamano(f.size)));
-        listaArchivos.appendChild(item);
-      });
+  function mostrarListaArchivos() {
+    if (!listaArchivos || !inputArchivos) return;
+    listaArchivos.innerHTML = '';
+    Array.prototype.forEach.call(inputArchivos.files || [], function (f) {
+      var item = crear('div', 'vert-fileitem');
+      item.innerHTML = '<i class="bx bx-file" aria-hidden="true"></i>';
+      item.appendChild(document.createTextNode(f.name + ' · ' + formatoTamano(f.size)));
+      listaArchivos.appendChild(item);
     });
   }
 
-  if (campoAnio) {
-    campoAnio.addEventListener('input', function () { anioEditado = true; });
+  window.prepararSubida = function (carpetaId) {
+    var destino = carpetaId && CARPETAS[carpetaId] ? carpetaId : null;
+    if (!destino) {
+      destino = (ANIOS.length ? ANIOS[0] : '');
+    }
+    if (!destino) {
+      if (window.Swal) {
+        Swal.fire('Sin años disponibles', 'Primero crea una carpeta o año para subir archivos.', 'info');
+      }
+      return;
+    }
+    if (selectDestino) {
+      selectDestino.value = destino;
+      actualizarAnio();
+    }
+    if (formSubir) formSubir.reset();
+    if (selectDestino) selectDestino.value = destino;
+    actualizarAnio();
+    if (listaArchivos) listaArchivos.innerHTML = '';
+    var fecha = $('vertFecha');
+    if (fecha && !fecha.value) fecha.value = CONFIG.hoy || '';
+    if (btnGuardar) {
+      btnGuardar.disabled = false;
+      btnGuardar.innerHTML = '<i class="bx bx-upload"></i> Guardar registro';
+    }
+    if (modalSubir && window.bootstrap) {
+      bootstrap.Modal.getOrCreateInstance(modalSubir).show();
+    }
+  };
+
+  var btnSubirHeader = $('btnSubirHeader');
+  if (btnSubirHeader) {
+    btnSubirHeader.addEventListener('click', function () {
+      prepararSubida(estado.carpeta);
+    });
   }
-  if (campoFecha) {
-    campoFecha.addEventListener('change', function () {
-      if (campoAnio && campoFecha.value && !anioEditado) {
-        campoAnio.value = campoFecha.value.slice(0, 4);
+  if (selectDestino) {
+    selectDestino.addEventListener('change', actualizarAnio);
+  }
+  if (dropzone && inputArchivos) {
+    dropzone.addEventListener('click', function () { inputArchivos.click(); });
+    dropzone.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        inputArchivos.click();
       }
     });
+    ['dragenter', 'dragover'].forEach(function (nombre) {
+      dropzone.addEventListener(nombre, function (ev) {
+        ev.preventDefault();
+        dropzone.classList.add('is-over');
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (nombre) {
+      dropzone.addEventListener(nombre, function (ev) {
+        ev.preventDefault();
+        dropzone.classList.remove('is-over');
+      });
+    });
+    dropzone.addEventListener('drop', function (ev) {
+      if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+        try {
+          inputArchivos.files = ev.dataTransfer.files;
+        } catch (e) { /* navegador sin assign */ }
+        mostrarListaArchivos();
+      }
+    });
+    inputArchivos.addEventListener('change', mostrarListaArchivos);
   }
-
-  var formNuevo = document.getElementById('formNuevoVertimiento');
-  var btnGuardar = document.getElementById('vertBtnGuardar');
-  if (formNuevo && btnGuardar) {
-    formNuevo.addEventListener('submit', function () {
-      if (!formNuevo.checkValidity()) return;
+  if (formSubir && btnGuardar) {
+    formSubir.addEventListener('submit', function () {
+      if (!formSubir.checkValidity()) return;
       btnGuardar.disabled = true;
-      btnGuardar.innerHTML =
-        "<i class='bx bx-loader-alt bx-spin'></i> Guardando...";
+      btnGuardar.innerHTML = "<i class='bx bx-loader-alt bx-spin'></i> Guardando...";
     });
   }
+
+  /* ---------------- Nueva carpeta ---------------- */
+  var modalCarpeta = $('modalNuevaCarpeta');
+  var formCarpeta = $('formNuevaCarpeta');
+  var padreSelect = $('nuevaCarpetaPadre');
+  var nombreCarpeta = $('nuevaCarpetaNombre');
+  var btnNueva = $('btnNuevaCarpetaHeader');
+  var btnGuardarCarpeta = $('nuevaCarpetaBtnGuardar');
+
+  window.prepararNuevaCarpeta = function () {
+    if (formCarpeta) formCarpeta.reset();
+    if (padreSelect) {
+      llenarSelectCarpetas(padreSelect, true);
+      var destino = estado.carpeta || (ANIOS.length ? ANIOS[0] : '');
+      if (destino) padreSelect.value = destino;
+    }
+    if (modalCarpeta && window.bootstrap) {
+      bootstrap.Modal.getOrCreateInstance(modalCarpeta).show();
+      if (modalCarpeta) {
+        modalCarpeta.addEventListener('shown.bs.modal', function enfocar() {
+          modalCarpeta.removeEventListener('shown.bs.modal', enfocar);
+          if (nombreCarpeta) nombreCarpeta.focus();
+        });
+      }
+    }
+  };
+
+  if (btnNueva) {
+    btnNueva.addEventListener('click', function () {
+      prepararNuevaCarpeta();
+    });
+  }
+  if (formCarpeta && btnGuardarCarpeta) {
+    formCarpeta.addEventListener('submit', function () {
+      if (!formCarpeta.checkValidity()) return;
+      btnGuardarCarpeta.disabled = true;
+      btnGuardarCarpeta.innerHTML = "<i class='bx bx-loader-alt bx-spin'></i> Creando...";
+    });
+  }
+
+  /* ---------------- Inicio ---------------- */
+  renderArbol();
+  renderPanel();
 })();
 </script>
 {% endblock %}
