@@ -878,6 +878,7 @@
   const PROC_COLORES = {};
   PROCESOS_CATALOGO.forEach(function (p) { PROC_COLORES[p.nombre] = p.color; });
   const fmt = n => Number(n || 0).toLocaleString('en-US');
+  const SOLO_LECTURA = {{ 'true' if rol_solo_lectura else 'false' }};
 
   function set(id, valor) {
     const el = document.getElementById(id);
@@ -979,6 +980,7 @@
   }
 
   async function guardar(el) {
+    if (SOLO_LECTURA) return;
     const fecha = el.dataset.fecha;
     const campo = el.dataset.campo;
     if (!campo) return;
@@ -1229,6 +1231,7 @@
   }
 
   function abrirModalProceso(row) {
+    if (SOLO_LECTURA) return;
     filaNuevaProceso = row || null;
     if (inputProceso) inputProceso.value = '';
     if (colorProceso) colorProceso.value = colorLibreCliente();
@@ -1239,6 +1242,7 @@
   }
 
   async function guardarNuevoProceso() {
+    if (SOLO_LECTURA) return;
     const nombre = (inputProceso ? inputProceso.value : '').trim();
     if (!nombre) { mostrarErrorProceso('Escribe el nombre del proceso'); return; }
 
@@ -1357,6 +1361,7 @@
   const tablaProcesos = document.getElementById('tablaRD');
   if (tablaProcesos) {
     tablaProcesos.addEventListener('click', async function (ev) {
+      if (SOLO_LECTURA) return;
       if (ev.target.closest('#btnNuevoProceso')) {
         abrirModalProceso(null);
         return;
@@ -1420,6 +1425,7 @@
     });
 
     tablaProcesos.addEventListener('change', async function (ev) {
+      if (SOLO_LECTURA) return;
       const sel = ev.target.closest('.rd-proc-sel');
       if (!sel) return;
       const td = sel.closest('.rd-proc-celda');
@@ -1462,8 +1468,9 @@
   });
 
   document.querySelectorAll('.rd-in, .rd-sel').forEach(el => {
-    el.addEventListener('change', () => guardar(el));
+    el.addEventListener('change', () => { if (!SOLO_LECTURA) guardar(el); });
     el.addEventListener('keydown', ev => {
+      if (SOLO_LECTURA) return;
       if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); }
     });
   });
@@ -1564,6 +1571,7 @@
   });
 
   async function guardarProducto() {
+    if (SOLO_LECTURA) return;
     const nombre = (inputProd ? inputProd.value : '').trim();
     if (!nombre) { mostrarErrorProd('Escribe el nombre del producto'); return; }
 
@@ -1676,7 +1684,12 @@
     function vaSincronizarOtras() {
       const suma = vaSumaAves();
       if (vaAutoChk) vaAutoChk.checked = vaAuto;
-      if (vaAuto) {
+      if (SOLO_LECTURA) {
+        if (vaOtrasInput) {
+          if (vaAuto) vaOtrasInput.value = suma;
+          vaOtrasInput.disabled = true;
+        }
+      } else if (vaAuto) {
         if (vaOtrasInput) {
           vaOtrasInput.value = suma;
           vaOtrasInput.disabled = true;
@@ -1715,7 +1728,9 @@
     function vaRenderVentas() {
       if (!vaVentasLista) return;
       if (!vaVentas.length) {
-        vaVentasLista.innerHTML = '<div class="va-vacio">Aún no hay ventas capturadas para este día. Usa “Agregar venta”.</div>';
+        vaVentasLista.innerHTML = SOLO_LECTURA
+          ? '<div class="va-vacio">Sin ventas registradas este día.</div>'
+          : '<div class="va-vacio">Aún no hay ventas capturadas para este día. Usa “Agregar venta”.</div>';
         vaSincronizarOtras();
         return;
       }
@@ -1741,6 +1756,10 @@
           '</div>';
       });
       vaVentasLista.innerHTML = html;
+      if (SOLO_LECTURA) {
+        vaVentasLista.querySelectorAll('input, select').forEach(function (el) { el.disabled = true; });
+        vaVentasLista.querySelectorAll('.btn-quitar').forEach(function (b) { b.style.display = 'none'; });
+      }
       vaSincronizarOtras();
     }
 
@@ -1807,12 +1826,14 @@
 
     if (vaOtrasInput) {
       vaOtrasInput.addEventListener('input', function () {
+        if (SOLO_LECTURA) return;
         vaOtrasInput.value = vaOtrasInput.value.replace(/[^\d]/g, '');
         vaSincronizarOtras();
       });
     }
     if (vaAutoChk) {
       vaAutoChk.addEventListener('change', function () {
+        if (SOLO_LECTURA) return;
         vaAuto = vaAutoChk.checked;
         if (vaAuto && vaOtrasInput) vaOtrasInput.value = vaSumaAves();
         vaSincronizarOtras();
@@ -1822,6 +1843,7 @@
     const btnAgregarVenta = document.getElementById('btnAgregarVenta');
     if (btnAgregarVenta) {
       btnAgregarVenta.addEventListener('click', function () {
+        if (SOLO_LECTURA) return;
         vaVentas.push({ id_cliente: '', aves: '', remision: '' });
         vaRenderVentas();
         const filas = vaVentasLista ? vaVentasLista.querySelectorAll('.va-venta-row') : [];
@@ -1835,6 +1857,7 @@
 
     if (vaVentasLista) {
       vaVentasLista.addEventListener('input', function (ev) {
+        if (SOLO_LECTURA) return;
         const row = ev.target.closest('.va-venta-row');
         if (!row) return;
         const idx = parseInt(row.dataset.idx, 10);
@@ -1849,6 +1872,7 @@
         }
       });
       vaVentasLista.addEventListener('change', function (ev) {
+        if (SOLO_LECTURA) return;
         const row = ev.target.closest('.va-venta-row');
         if (!row) return;
         const idx = parseInt(row.dataset.idx, 10);
@@ -1859,6 +1883,7 @@
         }
       });
       vaVentasLista.addEventListener('click', function (ev) {
+        if (SOLO_LECTURA) return;
         const btn = ev.target.closest('.btn-quitar');
         if (!btn) return;
         const row = btn.closest('.va-venta-row');
@@ -1886,6 +1911,7 @@
     }
 
     async function vaCrearCliente() {
+      if (SOLO_LECTURA) return;
       const nombre = (vaNuevoCliente ? vaNuevoCliente.value : '').trim();
       if (!nombre) { vaMostrarError('Escribe el nombre del nuevo cliente'); return; }
       vaMostrarError('');
@@ -1925,6 +1951,7 @@
     }
 
     async function vaActualizarCliente(id, cambios) {
+      if (SOLO_LECTURA) return;
       vaMostrarError('');
       const res = await fetch(API_VENTAS_CLIENTE + encodeURIComponent(id), {
         method: 'POST',
@@ -1990,6 +2017,7 @@
     }
 
     async function vaGuardar() {
+      if (SOLO_LECTURA) return;
       if (vaGuardando || !vaFecha) return;
       vaMostrarError('');
       const salida = [];
@@ -2165,6 +2193,30 @@
     if (cvLote) cvLote.addEventListener('change', cargarConsolidado);
     if (cvMes) cvMes.addEventListener('change', cargarConsolidado);
   }
+
+  function aplicarSoloLecturaReporte() {
+    if (!SOLO_LECTURA) return;
+    document.querySelectorAll('.rd-in, .rd-sel').forEach(function (el) { el.disabled = true; });
+    document.querySelectorAll('.rd-tog').forEach(function (el) { el.disabled = true; });
+    document.querySelectorAll('.rd-proc-sel, .rd-proc-chip').forEach(function (el) { el.disabled = true; });
+    document.querySelectorAll('.rd-proc-add, .rd-proc-new, .rd-proc-new-global, .rd-proc-del, .rd-proc-todos, .rd-add-prod')
+      .forEach(function (el) { el.style.display = 'none'; });
+    ['btnGuardarProceso', 'btnGuardarDesinfectante', 'btnAgregarVenta', 'btnAdminClientes',
+     'btnGuardarVentas'].forEach(function (id) {
+      const b = document.getElementById(id);
+      if (b) b.style.display = 'none';
+    });
+    const auto = document.getElementById('vaAutoOtras');
+    if (auto) auto.disabled = true;
+    const otras = document.getElementById('vaOtras');
+    if (otras) otras.disabled = true;
+    const panel = document.getElementById('vaClientesPanel');
+    if (panel) panel.hidden = true;
+    document.querySelectorAll('#modalVentasAves .modal-footer .btn-secondary').forEach(function (b) {
+      b.textContent = 'Cerrar';
+    });
+  }
+  aplicarSoloLecturaReporte();
 })();
 </script>
 {% endblock %}

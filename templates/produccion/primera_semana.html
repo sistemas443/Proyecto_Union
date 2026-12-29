@@ -597,19 +597,19 @@
     <span class="tabla-dia-acciones">
       {% if tabla_activa == 'dia1' %}
       <span class="tabla-activa-badge"><i class="fas fa-check"></i> Activa</span>
-      {% elif puede_editar_dia2 %}
+      {% elif puede_editar_dia2 and not rol_solo_lectura %}
       <button type="button" class="btn btn-outline-success btn-sm js-usar-tabla" data-tabla="dia1">
         <i class="fas fa-check-circle"></i> Usar esta tabla
       </button>
       {% endif %}
     </span>
   </div>
-  {% with filas=filas, solo_lectura=False, contenedor_id='tablaDia1Contenedor', activa=(tabla_activa == 'dia1') %}
+  {% with filas=filas, solo_lectura=rol_solo_lectura, contenedor_id='tablaDia1Contenedor', activa=(tabla_activa == 'dia1') %}
     {% include 'produccion/_tabla_primera_semana.html' %}
   {% endwith %}
 </div>
 {% else %}
-{% with filas=filas, solo_lectura=False, contenedor_id='tablaDia1Contenedor' %}
+{% with filas=filas, solo_lectura=rol_solo_lectura, contenedor_id='tablaDia1Contenedor' %}
   {% include 'produccion/_tabla_primera_semana.html' %}
 {% endwith %}
 {% endif %}
@@ -621,7 +621,7 @@
     <span class="tabla-dia-acciones">
       {% if tabla_activa == 'dia2' %}
       <span class="tabla-activa-badge"><i class="fas fa-check"></i> Activa</span>
-      {% elif puede_editar_dia2 %}
+      {% elif puede_editar_dia2 and not rol_solo_lectura %}
       <button type="button" class="btn btn-outline-success btn-sm js-usar-tabla" data-tabla="dia2">
         <i class="fas fa-check-circle"></i> Usar esta tabla
       </button>
@@ -647,14 +647,16 @@
       </div>
       <div class="modal-body">
         <label class="form-label-design" for="textoObsModal">Observación</label>
-        <textarea id="textoObsModal" class="form-control" rows="6"
+        <textarea id="textoObsModal" class="form-control" rows="6"{% if rol_solo_lectura %} readonly{% endif %}
           placeholder="Escriba la observación más detallada aquí..."></textarea>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        {% if not rol_solo_lectura %}
         <button type="button" class="btn btn-primary btn-sm" onclick="guardarObsModal()">
           <i class="fas fa-check me-1"></i>Guardar texto
         </button>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -705,6 +707,7 @@
   }
 
   function guardarObsModal() {
+    if (window.ROL_SOLO_LECTURA) return;
     const input = document.getElementById('obs-activa-temp');
     const textarea = document.getElementById('textoObsModal');
 
@@ -751,6 +754,7 @@
     if (input.closest('[data-tabla="dia2"]')) return;
 
     input.addEventListener('change', function () {
+      if (window.ROL_SOLO_LECTURA) return;
       const el = this;
       const fila = this.closest('tr');
       const id = fila.dataset.id;

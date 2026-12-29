@@ -532,6 +532,7 @@
           <i class="fas fa-copy"></i>
         </button>
         <button type="button" class="btn btn-outline-danger btn-sm ps-seleccion-btn" id="btnBorrarSeleccion"
+          {% if rol_solo_lectura %}style="display:none"{% endif %}
           title="Borrar contenido de las celdas seleccionadas (solo editables)">
           <i class="fas fa-trash"></i>
         </button>
@@ -713,13 +714,15 @@
       </div>
       <div class="modal-body">
         <label class="form-label-design" for="textoObsModal">Observación</label>
-        <textarea id="textoObsModal" class="form-control" rows="6" placeholder="Escriba toda la observación detallada aquí..."></textarea>
+        <textarea id="textoObsModal" class="form-control" rows="6"{% if rol_solo_lectura %} readonly{% endif %} placeholder="Escriba toda la observación detallada aquí..."></textarea>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        {% if not rol_solo_lectura %}
         <button type="button" class="btn btn-primary btn-sm" onclick="guardarObsModal()">
           <i class="fas fa-check me-1"></i>Guardar texto
         </button>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -761,6 +764,7 @@
   }
 
   function guardarObsModal() {
+    if (window.ROL_SOLO_LECTURA) return;
     const input = document.getElementById('obs-activa-temp');
     const textarea = document.getElementById('textoObsModal');
     
@@ -785,6 +789,7 @@
   // Motor Ajax de autoguardado asincrono
   document.querySelectorAll('.table-fixed input:not([readonly])').forEach(function (input) {
     input.addEventListener('change', function () {
+      if (window.ROL_SOLO_LECTURA) return;
       const fila = this.closest('tr');
       const id = fila.dataset.id;
       const columna = this.dataset.col;

@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify, request, session
 
 from routes.routes import login_requerido
 from models.eventualidades import services
+from models.permisos_roles import es_rol_solo_lectura
 
 eventualidades_bp = Blueprint('eventualidades', __name__)
 
@@ -28,6 +29,8 @@ def api_listar():
 @eventualidades_bp.route('/eventualidades/api/crear', methods=['POST'])
 @login_requerido
 def api_crear():
+    if es_rol_solo_lectura():
+        return jsonify({'status': 'error', 'mensaje': 'Modo lectura: no puedes crear eventualidades.'}), 403
     datos = request.get_json(silent=True) or {}
     try:
         resultado = services.crear(
@@ -49,6 +52,8 @@ def api_crear():
 @eventualidades_bp.route('/eventualidades/api/<int:id_evento>/editar', methods=['POST'])
 @login_requerido
 def api_editar(id_evento):
+    if es_rol_solo_lectura():
+        return jsonify({'status': 'error', 'mensaje': 'Modo lectura: no puedes editar eventualidades.'}), 403
     datos = request.get_json(silent=True) or {}
     try:
         resultado = services.actualizar(
@@ -71,6 +76,8 @@ def api_editar(id_evento):
 @eventualidades_bp.route('/eventualidades/api/<int:id_evento>/eliminar', methods=['POST'])
 @login_requerido
 def api_eliminar(id_evento):
+    if es_rol_solo_lectura():
+        return jsonify({'status': 'error', 'mensaje': 'Modo lectura: no puedes eliminar eventualidades.'}), 403
     try:
         resultado = services.eliminar(
             id_evento,
@@ -98,6 +105,8 @@ def api_tipos():
             print(f"[ERROR EVENTUALIDADES TIPOS]: {e}")
             return jsonify({'status': 'error', 'mensaje': 'No se pudieron cargar los tipos.'}), 500
 
+    if es_rol_solo_lectura():
+        return jsonify({'status': 'error', 'mensaje': 'Modo lectura: no puedes crear tipos de eventualidad.'}), 403
     datos = request.get_json(silent=True) or {}
     try:
         resultado = services.crear_tipo(

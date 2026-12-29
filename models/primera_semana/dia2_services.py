@@ -38,8 +38,9 @@ def roles_pueden_dia2(rol):
 
 
 def puede_editar_dia2(rol):
-    """El Día 2 se edita con la misma regla que la tabla oficial: todo menos Lector."""
-    return normalizar_rol(rol) != 'lector'
+    """El Día 2 se edita con la misma regla que la tabla oficial: solo roles con edición."""
+    from models.permisos_roles import es_rol_solo_lectura
+    return not es_rol_solo_lectura(rol)
 
 
 def _formatear_filas(filas):

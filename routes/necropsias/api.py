@@ -27,14 +27,15 @@ from routes.routes import login_requerido
 necropsias_bp = Blueprint('necropsias', __name__)
 
 # Roles que pueden ver el módulo (los mismos que ven Producción)
-ROLES_NECROPSIAS = ('Superadmin', 'Editor', 'Lector', 'PRODUCCION', 'Director de Planta')
+ROLES_NECROPSIAS = ('Superadmin', 'Editor', 'Lector', 'PRODUCCION', 'Director de Planta', 'Veterinario')
 
 
 @necropsias_bp.before_request
 def _restringir_rol():
     if 'user_id' not in session:
         return None
-    if session.get('user_rol') in ROLES_NECROPSIAS:
+    from models.permisos_roles import es_veterinario
+    if session.get('user_rol') in ROLES_NECROPSIAS or es_veterinario():
         return None
     if request.path.startswith('/api/'):
         return jsonify({'status': 'error', 'msg': 'Acceso restringido.'}), 403
@@ -122,6 +123,7 @@ def pagina_listado():
         query_sin_lote=query_sin_lote,
         lotes=lotes,
         filtros=filtros,
+        puede_editar=_puede_editar(),
     )
 
 
@@ -159,12 +161,16 @@ def pagina_detalle(id_necropsia):
         imagenes=imagenes,
         fotos_por_sistema=fotos_por_sistema,
         causas=causas,
+        puede_editar=_puede_editar(),
     )
 
 
 @necropsias_bp.route('/necropsias/nueva')
 @login_requerido
 def pagina_nueva():
+    if not _puede_editar():
+        flash('Modo lectura: no puedes crear necropsias.', 'warning')
+        return redirect(url_for('necropsias.pagina_listado'))
     return render_template(
         'necropsias/nueva.html',
         lotes=Necropsias.lotes(),
@@ -445,6 +451,9 @@ def pagina_indicadores_causa_muerte():
 @login_requerido
 def pagina_rescate():
     """Ver y recuperar los registros guardados sin conexión en este dispositivo."""
+    if not _puede_editar():
+        flash('Modo lectura: no puedes sincronizar registros pendientes.', 'warning')
+        return redirect(url_for('necropsias.pagina_listado'))
     return render_template('necropsias/rescate.html')
 
 
@@ -452,6 +461,9 @@ def pagina_rescate():
 @login_requerido
 def pagina_captura_guiada():
     """Asistente paso a paso: datos, aves una por una y hallazgos."""
+    if not _puede_editar():
+        flash('Modo lectura: no puedes crear necropsias.', 'warning')
+        return redirect(url_for('necropsias.pagina_listado'))
     return render_template(
         'necropsias/captura_guiada.html',
         lotes=Necropsias.lotes(),
@@ -530,6 +542,9 @@ def pagina_catalogos():
 @necropsias_bp.route('/necropsias/<int:id_necropsia>/captura')
 @login_requerido
 def pagina_captura(id_necropsia):
+    if not _puede_editar():
+        flash('Modo lectura: no puedes editar necropsias.', 'warning')
+        return redirect(url_for('necropsias.pagina_detalle', id_necropsia=id_necropsia))
     datos = Necropsias.detalle(id_necropsia)
     if not datos:
         abort(404)
@@ -543,6 +558,9 @@ def pagina_captura(id_necropsia):
 @necropsias_bp.route('/necropsias/aves/<int:id_ave>/editar')
 @login_requerido
 def pagina_editar_ave(id_ave):
+    if not _puede_editar():
+        flash('Modo lectura: no puedes editar necropsias.', 'warning')
+        return redirect(url_for('necropsias.pagina_listado'))
     ave = Necropsias.detalle_ave(id_ave)
     if not ave:
         abort(404)
@@ -556,6 +574,9 @@ def pagina_editar_ave(id_ave):
 @necropsias_bp.route('/necropsias/<int:id_necropsia>/editar')
 @login_requerido
 def pagina_editar(id_necropsia):
+    if not _puede_editar():
+        flash('Modo lectura: no puedes editar necropsias.', 'warning')
+        return redirect(url_for('necropsias.pagina_detalle', id_necropsia=id_necropsia))
     datos = Necropsias.detalle(id_necropsia)
     if not datos:
         abort(404)
@@ -795,6 +816,8 @@ def api_detalle(id_necropsia):
 @necropsias_bp.route('/api/necropsias', methods=['POST'])
 @login_requerido
 def api_crear():
+    if not _puede_editar():
+        return error('Modo lectura: no puedes modificar necropsias.', 403)
     datos = request.get_json(silent=True) or {}
     if not datos.get('lote'):
         return error('El lote es obligatorio.', 400)
@@ -829,6 +852,8 @@ def api_eliminar(id_necropsia):
 @necropsias_bp.route('/api/necropsias/<int:id_necropsia>', methods=['POST'])
 @login_requerido
 def api_actualizar(id_necropsia):
+    if not _puede_editar():
+        return error('Modo lectura: no puedes modificar necropsias.', 403)
     datos = request.get_json(silent=True) or {}
     if not datos.get('lote'):
         return error('El lote es obligatorio.', 400)
@@ -847,6 +872,8 @@ def api_actualizar(id_necropsia):
 @necropsias_bp.route('/api/necropsias/<int:id_necropsia>/aves', methods=['POST'])
 @login_requerido
 def api_agregar_ave(id_necropsia):
+    if not _puede_editar():
+        return error('Modo lectura: no puedes modificar necropsias.', 403)
     datos = request.get_json(silent=True) or {}
     try:
         nuevo = Necropsias.agregar_ave(id_necropsia, datos)
@@ -858,6 +885,8 @@ def api_agregar_ave(id_necropsia):
 @necropsias_bp.route('/api/necropsias/aves/<int:id_ave>', methods=['POST'])
 @login_requerido
 def api_actualizar_ave(id_ave):
+    if not _puede_editar():
+        return error('Modo lectura: no puedes modificar necropsias.', 403)
     datos = request.get_json(silent=True) or {}
     if not datos.get('numero_ave'):
         return error('El número de ave es obligatorio.', 400)
@@ -873,6 +902,8 @@ def api_actualizar_ave(id_ave):
 @necropsias_bp.route('/api/necropsias/aves/<int:id_ave>/hallazgos', methods=['POST'])
 @login_requerido
 def api_guardar_hallazgos(id_ave):
+    if not _puede_editar():
+        return error('Modo lectura: no puedes modificar necropsias.', 403)
     datos = request.get_json(silent=True) or {}
     hallazgos = datos.get('hallazgos')
     if not isinstance(hallazgos, list):
@@ -888,6 +919,8 @@ def api_guardar_hallazgos(id_ave):
 @login_requerido
 def api_subir_imagen(id_ave):
     """Adjunta una foto a un ave. Campo 'foto', opcional 'id_sistema' y 'orden'."""
+    if not _puede_editar():
+        return error('Modo lectura: no puedes modificar necropsias.', 403)
     archivo = request.files.get('foto')
     if not archivo or not archivo.filename:
         return error('Selecciona una imagen.', 400)

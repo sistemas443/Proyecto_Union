@@ -29,9 +29,11 @@
       <a class="nec-btn nec-btn-ghost" href="{{ url_for('necropsias.pagina_listado') }}">
         <i class='bx bx-arrow-back'></i> Volver
       </a>
+      {% if puede_editar %}
       <a class="nec-btn nec-btn-gold" href="{{ url_for('necropsias.pagina_captura', id_necropsia=d.necropsia.id) }}">
         <i class='bx bx-list-check'></i> Agregar aves a esta necropsia
       </a>
+      {% endif %}
     </div>
   </div>
 
@@ -40,9 +42,11 @@
       <div class="nec-card">
         <div class="nec-card-h">
           <i class='bx bx-detail'></i> Datos de la necropsia
+          {% if puede_editar %}
           <a class="nec-h-accion" href="{{ url_for('necropsias.pagina_editar', id_necropsia=d.necropsia.id) }}">
             <i class='bx bx-pencil'></i> Editar
           </a>
+          {% endif %}
         </div>
         <div style="padding:15px">
           <dl class="nec-def">
@@ -65,9 +69,11 @@
         <div class="nec-card-h">
           <i class='bx bx-group'></i> Aves
           <span>{{ d.aves|length }} registradas</span>
+          {% if puede_editar %}
           <a class="nec-h-accion" href="{{ url_for('necropsias.pagina_captura', id_necropsia=d.necropsia.id) }}">
             <i class='bx bx-plus'></i> Agregar / editar
           </a>
+          {% endif %}
         </div>
         <div class="nec-tabla-wrap">
           <table class="nec-tabla">
@@ -87,8 +93,10 @@
                 <td>{% if a.causa %}<span class="nec-causa">{{ a.causa }}</span>{% else %}—{% endif %}</td>
                 <td>{{ a.descripcion or '—' }}</td>
                 <td class="d">
+                  {% if puede_editar %}
                   <a class="nec-edit" href="{{ url_for('necropsias.pagina_editar_ave', id_ave=a.id) }}"
                      title="Editar ave"><i class='bx bx-pencil'></i></a>
+                  {% endif %}
                 </td>
               </tr>
               {% else %}
@@ -103,9 +111,11 @@
         <div class="nec-card-h">
           <i class='bx bx-list-check'></i> Hallazgos por sistema
           <span>{{ d.hallazgos|length }} registros</span>
+          {% if puede_editar %}
           <a class="nec-h-accion" href="{{ url_for('necropsias.pagina_captura', id_necropsia=d.necropsia.id) }}">
             <i class='bx bx-pencil'></i> Editar
           </a>
+          {% endif %}
         </div>
         <div style="padding:12px">
           {% for sistema, lista in sistemas.items() %}

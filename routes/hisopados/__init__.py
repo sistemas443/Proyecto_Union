@@ -5,6 +5,7 @@ from flask import Blueprint, flash, redirect, request, session, url_for
 from models.hisopados.schemas import (
     ROLES_EDICION, ROLES_ELIMINACION, ROLES_LECTURA,
 )
+from models.permisos_roles import es_veterinario
 
 hisopados_bp = Blueprint('hisopados', __name__)
 
@@ -13,7 +14,7 @@ hisopados_bp = Blueprint('hisopados', __name__)
 def _restringir_rol():
     if 'user_id' not in session:
         return None
-    if session.get('user_rol') in ROLES_LECTURA:
+    if session.get('user_rol') in ROLES_LECTURA or es_veterinario():
         return None
     if request.path.startswith('/api/'):
         return {'status': 'error', 'msg': 'Acceso restringido.'}, 403
