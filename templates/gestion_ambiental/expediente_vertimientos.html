@@ -112,6 +112,33 @@
     text-align: center;
   }
   .varbol-fila.is-selected .varbol-count { background: #fff; color: var(--ga-brand); }
+  .varbol-hijos { display: flex; flex-direction: column; gap: 2px; }
+  .vert-arbol-selector {
+    max-height: 250px;
+    padding: 6px;
+    border: 1px solid var(--ga-line);
+    border-radius: 9px;
+    background: #fff;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .vert-arbol-selector .varbol-fila { min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
+  .vert-ubicacion-elegida {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: var(--ga-brand-soft);
+    color: var(--ga-brand);
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+  .vert-ubicacion-elegida i { flex: 0 0 auto; margin-top: 1px; font-size: 0.95rem; }
   .vexplorador-panel {
     min-width: 0;
     display: flex;
@@ -863,12 +890,13 @@
 <!-- Modal para crear una carpeta -->
 <div class="modal fade vert-modal" id="modalNuevaCarpeta" tabindex="-1"
      aria-labelledby="nuevaCarpetaTitulo" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <form method="post"
             action="{{ url_for('gestion_ambiental.expediente_vertimientos_carpeta', linea=linea_slug) }}"
             id="formNuevaCarpeta">
         <input type="hidden" name="linea" value="{{ linea_slug }}">
+        <input type="hidden" name="carpeta_padre" id="nuevaCarpetaPadre" value="">
         <div class="modal-header">
           <h5 class="modal-title" id="nuevaCarpetaTitulo">
             <i class='bx bx-folder-plus me-1' aria-hidden="true"></i>
@@ -879,13 +907,18 @@
         </div>
         <div class="modal-body">
           <div class="vert-form-grid">
-            <label class="vert-campo full">
-              Ubicación padre *
-              <select name="carpeta_padre" id="nuevaCarpetaPadre" required></select>
+            <div class="vert-campo full">
+              <span>Ubicación padre *</span>
+              <div class="vert-arbol-selector" id="nuevaCarpetaArbol"
+                   role="tree" aria-label="Seleccionar ubicación padre"></div>
+              <div class="vert-ubicacion-elegida" id="nuevaCarpetaUbicacion">
+                <i class='bx bx-folder-open' aria-hidden="true"></i>
+                <span>Selecciona una ubicación en el árbol.</span>
+              </div>
               <span class="vert-ayuda">
-                La carpeta nueva se creará dentro de la ubicación seleccionada.
+                Haz clic en un año o carpeta del árbol para elegir dónde se creará.
               </span>
-            </label>
+            </div>
             <label class="vert-campo full">
               Nombre de la carpeta *
               <input type="text" name="nombre" id="nuevaCarpetaNombre"
@@ -1664,7 +1697,6 @@
   var btnGuardar = $('vertBtnGuardar');
 
   llenarSelectCarpetas(selectDestino, true);
-  llenarSelectCarpetas($('nuevaCarpetaPadre'), true);
 
   function actualizarAnio() {
     if (!selectDestino || !campoAnio) return;
@@ -1769,17 +1801,109 @@
   /* ---------------- Nueva carpeta ---------------- */
   var modalCarpeta = $('modalNuevaCarpeta');
   var formCarpeta = $('formNuevaCarpeta');
-  var padreSelect = $('nuevaCarpetaPadre');
+  var padreHidden = $('nuevaCarpetaPadre');
+  var arbolModal = $('nuevaCarpetaArbol');
+  var ubicacionModal = $('nuevaCarpetaUbicacion');
   var nombreCarpeta = $('nuevaCarpetaNombre');
   var btnNueva = $('btnNuevaCarpetaHeader');
   var btnGuardarCarpeta = $('nuevaCarpetaBtnGuardar');
+  var padreCarpetaSeleccionada = '';
+  var padreAbiertos = {};
+
+  function actualizarUbicacionNuevaCarpeta() {
+    if (padreHidden) padreHidden.value = padreCarpetaSeleccionada || '';
+    if (!ubicacionModal) return;
+    ubicacionModal.innerHTML = '';
+    var icono = crear('i', 'bx bx-folder-open');
+    icono.setAttribute('aria-hidden', 'true');
+    ubicacionModal.appendChild(icono);
+    var texto = padreCarpetaSeleccionada
+      ? 'Se creará en: ' + padreCarpetaSeleccionada.replace(/\//g, ' / ')
+      : 'Selecciona una ubicación en el árbol.';
+    ubicacionModal.appendChild(crear('span', '', texto));
+  }
+
+  function renderArbolModalCarpeta() {
+    if (!arbolModal) return;
+    arbolModal.innerHTML = '';
+    ARBOL.forEach(function (nodo) {
+      arbolModal.appendChild(crearNodoPadreModal(nodo, 0));
+    });
+  }
+
+  function crearNodoPadreModal(nodo, nivel) {
+    var wrap = crear('div', 'varbol-nodo');
+    var fila = document.createElement('button');
+    fila.type = 'button';
+    fila.className = 'varbol-fila' +
+      (padreCarpetaSeleccionada === nodo.id ? ' is-selected' : '');
+    fila.style.paddingLeft = (7 + nivel * 14) + 'px';
+    fila.setAttribute('role', 'treeitem');
+
+    var tieneHijos = !!(nodo.carpetas && nodo.carpetas.length);
+    var toggle = document.createElement('span');
+    toggle.className = 'varbol-toggle' +
+      (padreAbiertos[nodo.id] ? ' is-open' : '') +
+      (tieneHijos ? '' : ' is-invisible');
+    toggle.innerHTML = '<i class="bx bx-chevron-right" aria-hidden="true"></i>';
+    if (tieneHijos) {
+      toggle.setAttribute('role', 'button');
+      toggle.setAttribute('aria-label', 'Expandir o contraer carpeta');
+      toggle.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        padreAbiertos[nodo.id] = !padreAbiertos[nodo.id];
+        renderArbolModalCarpeta();
+      });
+    }
+
+    var icono = crear('i', 'bx ' +
+      (nodo.tipo === 'anio' ? 'bx-calendar' : 'bx-folder') + ' varbol-icono');
+    icono.setAttribute('aria-hidden', 'true');
+    var nombre = crear('span', 'varbol-nombre', nodo.nombre);
+    nombre.title = nodo.nombre;
+    var count = crear('span', 'varbol-count', nodo.total || 0);
+
+    fila.appendChild(toggle);
+    fila.appendChild(icono);
+    fila.appendChild(nombre);
+    fila.appendChild(count);
+    fila.addEventListener('click', function () {
+      padreCarpetaSeleccionada = nodo.id;
+      renderArbolModalCarpeta();
+      actualizarUbicacionNuevaCarpeta();
+    });
+    wrap.appendChild(fila);
+
+    if (tieneHijos) {
+      var hijos = crear('div', 'varbol-hijos');
+      hijos.setAttribute('role', 'group');
+      hijos.hidden = !padreAbiertos[nodo.id];
+      nodo.carpetas.forEach(function (sub) {
+        hijos.appendChild(crearNodoPadreModal(sub, nivel + 1));
+      });
+      wrap.appendChild(hijos);
+    }
+    return wrap;
+  }
 
   window.prepararNuevaCarpeta = function () {
     if (formCarpeta) formCarpeta.reset();
-    if (padreSelect) {
-      llenarSelectCarpetas(padreSelect, true);
-      var destino = estado.carpeta || (ANIOS.length ? ANIOS[0] : '');
-      if (destino) padreSelect.value = destino;
+    padreAbiertos = {};
+    var destino = estado.carpeta || (ANIOS.length ? ANIOS[0] : '');
+    padreCarpetaSeleccionada = (destino && CARPETAS[destino]) ? destino : '';
+    if (padreCarpetaSeleccionada) {
+      var actual = padreCarpetaSeleccionada;
+      while (actual && PADRES[actual]) {
+        padreAbiertos[PADRES[actual]] = true;
+        actual = PADRES[actual];
+      }
+      padreAbiertos[padreCarpetaSeleccionada] = true;
+    }
+    renderArbolModalCarpeta();
+    actualizarUbicacionNuevaCarpeta();
+    if (btnGuardarCarpeta) {
+      btnGuardarCarpeta.disabled = false;
+      btnGuardarCarpeta.innerHTML = '<i class="bx bx-folder-plus"></i> Crear carpeta';
     }
     if (modalCarpeta && window.bootstrap) {
       bootstrap.Modal.getOrCreateInstance(modalCarpeta).show();
@@ -1798,7 +1922,17 @@
     });
   }
   if (formCarpeta && btnGuardarCarpeta) {
-    formCarpeta.addEventListener('submit', function () {
+    formCarpeta.addEventListener('submit', function (ev) {
+      if (!padreCarpetaSeleccionada) {
+        ev.preventDefault();
+        if (window.Swal) {
+          Swal.fire(
+            'Falta la ubicación',
+            'Selecciona un año o una carpeta del árbol.',
+            'warning');
+        }
+        return;
+      }
       if (!formCarpeta.checkValidity()) return;
       btnGuardarCarpeta.disabled = true;
       btnGuardarCarpeta.innerHTML = "<i class='bx bx-loader-alt bx-spin'></i> Creando...";
