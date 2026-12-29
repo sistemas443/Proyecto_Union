@@ -594,6 +594,7 @@
   {% include 'gestion_ambiental/_pwa_head.html' %}
   {% endif %}
   {% block head %}{% endblock %}
+  <script>window.ROL_SOLO_LECTURA = {{ 'true' if rol_solo_lectura else 'false' }};</script>
 </head>
 
 <body{% if kiosk_operador %} class="kiosk-operador"{% endif %}>
@@ -867,15 +868,36 @@
   <!-- CANDADO MODO LECTURA -->
   <script>
     document.addEventListener("DOMContentLoaded", function () {
-      const rolUsuarioGlobal = "{{ session.get('user_rol') }}";
-      if (rolUsuarioGlobal === 'Lector') {
-        document.querySelectorAll('table input, table select, table textarea').forEach(function (elemento) {
-          elemento.disabled = true; elemento.style.cursor = 'not-allowed'; elemento.style.backgroundColor = 'transparent';
-        });
-        document.querySelectorAll('button').forEach(function (btn) {
-          const textoBoton = btn.innerText.toLowerCase();
-          if (textoBoton.includes('recalcular') || textoBoton.includes('guardar')) btn.style.display = 'none';
-        });
+      const rolUsuarioGlobal = "{{ session.get('user_rol') }}".trim().toLowerCase();
+      if (!window.ROL_SOLO_LECTURA) return;
+
+      // Campos editables dentro de tablas: solo lectura.
+      document.querySelectorAll('table input, table select, table textarea').forEach(function (elemento) {
+        if ((elemento.type || '').toLowerCase() === 'hidden') return;
+        elemento.disabled = true;
+        elemento.style.cursor = 'not-allowed';
+        elemento.style.backgroundColor = 'transparent';
+      });
+      document.querySelectorAll('input[type="file"]').forEach(function (el) { el.disabled = true; });
+      document.querySelectorAll('[contenteditable="true"]').forEach(function (el) {
+        el.removeAttribute('contenteditable');
+      });
+
+      // Acciones de escritura (agregar, editar, eliminar, guardar, importar...).
+      const accionesProhibidas = ['guardar', 'recalcular', 'eliminar', 'borrar', 'agregar',
+        'nuevo', 'nueva', 'editar', 'importar', 'subir', 'anular', 'activar', 'desactivar',
+        'crear', 'sincronizar', 'quitar'];
+      document.querySelectorAll('button, a.btn, a.nec-btn, a.nec-h-accion, a.btn-soft, input[type="submit"], input[type="button"]').forEach(function (el) {
+        const texto = ((el.innerText || el.value || '') + ' ' + (el.getAttribute('title') || '')).toLowerCase();
+        if (accionesProhibidas.some(function (p) { return texto.includes(p); })) {
+          el.style.display = 'none';
+        }
+      });
+      document.querySelectorAll('.btn-editar, .btn-borrar, .btn-estado, .btn-catalogo-add').forEach(function (el) {
+        el.style.display = 'none';
+      });
+
+      if (rolUsuarioGlobal === 'lector') {
         document.querySelectorAll('.bxs-chevron-down').forEach(function (icon) {
           icon.style.display = 'none';
         });

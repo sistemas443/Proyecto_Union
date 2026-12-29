@@ -24,6 +24,7 @@
     var modal = null;
     var contenedor = null;
     var editandoId = null;
+    var soloLectura = false;
 
     var ETIQUETA_AMBITO = {
         PRODUCCION: 'Semana',
@@ -155,6 +156,10 @@
         });
         document.getElementById('evCrearTipo').addEventListener('click', crearTipo);
 
+        if (soloLectura) {
+            var formEv = document.getElementById('evForm');
+            if (formEv) formEv.style.display = 'none';
+        }
         modal = new bootstrap.Modal(document.getElementById('modalEventualidades'));
     }
 
@@ -186,14 +191,16 @@
             evento.detalle ? '  <div class="ev-detalle">' + esc(evento.detalle) + '</div>' : '',
             evento.impacto ? '  <div class="ev-meta">Impacto: ' + esc(evento.impacto) + '</div>' : '',
             ' </div>',
-            ' <div class="d-flex align-items-start">',
-            '  <button type="button" class="ev-editar" data-editar="' + evento.id + '" title="Editar">',
-            '   <i class="fas fa-pen"></i>',
-            '  </button>',
-            '  <button type="button" class="ev-borrar" data-borrar="' + evento.id + '" title="Eliminar">',
-            '   <i class="fas fa-trash-alt"></i>',
-            '  </button>',
-            ' </div>',
+            soloLectura ? '' : [
+                ' <div class="d-flex align-items-start">',
+                '  <button type="button" class="ev-editar" data-editar="' + evento.id + '" title="Editar">',
+                '   <i class="fas fa-pen"></i>',
+                '  </button>',
+                '  <button type="button" class="ev-borrar" data-borrar="' + evento.id + '" title="Eliminar">',
+                '   <i class="fas fa-trash-alt"></i>',
+                '  </button>',
+                ' </div>'
+            ].join('\n'),
             '</div>'
         ].join('\n');
     }
@@ -283,10 +290,10 @@
             ? eventos.map(itemHtml).join('')
             : '<div class="ev-vacio">El lote no tiene eventualidades registradas.</div>';
 
-        contenedor.querySelectorAll('[data-borrar]').forEach(function (boton) {
+        if (!soloLectura) contenedor.querySelectorAll('[data-borrar]').forEach(function (boton) {
             boton.addEventListener('click', function () { borrar(boton.getAttribute('data-borrar')); });
         });
-        contenedor.querySelectorAll('[data-editar]').forEach(function (boton) {
+        if (!soloLectura) contenedor.querySelectorAll('[data-editar]').forEach(function (boton) {
             boton.addEventListener('click', function () { editar(boton.getAttribute('data-editar')); });
         });
         contenedor.querySelectorAll('#evListaTodas .ev-item').forEach(function (item) {
@@ -339,6 +346,7 @@
     }
 
     function editar(id) {
+        if (soloLectura) return;
         var evento = eventos.find(function (e) { return Number(e.id) === Number(id); });
         if (!evento) return;
 
@@ -360,7 +368,7 @@
         pintarListas();
         prepararPantallaCompleta();
         modal.show();
-        setTimeout(function () { document.getElementById('evTitulo').focus(); }, 350);
+        if (!soloLectura) setTimeout(function () { document.getElementById('evTitulo').focus(); }, 350);
     }
 
     function recargar() {
@@ -376,6 +384,7 @@
 
     function guardar(evento) {
         evento.preventDefault();
+        if (soloLectura) return;
         var cuerpo = {
             tipo_id: document.getElementById('evTipo').value || null,
             titulo: document.getElementById('evTitulo').value,
@@ -414,6 +423,7 @@
     }
 
     function borrar(id) {
+        if (soloLectura) return;
         if (!confirm('¿Eliminar esta eventualidad?')) return;
         fetch('/eventualidades/api/' + id + '/eliminar', { method: 'POST' })
             .then(function (r) { return r.json(); })
@@ -432,6 +442,7 @@
     }
 
     function crearTipo() {
+        if (soloLectura) return;
         var nombre = document.getElementById('evNuevoTipoNombre').value.trim();
         if (!nombre) return;
 
@@ -578,7 +589,9 @@
 
         var ayuda = document.createElement('p');
         ayuda.className = 'ev-ayuda';
-        ayuda.innerHTML = '<i class="fas fa-mouse-pointer me-1"></i>Haz clic en un punto del gráfico para anotar una eventualidad.';
+        ayuda.innerHTML = soloLectura
+            ? '<i class="fas fa-mouse-pointer me-1"></i>Haz clic en un punto del gráfico para ver las eventualidades.'
+            : '<i class="fas fa-mouse-pointer me-1"></i>Haz clic en un punto del gráfico para anotar una eventualidad.';
         if (gd.parentNode) gd.parentNode.insertBefore(ayuda, gd.nextSibling);
 
         crearResumen();
@@ -589,6 +602,7 @@
         iniciar: function (opciones) {
             if (!opciones || !opciones.lote || opciones.lote === 'VACIO') return;
             config = opciones;
+            soloLectura = !!(opciones.soloLectura || window.ROL_SOLO_LECTURA);
             inyectarEstilos();
             construirModal();
 

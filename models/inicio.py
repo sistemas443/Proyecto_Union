@@ -17,6 +17,7 @@ _CACHE = {}
 # Rol -> área del resumen.
 AREA_POR_ROL = {
     'PRODUCCION': 'produccion',
+    'Veterinario': 'produccion',
     'Director de Planta': 'planta',
     'Gestion Ambiental': 'ambiental',
     'Talento humano': 'talento',

@@ -110,15 +110,17 @@ def superadmin_requerido(f):
     return decorated_function
 
 def editor_requerido(f):
-    # Candado que bloquea cualquier intento de guardar, editar o borrar información si el rol es 'Lector'
+    # Candado que bloquea cualquier intento de guardar, editar o borrar información
+    # si el rol es de solo lectura (Lector o Veterinario).
     @wraps(f)
-    def decorated_function(*args, **kwargs): # Si el rol del usuario es Lector, bloquea el acceso a la función
-        if session.get('user_rol') == 'Lector': # Si el rol del usuario es Lector, bloquea el acceso a la función
+    def decorated_function(*args, **kwargs):
+        from models.permisos_roles import es_rol_solo_lectura
+        if es_rol_solo_lectura():
             if request.path.startswith('/api/'):
                 return jsonify({'status': 'error', 'msg': 'Modo Lectura: No tienes permisos para modificar datos.'}), 403
-            flash("Acceso denegado. Solo tienes permisos de lectura.", "error") # Si es una carga de pantalla normal, redirige al usuario a la vista principal de lotes
+            flash("Acceso denegado. Solo tienes permisos de lectura.", "error")
             return redirect(request.referrer or url_for('lotes.vista_lotes'))
-        return f(*args, **kwargs) # Si el rol es Editor, Superadmin o Director de Planta, permite el acceso a la función
+        return f(*args, **kwargs)
     return decorated_function
 
 def director_planta_requerido(f):

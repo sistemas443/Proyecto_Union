@@ -1,4 +1,4 @@
-from flask import Flask, request, redirect, url_for, session
+from flask import Flask, flash, jsonify, request, redirect, url_for, session
 from config import Config
 import gzip
 import werkzeug.serving
@@ -361,6 +361,72 @@ def create_app():
     # ---------------------------------------------------------------------------
 
     # --- REGISTRO DE ERRORES NO ESPERADOS EN EL HISTORIAL DE AUDITORÍA ---
+    # --- CANDADO GLOBAL: rol Veterinario (solo lectura, modulos de Produccion) ---
+    PREFIJOS_PRODUCCION_VET = (
+        'lotes.', 'reporte_diario.', 'calificacion_lotes.', 'consolidados.',
+        'necropsias.', 'digestivo.', 'hisopados.', 'diario.', 'semanal.',
+        'semanal_levante.', 'primera_semana.', 'eventualidades.', 'catalogos.',
+    )
+    ENDPOINTS_LECTURA_VET = {
+        'static', 'archivos.ver', 'produccion_iconos.icono_ver',
+        'clasificacion.clas_prod', 'clasificacion.service_worker_clasificacion',
+        'main.pantalla_principal', 'main.index', 'main.logout', 'main.login',
+        'main.login_page', 'main.foto_usuario', 'main.estado_sesion',
+        'main.revertir_suplantacion', 'main.solicitar_pin',
+        'main.solicitar_recuperacion', 'main.validar_pin',
+        'main.verificar_pin_page', 'main.cambiar_clave_pin',
+        'main.cancelar_recuperacion',
+    }
+    ENDPOINTS_POST_LECTURA_VET = {
+        'diario.diario', 'reporte_diario.reporte_diario',
+        'semanal.semanal', 'semanal.grafico_general', 'semanal.grafico_conversion',
+        'semanal_levante.semanal_levante', 'semanal_levante.grafico_semanal_levante',
+        'primera_semana.primera_semana', 'primera_semana.grafico_primera_semana',
+        'clasificacion.clas_prod', 'main.login', 'main.solicitar_pin',
+        'main.solicitar_recuperacion', 'main.validar_pin', 'main.cambiar_clave_pin',
+    }
+
+    def _respuesta_modo_lectura_vet(mensaje):
+        endpoint = request.endpoint or ''
+        es_api = (request.path.startswith('/api/') or '/api/' in request.path
+                  or request.is_json
+                  or request.accept_mimetypes.best == 'application/json'
+                  or endpoint.startswith((
+                      'reporte_diario.', 'necropsias.', 'eventualidades.',
+                      'catalogos.', 'diario.', 'semanal.', 'primera_semana.',
+                  )))
+        if es_api:
+            return jsonify({'ok': False, 'status': 'error',
+                            'error': mensaje, 'msg': mensaje}), 403
+        flash(mensaje, 'warning')
+        return redirect(request.referrer or url_for('main.pantalla_principal'))
+
+    @app.before_request
+    def _restringir_rol_veterinario():
+        from models.permisos_roles import es_veterinario
+        if not es_veterinario():
+            return None
+        if request.path in ('/favicon.ico', '/robots.txt'):
+            return None
+        endpoint = request.endpoint or ''
+        if request.path.startswith('/static/'):
+            return None
+
+        es_lectura_web = endpoint in ENDPOINTS_LECTURA_VET or \
+            any(endpoint.startswith(p) for p in PREFIJOS_PRODUCCION_VET)
+
+        if request.method in ('GET', 'HEAD', 'OPTIONS'):
+            if es_lectura_web:
+                return None
+            return _respuesta_modo_lectura_vet(
+                'Acceso restringido: el rol Veterinario solo puede ver los módulos de Producción.')
+
+        if endpoint in ENDPOINTS_POST_LECTURA_VET:
+            return None
+        return _respuesta_modo_lectura_vet(
+            'Modo lectura: el rol Veterinario no puede agregar, editar ni eliminar registros.')
+    # ---------------------------------------------------------------------------
+
     registrar_errores_globales(app)
     # ------------------------------------
 
@@ -399,6 +465,14 @@ def create_app():
             print(f"[PRODUCCION ICONOS] Contexto no disponible: {e}")
             return {'produccion_iconos': {}}
     # ----------------------------------------------------
+
+    @app.context_processor
+    def _inyectar_permisos_rol():
+        from models.permisos_roles import es_rol_solo_lectura, es_veterinario
+        return {
+            'rol_solo_lectura': es_rol_solo_lectura(),
+            'rol_veterinario': es_veterinario(),
+        }
 
     # Detras de nginx con HTTPS: respeta X-Forwarded-Proto/For/Host para que
     # los enlaces y redirecciones se generen con https.

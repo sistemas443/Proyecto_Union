@@ -2,7 +2,8 @@
 """Paginas del modulo de evaluacion de sistema digestivo."""
 import os
 
-from flask import abort, current_app, render_template, request, send_file, session
+from flask import (abort, current_app, flash, redirect, render_template, request,
+                   send_file, session, url_for)
 
 from models.digestivo import model as digestivo_model, services
 from models.digestivo.schemas import SEMANAS_HABILITADAS, SEMANA_ETIQUETA
@@ -79,6 +80,9 @@ def formulario(semana):
     """Vista normal de registro/edicion, sin modal ni overlay."""
     if semana not in SEMANAS_HABILITADAS:
         abort(404)
+    if not puede_editar():
+        flash('Modo lectura: no tienes permisos para registrar evaluaciones.', 'warning')
+        return redirect(url_for('digestivo.semana', semana=semana))
 
     id_evaluacion = request.args.get('id_evaluacion', type=int)
     evaluacion = None

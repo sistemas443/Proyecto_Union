@@ -437,7 +437,7 @@
 <!-- CONTROLES SUPERIORES: BOTÓN TEMPORAL Y PORCENTAJE DE VARIACIÓN -->
 <div class="d-flex justify-content-end mb-2 align-items-center pe-2 gap-4">
 
-  {% if session.get('user_rol') != 'Lector' %}
+  {% if not rol_solo_lectura %}
   <!-- BOTÓN TEMPORAL DE DESARROLLO -->
   <button id="btnRecalcularTemp" class="btn btn-outline-secondary btn-sm"
     title="Recalcula las columnas calculadas de la tabla">
@@ -450,7 +450,7 @@
     <label for="input_porcentaje_var" class="fw-bold text-dark me-2 mb-0">Porcentaje var (%):</label>
     <div class="input-group input-group-sm" style="width: 120px;">
       <!-- Por defecto inicia en 4.00, pero es editable -->
-      <input type="number" id="input_porcentaje_var" value="4.00" step="0.01"
+      <input type="number" id="input_porcentaje_var" value="4.00" step="0.01"{% if rol_solo_lectura %} disabled{% endif %}
         class="form-control border-dark text-center fw-bold text-naranja">
       <span class="input-group-text border-dark bg-light fw-bold">%</span>
     </div>
@@ -1091,14 +1091,16 @@
       </div>
       <div class="modal-body">
         <label class="form-label-design" for="textoObsModal">Observación</label>
-        <textarea id="textoObsModal" class="form-control" rows="6"
+        <textarea id="textoObsModal" class="form-control" rows="6"{% if rol_solo_lectura %} readonly{% endif %}
           placeholder="Escriba toda la observación detallada aquí..."></textarea>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        {% if not rol_solo_lectura %}
         <button type="button" class="btn btn-primary btn-sm" onclick="guardarObsModal()">
           <i class="fas fa-check me-1"></i>Guardar texto
         </button>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -1110,6 +1112,7 @@
 <script>
   // 1. CAPTURA DEL ROL DE USUARIO
   const userRol = "{{ session.get('user_rol') }}";
+  const SOLO_LECTURA = {{ 'true' if rol_solo_lectura else 'false' }};
 
   // 2. MODALES DE OBSERVACIONES
   let modalObservacion;
@@ -1131,7 +1134,6 @@
   });
 
   function abrirModalObs(icono) {
-    if (userRol === 'Lector') return; // Candado extra para el modal
     const input = icono.previousElementSibling;
     const textarea = document.getElementById('textoObsModal');
     textarea.value = input.value;
@@ -1140,6 +1142,7 @@
   }
 
   function guardarObsModal() {
+    if (SOLO_LECTURA) return;
     const input = document.getElementById('obs-activa-temp');
     const textarea = document.getElementById('textoObsModal');
     if (input) {
@@ -1161,7 +1164,7 @@
   const API_URL_SEM = "{{ url_for('semanal.actualizar_semanal') }}";
 
   // Envolvemos el guardado: Si ES Lector, esta parte del código simplemente no existe para él
-  if (userRol !== 'Lector') {
+  if (!SOLO_LECTURA) {
     document.querySelectorAll('.table-fixed input[data-col]:not([readonly])').forEach(function (input) {
       input.addEventListener('change', function () {
         const id = this.closest('tr').dataset.id;
@@ -1272,7 +1275,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     const btnRecalcular = document.getElementById('btnRecalcularTemp');
 
-    if (btnRecalcular && userRol !== 'Lector') {
+    if (btnRecalcular && !SOLO_LECTURA) {
       btnRecalcular.addEventListener('click', function () {
         const primeraFila = document.querySelector('tbody tr[data-id]');
         if (!primeraFila) {

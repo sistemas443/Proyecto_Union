@@ -69,8 +69,9 @@ AGRUPACIONES = {
 
 ROLES_LECTURA = {
     'Superadmin', 'Editor', 'Lector', 'PRODUCCION', 'Director de Planta',
+    'Veterinario',
 }
-ROLES_EDICION = ROLES_LECTURA - {'Lector'}
+ROLES_EDICION = ROLES_LECTURA - {'Lector', 'Veterinario'}
 ROLES_ELIMINACION = {'Superadmin'}
 
 MAX_FOTO_BYTES = 5 * 1024 * 1024

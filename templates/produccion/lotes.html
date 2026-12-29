@@ -361,7 +361,7 @@
                 <i class="fas fa-building me-1"></i> SAN MARTIN
             </span>
             {% endif %}
-            {% if session.get('user_rol') != 'Lector' %}
+            {% if not rol_solo_lectura %}
             <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal"
                 data-bs-target="#modalLote" onclick="configurarModalLote('crear')">
                 <i class="fas fa-plus me-1"></i> Nuevo lote
@@ -426,7 +426,7 @@
                             </button>
 
                             <!-- Editar para todos excepto Lector; borrar solo Superadmin -->
-                            {% if session.get('user_rol') != 'Lector' %}
+                            {% if not rol_solo_lectura %}
                             <button type="button" class="btn-icono-accion btn-editar"
                                 data-lote="{{ lote | tojson | forceescape }}" title="Editar lote">
                                 <i class='bx bx-edit'></i>
@@ -501,7 +501,7 @@
                                     <option value="{{ emp.id }}" {% if empresa_filtro == emp.id %}selected{% endif %}>{{ emp.nombre }}</option>
                                     {% endfor %}
                                 </select>
-                                {% if not empresa_filtro %}
+                                {% if not empresa_filtro and not rol_solo_lectura %}
                                 <button type="button" class="btn-catalogo-add" onclick="abrirModalCatalogo('empresa')"
                                     title="Nueva Empresa"><i class='bx bx-plus'></i></button>
                                 {% endif %}
@@ -556,8 +556,10 @@
                                     <option value="{{ item }}">{{ item }}</option>
                                     {% endfor %}
                                 </select>
+                                {% if not rol_solo_lectura %}
                                 <button type="button" class="btn-catalogo-add" onclick="abrirModalCatalogo('responsable')"
                                     title="Nuevo Responsable"><i class='bx bx-plus'></i></button>
+                                {% endif %}
                             </div>
                         </div>
 
@@ -768,7 +770,7 @@
                 <!-- Botones finales de Acción -->
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="btnGuardar" class="btn btn-naranja fw-bold px-4">Guardar Lote</button>
+                    <button type="submit" id="btnGuardar" class="btn btn-naranja fw-bold px-4"{% if rol_solo_lectura %} style="display:none"{% endif %}>Guardar Lote</button>
                 </div>
             </form>
         </div>
