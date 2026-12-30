@@ -787,7 +787,7 @@ def _resumen_ambiental():
         'area': 'ambiental',
         'tabla': {
             'columnas': ['Sede', 'Agua', 'pH', 'Cloro', 'Hierro', 'Energía'],
-            'filas': filas,
+            'filas': sorted(filas, key=lambda f: f['sede'] != 'Vargas'),
         },
         'nota': 'Últimas mediciones inicial / final · Lourdes no mide hierro',
     }
