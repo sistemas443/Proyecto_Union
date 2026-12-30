@@ -540,6 +540,16 @@
     border-bottom: 1px solid #2a2d31;
   }
   .res-tabla th:first-child { text-align: left; }
+  /* Encabezado con color propio para cada tipo de residuo. */
+  .res-tabla thead th.res-col-ordinarios { background: #55606b; }
+  .res-tabla thead th.res-col-reciclable { background: #26734d; }
+  .res-tabla thead th.res-col-organicos { background: #7a4b2a; }
+  .res-tabla thead th.res-col-clasificadora { background: #2f5f7a; }
+  .res-tabla thead th.res-col-gallinaza { background: #8c620b; }
+  .res-tabla thead th.res-col-peligrosos { background: #9e3d36; }
+  .res-tabla thead th[class*="res-col-"] {
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18);
+  }
   .res-tabla td {
     padding: 7px 10px; border-top: 1px solid var(--ga-line);
     text-align: right; white-space: nowrap; color: var(--ga-ink-2);
@@ -805,7 +815,7 @@
               <tr>
                 <th scope="col">MES</th>
                 {% for col in resumen_residuos.columnas %}
-                <th scope="col">{{ col.titulo }}</th>
+                <th scope="col" class="res-col-{{ col.clave }}">{{ col.titulo }}</th>
                 {% endfor %}
               </tr>
             </thead>
