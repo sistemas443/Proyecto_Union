@@ -341,6 +341,12 @@
     font-style: normal; font-size: .58rem; font-weight: 700;
     letter-spacing: .04em; text-transform: uppercase; color: var(--ini-tenue);
   }
+  .ini-par-galpon {
+    display: inline-block; margin-left: 3px; padding: 1px 7px;
+    border-radius: 999px; line-height: 1.35;
+    background: var(--ini-acento-suave); border: 1px solid var(--ini-acento-borde);
+    color: var(--ini-acento); font-weight: 800; letter-spacing: .02em;
+  }
 
   .ini-tabla-card {
     background: var(--ini-tarjeta);
@@ -598,6 +604,7 @@
                               <span class="ini-estado {{ p.estado }}"></span>
                               <span class="ini-celda">
                                 <em class="ini-par-lbl">{{ p.etiqueta }}</em>
+                                {% if p.galpon %}<span class="ini-par-galpon">{{ p.galpon }}</span>{% endif %}
                                 <strong>{{ p.texto }}</strong>
                                 {% if p.unidad %}<small>{{ p.unidad }}</small>{% endif %}
                               </span>

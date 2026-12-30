@@ -692,7 +692,8 @@ def _ultimo_par(conn, tabla, columnas_inicial, columnas_final, extras=()):
     return None
 
 
-def _celda_par(par, minimo, maximo, decimales=2, sufijo='', etiquetas=None):
+def _celda_par(par, minimo, maximo, decimales=2, sufijo='', etiquetas=None,
+               galpones=None):
     """Celda con dos mediciones (Inicial y Final) del mismo registro."""
     if not par:
         return {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': '',
@@ -702,11 +703,13 @@ def _celda_par(par, minimo, maximo, decimales=2, sufijo='', etiquetas=None):
         etiqueta_inicial, etiqueta_final = etiquetas
     else:
         etiqueta_inicial, etiqueta_final = 'Inicial', 'Final'
+    galpon_inicial, galpon_final = (galpones if galpones else (None, None))
 
-    def _item(valor, etiqueta):
+    def _item(valor, etiqueta, galpon=None):
         estado = _estado(valor, minimo, maximo)
         item = {
             'etiqueta': etiqueta,
+            'galpon': galpon,
             'texto': _num(valor, decimales),
             'unidad': sufijo,
             'estado': estado,
@@ -721,8 +724,8 @@ def _celda_par(par, minimo, maximo, decimales=2, sufijo='', etiquetas=None):
         return item
 
     pares = [
-        _item(par['inicial'], etiqueta_inicial),
-        _item(par['final'], etiqueta_final),
+        _item(par['inicial'], etiqueta_inicial, galpon_inicial),
+        _item(par['final'], etiqueta_final, galpon_final),
     ]
     estado = ('alerta' if any(p['estado'] == 'alerta' for p in pares)
               else 'ok')
@@ -795,9 +798,10 @@ def _resumen_ambiental():
         galpon_fin_ph = _texto_galpon((par_ph_vargas or {}).get('galpon_final'))
         ph_vargas = _celda_par(
             par_ph_vargas, 5.0, 5.5, 2, '',
-            etiquetas=(
-                f'Inicial · Galpón {galpon_ini_ph}' if galpon_ini_ph else 'Inicial',
-                f'Final · Galpón {galpon_fin_ph}' if galpon_fin_ph else 'Final',
+            etiquetas=('Inicial', 'Final'),
+            galpones=(
+                f'Galpón {galpon_ini_ph}' if galpon_ini_ph else None,
+                f'Galpón {galpon_fin_ph}' if galpon_fin_ph else None,
             ))
 
         par_cloro_vargas = _ultimo_par(
@@ -810,10 +814,10 @@ def _resumen_ambiental():
             (par_cloro_vargas or {}).get('galpon_final'))
         cloro_vargas = _celda_par(
             par_cloro_vargas, 1.0, 2.5, 2, 'mg/L',
-            etiquetas=(
-                'Inicial · PTAP',
-                (f'Final · Galpón {galpon_fin_cloro}'
-                 if galpon_fin_cloro else 'Final'),
+            etiquetas=('Inicial · PTAP', 'Final'),
+            galpones=(
+                None,
+                f'Galpón {galpon_fin_cloro}' if galpon_fin_cloro else None,
             ))
         filas.append({
             'sede': 'Vargas',
