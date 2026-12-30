@@ -1,12 +1,36 @@
 {% extends 'generales/layout.html' %}
 
-{% block title %}{{ linea.nombre }} — Gestión Ambiental{% endblock %}
+{% block title %}{{ linea.nombre }} - Gestión Ambiental{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .ga-tema-art.page-icon { position: relative; }
+  .ga-tema-art.page-icon > img {
+    width: 64px;
+    height: 64px;
+    max-width: 76%;
+    max-height: 76%;
+    object-fit: contain;
+    display: block;
+  }
+  .ga-tema-art.page-icon.page-icon-editable { cursor: pointer; }
+  .ga-tema-art.page-icon .page-icon-edit {
+    right: 8px;
+    bottom: 8px;
+    width: 25px;
+    height: 25px;
+    font-size: 0.64rem;
+  }
+  .ga-tema-art.page-icon-editable .page-icon-edit {
+    opacity: 1;
+    cursor: pointer;
+  }
+</style>
 {% endblock %}
 
 {% block content %}
+{% set editable_iconos = session.get('user_rol') == 'Superadmin' %}
 <div class="ga-page">
 
   <header class="ga-head">
@@ -39,9 +63,24 @@
     </a>
     {% endif %}
 
+    {% set src = produccion_iconos.get(icono_capturacion_clave) if (produccion_iconos is defined and produccion_iconos and icono_capturacion_clave) else None %}
+    {% set editable_capturacion = editable_iconos and icono_capturacion_clave %}
     <a class="ga-tema-card" data-vt
        href="{{ url_for('gestion_ambiental.linea_capturacion', linea=linea_slug) }}">
-      <span class="ga-tema-art" aria-hidden="true"><i class='bx bx-edit-alt'></i></span>
+      <span class="ga-tema-art page-icon{% if editable_capturacion %} page-icon-editable{% endif %}"
+            {% if editable_capturacion %}data-icono-clave="{{ icono_capturacion_clave }}"
+            data-icono-default="bx-edit-alt"
+            data-url-edit="{{ url_for('produccion_iconos.guardar', clave=icono_capturacion_clave) }}"
+            data-url-quitar="{{ url_for('produccion_iconos.quitar', clave=icono_capturacion_clave) }}"{% else %}aria-hidden="true"{% endif %}>
+        {% if src %}<img src="{{ src }}" alt="">{% else %}<i class='bx bx-edit-alt'></i>{% endif %}
+        {% if editable_capturacion %}
+        <button type="button" class="page-icon-edit"
+                title="Cambiar icono de Capturación de datos"
+                aria-label="Cambiar icono de Capturación de datos">
+          <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+        </button>
+        {% endif %}
+      </span>
       <span class="ga-tema-name">Capturación de datos</span>
       <span class="ga-tema-desc">Formatos de registro y consulta de los datos ambientales.</span>
       <span class="ga-tema-meta">

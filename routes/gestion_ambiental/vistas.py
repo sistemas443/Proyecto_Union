@@ -618,6 +618,7 @@ def linea_temas(linea):
         linea_slug=linea_actual,
         temas_activos=activos,
         capturas_total=len(capturas_de(linea_actual)),
+        icono_capturacion_clave='ga_linea_%s_capturacion' % linea_actual,
         volver_url=url_for('gestion_ambiental.inicio'),
         volver_texto='Menú principal',
         migas=_migas(

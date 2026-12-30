@@ -87,6 +87,9 @@ CLAVES = {
     'ga_hub_general',
     'ga_hub_produccion',
     'ga_hub_levante',
+    # Tarjeta Capturación de datos en portada de cada línea
+    'ga_linea_produccion_capturacion',
+    'ga_linea_levante_capturacion',
 }
 
 PERMITIDOS = {
@@ -294,7 +297,7 @@ def guardar(clave):
     # imagen para que el icono se integre con el recuadro de la tarjeta.
     thumb, thumb_mime = _crear_thumb(
         data, mime,
-        quitar_fondo=clave.startswith(('ga_captura_', 'ga_expedientes_', 'ga_hub_')))
+        quitar_fondo=clave.startswith(('ga_captura_', 'ga_expedientes_', 'ga_hub_', 'ga_linea_')))
 
     try:
         guardar_icono(
