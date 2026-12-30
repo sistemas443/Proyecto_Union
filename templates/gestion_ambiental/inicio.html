@@ -4,9 +4,38 @@
 
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
+<style>
+  .ga-sede-icon.page-icon {
+    position: relative;
+    background: var(--ga-brand-soft);
+    color: var(--ga-brand);
+    font-size: 1.7rem;
+  }
+  .ga-sede-icon.page-icon > img {
+    width: 38px;
+    height: 38px;
+    max-width: 78%;
+    max-height: 78%;
+    object-fit: contain;
+    display: block;
+  }
+  .ga-sede-icon.page-icon.page-icon-editable { cursor: pointer; }
+  .ga-sede-icon.page-icon .page-icon-edit {
+    right: -6px;
+    bottom: -6px;
+    width: 23px;
+    height: 23px;
+    font-size: 0.6rem;
+  }
+  .ga-sede-icon.page-icon-editable .page-icon-edit {
+    opacity: 1;
+    cursor: pointer;
+  }
+</style>
 {% endblock %}
 
 {% block content %}
+{% set editable_iconos = session.get('user_rol') == 'Superadmin' %}
 <div class="ga-page">
 
   <header class="ga-head">
@@ -20,9 +49,22 @@
 
   <div class="ga-sedes">
     {% for modulo in modulos %}
+      {% set src = produccion_iconos.get(modulo.icono_clave) if (produccion_iconos is defined and produccion_iconos and modulo.icono_clave) else None %}
+      {% set editable = editable_iconos and modulo.icono_clave %}
     <a class="ga-sede-card" data-vt href="{{ modulo.url }}">
-      <span class="ga-sede-icon" aria-hidden="true">
-        <i class='bx {{ modulo.icono }}'></i>
+      <span class="ga-sede-icon page-icon{% if editable %} page-icon-editable{% endif %}"
+            {% if editable %}data-icono-clave="{{ modulo.icono_clave }}"
+            data-icono-default="{{ modulo.icono }}"
+            data-url-edit="{{ url_for('produccion_iconos.guardar', clave=modulo.icono_clave) }}"
+            data-url-quitar="{{ url_for('produccion_iconos.quitar', clave=modulo.icono_clave) }}"{% else %}aria-hidden="true"{% endif %}>
+        {% if src %}<img src="{{ src }}" alt="">{% else %}<i class='bx {{ modulo.icono }}'></i>{% endif %}
+        {% if editable %}
+        <button type="button" class="page-icon-edit"
+                title="Cambiar icono de {{ modulo.nombre }}"
+                aria-label="Cambiar icono de {{ modulo.nombre }}">
+          <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+        </button>
+        {% endif %}
       </span>
       <span class="ga-sede-body">
         <span class="ga-sede-name">{{ modulo.nombre }}</span>

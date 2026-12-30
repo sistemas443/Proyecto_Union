@@ -331,6 +331,7 @@ def inicio():
             'nombre': info['nombre'],
             'descripcion': info['descripcion'],
             'icono': info['icono'],
+            'icono_clave': 'ga_hub_%s' % clave,
             'url': url,
             'meta': meta,
         })

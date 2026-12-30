@@ -83,6 +83,10 @@ CLAVES = {
     'ga_expedientes_produccion_uso_suelos',
     'ga_expedientes_produccion_vertimientos',
     'ga_expedientes_produccion_otros',
+    # Tarjetas del hub principal de Gestión Ambiental (/ga)
+    'ga_hub_general',
+    'ga_hub_produccion',
+    'ga_hub_levante',
 }
 
 PERMITIDOS = {
@@ -290,7 +294,7 @@ def guardar(clave):
     # imagen para que el icono se integre con el recuadro de la tarjeta.
     thumb, thumb_mime = _crear_thumb(
         data, mime,
-        quitar_fondo=clave.startswith(('ga_captura_', 'ga_expedientes_')))
+        quitar_fondo=clave.startswith(('ga_captura_', 'ga_expedientes_', 'ga_hub_')))
 
     try:
         guardar_icono(
