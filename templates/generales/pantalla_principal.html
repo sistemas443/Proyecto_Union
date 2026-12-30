@@ -338,14 +338,21 @@
   .ini-par-linea { display: inline-flex; align-items: baseline; gap: 5px; }
   .ini-par-linea .ini-estado { margin-right: 0; }
   .ini-par-lbl {
-    font-style: normal; font-size: .58rem; font-weight: 700;
-    letter-spacing: .04em; text-transform: uppercase; color: var(--ini-tenue);
+    font-style: normal; font-size: .54rem; font-weight: 700;
+    letter-spacing: .05em; text-transform: uppercase; color: var(--ini-tenue);
   }
   .ini-par-galpon {
-    display: inline-block; margin-left: 3px; padding: 1px 7px;
-    border-radius: 999px; line-height: 1.35;
-    background: var(--ini-acento-suave); border: 1px solid var(--ini-acento-borde);
-    color: var(--ini-acento); font-weight: 800; letter-spacing: .02em;
+    display: inline-block; margin-left: 2px; padding: 0 5px;
+    border-radius: 999px; line-height: 1.45; vertical-align: 1px;
+    background: rgba(47, 111, 123, .10);
+    border: 1px solid rgba(47, 111, 123, .26);
+    color: #2f6f7b; font-size: .50rem; font-weight: 700;
+    letter-spacing: .025em;
+  }
+  html[data-bs-theme="dark"] .ini-par-galpon {
+    background: rgba(143, 211, 222, .12);
+    border-color: rgba(143, 211, 222, .30);
+    color: #8fd3de;
   }
 
   .ini-tabla-card {

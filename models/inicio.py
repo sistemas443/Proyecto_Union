@@ -743,13 +743,83 @@ def _celda_par(par, minimo, maximo, decimales=2, sufijo='', etiquetas=None,
     return celda
 
 
+def _consumo_agua_sede(sede, conn):
+    """Consumo promedio total del mes en curso para una sede.
+
+    Usa la misma serie 'Todos' de la grafica de consumo promedio por mes:
+    suma de los promedios diarios de todos los contadores de la sede, hasta
+    el registro mas reciente disponible.
+    """
+    from models.gestion_ambiental import captura
+
+    try:
+        datos = captura.promedios_mensuales(sede)
+    except Exception as e:
+        print(f'[INICIO] No se pudo calcular consumo de agua de {sede}: {e}')
+        return None
+    if not datos:
+        return None
+    contadores = datos.get('contadores') or []
+    meses = datos.get('meses') or []
+    if not contadores or not meses:
+        return None
+    valores = (contadores[0] or {}).get('m3') or []
+    indice = None
+    for i in range(len(valores) - 1, -1, -1):
+        if valores[i] is not None:
+            indice = i
+            break
+    if indice is None:
+        return None
+    valor = float(valores[indice])
+
+    if sede == 'lourdes':
+        sql = (
+            "SELECT MAX(fecha) FROM lourdes_consumo_agua "
+            "WHERE fecha <= CURRENT_DATE AND ("
+            "lectura_contador_agua_salida_ptap IS NOT NULL OR "
+            "lectura_galpon_1 IS NOT NULL OR lectura_galpon_2 IS NOT NULL OR "
+            "lectura_lavanderia_lourdes IS NOT NULL)"
+        )
+    else:
+        sql = (
+            "SELECT MAX(fecha_registro) FROM vargas_consumo_agua "
+            "WHERE fecha_registro <= CURRENT_DATE AND ("
+            "lectura_contador_aves IS NOT NULL OR "
+            "contador_agua_domestico_oficinas IS NOT NULL OR "
+            "contador_mortalidad IS NOT NULL OR "
+            "lectura_contador_lavanderia IS NOT NULL)"
+        )
+    fecha = None
+    cur = conn.cursor()
+    try:
+        cur.execute(sql)
+        fila = cur.fetchone()
+        fecha = fila[0] if fila else None
+    except Exception as e:
+        conn.rollback()
+        print(f'[INICIO] No se pudo leer fecha de consumo de {sede}: {e}')
+    finally:
+        cur.close()
+
+    return {
+        'texto': _num(valor, 2),
+        'unidad': 'm³/d',
+        'estado': 'ok',
+        'fecha': _fecha_corta(fecha) if fecha else '',
+        'pct': None,
+    }
+
+
 def _resumen_ambiental():
     conn = get_ga_connection()
     try:
         filas = []
 
         # Lourdes (levante): pH y cloro inicial/final de tomas 1 y 2.
-        # No se mide hierro por el momento; agua y energia sin dato.
+        # No se mide hierro por el momento; energia sin dato.
+        agua_lourdes = _consumo_agua_sede('lourdes', conn) or {
+            'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''}
         ph_lourdes = _celda_par(
             _ultimo_par(
                 conn, 'lourdes_mediciones_in_situ_agua',
@@ -765,7 +835,7 @@ def _resumen_ambiental():
         filas.append({
             'sede': 'Lourdes',
             'valores': [
-                {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''},
+                agua_lourdes,
                 ph_lourdes,
                 cloro_lourdes,
                 {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''},
@@ -773,15 +843,8 @@ def _resumen_ambiental():
             ],
         })
 
-        agua = _ultimo_ambiental('produccion', 'agua', 'g_consumo_agua_ave_prod', 'vargas', conn)
-        agua_celda = {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''}
-        if agua and agua.get('ultimo') is not None:
-            agua_celda = {
-                'texto': _num(agua['ultimo'] / 1_000_000, 1),
-                'unidad': 'M mL/mes',
-                'estado': 'ok',
-                'fecha': agua.get('fecha_txt') or '',
-            }
+        agua_vargas = _consumo_agua_sede('vargas', conn) or {
+            'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''}
 
         # Vargas (produccion): pH inicial/final de galpon y cloro PTAP
         # inicial / galpon final; hierro se mantiene como ultimo valor.
@@ -814,15 +877,15 @@ def _resumen_ambiental():
             (par_cloro_vargas or {}).get('galpon_final'))
         cloro_vargas = _celda_par(
             par_cloro_vargas, 1.0, 2.5, 2, 'mg/L',
-            etiquetas=('Inicial · PTAP', 'Final'),
+            etiquetas=('Inicial', 'Final'),
             galpones=(
-                None,
+                'PTAP',
                 f'Galpón {galpon_fin_cloro}' if galpon_fin_cloro else None,
             ))
         filas.append({
             'sede': 'Vargas',
             'valores': [
-                agua_celda,
+                agua_vargas,
                 ph_vargas,
                 cloro_vargas,
                 _celda(_ultimo_ambiental('produccion', 'agua', 'hierro_ptap', 'vargas', conn), 2, 'mg/L'),
@@ -838,7 +901,7 @@ def _resumen_ambiental():
             'columnas': ['Sede', 'Agua', 'pH', 'Cloro', 'Hierro', 'Energía'],
             'filas': sorted(filas, key=lambda f: f['sede'] != 'Vargas'),
         },
-        'nota': 'Últimas mediciones inicial / final · Lourdes no mide hierro',
+        'nota': 'Últimas mediciones inicial / final · Agua: consumo promedio total del mes · Lourdes no mide hierro',
     }
 
 
