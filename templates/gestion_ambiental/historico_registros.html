@@ -511,6 +511,92 @@
     border-color: var(--ga-brand);
     box-shadow: 0 0 0 3px rgba(150, 101, 11, .14);
   }
+
+  /* Resumen anual de residuos (tablas replicadas de la hoja RESIDUOS) */
+  .res-resumen { margin: 26px 0 8px; }
+  .res-bloque { margin-top: 14px; }
+  .res-card {
+    background: var(--ga-surface, #fff);
+    border: 1px solid var(--ga-line);
+    border-radius: var(--ga-radius);
+    padding: 16px 18px 14px;
+    min-width: 0;
+  }
+  .res-card h3 {
+    margin: 0 0 10px; font-size: .92rem; font-weight: 800;
+    letter-spacing: .01em; color: var(--ga-ink);
+  }
+  .res-tabla-wrap {
+    overflow-x: auto; border: 1px solid var(--ga-line);
+    border-radius: 12px;
+  }
+  .res-tabla {
+    width: 100%; border-collapse: collapse; font-size: .78rem;
+  }
+  .res-tabla th {
+    background: #34383d; color: #f4f1ec; text-align: right;
+    font-size: .64rem; text-transform: uppercase; letter-spacing: .04em;
+    font-weight: 700; padding: 9px 10px; white-space: nowrap;
+    border-bottom: 1px solid #2a2d31;
+  }
+  .res-tabla th:first-child { text-align: left; }
+  .res-tabla td {
+    padding: 7px 10px; border-top: 1px solid var(--ga-line);
+    text-align: right; white-space: nowrap; color: var(--ga-ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .res-tabla td:first-child {
+    text-align: left; font-weight: 700; color: var(--ga-ink);
+  }
+  .res-tabla tbody tr.is-total td {
+    font-weight: 800; color: var(--ga-ink);
+    border-top: 2px solid var(--ga-line-strong);
+    background: var(--ga-brand-soft);
+  }
+  .res-tabla tbody tr.is-promedio td {
+    font-weight: 700; color: var(--ga-ink-2); font-style: italic;
+  }
+  .res-tabla td.res-vacio { color: var(--ga-ink-3); }
+  .res-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 14px; margin-top: 14px; align-items: start;
+  }
+  .res-resumen-tabla td:last-child {
+    font-weight: 800; color: var(--ga-ink); font-size: .86rem;
+  }
+  .res-resumen-tabla tr.is-ok td:last-child { color: var(--ga-ok); }
+  .res-resumen-tabla tr.is-porcentaje td { background: var(--ga-ok-soft); }
+  .res-resumen-tabla tr.is-porcentaje td:last-child {
+    color: var(--ga-ok); font-size: .98rem;
+  }
+  .res-indicadores {
+    margin-top: 12px; border-top: 1px dashed var(--ga-line);
+    padding-top: 10px;
+  }
+  .res-indicadores h4 {
+    margin: 0 0 8px; font-size: .68rem; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--ga-ink-3);
+  }
+  .res-indicadores-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 8px;
+  }
+  .res-indicador {
+    border: 1px solid var(--ga-line); border-radius: 10px;
+    padding: 8px 10px; background: var(--ga-card, #f7f5f0);
+  }
+  .res-indicador span {
+    display: block; font-size: .62rem; font-weight: 700;
+    color: var(--ga-ink-3); text-transform: uppercase; letter-spacing: .04em;
+    line-height: 1.25;
+  }
+  .res-indicador strong {
+    display: block; margin-top: 3px; font-size: .9rem;
+    color: var(--ga-ink); font-variant-numeric: tabular-nums;
+  }
+  .res-nota { margin: 8px 0 0; font-size: .72rem; color: var(--ga-ink-3); }
+  [data-bs-theme="dark"] .res-card { background: #1e242b; }
+  [data-bs-theme="dark"] .res-indicador { background: #232a32; }
 </style>
 {% endblock %}
 
@@ -699,6 +785,120 @@
     <i class='bx bx-info-circle'></i>
     No hay registros que coincidan con el filtro.
   </div>
+  {% endif %}
+
+  {% if resumen_residuos %}
+  <section class="res-resumen" aria-label="Resumen anual de residuos">
+    <div class="hist-graficos-head">
+      <div>
+        <h2>Resumen anual de residuos {{ resumen_residuos.anio }}</h2>
+        <p>Tablas consolidadas con los registros capturados en el módulo.</p>
+      </div>
+    </div>
+
+    <div class="res-bloque">
+      <div class="res-card">
+        <h3>Residuos generados por mes ({{ resumen_residuos.anio }})</h3>
+        <div class="res-tabla-wrap">
+          <table class="res-tabla">
+            <thead>
+              <tr>
+                <th scope="col">MES</th>
+                {% for col in resumen_residuos.columnas %}
+                <th scope="col">{{ col.titulo }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for fila in resumen_residuos.filas %}
+              <tr>
+                <td>{{ fila.mes }}</td>
+                {% for col in resumen_residuos.columnas %}
+                {% set val = fila.valores.get(col.clave, '—') %}
+                <td class="{{ 'res-vacio' if val == '—' else '' }}">{{ val }}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+              <tr class="is-total">
+                <td>TOTAL</td>
+                {% for col in resumen_residuos.columnas %}
+                {% set val = resumen_residuos.total.get(col.clave, '—') %}
+                <td class="{{ 'res-vacio' if val == '—' else '' }}">{{ val }}</td>
+                {% endfor %}
+              </tr>
+              <tr class="is-promedio">
+                <td>PROMEDIO</td>
+                {% for col in resumen_residuos.columnas %}
+                {% set val = resumen_residuos.promedio.get(col.clave, '—') %}
+                <td class="{{ 'res-vacio' if val == '—' else '' }}">{{ val }}</td>
+                {% endfor %}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="res-grid">
+      <div class="res-card">
+        <h3>Generación y aprovechamiento</h3>
+        <table class="res-tabla res-resumen-tabla">
+          <tbody>
+            {% for item in resumen_residuos.resumen %}
+            <tr class="{{ item.clase }}">
+              <td>{{ item.label }}</td>
+              <td>{{ item.valor }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="res-indicadores">
+          <h4>Indicador de ordinarios</h4>
+          <div class="res-indicadores-grid">
+            {% for ind in resumen_residuos.indicadores %}
+            <div class="res-indicador">
+              <span>{{ ind.label }}</span>
+              <strong>{{ ind.valor }}</strong>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="res-card">
+        <h3>Línea base</h3>
+        <div class="res-tabla-wrap">
+          <table class="res-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Línea base</th>
+                <th scope="col">Año de ejecución</th>
+                <th scope="col">Meta</th>
+                <th scope="col">Total ton puestas en el mercado</th>
+                <th scope="col">Total ton por recuperar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for fila in resumen_residuos.linea_base %}
+              <tr>
+                <td>{{ fila.linea_base }}</td>
+                <td>{{ fila.anio_ejecucion }}</td>
+                <td>{{ fila.meta }}</td>
+                <td>{{ fila.mercado }}</td>
+                <td>{{ fila.recuperar }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if not resumen_residuos.hay_datos %}
+        <p class="res-nota">
+          No hay registros capturados para {{ resumen_residuos.anio }}.
+        </p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
   {% endif %}
 
   {% if graficos_hist %}

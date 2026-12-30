@@ -43,6 +43,7 @@ from models.gestion_ambiental import captura
 from models.gestion_ambiental import captura_registros
 from models.gestion_ambiental import expedientes_ambientales as expedientes_docs
 from models.gestion_ambiental import hoja_vida_equipos
+from models.gestion_ambiental import residuos_resumen
 from models.gestion_ambiental.estructura import (
     MODULOS_GENERAL,
     MODULOS_HUB,
@@ -2167,6 +2168,17 @@ def historico_registro(clave):
     graficos_hist, lab_indicadores, lab_indicador_sel = (
         _graficos_historial_por_clave(
             clave, conf, desde, hasta, request.args.get('indicador')))
+    resumen_residuos = None
+    if clave in ('residuos-produccion', 'residuos-levante'):
+        anio_resumen = (anio_sel or (desde.year if desde else None)
+                        or (hasta.year if hasta else None)
+                        or date.today().year)
+        try:
+            resumen_residuos = residuos_resumen.resumen_anual(
+                clave, anio_resumen)
+        except Exception as error:
+            print('[GESTION AMBIENTAL] Error en resumen de residuos: %s'
+                  % error)
 
     contexto = _contexto_registro(conf, clave, 'gestion_ambiental.historico_registro')
     campos, grupos, calculos, componentes = _js_config(conf)
@@ -2180,6 +2192,7 @@ def historico_registro(clave):
         grupos=grupos,
         calculos=calculos,
         graficos_hist=graficos_hist,
+        resumen_residuos=resumen_residuos,
         lab_indicadores=lab_indicadores,
         lab_indicador_sel=lab_indicador_sel,
         anio_sel=anio_sel,
