@@ -627,19 +627,119 @@ def _celda(kpi, decimales=2, sufijo=''):
     return celda
 
 
+def _promedio_positivo(valores):
+    """Promedio de lecturas validas (> 0) de una toma."""
+    limpios = []
+    for valor in valores:
+        if valor is None:
+            continue
+        try:
+            numero = float(valor)
+        except (TypeError, ValueError):
+            continue
+        if numero > 0:
+            limpios.append(numero)
+    if not limpios:
+        return None
+    return sum(limpios) / len(limpios)
+
+
+def _ultimo_par(conn, tabla, columnas_inicial, columnas_final):
+    """Ultima fecha con medicion inicial y final; devuelve sus promedios."""
+    columnas = list(columnas_inicial) + list(columnas_final)
+    condiciones = ' OR '.join(f'{col} IS NOT NULL' for col in columnas)
+    sql = (
+        f'SELECT fecha_registro, {", ".join(columnas)} '
+        f'FROM {tabla} '
+        f'WHERE fecha_registro <= CURRENT_DATE AND ({condiciones}) '
+        f'ORDER BY fecha_registro DESC LIMIT 150'
+    )
+    cur = conn.cursor()
+    try:
+        cur.execute(sql)
+        filas = cur.fetchall()
+    except Exception as e:
+        conn.rollback()
+        print(f'[INICIO] No se pudo leer inicial/final de {tabla}: {e}')
+        return None
+    finally:
+        cur.close()
+
+    n_ini = len(columnas_inicial)
+    for fila in filas:
+        inicial = _promedio_positivo(fila[1:1 + n_ini])
+        final = _promedio_positivo(fila[1 + n_ini:])
+        if inicial is not None and final is not None:
+            return {'inicial': inicial, 'final': final, 'fecha': fila[0]}
+    return None
+
+
+def _celda_par(par, minimo, maximo, decimales=2, sufijo=''):
+    """Celda con dos mediciones (Inicial y Final) del mismo registro."""
+    if not par:
+        return {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': '',
+                'pct': None, 'pares': []}
+
+    def _item(valor, etiqueta):
+        estado = _estado(valor, minimo, maximo)
+        item = {
+            'etiqueta': etiqueta,
+            'texto': _num(valor, decimales),
+            'unidad': sufijo,
+            'estado': estado,
+            'pct': None,
+        }
+        try:
+            if minimo is not None and maximo is not None and float(maximo) > float(minimo):
+                pct = ((valor - float(minimo)) / (float(maximo) - float(minimo))) * 100
+                item['pct'] = round(max(0.0, min(100.0, pct)), 1)
+        except (TypeError, ValueError):
+            pass
+        return item
+
+    pares = [_item(par['inicial'], 'Inicial'), _item(par['final'], 'Final')]
+    estado = ('alerta' if any(p['estado'] == 'alerta' for p in pares)
+              else 'ok')
+    celda = {
+        'texto': f'{pares[0]["texto"]} / {pares[1]["texto"]}',
+        'unidad': sufijo,
+        'estado': estado,
+        'fecha': _fecha_corta(par.get('fecha')) if par.get('fecha') else '',
+        'pct': pares[1].get('pct'),
+        'pares': pares,
+    }
+    if minimo is not None and maximo is not None:
+        celda['minimo'] = float(minimo)
+        celda['maximo'] = float(maximo)
+    return celda
+
+
 def _resumen_ambiental():
     conn = get_ga_connection()
     try:
         filas = []
 
-        # Lourdes (levante): pH, cloro, hierro de laboratorio. Agua y energía sin dato.
+        # Lourdes (levante): pH y cloro inicial/final de tomas 1 y 2.
+        # No se mide hierro por el momento; agua y energia sin dato.
+        ph_lourdes = _celda_par(
+            _ultimo_par(
+                conn, 'lourdes_mediciones_in_situ_agua',
+                ('toma_1_ph_galpon_inicial', 'toma_2_ph_galpon_inicial'),
+                ('toma_1_ph_galpon_final', 'toma_2_ph_galpon_final'),
+            ), 5.0, 5.5, 2, '')
+        cloro_lourdes = _celda_par(
+            _ultimo_par(
+                conn, 'lourdes_mediciones_in_situ_agua',
+                ('toma_1_cloro_galpon_inicial', 'toma_2_cloro_galpon_inicial'),
+                ('toma_1_cloro_galpon_final', 'toma_2_cloro_galpon_final'),
+            ), 1.0, 2.5, 2, 'mg/L')
         filas.append({
             'sede': 'Lourdes',
             'valores': [
                 {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''},
-                _celda(_ultimo_ambiental('produccion', 'agua', 'prom_ph_diario', 'lourdes', conn), 2, ''),
-                _celda(_ultimo_ambiental('produccion', 'agua', 'prom_cloro_diario', 'lourdes', conn), 2, 'mg/L'),
-                _celda(_ultimo_ambiental('produccion', 'agua', 'hierro', 'lourdes', conn), 2, 'mg/L'),
+                ph_lourdes,
+                cloro_lourdes,
+                {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''},
                 {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''},
             ],
         })
@@ -654,12 +754,28 @@ def _resumen_ambiental():
                 'fecha': agua.get('fecha_txt') or '',
             }
 
+        # Vargas (produccion): pH inicial/final de galpon y cloro PTAP
+        # inicial / galpon final; hierro se mantiene como ultimo valor.
+        ph_vargas = _celda_par(
+            _ultimo_par(
+                conn, 'vargas_mediciones_in_situ_agua',
+                ('toma_1_ph_galpon_inicial_am', 'toma_2_ph_galpon_inicial_am',
+                 'toma_1_ph_galpon_inicial_pm', 'toma_2_ph_galpon_inicial_pm'),
+                ('toma_1_ph_galpon_final_am', 'toma_2_ph_galpon_final_am',
+                 'toma_1_ph_galpon_final_pm', 'toma_2_ph_galpon_final_pm'),
+            ), 5.0, 5.5, 2, '')
+        cloro_vargas = _celda_par(
+            _ultimo_par(
+                conn, 'vargas_mediciones_in_situ_agua',
+                ('cloro_ptap_inicial',),
+                ('cloro_galpon_final',),
+            ), 1.0, 2.5, 2, 'mg/L')
         filas.append({
             'sede': 'Vargas',
             'valores': [
                 agua_celda,
-                _celda(_ultimo_ambiental('produccion', 'agua', 'prom_ph_diario', 'vargas', conn), 2, ''),
-                _celda(_ultimo_ambiental('produccion', 'agua', 'prom_cloro_diario', 'vargas', conn), 2, 'mg/L'),
+                ph_vargas,
+                cloro_vargas,
                 _celda(_ultimo_ambiental('produccion', 'agua', 'hierro_ptap', 'vargas', conn), 2, 'mg/L'),
                 {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': ''},
             ],
@@ -673,7 +789,7 @@ def _resumen_ambiental():
             'columnas': ['Sede', 'Agua', 'pH', 'Cloro', 'Hierro', 'Energía'],
             'filas': filas,
         },
-        'nota': 'Última medición por indicador · energía y agua de Lourdes sin datos cargados',
+        'nota': 'Últimas mediciones inicial / final · Lourdes no mide hierro',
     }
 
 

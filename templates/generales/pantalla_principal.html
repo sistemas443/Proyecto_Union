@@ -333,6 +333,15 @@
   .ini-mini-rango .marca.alerta { background: #b42318; }
   .ini-celda-fecha { font-size: .62rem; color: var(--ini-tenue); margin-left: 2px; }
 
+  .ini-par { display: flex; flex-direction: column; gap: 4px; }
+  .ini-par-item { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+  .ini-par-linea { display: inline-flex; align-items: baseline; gap: 5px; }
+  .ini-par-linea .ini-estado { margin-right: 0; }
+  .ini-par-lbl {
+    font-style: normal; font-size: .58rem; font-weight: 700;
+    letter-spacing: .04em; text-transform: uppercase; color: var(--ini-tenue);
+  }
+
   .ini-tabla-card {
     background: var(--ini-tarjeta);
     border: 1px solid var(--ini-borde);
@@ -581,20 +590,47 @@
                 <td class="ini-sede">{{ fila.sede }}</td>
                 {% for valor in fila.valores %}
                   <td title="{{ valor.fecha }}">
-                    <span class="ini-estado {{ valor.estado }}"></span>
-                    <span class="ini-celda">
-                      <strong>{{ valor.texto }}</strong>
-                      {% if valor.unidad %}<small>{{ valor.unidad }}</small>{% endif %}
-                      {% if valor.fecha %}<span class="ini-celda-fecha">{{ valor.fecha }}</span>{% endif %}
-                    </span>
-                    {% if valor.pct is defined and valor.pct is not none %}
-                      <div class="ini-mini-rango">
-                        <div class="track">
-                          <span class="banda"></span>
-                          <span class="marca {{ 'alerta' if valor.estado == 'alerta' else '' }}"
-                                style="left: {{ valor.pct }}%"></span>
-                        </div>
+                    {% if valor.pares %}
+                      <div class="ini-par">
+                        {% for p in valor.pares %}
+                          <div class="ini-par-item">
+                            <span class="ini-par-linea">
+                              <span class="ini-estado {{ p.estado }}"></span>
+                              <span class="ini-celda">
+                                <em class="ini-par-lbl">{{ p.etiqueta }}</em>
+                                <strong>{{ p.texto }}</strong>
+                                {% if p.unidad %}<small>{{ p.unidad }}</small>{% endif %}
+                              </span>
+                              {% if loop.last and valor.fecha %}<span class="ini-celda-fecha">{{ valor.fecha }}</span>{% endif %}
+                            </span>
+                            {% if p.pct is defined and p.pct is not none %}
+                              <div class="ini-mini-rango">
+                                <div class="track">
+                                  <span class="banda"></span>
+                                  <span class="marca {{ 'alerta' if p.estado == 'alerta' else '' }}"
+                                        style="left: {{ p.pct }}%"></span>
+                                </div>
+                              </div>
+                            {% endif %}
+                          </div>
+                        {% endfor %}
                       </div>
+                    {% else %}
+                      <span class="ini-estado {{ valor.estado }}"></span>
+                      <span class="ini-celda">
+                        <strong>{{ valor.texto }}</strong>
+                        {% if valor.unidad %}<small>{{ valor.unidad }}</small>{% endif %}
+                        {% if valor.fecha %}<span class="ini-celda-fecha">{{ valor.fecha }}</span>{% endif %}
+                      </span>
+                      {% if valor.pct is defined and valor.pct is not none %}
+                        <div class="ini-mini-rango">
+                          <div class="track">
+                            <span class="banda"></span>
+                            <span class="marca {{ 'alerta' if valor.estado == 'alerta' else '' }}"
+                                  style="left: {{ valor.pct }}%"></span>
+                          </div>
+                        </div>
+                      {% endif %}
                     {% endif %}
                   </td>
                 {% endfor %}
