@@ -98,7 +98,7 @@ PERMITIDOS = {
 }
 LIMITE_BYTES = 512 * 1024
 TAMANO_THUMB = 128
-LIMITE_INLINE = 16 * 1024
+LIMITE_INLINE = 64 * 1024
 
 
 def _quitar_fondo_uniforme(imagen, tolerancia=42):

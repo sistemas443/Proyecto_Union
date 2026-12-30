@@ -15,7 +15,7 @@ from models.base import get_db_connection
 # Cache corta por proceso: evita consultar la base en cada plantilla.
 _CACHE = {'datos': None, 'expira': 0.0}
 _TTL = 5.0
-_LIMITE_INLINE = 16 * 1024
+_LIMITE_INLINE = 64 * 1024
 
 
 def invalidar_cache():
