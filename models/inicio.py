@@ -644,12 +644,25 @@ def _promedio_positivo(valores):
     return sum(limpios) / len(limpios)
 
 
-def _ultimo_par(conn, tabla, columnas_inicial, columnas_final):
+def _texto_galpon(valor):
+    if valor is None:
+        return ''
+    try:
+        numero = float(valor)
+        if numero.is_integer():
+            return str(int(numero))
+    except (TypeError, ValueError):
+        pass
+    return str(valor).strip()
+
+
+def _ultimo_par(conn, tabla, columnas_inicial, columnas_final, extras=()):
     """Ultima fecha con medicion inicial y final; devuelve sus promedios."""
     columnas = list(columnas_inicial) + list(columnas_final)
     condiciones = ' OR '.join(f'{col} IS NOT NULL' for col in columnas)
+    seleccion = columnas + list(extras)
     sql = (
-        f'SELECT fecha_registro, {", ".join(columnas)} '
+        f'SELECT fecha_registro, {", ".join(seleccion)} '
         f'FROM {tabla} '
         f'WHERE fecha_registro <= CURRENT_DATE AND ({condiciones}) '
         f'ORDER BY fecha_registro DESC LIMIT 150'
@@ -666,19 +679,29 @@ def _ultimo_par(conn, tabla, columnas_inicial, columnas_final):
         cur.close()
 
     n_ini = len(columnas_inicial)
+    n_fin = len(columnas_final)
     for fila in filas:
         inicial = _promedio_positivo(fila[1:1 + n_ini])
-        final = _promedio_positivo(fila[1 + n_ini:])
+        final = _promedio_positivo(fila[1 + n_ini:1 + n_ini + n_fin])
         if inicial is not None and final is not None:
-            return {'inicial': inicial, 'final': final, 'fecha': fila[0]}
+            resultado = {'inicial': inicial, 'final': final, 'fecha': fila[0]}
+            inicio_extras = 1 + n_ini + n_fin
+            for indice, nombre in enumerate(extras):
+                resultado[nombre] = fila[inicio_extras + indice]
+            return resultado
     return None
 
 
-def _celda_par(par, minimo, maximo, decimales=2, sufijo=''):
+def _celda_par(par, minimo, maximo, decimales=2, sufijo='', etiquetas=None):
     """Celda con dos mediciones (Inicial y Final) del mismo registro."""
     if not par:
         return {'texto': '—', 'unidad': '', 'estado': 'sin', 'fecha': '',
                 'pct': None, 'pares': []}
+
+    if etiquetas:
+        etiqueta_inicial, etiqueta_final = etiquetas
+    else:
+        etiqueta_inicial, etiqueta_final = 'Inicial', 'Final'
 
     def _item(valor, etiqueta):
         estado = _estado(valor, minimo, maximo)
@@ -697,7 +720,10 @@ def _celda_par(par, minimo, maximo, decimales=2, sufijo=''):
             pass
         return item
 
-    pares = [_item(par['inicial'], 'Inicial'), _item(par['final'], 'Final')]
+    pares = [
+        _item(par['inicial'], etiqueta_inicial),
+        _item(par['final'], etiqueta_final),
+    ]
     estado = ('alerta' if any(p['estado'] == 'alerta' for p in pares)
               else 'ok')
     celda = {
@@ -756,20 +782,39 @@ def _resumen_ambiental():
 
         # Vargas (produccion): pH inicial/final de galpon y cloro PTAP
         # inicial / galpon final; hierro se mantiene como ultimo valor.
+        # Los galpones pueden variar segun el que tenga aves al momento.
+        par_ph_vargas = _ultimo_par(
+            conn, 'vargas_mediciones_in_situ_agua',
+            ('toma_1_ph_galpon_inicial_am', 'toma_2_ph_galpon_inicial_am',
+             'toma_1_ph_galpon_inicial_pm', 'toma_2_ph_galpon_inicial_pm'),
+            ('toma_1_ph_galpon_final_am', 'toma_2_ph_galpon_final_am',
+             'toma_1_ph_galpon_final_pm', 'toma_2_ph_galpon_final_pm'),
+            extras=('galpon_inicial', 'galpon_final'),
+        )
+        galpon_ini_ph = _texto_galpon((par_ph_vargas or {}).get('galpon_inicial'))
+        galpon_fin_ph = _texto_galpon((par_ph_vargas or {}).get('galpon_final'))
         ph_vargas = _celda_par(
-            _ultimo_par(
-                conn, 'vargas_mediciones_in_situ_agua',
-                ('toma_1_ph_galpon_inicial_am', 'toma_2_ph_galpon_inicial_am',
-                 'toma_1_ph_galpon_inicial_pm', 'toma_2_ph_galpon_inicial_pm'),
-                ('toma_1_ph_galpon_final_am', 'toma_2_ph_galpon_final_am',
-                 'toma_1_ph_galpon_final_pm', 'toma_2_ph_galpon_final_pm'),
-            ), 5.0, 5.5, 2, '')
+            par_ph_vargas, 5.0, 5.5, 2, '',
+            etiquetas=(
+                f'Inicial · Galpón {galpon_ini_ph}' if galpon_ini_ph else 'Inicial',
+                f'Final · Galpón {galpon_fin_ph}' if galpon_fin_ph else 'Final',
+            ))
+
+        par_cloro_vargas = _ultimo_par(
+            conn, 'vargas_mediciones_in_situ_agua',
+            ('cloro_ptap_inicial',),
+            ('cloro_galpon_final',),
+            extras=('galpon_final',),
+        )
+        galpon_fin_cloro = _texto_galpon(
+            (par_cloro_vargas or {}).get('galpon_final'))
         cloro_vargas = _celda_par(
-            _ultimo_par(
-                conn, 'vargas_mediciones_in_situ_agua',
-                ('cloro_ptap_inicial',),
-                ('cloro_galpon_final',),
-            ), 1.0, 2.5, 2, 'mg/L')
+            par_cloro_vargas, 1.0, 2.5, 2, 'mg/L',
+            etiquetas=(
+                'Inicial · PTAP',
+                (f'Final · Galpón {galpon_fin_cloro}'
+                 if galpon_fin_cloro else 'Final'),
+            ))
         filas.append({
             'sede': 'Vargas',
             'valores': [
