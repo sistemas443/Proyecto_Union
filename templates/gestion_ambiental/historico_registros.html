@@ -8,6 +8,60 @@
            solo=('1' if solo else '0'), pagina=n) }}
 {%- endmacro %}
 
+{% macro filtros_historial(recargar_tablas=false) -%}
+{% set limpiar_url = url_for('gestion_ambiental.historico_registro', clave=modulo_clave, indicador=lab_indicador_sel) if lab_indicador_sel else url_for('gestion_ambiental.historico_registro', clave=modulo_clave) %}
+<div id="histControles"{% if recargar_tablas %} class="hist-controles-resumen"{% endif %}>
+  <form class="hist-graficos-filtros" method="get" id="histFiltrosForm"
+        data-graficos-url="{{ url_for('gestion_ambiental.graficos_historial', clave=modulo_clave) }}"
+        action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}"
+        {% if recargar_tablas %}data-recargar-tablas="1"{% endif %}>
+    <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
+    {% if lab_indicadores %}
+    <label>
+      Parámetro
+      <select name="indicador">
+        {% for ind in lab_indicadores %}
+        <option value="{{ ind.id }}" {{ 'selected' if ind.id == lab_indicador_sel }}>{{ ind.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>
+      Año
+      <select name="anio">
+        <option value="">Todos</option>
+        {% for a in anios %}
+        <option value="{{ a }}" {{ 'selected' if a == anio_sel }}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Mes
+      <select name="mes">
+        <option value="">Todos</option>
+        {% for num, nombre in meses %}
+        <option value="{{ num }}" {{ 'selected' if num == mes_sel }}>{{ nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Desde
+      <input type="date" name="desde" value="{{ desde }}">
+    </label>
+    <label>
+      Hasta
+      <input type="date" name="hasta" value="{{ hasta }}">
+    </label>
+    <button type="submit" class="ga-btn ga-btn-sm">
+      <i class='bx bx-filter-alt'></i> Filtrar
+    </button>
+    <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}" id="histLimpiarFiltros">
+      <i class='bx bx-reset'></i> Limpiar
+    </a>
+  </form>
+</div>
+{%- endmacro %}
+
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ga.css') }}">
 <style>
@@ -495,6 +549,8 @@
     background: var(--ga-surface, #fff);
   }
   #histControles { margin: 0 0 14px; }
+  #histControles.hist-controles-resumen { margin: 18px 0 14px; }
+  #histControles.hist-controles-resumen + .res-resumen { margin-top: 0; }
   .hist-grafico:fullscreen #histControles { margin-bottom: 12px; }
   .hist-graficos-filtros label {
     display: flex; flex-direction: column; gap: 5px;
@@ -798,17 +854,18 @@
   {% endif %}
 
   {% if resumen_residuos %}
-  <section class="res-resumen" aria-label="Resumen anual de residuos">
+  {{ filtros_historial(true) }}
+  <section class="res-resumen" aria-label="Resumen de residuos">
     <div class="hist-graficos-head">
       <div>
-        <h2>Resumen anual de residuos {{ resumen_residuos.anio }}</h2>
+        <h2>Resumen {% if resumen_residuos.es_anual %}anual {% endif %}de residuos {{ resumen_residuos.periodo_txt }}</h2>
         <p>Tablas consolidadas con los registros capturados en el módulo.</p>
       </div>
     </div>
 
     <div class="res-bloque">
       <div class="res-card">
-        <h3>Residuos generados por mes ({{ resumen_residuos.anio }})</h3>
+        <h3>Residuos generados por mes ({{ resumen_residuos.periodo_txt }})</h3>
         <div class="res-tabla-wrap">
           <table class="res-tabla">
             <thead>
@@ -903,7 +960,7 @@
         </div>
         {% if not resumen_residuos.hay_datos %}
         <p class="res-nota">
-          No hay registros capturados para {{ resumen_residuos.anio }}.
+          No hay registros capturados para {{ resumen_residuos.periodo_txt }}.
         </p>
         {% endif %}
       </div>
@@ -920,56 +977,9 @@
       </div>
     </div>
 
-    {% set limpiar_url = url_for('gestion_ambiental.historico_registro', clave=modulo_clave, indicador=lab_indicador_sel) if lab_indicador_sel else url_for('gestion_ambiental.historico_registro', clave=modulo_clave) %}
-    <div id="histControles">
-      <form class="hist-graficos-filtros" method="get" id="histFiltrosForm"
-            data-graficos-url="{{ url_for('gestion_ambiental.graficos_historial', clave=modulo_clave) }}"
-            action="{{ url_for('gestion_ambiental.historico_registro', clave=modulo_clave) }}">
-        <input type="hidden" name="solo" value="{{ '1' if solo else '0' }}">
-        {% if lab_indicadores %}
-        <label>
-          Parámetro
-          <select name="indicador">
-            {% for ind in lab_indicadores %}
-            <option value="{{ ind.id }}" {{ 'selected' if ind.id == lab_indicador_sel }}>{{ ind.nombre }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        {% endif %}
-        <label>
-          Año
-          <select name="anio">
-            <option value="">Todos</option>
-            {% for a in anios %}
-            <option value="{{ a }}" {{ 'selected' if a == anio_sel }}>{{ a }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          Mes
-          <select name="mes">
-            <option value="">Todos</option>
-            {% for num, nombre in meses %}
-            <option value="{{ num }}" {{ 'selected' if num == mes_sel }}>{{ nombre }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          Desde
-          <input type="date" name="desde" value="{{ desde }}">
-        </label>
-        <label>
-          Hasta
-          <input type="date" name="hasta" value="{{ hasta }}">
-        </label>
-        <button type="submit" class="ga-btn ga-btn-sm">
-          <i class='bx bx-filter-alt'></i> Filtrar
-        </button>
-        <a class="ga-btn ga-btn-sm" href="{{ limpiar_url }}" id="histLimpiarFiltros">
-          <i class='bx bx-reset'></i> Limpiar
-        </a>
-      </form>
-    </div>
+    {% if not resumen_residuos %}
+    {{ filtros_historial() }}
+    {% endif %}
 
     <div class="hist-graficos-grid">
       {% for g in graficos_hist %}
@@ -1379,7 +1389,9 @@
   crearGraficos(graficosIniciales);
 
   var form = document.getElementById('histFiltrosForm');
-  if (form) {
+  var recargarTablas = form &&
+    form.getAttribute('data-recargar-tablas') === '1';
+  if (form && !recargarTablas) {
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       actualizarGraficos();
@@ -1387,10 +1399,17 @@
     form.querySelectorAll('select, input[type="date"]').forEach(function (el) {
       el.addEventListener('change', function () { actualizarGraficos(); });
     });
+  } else if (form) {
+    form.querySelectorAll('select, input[type="date"]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      });
+    });
   }
 
   var limpiar = document.getElementById('histLimpiarFiltros');
-  if (limpiar) {
+  if (limpiar && !recargarTablas) {
     limpiar.addEventListener('click', function (ev) {
       ev.preventDefault();
       if (!form) return;

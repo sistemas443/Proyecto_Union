@@ -2064,6 +2064,12 @@ def _rango_historial(args):
             mes_sel = None
             desde = date(anio_sel, 1, 1)
             hasta = date(anio_sel, 12, 31)
+    elif mes_sel and 1 <= mes_sel <= 12:
+        anio_sel = date.today().year
+        desde = date(anio_sel, mes_sel, 1)
+        hasta = date(
+            anio_sel, mes_sel,
+            calendar.monthrange(anio_sel, mes_sel)[1])
     else:
         anio_sel = None
         mes_sel = None
@@ -2175,7 +2181,39 @@ def historico_registro(clave):
                         or date.today().year)
         try:
             resumen_residuos = residuos_resumen.resumen_anual(
-                clave, anio_resumen)
+                clave, anio_resumen, desde=desde, hasta=hasta)
+            if resumen_residuos:
+                if anio_sel and mes_sel:
+                    resumen_residuos['periodo_txt'] = '%s %d' % (
+                        MESES_NOMBRES[mes_sel - 1], anio_sel)
+                    resumen_residuos['es_anual'] = False
+                elif anio_sel:
+                    resumen_residuos['periodo_txt'] = str(anio_sel)
+                    resumen_residuos['es_anual'] = True
+                elif desde and hasta:
+                    if (desde.month == 1 and desde.day == 1
+                            and hasta.month == 12 and hasta.day == 31
+                            and desde.year == hasta.year):
+                        resumen_residuos['periodo_txt'] = str(desde.year)
+                        resumen_residuos['es_anual'] = True
+                    else:
+                        resumen_residuos['periodo_txt'] = '%s - %s' % (
+                            desde.strftime('%d/%m/%Y'),
+                            hasta.strftime('%d/%m/%Y'))
+                        resumen_residuos['es_anual'] = False
+                elif desde or hasta:
+                    fecha_txt = (desde or hasta).strftime('%d/%m/%Y')
+                    resumen_residuos['periodo_txt'] = '%s %s' % (
+                        'desde' if desde else 'hasta', fecha_txt)
+                    resumen_residuos['es_anual'] = False
+                else:
+                    resumen_residuos['periodo_txt'] = str(anio_resumen)
+                    resumen_residuos['es_anual'] = True
+                if not resumen_residuos.get('es_anual'):
+                    for item in resumen_residuos.get('resumen', []):
+                        if item.get('label') == 'TOTAL RESIDUOS GENERADOS AL AÑO':
+                            item['label'] = 'TOTAL RESIDUOS GENERADOS EN EL PERIODO'
+                            break
         except Exception as error:
             print('[GESTION AMBIENTAL] Error en resumen de residuos: %s'
                   % error)

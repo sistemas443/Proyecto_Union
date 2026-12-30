@@ -7,6 +7,7 @@ con los datos reales capturados en `vargas_residuos_solidos` y
 indicadores de ordinarios por persona/dia y linea base.
 """
 import calendar
+from datetime import date
 
 from models.base import get_ga_connection
 
@@ -71,14 +72,35 @@ def _fmt_libre(valor):
     return texto
 
 
-def resumen_anual(clave, anio):
-    """Devuelve las tablas de residuos del ano indicado o None si no aplica."""
+def resumen_anual(clave, anio, desde=None, hasta=None):
+    """Devuelve las tablas de residuos del año o rango indicado.
+
+    Si se reciben `desde` y/o `hasta`, las tablas, totales, promedios,
+    resumen e indicadores se calculan solo con los registros del rango.
+    Sin rango se conserva la vista anual completa del año indicado.
+    """
     config = MODULOS.get(clave)
     if not config:
         return None
     tabla = config['tabla']
-    inicio = '%04d-01-01' % anio
-    fin = '%04d-01-01' % (anio + 1)
+    try:
+        anio = int(anio)
+    except (TypeError, ValueError):
+        anio = date.today().year
+
+    inicio = desde or date(anio, 1, 1)
+    fin = hasta or date(anio, 12, 31)
+    if fin < inicio:
+        inicio, fin = fin, inicio
+
+    meses_rango = []
+    cursor_y, cursor_m = inicio.year, inicio.month
+    while (cursor_y, cursor_m) <= (fin.year, fin.month):
+        meses_rango.append((cursor_y, cursor_m))
+        cursor_m += 1
+        if cursor_m > 12:
+            cursor_m = 1
+            cursor_y += 1
 
     campos = [
         'SUM(cant_residuos_ordinarios)',
@@ -90,34 +112,37 @@ def resumen_anual(clave, anio):
         ('AVG(CASE WHEN num_empleados > 0 THEN num_empleados END)'),
     ]
     sql = (
-        'SELECT EXTRACT(MONTH FROM fecha)::int AS mes, '
+        'SELECT EXTRACT(YEAR FROM fecha)::int AS anio, '
+        'EXTRACT(MONTH FROM fecha)::int AS mes, '
         + ', '.join(campos) +
-        f' FROM {tabla} WHERE fecha >= %s AND fecha < %s GROUP BY 1'
+        f' FROM {tabla} WHERE fecha >= %s AND fecha <= %s '
+        'GROUP BY 1, 2'
     )
 
     conn = get_ga_connection()
     cur = conn.cursor()
     por_mes = {}
-    personas_anio = None
+    personas_rango = None
     gallinaza = {}
     try:
         cur.execute(sql, (inicio, fin))
         for fila in cur.fetchall():
-            por_mes[int(fila[0])] = fila[1:]
+            por_mes[(int(fila[0]), int(fila[1]))] = fila[2:]
         cur.execute(
             'SELECT AVG(CASE WHEN num_empleados > 0 THEN num_empleados END) '
-            f'FROM {tabla} WHERE fecha >= %s AND fecha < %s',
+            f'FROM {tabla} WHERE fecha >= %s AND fecha <= %s',
             (inicio, fin))
-        personas_anio = _float((cur.fetchone() or (None,))[0])
+        personas_rango = _float((cur.fetchone() or (None,))[0])
         if config['gallinaza']:
             try:
                 cur.execute(
-                    'SELECT EXTRACT(MONTH FROM fecha)::int, '
+                    'SELECT EXTRACT(YEAR FROM fecha)::int, '
+                    'EXTRACT(MONTH FROM fecha)::int, '
                     'SUM(cantidad_producida_kg) FROM gallinaza_ave '
-                    'WHERE fecha >= %s AND fecha < %s GROUP BY 1',
+                    'WHERE fecha >= %s AND fecha <= %s GROUP BY 1, 2',
                     (inicio, fin))
-                for mes, total in cur.fetchall():
-                    gallinaza[int(mes)] = _float(total)
+                for y, mes, total in cur.fetchall():
+                    gallinaza[(int(y), int(mes))] = _float(total)
             except Exception:
                 conn.rollback()
     finally:
@@ -139,17 +164,14 @@ def resumen_anual(clave, anio):
         ('kg_d', 'Kg/d'),
         ('kg_p_d', 'Kg/p/d'),
     ])
-    claves_kg = [c for c in columnas if c[0] not in
-                 ('personas', 'kg_d', 'kg_p_d', 'gallinaza')]
-    if config['gallinaza']:
-        claves_kg.append(('gallinaza', 'GALLINAZA GENERADA kg'))
 
     filas = []
     totales = {c[0]: None for c in columnas}
     valores_mes = {c[0]: [] for c in columnas}
-    for numero in range(1, 13):
-        datos = por_mes.get(numero)
-        dias = calendar.monthrange(anio, numero)[1]
+    anios_varios = len({y for y, _ in meses_rango}) > 1
+    for y, numero in meses_rango:
+        datos = por_mes.get((y, numero))
+        dias = calendar.monthrange(y, numero)[1]
         if datos:
             ordinarios = _float(datos[0])
             reciclable = _float(datos[1])
@@ -160,7 +182,7 @@ def resumen_anual(clave, anio):
         else:
             ordinarios = reciclable = organicos = None
             clasificadora = peligrosos = personas = None
-        gall = gallinaza.get(numero) if config['gallinaza'] else None
+        gall = gallinaza.get((y, numero)) if config['gallinaza'] else None
         kg_d = (ordinarios / dias) if (ordinarios is not None and dias) else None
         kg_p_d = ((kg_d / personas)
                   if (kg_d is not None and personas) else None)
@@ -191,7 +213,10 @@ def resumen_anual(clave, anio):
             'kg_d': _fmt(kg_d, 2),
             'kg_p_d': _fmt(kg_p_d, 4),
         }
-        filas.append({'mes': MESES[numero - 1], 'valores': mostrados})
+        etiqueta = MESES[numero - 1]
+        if anios_varios:
+            etiqueta = '%s %d' % (etiqueta, y)
+        filas.append({'mes': etiqueta, 'valores': mostrados})
 
     for clave_col in totales:
         if clave_col in ('personas', 'kg_d', 'kg_p_d'):
@@ -205,7 +230,7 @@ def resumen_anual(clave, anio):
         if clave_col in ('personas', 'kg_d', 'kg_p_d'):
             total_mostrado[clave_col] = '—'
             if clave_col == 'personas':
-                promedio_mostrado[clave_col] = _fmt_personas(personas_anio)
+                promedio_mostrado[clave_col] = _fmt_personas(personas_rango)
             else:
                 promedio_mostrado[clave_col] = '—'
             continue
@@ -243,8 +268,8 @@ def resumen_anual(clave, anio):
     promedio_ord = ((sum(valores_ord) / float(len(valores_ord)))
                     if valores_ord else None)
     kg_d_global = (promedio_ord / 30.0) if promedio_ord is not None else None
-    kg_p_d_global = ((kg_d_global / personas_anio)
-                     if (kg_d_global is not None and personas_anio)
+    kg_p_d_global = ((kg_d_global / personas_rango)
+                     if (kg_d_global is not None and personas_rango)
                      else None)
     diferencia = ((kg_p_d_global - META_ORDINARIOS_PD)
                   if kg_p_d_global is not None else None)
