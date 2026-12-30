@@ -318,19 +318,6 @@
   .ini-mini strong.alerta { color: #b42318; }
   html[data-bs-theme="dark"] .ini-mini strong.alerta { color: #ff9b8f; }
 
-  .ini-mini-rango { width: 74px; margin-top: 4px; }
-  .ini-mini-rango .track {
-    position: relative; height: 5px; border-radius: 999px;
-    background: var(--ini-acento-suave); border: 1px solid var(--ini-acento-borde);
-  }
-  .ini-mini-rango .banda {
-    position: absolute; inset: 0; border-radius: 999px; background: rgba(31, 122, 77, .18);
-  }
-  .ini-mini-rango .marca {
-    position: absolute; top: 50%; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--ini-acento); transform: translate(-50%, -50%);
-  }
-  .ini-mini-rango .marca.alerta { background: #b42318; }
   .ini-celda-fecha { font-size: .62rem; color: var(--ini-tenue); margin-left: 2px; }
 
   .ini-par { display: flex; flex-direction: column; gap: 4px; }
@@ -617,15 +604,6 @@
                               </span>
                               {% if loop.last and valor.fecha %}<span class="ini-celda-fecha">{{ valor.fecha }}</span>{% endif %}
                             </span>
-                            {% if p.pct is defined and p.pct is not none %}
-                              <div class="ini-mini-rango">
-                                <div class="track">
-                                  <span class="banda"></span>
-                                  <span class="marca {{ 'alerta' if p.estado == 'alerta' else '' }}"
-                                        style="left: {{ p.pct }}%"></span>
-                                </div>
-                              </div>
-                            {% endif %}
                           </div>
                         {% endfor %}
                       </div>
@@ -636,15 +614,6 @@
                         {% if valor.unidad %}<small>{{ valor.unidad }}</small>{% endif %}
                         {% if valor.fecha %}<span class="ini-celda-fecha">{{ valor.fecha }}</span>{% endif %}
                       </span>
-                      {% if valor.pct is defined and valor.pct is not none %}
-                        <div class="ini-mini-rango">
-                          <div class="track">
-                            <span class="banda"></span>
-                            <span class="marca {{ 'alerta' if valor.estado == 'alerta' else '' }}"
-                                  style="left: {{ valor.pct }}%"></span>
-                          </div>
-                        </div>
-                      {% endif %}
                     {% endif %}
                   </td>
                 {% endfor %}
