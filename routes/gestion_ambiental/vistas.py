@@ -1933,6 +1933,119 @@ def _graficos_historial(indicadores, desde, hasta,
     return salida
 
 
+_RESIDUOS_CONSOLIDADO = (
+    ('g_residuos_organicos', 'Orgánicos'),
+    ('g_residuos_ordinarios', 'Ordinarios'),
+    ('g_residuos_especiales', 'Especiales / peligrosos'),
+    ('g_residuos_reciclables', 'Reciclables'),
+    ('g_total_residuos', 'Total'),
+)
+
+
+def _grafico_residuos_consolidado(graficos):
+    """Une los residuos (kg) en un solo grafico de lineas por tipo."""
+    if not graficos:
+        return []
+    por_id = {g.get('id'): g for g in graficos if g.get('id')}
+    partes = []
+    for base_id, etiqueta in _RESIDUOS_CONSOLIDADO:
+        g = por_id.get(base_id) or por_id.get(base_id + '_lev')
+        if g:
+            partes.append((etiqueta, g))
+    if len(partes) < 2:
+        return graficos
+
+    fechas = []
+    etiqueta_por_fecha = {}
+    for _, g in partes:
+        for fecha, etiqueta in zip(g.get('fechas') or [],
+                                   g.get('etiquetas') or []):
+            if fecha not in etiqueta_por_fecha:
+                fechas.append(fecha)
+                etiqueta_por_fecha[fecha] = etiqueta
+    fechas.sort()
+    etiquetas = [etiqueta_por_fecha[f] for f in fechas]
+    indice = {f: i for i, f in enumerate(fechas)}
+
+    series = []
+    consumidos = set()
+    registros = 0
+    for etiqueta, g in partes:
+        consumidos.add(g.get('id'))
+        if not (g.get('id') or '').startswith('g_total_residuos'):
+            registros += int(g.get('n') or 0)
+        fechas_g = g.get('fechas') or []
+        series_g = g.get('series') or []
+        for s in series_g:
+            valores = [None] * len(fechas)
+            for fecha, valor in zip(fechas_g, s.get('valores') or []):
+                idx = indice.get(fecha)
+                if idx is not None:
+                    valores[idx] = valor
+            series.append({
+                'nombre': etiqueta if len(series_g) == 1 else (
+                    s.get('nombre') or etiqueta),
+                'valores': valores,
+                'promedio': s.get('promedio'),
+                'ultimo': s.get('ultimo'),
+            })
+
+    ref = partes[-1][1]
+    for _, candidato in reversed(partes):
+        vals_cand = ((candidato.get('series') or [{}])[0]
+                     .get('valores') or [])
+        if any(v is not None for v in vals_cand):
+            ref = candidato
+            break
+    serie_ref = (ref.get('series') or [{}])[0]
+    valores_ref = serie_ref.get('valores') or []
+    ultimo = next((v for v in reversed(valores_ref) if v is not None), None)
+    fecha_ultimo = ''
+    for fecha, valor in reversed(list(zip(
+            ref.get('fechas') or [], valores_ref))):
+        if valor is not None:
+            fecha_ultimo = etiqueta_por_fecha.get(fecha, '')
+            break
+    validos = [v for v in valores_ref if v is not None]
+    ultimo_txt = ('{:,.2f}'.format(ultimo) if ultimo is not None else '—')
+    promedio_txt = ('{:,.2f}'.format(sum(validos) / float(len(validos)))
+                    if validos else '—')
+
+    consolidado = {
+        'id': 'g_residuos_consolidado',
+        'nombre': 'Residuos generados por tipo',
+        'eje_x': ref.get('eje_x') or 'Fecha (año y mes)',
+        'eje_y': 'Residuos generados (kg)',
+        'unidad': 'kg',
+        'tipo_grafico': 'line',
+        'granularidad': ref.get('granularidad') or 'mes',
+        'decimales': ref.get('decimales', 2),
+        'decimales_etiqueta': ref.get('decimales_etiqueta'),
+        'estado': 'ok',
+        'criterio': 'informativo',
+        'limite_min': ref.get('limite_min'),
+        'limite_max': ref.get('limite_max'),
+        'limite_texto': ref.get('limite_texto') or 'sin límite',
+        'etiqueta_limite_min': ref.get('etiqueta_limite_min'),
+        'etiqueta_limite_max': ref.get('etiqueta_limite_max'),
+        'ultimo_txt': ultimo_txt,
+        'promedio_txt': promedio_txt,
+        'fecha_txt': fecha_ultimo or 'Sin registros',
+        'n': registros,
+        'etiquetas': etiquetas,
+        'fechas': fechas,
+        'series': series,
+        'opcionales': [],
+        'mostrar_valores': False,
+        'dimension': None,
+        'referencia_valor': None,
+        'referencia_texto': None,
+    }
+    return [consolidado] + [
+        g for g in graficos if g.get('id') not in consumidos
+    ]
+
+
 def _rango_historial(args):
     """Fecha desde/hasta y año/mes seleccionados para el histórico."""
     desde = _fecha_compacta(args.get('desde'))
@@ -1982,12 +2095,14 @@ def _graficos_historial_por_clave(clave, conf, desde, hasta,
         graficos_hist = _graficos_historial(
             base, desde, hasta, conf['linea'], conf['sede'])
     elif clave in ('residuos-produccion', 'residuos-levante'):
-        # Indicadores de residuos de la linea, unificados en el historico.
+        # Indicadores de residuos de la linea, unificados en un solo
+        # grafico de lineas (los kg comparten eje; el % va aparte).
         base = [i for i in INDICADORES_GENERAL
                 if i.get('tema') == 'residuos'
                 and conf.get('sede') in i.get('sedes', ())]
-        graficos_hist = _graficos_historial(
-            base, desde, hasta, conf['linea'], conf['sede'])
+        graficos_hist = _grafico_residuos_consolidado(
+            _graficos_historial(
+                base, desde, hasta, conf['linea'], conf['sede']))
     elif clave in ('agua-residual-produccion', 'agua-residual-levante'):
         # Indicadores de agua residual: mismo selector que el laboratorio.
         # Se leen del catalogo de General porque ya no se listan en el
