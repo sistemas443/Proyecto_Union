@@ -24,6 +24,10 @@ CATEGORIAS_EXPEDIENTES = {
         'nombre': 'Uso de suelos',
         'carpeta': 'USOS DE SUELO (PLANEACIÓN)',
     },
+    'olor': {
+        'nombre': 'Olor',
+        'carpeta': 'OLOR',
+    },
 }
 TABLA_DOCUMENTOS = 'ga_expedientes_documentos'
 
