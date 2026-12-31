@@ -11,7 +11,8 @@ from models.base import get_db_connection
 class Curso:
     """Cursos / diplomados registrados para un colaborador."""
 
-    MODALIDADES = ('Presencial', 'Virtual', 'Mixta', 'Otro')
+    # Debe coincidir con el CHECK colaborador_cursos_modalidad_check
+    MODALIDADES = ('PRESENCIAL', 'VIRTUAL', 'HIBRIDO')
 
     @staticmethod
     def get_all(colaborador_id: int) -> list:

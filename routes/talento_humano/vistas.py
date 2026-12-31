@@ -15,6 +15,7 @@ from models.talento_humano.colaborador import Colaborador
 from models.talento_humano.capacitaciones import Capacitacion
 from models.talento_humano.experiencia import Experiencia
 from models.talento_humano.familiares import Familiar
+from models.talento_humano.salud_ocupacional import ExamenMedico
 from models.talento_humano.maestros import EPS, ARL, Talla, Catalogo
 from models.talento_humano.documentos import Documento
 from models.talento_humano.estudios import Estudio
@@ -23,6 +24,7 @@ from models.talento_humano.epp_sst import EppSST
 from models.talento_humano.reportes import ReportesTH
 from models.talento_humano.desempeno import Desempeno, MINIMO_APROBACION
 from models.talento_humano.evaluaciones_programadas import EvaluacionesProgramadas
+from models.talento_humano.texto import normalizar_opcion
 
 # Roles con acceso completo al módulo de gestión humana
 ROLES_MODULO = ('Talento humano', 'Superadmin')
@@ -104,10 +106,13 @@ def _json_fila(row):
 @talento_humano_requerido
 def colaboradores():
     """Vista principal con tabla, buscador y paginación"""
-    # Filtros desde query params
+    # Filtros desde query params.
+    # El estado solo alterna entre ACTIVO (predeterminado) y RETIRADO.
+    estado = (request.args.get('estado', '') or '').strip().lower()
+    estado = 'RETIRADO' if estado == 'retirado' else 'ACTIVO'
     filtros = {
         'busqueda': request.args.get('busqueda', '').strip(),
-        'estado': request.args.get('estado', ''),
+        'estado': estado,
         'area': request.args.get('area', ''),
         'cargo': request.args.get('cargo', ''),
     }
@@ -163,6 +168,7 @@ def ficha_colaborador(id):
         c=colaborador,
         jefe=jefe,
         capacitaciones=Capacitacion.get_all(id, activas_solo=False),
+        examenes=ExamenMedico.get_all(id),
         experiencia=Experiencia.get_all(id),
         familiares=Familiar.get_all(id),
         estudios=Estudio.get_all(id),
@@ -636,7 +642,7 @@ def api_eps_crear():
         return jsonify({'status': 'error', 'msg': 'El nombre es obligatorio'}), 400
     try:
         nuevo_id = EPS.create(nombre, codigo)
-        return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': nombre.upper()})
+        return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': normalizar_opcion(nombre)})
     except ValueError as e:
         return jsonify({'status': 'error', 'msg': str(e)}), 400
     except Exception as e:
@@ -693,7 +699,7 @@ def api_arl_crear():
         return jsonify({'status': 'error', 'msg': 'El nombre es obligatorio'}), 400
     try:
         nuevo_id = ARL.create(nombre, codigo)
-        return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': nombre.upper()})
+        return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': normalizar_opcion(nombre)})
     except ValueError as e:
         return jsonify({'status': 'error', 'msg': str(e)}), 400
     except Exception as e:
@@ -758,7 +764,7 @@ def api_tallas_crear(tipo):
     except Exception as e:
         current_app.logger.error(f"[ERROR CREAR TALLA {tipo}]: {e}")
         return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
-    return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': nombre.upper()})
+    return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': normalizar_opcion(nombre)})
 
 @talento_humano_bp.route('/api/tallas/<tipo>/<int:id>', methods=['PUT'])
 @login_requerido
@@ -822,7 +828,7 @@ def api_catalogo_crear(campo):
     except Exception as e:
         current_app.logger.error(f"[ERROR CREAR CATALOGO {campo}]: {e}")
         return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
-    return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': nombre.upper()})
+    return jsonify({'status': 'ok', 'id': nuevo_id, 'nombre': normalizar_opcion(nombre)})
 
 
 @talento_humano_bp.route('/api/catalogos/<campo>/<int:id>', methods=['PUT'])
@@ -916,7 +922,7 @@ def api_gestion_catalogos_crear(grupo, campo):
     except Exception as e:
         current_app.logger.error(f"[ERROR CREAR CATALOGO {grupo}/{campo}]: {e}")
         return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
-    return jsonify({'status': 'ok', 'id': nuevo, 'nombre': nombre.upper()})
+    return jsonify({'status': 'ok', 'id': nuevo, 'nombre': normalizar_opcion(nombre)})
 
 
 @talento_humano_bp.route('/api/gestion-catalogos/<grupo>/<campo>/<int:id>', methods=['PUT'])
@@ -1077,6 +1083,66 @@ def api_capacitaciones_vencidas():
     colaborador_id = request.args.get('colaborador_id', type=int)
     vencidas = Capacitacion.get_vencidas(colaborador_id)
     return jsonify({'status': 'ok', 'vencidas': [_json_fila(v) for v in vencidas]})
+
+
+# ============================================================
+# SALUD OCUPACIONAL - EXÁMENES MÉDICOS OCUPACIONALES (historial anual)
+# ============================================================
+
+@talento_humano_bp.route('/api/colaboradores/<int:colaborador_id>/examenes-medicos')
+@login_requerido
+@talento_humano_requerido
+def api_examenes_medicos_list(colaborador_id):
+    """Lista los exámenes médicos ocupacionales de un colaborador"""
+    examenes = ExamenMedico.get_all(colaborador_id)
+    return jsonify({'status': 'ok', 'examenes': [_json_fila(e) for e in examenes]})
+
+
+@talento_humano_bp.route('/api/colaboradores/<int:colaborador_id>/examenes-medicos', methods=['POST'])
+@login_requerido
+@talento_humano_requerido
+def api_examen_medico_crear(colaborador_id):
+    data = request.get_json(silent=True) or {}
+    data['colaborador_id'] = colaborador_id
+    try:
+        nuevo_id = ExamenMedico.create(data, session['user_id'])
+        return jsonify({'status': 'ok', 'id': nuevo_id})
+    except ValueError as e:
+        return jsonify({'status': 'error', 'msg': str(e)}), 400
+    except Exception as e:
+        current_app.logger.error(f"[ERROR CREAR EXAMEN MEDICO]: {e}")
+        return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
+
+
+@talento_humano_bp.route('/api/examenes-medicos/<int:id>', methods=['PUT'])
+@login_requerido
+@talento_humano_requerido
+def api_examen_medico_actualizar(id):
+    data = request.get_json(silent=True) or {}
+    try:
+        ok = ExamenMedico.update(id, data, session['user_id'])
+        if ok:
+            return jsonify({'status': 'ok'})
+        return jsonify({'status': 'error', 'msg': 'Examen médico no encontrado'}), 404
+    except ValueError as e:
+        return jsonify({'status': 'error', 'msg': str(e)}), 400
+    except Exception as e:
+        current_app.logger.error(f"[ERROR ACTUALIZAR EXAMEN MEDICO]: {e}")
+        return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
+
+
+@talento_humano_bp.route('/api/examenes-medicos/<int:id>', methods=['DELETE'])
+@login_requerido
+@talento_humano_requerido
+def api_examen_medico_eliminar(id):
+    try:
+        ok = ExamenMedico.delete(id, session.get('user_id'))
+        if ok:
+            return jsonify({'status': 'ok'})
+        return jsonify({'status': 'error', 'msg': 'Examen médico no encontrado'}), 404
+    except Exception as e:
+        current_app.logger.error(f"[ERROR ELIMINAR EXAMEN MEDICO]: {e}")
+        return jsonify({'status': 'error', 'msg': 'Error interno'}), 500
 
 
 # ============================================================

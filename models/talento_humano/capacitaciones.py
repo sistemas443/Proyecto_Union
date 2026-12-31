@@ -9,6 +9,7 @@ import psycopg2.extras
 from models import archivos
 from models.base import get_db_connection, parse_empty, to_float_safe
 from models.talento_humano.colaborador import Colaborador
+from models.talento_humano.texto import normalizar_opcion
 
 
 def _to_int(val):
@@ -25,12 +26,7 @@ class Capacitacion:
     """CRUD para capacitaciones de colaboradores"""
 
     # Tipos de capacitación válidos (constante compartida con Colaborador)
-    TIPOS_CAPACITACION = (
-        'Altura', 'Espacios Confinados', 'Manipulación Alimentos', 'Bioseguridad',
-        'HACCP', 'BPM', 'Primeros Auxilios', 'Brigadas Emergencia',
-        'Manejo Extintores', 'Evacuación', 'Trabajo Seguro', 'Uso EPP',
-        'Manejo Residuos', 'Control Plagas', 'Bienestar Animal', 'Otro'
-    )
+    TIPOS_CAPACITACION = Colaborador.TIPOS_CAPACITACION
 
     @staticmethod
     def get_all(colaborador_id: int, activas_solo: bool = True) -> list:
@@ -70,6 +66,7 @@ class Capacitacion:
     @staticmethod
     def create(data: dict, usuario_id: int, certificado_file=None) -> int:
         """Crea nueva capacitación. Retorna ID creado."""
+        data['tipo_capacitacion'] = normalizar_opcion(data.get('tipo_capacitacion'))
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
@@ -120,6 +117,8 @@ class Capacitacion:
     @staticmethod
     def update(capacitacion_id: int, data: dict, usuario_id: int, certificado_file=None, eliminar_certificado: bool = False) -> bool:
         """Actualiza capacitación. Retorna True si éxito."""
+        if data.get('tipo_capacitacion'):
+            data['tipo_capacitacion'] = normalizar_opcion(data.get('tipo_capacitacion'))
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:

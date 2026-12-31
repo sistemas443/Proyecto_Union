@@ -7,6 +7,7 @@ import psycopg2
 import psycopg2.extras
 
 from models.base import get_db_connection, parse_empty
+from models.talento_humano.texto import normalizar_opcion
 
 
 class EPS:
@@ -43,7 +44,7 @@ class EPS:
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO eps (nombre, codigo, activa) VALUES (%s, %s, %s) RETURNING id",
-                    (nombre.strip().upper(), codigo.strip().upper() if codigo else None, activa)
+                    (normalizar_opcion(nombre), normalizar_opcion(codigo) if codigo else None, activa)
                 )
                 nuevo_id = cur.fetchone()[0]
                 conn.commit()
@@ -66,10 +67,10 @@ class EPS:
                 if not row:
                     return False
                 viejo = row[0]
-                nuevo = nombre.strip().upper()
+                nuevo = normalizar_opcion(nombre)
                 cur.execute(
                     "UPDATE eps SET nombre = %s, codigo = %s, activa = %s WHERE id = %s",
-                    (nuevo, codigo.strip().upper() if codigo else None, activa, eps_id)
+                    (nuevo, normalizar_opcion(codigo) if codigo else None, activa, eps_id)
                 )
                 if viejo != nuevo:
                     cur.execute("UPDATE colaboradores SET eps = %s WHERE eps = %s", (nuevo, viejo))
@@ -130,7 +131,7 @@ class ARL:
             with conn.cursor() as cur:
                 cur.execute(
                     "INSERT INTO arl (nombre, codigo, activa) VALUES (%s, %s, %s) RETURNING id",
-                    (nombre.strip().upper(), codigo.strip().upper() if codigo else None, activa)
+                    (normalizar_opcion(nombre), normalizar_opcion(codigo) if codigo else None, activa)
                 )
                 nuevo_id = cur.fetchone()[0]
                 conn.commit()
@@ -153,10 +154,10 @@ class ARL:
                 if not row:
                     return False
                 viejo = row[0]
-                nuevo = nombre.strip().upper()
+                nuevo = normalizar_opcion(nombre)
                 cur.execute(
                     "UPDATE arl SET nombre = %s, codigo = %s, activa = %s WHERE id = %s",
-                    (nuevo, codigo.strip().upper() if codigo else None, activa, arl_id)
+                    (nuevo, normalizar_opcion(codigo) if codigo else None, activa, arl_id)
                 )
                 if viejo != nuevo:
                     cur.execute("UPDATE colaboradores SET arl = %s WHERE arl = %s", (nuevo, viejo))
@@ -259,8 +260,8 @@ class Talla:
                 cur.execute(
                     f"""INSERT INTO {tabla} (nombre, codigo, orden, activa)
                         VALUES (%s, %s, %s, %s) RETURNING id""",
-                    (nombre.strip().upper(),
-                     codigo.strip().upper() if codigo else None,
+                    (normalizar_opcion(nombre),
+                     normalizar_opcion(codigo) if codigo else None,
                      orden, activa)
                 )
                 nuevo_id = cur.fetchone()[0]
@@ -286,12 +287,12 @@ class Talla:
                 if not row:
                     return False
                 viejo = row[0]
-                nuevo = nombre.strip().upper()
+                nuevo = normalizar_opcion(nombre)
                 cur.execute(
                     f"""UPDATE {tabla} SET nombre = %s, codigo = %s, activa = %s
                         WHERE id = %s""",
                     (nuevo,
-                     codigo.strip().upper() if codigo else None,
+                     normalizar_opcion(codigo) if codigo else None,
                      activa, talla_id)
                 )
                 if viejo != nuevo:
@@ -343,7 +344,6 @@ class Catalogo:
         'departamento_nacimiento': 'departamentos_nacimiento',
         'pais_nacimiento': 'paises_nacimiento',
         'nacionalidad': 'nacionalidades',
-        'religion': 'religiones',
         'area': 'areas',
         'fondo_pension': 'fondos_pension',
         'fondo_cesantias': 'fondos_cesantias',
@@ -359,7 +359,6 @@ class Catalogo:
         'departamento_nacimiento': 'Departamento de nacimiento',
         'pais_nacimiento': 'País de nacimiento',
         'nacionalidad': 'Nacionalidad',
-        'religion': 'Religión',
         'area': 'Área',
         'fondo_pension': 'Fondo de pensión',
         'fondo_cesantias': 'Fondo de cesantías',
@@ -394,7 +393,6 @@ class Catalogo:
         ],
         'pais_nacimiento': [('colaboradores', 'lugar_nacimiento_pais')],
         'nacionalidad': [('colaboradores', 'nacionalidad')],
-        'religion': [('colaboradores', 'religion')],
         'fondo_pension': [('colaboradores', 'fondo_pension')],
         'fondo_cesantias': [('colaboradores', 'fondo_cesantias')],
         'caja_compensacion': [('colaboradores', 'caja_compensacion')],
@@ -448,7 +446,7 @@ class Catalogo:
                 cur.execute(
                     f"""INSERT INTO {tabla} (nombre, activa)
                         VALUES (%s, %s) RETURNING id""",
-                    (nombre.strip().upper(), activa)
+                    (normalizar_opcion(nombre), activa)
                 )
                 nuevo_id = cur.fetchone()[0]
                 conn.commit()
@@ -473,7 +471,7 @@ class Catalogo:
                 if not row:
                     return False
                 viejo = row[0]
-                nuevo = nombre.strip().upper()
+                nuevo = normalizar_opcion(nombre)
                 cur.execute(
                     f"""UPDATE {tabla} SET nombre = %s, activa = %s
                         WHERE id = %s""",

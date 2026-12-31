@@ -11,9 +11,11 @@ from models.base import get_db_connection
 class Estudio:
     """Formación académica registrada para un colaborador."""
 
+    # Debe coincidir con el CHECK colaborador_estudios_nivel_check
     NIVELES = (
-        'Primaria', 'Secundaria', 'Técnico', 'Tecnólogo',
-        'Pregrado', 'Especialización', 'Maestría', 'Doctorado', 'Otro'
+        'PRIMARIA', 'SECUNDARIA', 'TECNICO', 'TECNOLOGO',
+        'PROFESIONAL', 'ESPECIALIZACION', 'MAESTRIA', 'DOCTORADO',
+        'CURSO LIBRE', 'DIPLOMADO'
     )
 
     @staticmethod

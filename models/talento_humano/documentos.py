@@ -29,10 +29,10 @@ class Documento:
 
     # Debe coincidir con el CHECK colaborador_documentos_tipo_documento_check
     TIPOS = (
-        'Contrato', 'Hoja de Vida', 'Examenes Medicos', 'Certificado Laboral',
-        'Curso Capacitacion', 'Carne Vacunacion', 'ARL', 'EPS', 'Fondo Pension',
-        'Fondo Cesantias', 'Cuenta Bancaria', 'Licencia Conduccion', 'Pasaporte',
-        'Antecedentes Penales', 'Referencia Personal', 'Referencia Familiar', 'Otro',
+        'CONTRATO', 'HOJA DE VIDA', 'EXAMENES MEDICOS', 'CERTIFICADO LABORAL',
+        'CURSO CAPACITACION', 'CARNE VACUNACION', 'ARL', 'EPS', 'FONDO PENSION',
+        'FONDO CESANTIAS', 'CUENTA BANCARIA', 'LICENCIA CONDUCCION', 'PASAPORTE',
+        'ANTECEDENTES PENALES', 'REFERENCIA PERSONAL', 'REFERENCIA FAMILIAR', 'OTRO',
     )
 
     # ------------------------------------------------------------
@@ -277,7 +277,8 @@ class Documento:
     @staticmethod
     def create(colaborador_id: int, data: dict, file_storage, usuario_id: int) -> int:
         """Registra un documento nuevo con su archivo. Retorna el ID."""
-        tipo = (data.get('tipo_documento') or '').strip()
+        from models.talento_humano.texto import normalizar_opcion
+        tipo = normalizar_opcion(data.get('tipo_documento')) or ''
         if tipo not in Documento.TIPOS:
             raise ValueError(f'Tipo de documento no válido: {tipo or "(vacío)"}')
 
@@ -334,7 +335,8 @@ class Documento:
     @staticmethod
     def update(doc_id: int, data: dict, usuario_id: int) -> bool:
         """Actualiza metadatos del documento."""
-        tipo = (data.get('tipo_documento') or '').strip()
+        from models.talento_humano.texto import normalizar_opcion
+        tipo = normalizar_opcion(data.get('tipo_documento')) or ''
         if tipo and tipo not in Documento.TIPOS:
             raise ValueError(f'Tipo de documento no válido: {tipo}')
 

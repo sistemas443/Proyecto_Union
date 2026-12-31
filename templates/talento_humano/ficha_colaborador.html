@@ -41,8 +41,8 @@
     </div>
 
     <!-- PORTADA -->
-    {% set estado_clase = 'bg-success' if c.estado == 'Activo' else ('bg-secondary' if c.estado == 'Inactivo' else ('bg-warning text-dark' if c.estado == 'Licencia' else ('bg-danger' if c.estado in ['Retirado','Fallecido'] else 'bg-secondary'))) %}
-    {% set estado_icono = 'bx-check-circle' if c.estado == 'Activo' else ('bx-pause-circle' if c.estado == 'Inactivo' else ('bx-time-five' if c.estado == 'Licencia' else ('bx-x-circle' if c.estado in ['Retirado','Fallecido'] else 'bx-minus-circle'))) %}
+    {% set estado_clase = 'bg-success' if c.estado == 'ACTIVO' else 'bg-danger' %}
+    {% set estado_icono = 'bx-check-circle' if c.estado == 'ACTIVO' else 'bx-x-circle' %}
     <div class="ficha-portada mb-4">
         <i class='bx bx-id-card ficha-marca' aria-hidden="true"></i>
         {% if c.foto_perfil %}
@@ -114,11 +114,9 @@
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Edad</span>
                             {% if c.fecha_nacimiento %}<span class="valor">{{ ((hoy - c.fecha_nacimiento).days // 365) }} años</span>{% else %}<span class="valor vacio">—</span>{% endif %}
                         </div></div>
-                        <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Género</span>{{ v(c.genero) }}</div></div>
+                        <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Género</span>{{ v({'M':'Masculino','F':'Femenino','NB':'No binario','PND':'Prefiero no decirlo','OTRO':'Otro'}.get(c.genero, c.genero)) }}</div></div>
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Estado civil</span>{{ v(c.estado_civil) }}</div></div>
 
-                        <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Grupo sanguíneo</span>{{ v(c.grupo_sanguineo) }}</div></div>
-                        <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Factor RH</span>{{ v(c.factor_rh) }}</div></div>
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Nacionalidad</span>{{ v(c.nacionalidad) }}</div></div>
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">País de origen</span>{{ v(c.pais_origen) }}</div></div>
 
@@ -130,7 +128,6 @@
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Discapacidad</span><span class="valor">{{ si(c.discapacidad) }}{% if c.tipo_discapacidad %} · {{ c.tipo_discapacidad }}{% endif %}</span></div></div>
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Víctima del conflicto</span><span class="valor">{{ si(c.victima_conflicto) }}</span></div></div>
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Comunidad LGTBI</span><span class="valor">{{ si(c.comunidad_lgtbi) }}</span></div></div>
-                        <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Religión</span>{{ v(c.religion) }}</div></div>
 
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Nivel educativo</span>{{ v(c.nivel_educativo) }}</div></div>
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Profesión / oficio</span>{{ v(c.profesion_oficio) }}</div></div>
@@ -260,6 +257,41 @@
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Auditivo</span>{{ v(f(c.examen_auditivo_fecha)) }}{% if c.examen_auditivo_resultado %} · {{ c.examen_auditivo_resultado }}{% endif %}</div></div>
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Espirometría</span>{{ v(f(c.espirometria_fecha)) }}{% if c.espirometria_resultado %} · {{ c.espirometria_resultado }}{% endif %}</div></div>
                     </div>
+
+                    {% if examenes %}
+                    <hr class="my-3">
+                    <span class="etiqueta mb-2">Historial de exámenes médicos ocupacionales</span>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Tipo</th>
+                                    <th>Resultado</th>
+                                    <th>Riesgo CV</th>
+                                    <th>Restricciones</th>
+                                    <th>Complementarios</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for e in examenes %}
+                                <tr>
+                                    <td>{{ f(e.fecha_examen) }}</td>
+                                    <td>{{ e.tipo_examen }}</td>
+                                    <td>{{ e.resultado or '—' }}</td>
+                                    <td>{{ e.factor_riesgo_cardiovascular or '—' }}</td>
+                                    <td>{{ e.restricciones_medicas or '—' }}</td>
+                                    <td>
+                                        {% if e.examen_visual_resultado or e.examen_visual_fecha %}Visual: {{ e.examen_visual_resultado or f(e.examen_visual_fecha) }}{% endif %}
+                                        {% if e.examen_auditivo_resultado or e.examen_auditivo_fecha %}<br>Auditivo: {{ e.examen_auditivo_resultado or f(e.examen_auditivo_fecha) }}{% endif %}
+                                        {% if e.espirometria_resultado or e.espirometria_fecha %}<br>Espirometría: {{ e.espirometria_resultado or f(e.espirometria_fecha) }}{% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% endif %}
 
                     <div class="row g-2 mt-1">
                         <div class="col-6 col-md-3"><div class="campo"><span class="etiqueta">Talla camisa</span>{{ v(c.talla_camisa) }}</div></div>

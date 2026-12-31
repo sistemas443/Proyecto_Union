@@ -43,8 +43,8 @@
   --fh-neutral-soft: #eef1f5;
   --fh-neutral-line: #d9dee5;
 
-  --fh-table-head: #f7f2e6;
-  --fh-table-hover: #fbf7ee;
+  --fh-table-head: #e2d3b3;
+  --fh-table-hover: #f6efe0;
 
   --fh-page-bg: linear-gradient(180deg, #f7f1e4 0%, #f6f2e9 240px, #f4f5f7 100%);
   --fh-hero-glow: radial-gradient(120% 130% at 100% 0%, #fdf0d5 0%, rgba(253, 240, 213, 0) 55%);
@@ -203,6 +203,39 @@ main.container-fluid {
   box-shadow: 0 0 0 .2rem rgba(181, 118, 26, .14);
 }
 
+.filtro-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  height: 38px;
+  padding: 0 .75rem;
+  margin: 0;
+  background-color: var(--fh-surface);
+  border: 1px solid var(--fh-line);
+  border-radius: 9px;
+  color: var(--fh-ink);
+  font-size: .84rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.filtro-estado .form-check-input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.filtro-estado .form-check-input:checked {
+  background-color: #97271C;
+  border-color: #97271C;
+}
+
+.filtro-estado .form-check-input:focus {
+  border-color: var(--fh-accent-2);
+  box-shadow: 0 0 0 .2rem rgba(181, 118, 26, .14);
+}
+
 .buscador-contenedor {
   border-radius: 50px;
 }
@@ -345,9 +378,9 @@ main.container-fluid {
   z-index: 5;
   padding: .68rem .8rem;
   background: var(--fh-table-head) !important;
-  color: var(--fh-muted) !important;
+  color: var(--fh-ink-2) !important;
   border: 0;
-  border-bottom: 1px solid var(--fh-line);
+  border-bottom: 1px solid var(--fh-line-strong);
   font-size: .68rem;
   font-weight: 800;
   letter-spacing: .08em;
@@ -401,6 +434,55 @@ main.container-fluid {
 .tabla-colaboradores .col-estado { width: 94px; }
 .tabla-colaboradores .col-docs { width: 60px; }
 .tabla-colaboradores .col-acciones { width: 156px; }
+
+/* Tabla tipo hoja de cálculo: todas las columnas del Excel sociodemográfico */
+.tabla-colaboradores.tabla-excel {
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+  font-size: .82rem;
+}
+
+.tabla-excel thead th,
+.tabla-excel tbody td {
+  white-space: nowrap;
+}
+
+.tabla-excel thead th {
+  padding: .55rem .6rem;
+}
+
+.tabla-excel tbody td {
+  padding: .45rem .6rem;
+}
+
+.tabla-excel tbody tr[data-id] {
+  cursor: pointer;
+}
+
+.tabla-excel .celda-dato {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabla-excel .col-nombre-cell {
+  min-width: 220px;
+}
+
+.tabla-excel .colab-nombre {
+  font-size: .82rem;
+}
+
+.tabla-excel .avatar-mini {
+  width: 28px;
+  height: 28px;
+  font-size: .75rem;
+}
+
+.tabla-excel .col-acciones {
+  min-width: 148px;
+}
 
 .avatar-colab {
   width: 38px;
@@ -545,10 +627,90 @@ main.container-fluid {
   color: var(--fh-warn);
 }
 
+.estado-retirado {
+  background: var(--fh-bad-soft);
+  border-color: var(--fh-bad-line);
+  color: var(--fh-bad);
+}
+
 .estado-otro {
   background: var(--fh-neutral-soft);
   border-color: var(--fh-neutral-line);
   color: var(--fh-neutral);
+}
+
+/* Switch de estado (píldora: verde = activo, roja = la otra opción) */
+.switch-comp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  cursor: pointer;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.switch-comp-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.switch-comp-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 2.35rem;
+  height: 1.22rem;
+  border-radius: 999px;
+  background-color: #dc3545;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18);
+  transition: background-color .2s ease;
+}
+
+.switch-comp-track::before {
+  content: "";
+  position: absolute;
+  top: .14rem;
+  left: .14rem;
+  width: .94rem;
+  height: .94rem;
+  border-radius: 50%;
+  background-color: #f1f3f5;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  transition: transform .2s ease;
+}
+
+.switch-comp-input:checked + .switch-comp-track {
+  background-color: #16c25a;
+}
+
+.switch-comp-input:checked + .switch-comp-track::before {
+  transform: translateX(1.13rem);
+}
+
+.switch-comp-input:focus-visible + .switch-comp-track {
+  box-shadow: 0 0 0 .22rem rgba(22, 194, 90, .3);
+}
+
+.switch-comp-card {
+  justify-content: center;
+  padding: .28rem .5rem;
+  border: 1px solid var(--fh-line);
+  border-radius: 8px;
+  background: var(--fh-surface);
+  color: var(--fh-ink-2);
+  font-size: .78rem;
+  font-weight: 600;
+}
+
+.switch-comp-text {
+  white-space: nowrap;
 }
 
 /* Documentos */

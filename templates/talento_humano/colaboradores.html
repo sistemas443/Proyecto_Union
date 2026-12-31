@@ -5,8 +5,19 @@
 
 {% block head %}
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/colaboradores.css', v='20261209') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/colaboradores.css', v='20261231-6') }}">
 {% endblock %}
+
+{% macro celdita(texto) -%}
+{%- set t = (texto|string)|trim -%}
+{%- if t == '' or t == '—' or t == 'None' -%}
+<span class="colab-muted">—</span>
+{%- elif t|length > 40 -%}
+<span class="colab-txt" title="{{ t }}">{{ t[:40] }}…</span>
+{%- else -%}
+<span class="colab-txt">{{ t }}</span>
+{%- endif -%}
+{%- endmacro %}
 
 {% block content %}
 <div class="container-fluid mt-3 h-100 d-flex flex-column">
@@ -28,10 +39,11 @@
         <div class="d-flex gap-2 align-items-center flex-wrap">
             <!-- FILTROS RÁPIDOS -->
             <div class="d-none d-md-flex gap-2 align-items-center">
-                <select class="form-select form-select-sm filtro-select" id="filtroEstado" title="Filtrar por estado">
-                    <option value="">Todos los estados</option>
-                    {% for e in estados %}<option value="{{e}}" {% if filtros.estado == e %}selected{% endif %}>{{e}}</option>{% endfor %}
-                </select>
+                <label class="filtro-estado switch-comp" title="Mostrar colaboradores activos o retirados">
+                    <input class="switch-comp-input" type="checkbox" role="switch" id="filtroEstado" {% if filtros.estado != 'RETIRADO' %}checked{% endif %}>
+                    <span class="switch-comp-track" aria-hidden="true"></span>
+                    <span class="switch-comp-text" id="filtroEstadoLabel">{{ 'RETIRADO' if filtros.estado == 'RETIRADO' else 'ACTIVO' }}</span>
+                </label>
                 <select class="form-select form-select-sm filtro-select" id="filtroArea" title="Filtrar por área">
                     <option value="">Todas las áreas</option>
                     {% for a in areas %}<option value="{{a}}" {% if filtros.area == a %}selected{% endif %}>{{a}}</option>{% endfor %}
@@ -64,75 +76,173 @@
     <!-- TARJETA TABLA -->
     <div class="card shadow-sm border-0 card-tabla-colaboradores" id="contenedorTablaColaboradores">
         <div class="card-body p-0 table-responsive" id="scrollTablaColaboradores">
-            <table class="table table-hover align-middle mb-0 tabla-colaboradores">
+            <table class="table table-hover align-middle mb-0 tabla-colaboradores tabla-excel">
                 <thead>
                     <tr>
-                        <th class="col-foto">Foto</th>
-                        <th class="col-nombre">Nombre completo</th>
-                        <th class="col-doc">Documento</th>
-                        <th class="col-cargo">Cargo</th>
-                        <th class="col-area">Área</th>
-                        <th class="col-eps">EPS</th>
-                        <th class="col-arl">ARL</th>
-                        <th class="col-tiempo">Antigüedad</th>
+                        <th title="ITEM">#</th>
+                        <th>Nombre del colaborador</th>
+                        <th title="Tipo de documento">Tipo doc</th>
+                        <th title="Cédula de ciudadanía">Cédula</th>
+                        <th title="Expedición CC">Expedición CC</th>
+                        <th title="Lugar Expedición CC">Lugar expedición CC</th>
+                        <th title="RH">RH</th>
+                        <th title="Sexo">Sexo</th>
+                        <th title="Fecha de nacimiento">Fecha nacimiento</th>
+                        <th title="Mes de nacimiento">Mes</th>
+                        <th title="Edad (años)">Edad</th>
+                        <th title="País de nacimiento">País nacimiento</th>
+                        <th title="Departamento de nacimiento">Dpto. nacimiento</th>
+                        <th title="CIUDAD NACIMIENTO">Ciudad nacimiento</th>
+                        <th title="Dirección de residencia">Dirección residencia</th>
+                        <th title="Municipio o ciudad de residencia">Municipio residencia</th>
+                        <th title="Rural/Urbano">Rural/Urbano</th>
+                        <th title="Estado civil">Estado civil</th>
+                        <th title="Nivel de escolaridad">Nivel escolaridad</th>
+                        <th title="Nivel de escolaridad general">Escolaridad general</th>
+                        <th title="Número de hijos">N° hijos</th>
+                        <th title="Fecha ingreso a labores">Fecha ingreso</th>
+                        <th title="Cantidad de años de permanencia">Años permanencia</th>
+                        <th title="Cantidad de meses de permanencia en la empresa">Meses permanencia</th>
+                        <th title="ÁREA">Área</th>
+                        <th title="Cargo">Cargo</th>
+                        <th title="Tipo de vinculación">Tipo vinculación</th>
+                        <th title="Fondo de pensiones">Fondo pensiones</th>
+                        <th title="EPS">EPS</th>
+                        <th title="ARL">ARL</th>
+                        <th title="Riesgo ARL">Riesgo ARL</th>
+                        <th title="Número de celular">Celular</th>
+                        <th title="Correo electrónico">Correo electrónico</th>
+                        <th title="En caso de emergencia llamar a">Emergencia llamar a</th>
+                        <th title="Parentesco contacto de emergencia">Parentesco</th>
+                        <th title="Número celular contacto emergencia">Celular emergencia</th>
+                        <th title="Número de personas a cargo">Personas a cargo</th>
+                        <th title="Desplazado (Registro único de víctimas RUV)">Desplazado (RUV)</th>
+                        <th title="Lugar (RUV)">Lugar</th>
+                        <th title="Población especial">Población especial</th>
+                        <th title="Enfermedad">Enfermedad</th>
+                        <th title="Deporte">Deporte</th>
+                        <th title="Tipo de vivienda">Tipo vivienda</th>
+                        <th title="Estrato">Estrato</th>
+                        <th title="Servicios básicos">Servicios básicos</th>
+                        <th title="Cantidad de personas con las que vive">Personas con las que vive</th>
+                        <th title="Parentesco de las personas con las que vive">Parentesco con quienes vive</th>
+                        <th title="Cursos">Cursos</th>
+                        <th title="Talla de camisa">Talla camisa</th>
+                        <th title="Talla de pantalón">Talla pantalón</th>
+                        <th title="Talla de zapatos">Talla zapatos</th>
+                        <th title="Tipo de vacuna COVID-19">Vacuna COVID-19</th>
+                        <th title="Fecha primera dosis">Fecha 1ª dosis</th>
+                        <th title="Medio de transporte">Medio transporte</th>
+                        <th title="Placa del vehículo">Placa vehículo</th>
+                        <th title="Categoría licencia de conducción para auto">Licencia auto</th>
+                        <th title="Vigencia de la licencia de conducción para auto">Vigencia licencia auto</th>
+                        <th title="Categoría licencia de conducción para moto">Licencia moto</th>
+                        <th title="Vigencia de la licencia de conducción para moto">Vigencia licencia moto</th>
+                        <th title="Ha recibido capacitación en Seguridad Vial">Capacitación seg. vial</th>
+                        <th title="Tema/s de capacitación en seguridad vial">Temas capacitación</th>
+                        <th title="Evaluación de la competencia en seguridad vial">Evaluación competencia</th>
+                        <th title="Ha sufrido siniestros viales en los últimos 5 años">Siniestros viales</th>
+                        <th title="Rol como actor vial en el accidente">Rol actor vial</th>
+                        <th title="Consulta en el RUT y SIMIT">Consulta RUT/SIMIT</th>
+                        <th title="Observaciones de plataformas">Observaciones plataformas</th>
+                        <th title="Cantidad de comparendos">Cant. comparendos</th>
+                        <th title="Tipo de infracción">Tipo infracción</th>
+                        <th title="Estado de pago de comparendos">Estado pago comparendos</th>
+                        <th title="Comparendos se encuentran a paz y salvo">Paz y salvo</th>
+                        <th title="Fecha última revisión control de pagos de comparendos">Última revisión pagos</th>
+                        <th title="Tipo de rol plan estratégico de seguridad vial">Rol plan estratégico</th>
                         <th class="col-estado">Estado</th>
-                        <th class="col-docs text-center">Docs</th>
                         <th class="col-acciones text-center">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for c in colaboradores %}
-                    {% set estado_clase = 'estado-activo' if c.estado == 'Activo' else 'estado-inactivo' if c.estado == 'Inactivo' else 'estado-licencia' if c.estado == 'Licencia' else 'estado-otro' %}
+                    {% set estado_clase = 'estado-activo' if c.estado == 'ACTIVO' else 'estado-retirado' if c.estado == 'RETIRADO' else 'estado-otro' %}
                     <tr data-id="{{ c.id }}">
-                        <!-- Foto -->
-                        <td>
-                            {% if c.foto_perfil %}
-                            <img src="{{ archivo_url(c.foto_perfil) }}" class="avatar-colab" alt="{{ c.nombre_completo }}">
-                            {% else %}
-                            <span class="avatar-colab-fallback"><i class='bx bxs-user'></i></span>
-                            {% endif %}
+                        <td class="celda-dato" data-col="#">{{ celdita((pagina - 1) * 50 + loop.index) }}</td>
+                        <td class="col-nombre-cell">
+                            <div class="d-flex align-items-center gap-2">
+                                {% if c.foto_perfil %}
+                                <img src="{{ archivo_url(c.foto_perfil) }}" class="avatar-colab avatar-mini" alt="{{ c.nombre_completo }}">
+                                {% else %}
+                                <span class="avatar-colab-fallback avatar-mini"><i class='bx bxs-user'></i></span>
+                                {% endif %}
+                                <span class="colab-nombre">{{ c.nombre_completo }}</span>
+                            </div>
                         </td>
-                        <!-- Nombre -->
-                        <td><span class="colab-nombre">{{ c.nombre_completo }}</span></td>
-                        <!-- Documento -->
-                        <td><span class="colab-doc">{{ c.tipo_doc }} {{ c.num_doc }}</span></td>
-                        <!-- Cargo -->
-                        <td><span class="colab-txt">{{ c.cargo or '—' }}</span></td>
-                        <!-- Área -->
-                        <td><span class="colab-txt">{{ c.area or '—' }}</span></td>
-                        <!-- EPS -->
-                        <td class="cell-trunc"{% if c.eps %} title="{{ c.eps }}"{% endif %}>
-                            {% if c.eps %}<span class="colab-txt">{{ c.eps }}</span>{% else %}<span class="colab-muted">—</span>{% endif %}
-                        </td>
-                        <!-- ARL -->
-                        <td class="cell-trunc"{% if c.arl %} title="{{ c.arl }}"{% endif %}>
-                            {% if c.arl %}<span class="colab-txt">{{ c.arl }}</span>{% else %}<span class="colab-muted">—</span>{% endif %}
-                        </td>
-                        <!-- Antigüedad -->
-                        <td>
-                            {% if c.fecha_ingreso %}
-                            <span class="tiempo-chip" title="Ingreso: {{ c.fecha_ingreso.strftime('%d/%m/%Y') }}">
-                                <i class='bx bx-calendar'></i>{{ c.fecha_ingreso | tiempo_transcurrido }}
-                            </span>
-                            {% else %}
-                            <span class="colab-muted">—</span>
-                            {% endif %}
-                        </td>
+                        <td class="celda-dato" data-col="Tipo doc">{{ celdita(c.tipo_doc) }}</td>
+                        <td class="celda-dato" data-col="Cédula">{{ celdita(c.num_doc) }}</td>
+                        <td class="celda-dato" data-col="Expedición CC">{{ celdita(c.fecha_expedicion_doc|fecha_dmy) }}</td>
+                        <td class="celda-dato" data-col="Lugar expedición CC">{{ celdita(c.lugar_expedicion_doc) }}</td>
+                        <td class="celda-dato" data-col="RH">{{ celdita(c.rh) }}</td>
+                        <td class="celda-dato" data-col="Sexo">{{ celdita({'M':'Masculino','F':'Femenino','NB':'No binario','PND':'Prefiero no decirlo','OTRO':'Otro'}.get(c.genero, c.genero)) }}</td>
+                        <td class="celda-dato" data-col="Fecha nacimiento">{{ celdita(c.fecha_nacimiento|fecha_dmy) }}</td>
+                        <td class="celda-dato" data-col="Mes">{{ celdita((['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][c.fecha_nacimiento.month - 1]) if c.fecha_nacimiento else '') }}</td>
+                        <td class="celda-dato" data-col="Edad">{{ celdita(c.edad) }}</td>
+                        <td class="celda-dato" data-col="País nacimiento">{{ celdita(c.lugar_nacimiento_pais) }}</td>
+                        <td class="celda-dato" data-col="Dpto. nacimiento">{{ celdita(c.lugar_nacimiento_departamento) }}</td>
+                        <td class="celda-dato" data-col="Ciudad nacimiento">{{ celdita(c.lugar_nacimiento_ciudad) }}</td>
+                        <td class="celda-dato" data-col="Dirección residencia">{{ celdita(c.direccion) }}</td>
+                        <td class="celda-dato" data-col="Municipio residencia">{{ celdita(c.ciudad) }}</td>
+                        <td class="celda-dato" data-col="Rural/Urbano">{{ celdita(c.zona) }}</td>
+                        <td class="celda-dato" data-col="Estado civil">{{ celdita(c.estado_civil) }}</td>
+                        <td class="celda-dato" data-col="Nivel escolaridad">{{ celdita(c.nivel_educativo) }}</td>
+                        <td class="celda-dato" data-col="Escolaridad general">{{ celdita(c.profesion_oficio) }}</td>
+                        <td class="celda-dato" data-col="N° hijos">{{ celdita(c.num_hijos) }}</td>
+                        <td class="celda-dato" data-col="Fecha ingreso">{{ celdita(c.fecha_ingreso|fecha_dmy) }}</td>
+                        <td class="celda-dato" data-col="Años permanencia">{{ celdita(c.antiguedad_anios) }}</td>
+                        <td class="celda-dato" data-col="Meses permanencia">{{ celdita(c.antiguedad_meses) }}</td>
+                        <td class="celda-dato" data-col="Área">{{ celdita(c.area) }}</td>
+                        <td class="celda-dato" data-col="Cargo">{{ celdita(c.cargo) }}</td>
+                        <td class="celda-dato" data-col="Tipo vinculación">{{ celdita(c.tipo_vinculacion) }}</td>
+                        <td class="celda-dato" data-col="Fondo pensiones">{{ celdita(c.fondo_pension) }}</td>
+                        <td class="celda-dato" data-col="EPS">{{ celdita(c.eps) }}</td>
+                        <td class="celda-dato" data-col="ARL">{{ celdita(c.arl) }}</td>
+                        <td class="celda-dato" data-col="Riesgo ARL">{{ celdita(c.clase_riesgo_arl) }}</td>
+                        <td class="celda-dato" data-col="Celular">{{ celdita(c.celular) }}</td>
+                        <td class="celda-dato" data-col="Correo electrónico">{{ celdita(c.correo_personal) }}</td>
+                        <td class="celda-dato" data-col="Emergencia llamar a">{{ celdita(c.contacto_emergencia_nombre) }}</td>
+                        <td class="celda-dato" data-col="Parentesco">{{ celdita(c.contacto_emergencia_parentesco) }}</td>
+                        <td class="celda-dato" data-col="Celular emergencia">{{ celdita(c.contacto_emergencia_telefono) }}</td>
+                        <td class="celda-dato" data-col="Personas a cargo">{{ celdita(c.num_dependientes_economicos) }}</td>
+                        <td class="celda-dato" data-col="Desplazado (RUV)">{{ celdita('Sí' if c.desplazado else 'No') }}</td>
+                        <td class="celda-dato" data-col="Lugar">{{ celdita(c.desplazado_lugar) }}</td>
+                        <td class="celda-dato" data-col="Población especial">{{ celdita(c.poblacion_especial) }}</td>
+                        <td class="celda-dato" data-col="Enfermedad">{{ celdita(c.enfermedades_cronicas) }}</td>
+                        <td class="celda-dato" data-col="Deporte">{{ celdita(c.deporte) }}</td>
+                        <td class="celda-dato" data-col="Tipo vivienda">{{ celdita(c.tipo_vivienda) }}</td>
+                        <td class="celda-dato" data-col="Estrato">{{ celdita(c.estrato) }}</td>
+                        <td class="celda-dato" data-col="Servicios básicos">{{ celdita(c.servicios_publicos) }}</td>
+                        <td class="celda-dato" data-col="Personas con las que vive">{{ celdita(c.personas_hogar) }}</td>
+                        <td class="celda-dato" data-col="Parentesco con quienes vive">{{ celdita(c.parentesco_hogar) }}</td>
+                        <td class="celda-dato" data-col="Cursos">{{ celdita(c.cursos_realizados) }}</td>
+                        <td class="celda-dato" data-col="Talla camisa">{{ celdita(c.talla_camisa) }}</td>
+                        <td class="celda-dato" data-col="Talla pantalón">{{ celdita(c.talla_pantalon) }}</td>
+                        <td class="celda-dato" data-col="Talla zapatos">{{ celdita(c.talla_botas) }}</td>
+                        <td class="celda-dato" data-col="Vacuna COVID-19">{{ celdita(c.vacuna_covid) }}</td>
+                        <td class="celda-dato" data-col="Fecha 1ª dosis">{{ celdita(c.vacuna_covid_fecha) }}</td>
+                        <td class="celda-dato" data-col="Medio transporte">{{ celdita(c.transporte_tipo) }}</td>
+                        <td class="celda-dato" data-col="Placa vehículo">{{ celdita(c.placa_vehiculo) }}</td>
+                        <td class="celda-dato" data-col="Licencia auto">{{ celdita(c.licencia_auto_categoria) }}</td>
+                        <td class="celda-dato" data-col="Vigencia licencia auto">{{ celdita(c.licencia_auto_vigencia) }}</td>
+                        <td class="celda-dato" data-col="Licencia moto">{{ celdita(c.licencia_moto_categoria) }}</td>
+                        <td class="celda-dato" data-col="Vigencia licencia moto">{{ celdita(c.licencia_moto_vigencia) }}</td>
+                        <td class="celda-dato" data-col="Capacitación seg. vial">{{ celdita(c.capacitacion_seguridad_vial) }}</td>
+                        <td class="celda-dato" data-col="Temas capacitación">{{ celdita(c.tema_capacitacion_seguridad_vial) }}</td>
+                        <td class="celda-dato" data-col="Evaluación competencia">{{ celdita(c.evaluacion_competencia_seguridad_vial) }}</td>
+                        <td class="celda-dato" data-col="Siniestros viales">{{ celdita(c.siniestros_viales_5_anios) }}</td>
+                        <td class="celda-dato" data-col="Rol actor vial">{{ celdita(c.rol_actor_vial) }}</td>
+                        <td class="celda-dato" data-col="Consulta RUT/SIMIT">{{ celdita(c.consulta_rut_simit) }}</td>
+                        <td class="celda-dato" data-col="Observaciones plataformas">{{ celdita(c.observaciones_plataformas) }}</td>
+                        <td class="celda-dato" data-col="Cant. comparendos">{{ celdita(c.comparendos_cantidad) }}</td>
+                        <td class="celda-dato" data-col="Tipo infracción">{{ celdita(c.comparendos_tipo_infraccion) }}</td>
+                        <td class="celda-dato" data-col="Estado pago comparendos">{{ celdita(c.comparendos_estado_pago) }}</td>
+                        <td class="celda-dato" data-col="Paz y salvo">{{ celdita(c.comparendos_paz_y_salvo) }}</td>
+                        <td class="celda-dato" data-col="Última revisión pagos">{{ celdita(c.comparendos_fecha_revision|fecha_dmy) }}</td>
+                        <td class="celda-dato" data-col="Rol plan estratégico">{{ celdita(c.rol_plan_estrategico_vial) }}</td>
                         <!-- Estado -->
                         <td>
                             <span class="badge-estado {{ estado_clase }}">{{ c.estado }}</span>
-                        </td>
-                        <!-- Docs -->
-                        <td class="text-center">
-                            {% if c.total_documentos > 0 %}
-                            <span class="docs-chip{% if c.docs_vencidos > 0 %} is-warn{% endif %}"
-                                title="{{ c.total_documentos }} documentos{% if c.docs_vencidos > 0 %} ({{ c.docs_vencidos }} vencidos){% endif %}">
-                                <i class='bx bx-file'></i>{{ c.total_documentos }}
-                                {% if c.docs_vencidos > 0 %}<i class='bx bx-error-circle'></i>{% endif %}
-                            </span>
-                            {% else %}
-                            <span class="colab-muted">—</span>
-                            {% endif %}
                         </td>
                         <!-- Acciones -->
                         <td class="text-center">
@@ -141,12 +251,13 @@
                                     title="Editar" aria-label="Editar">
                                     <i class='bx bx-edit'></i>
                                 </button>
-                                <button class="btn btn-sm btn-accion {% if c.estado == 'Activo' %}accion-off{% else %}accion-on{% endif %}"
-                                    onclick="toggleEstado({{ c.id }})"
-                                    title="{% if c.estado == 'Activo' %}Desactivar{% else %}Activar{% endif %}"
-                                    aria-label="{% if c.estado == 'Activo' %}Desactivar{% else %}Activar{% endif %}">
-                                    <i class='bx {% if c.estado == 'Activo' %}bx-user-x{% else %}bx-user-check{% endif %}'></i>
-                                </button>
+                                <label class="switch-comp" title="{% if c.estado == 'ACTIVO' %}ACTIVO · clic para retirar{% else %}RETIRADO · clic para activar{% endif %}">
+                                    <input class="switch-comp-input" type="checkbox" role="switch"
+                                        {% if c.estado == 'ACTIVO' %}checked{% endif %}
+                                        aria-label="{% if c.estado == 'ACTIVO' %}Marcar como RETIRADO{% else %}Marcar como ACTIVO{% endif %}"
+                                        onchange="toggleEstado({{ c.id }}, this)">
+                                    <span class="switch-comp-track" aria-hidden="true"></span>
+                                </label>
                                 <button class="btn btn-sm btn-accion accion-ver" onclick="verDetalle({{ c.id }})"
                                     title="Ver ficha completa" aria-label="Ver ficha completa">
                                     <i class='bx bx-show'></i>
@@ -161,7 +272,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="11" class="tabla-vacia">
+                        <td colspan="74" class="tabla-vacia">
                             <div class="vacia-icon"><i class='bx bx-folder-open'></i></div>
                             <div class="vacia-title">No hay colaboradores registrados</div>
                             <div class="vacia-sub">Usa «Nuevo Colaborador» para crear la primera ficha.</div>
@@ -176,7 +287,7 @@
     <!-- MÓVIL: CARDS -->
     <div class="mobile-cards px-2" id="mobileCardsContainer">
         {% for c in colaboradores %}
-        {% set estado_clase = 'estado-activo' if c.estado == 'Activo' else 'estado-inactivo' if c.estado == 'Inactivo' else 'estado-licencia' if c.estado == 'Licencia' else 'estado-otro' %}
+        {% set estado_clase = 'estado-activo' if c.estado == 'ACTIVO' else 'estado-retirado' if c.estado == 'RETIRADO' else 'estado-otro' %}
         <div class="colab-card" data-id="{{ c.id }}">
             <div class="colab-card-header">
                 {% if c.foto_perfil %}
@@ -205,9 +316,14 @@
             </div>
             <div class="colab-card-actions">
                 <button class="btn btn-sm btn-outline-secondary flex-fill btn-editar-colab" data-id="{{ c.id }}"><i class='bx bx-edit me-1'></i>Editar</button>
-                <button class="btn btn-sm {% if c.estado=='Activo' %}btn-outline-danger{% else %}btn-outline-success{% endif %} flex-fill" onclick="toggleEstado({{ c.id }})">
-                    <i class='bx {% if c.estado=='Activo' %}bx-user-x{% else %}bx-user-check{% endif %} me-1'></i>{% if c.estado=='Activo' %}Desactivar{% else %}Activar{% endif %}
-                </button>
+                <label class="switch-comp switch-comp-card flex-fill" title="{% if c.estado == 'ACTIVO' %}ACTIVO · clic para retirar{% else %}RETIRADO · clic para activar{% endif %}">
+                    <input class="switch-comp-input" type="checkbox" role="switch"
+                        {% if c.estado == 'ACTIVO' %}checked{% endif %}
+                        aria-label="{% if c.estado == 'ACTIVO' %}Marcar como RETIRADO{% else %}Marcar como ACTIVO{% endif %}"
+                        onchange="toggleEstado({{ c.id }}, this)">
+                    <span class="switch-comp-track" aria-hidden="true"></span>
+                    <span class="switch-comp-text">{% if c.estado == 'ACTIVO' %}ACTIVO{% else %}RETIRADO{% endif %}</span>
+                </label>
                 <button class="btn btn-sm btn-outline-dark flex-fill" onclick="verDetalle({{ c.id }})"><i class='bx bx-show me-1'></i>Ver</button>
             </div>
         </div>
