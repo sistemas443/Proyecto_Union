@@ -5,7 +5,7 @@
 
 {% block head %}
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/colaboradores.css', v='20261231-6') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/colaboradores.css', v='20261231-9') }}">
 {% endblock %}
 
 {% macro celdita(texto) -%}
@@ -247,10 +247,6 @@
                         <!-- Acciones -->
                         <td class="text-center">
                             <div class="acciones-group">
-                                <button class="btn btn-sm btn-accion accion-editar btn-editar-colab" data-id="{{ c.id }}"
-                                    title="Editar" aria-label="Editar">
-                                    <i class='bx bx-edit'></i>
-                                </button>
                                 <label class="switch-comp" title="{% if c.estado == 'ACTIVO' %}ACTIVO · clic para retirar{% else %}RETIRADO · clic para activar{% endif %}">
                                     <input class="switch-comp-input" type="checkbox" role="switch"
                                         {% if c.estado == 'ACTIVO' %}checked{% endif %}
@@ -259,13 +255,13 @@
                                     <span class="switch-comp-track" aria-hidden="true"></span>
                                 </label>
                                 <button class="btn btn-sm btn-accion accion-ver" onclick="verDetalle({{ c.id }})"
-                                    title="Ver ficha completa" aria-label="Ver ficha completa">
-                                    <i class='bx bx-show'></i>
+                                    title="Abrir hoja de vida" aria-label="Abrir hoja de vida">
+                                    <i class='bx bx-file'></i>
                                 </button>
                                 <button class="btn btn-sm btn-accion accion-eliminar"
                                     onclick='eliminarColaborador({{ c.id }}, {{ c.nombre_completo | tojson }})'
                                     title="Eliminar (soft delete)" aria-label="Eliminar">
-                                    <i class='bx bx-trash'></i>
+                                    <i class='bx bx-trash-alt'></i>
                                 </button>
                             </div>
                         </td>
@@ -315,7 +311,6 @@
                 {% endif %}
             </div>
             <div class="colab-card-actions">
-                <button class="btn btn-sm btn-outline-secondary flex-fill btn-editar-colab" data-id="{{ c.id }}"><i class='bx bx-edit me-1'></i>Editar</button>
                 <label class="switch-comp switch-comp-card flex-fill" title="{% if c.estado == 'ACTIVO' %}ACTIVO · clic para retirar{% else %}RETIRADO · clic para activar{% endif %}">
                     <input class="switch-comp-input" type="checkbox" role="switch"
                         {% if c.estado == 'ACTIVO' %}checked{% endif %}
@@ -324,7 +319,7 @@
                     <span class="switch-comp-track" aria-hidden="true"></span>
                     <span class="switch-comp-text">{% if c.estado == 'ACTIVO' %}ACTIVO{% else %}RETIRADO{% endif %}</span>
                 </label>
-                <button class="btn btn-sm btn-outline-dark flex-fill" onclick="verDetalle({{ c.id }})"><i class='bx bx-show me-1'></i>Ver</button>
+                <button class="btn btn-sm btn-outline-dark flex-fill" onclick="verDetalle({{ c.id }})"><i class='bx bx-file me-1'></i>Hoja de vida</button>
             </div>
         </div>
         {% endfor %}

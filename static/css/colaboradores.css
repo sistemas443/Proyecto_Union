@@ -456,7 +456,8 @@ main.container-fluid {
   padding: .45rem .6rem;
 }
 
-.tabla-excel tbody tr[data-id] {
+.tabla-excel tbody tr[data-id],
+.colab-card[data-id] {
   cursor: pointer;
 }
 
@@ -480,8 +481,26 @@ main.container-fluid {
   font-size: .75rem;
 }
 
-.tabla-excel .col-acciones {
-  min-width: 148px;
+/* Columna Acciones fija (sticky) al lado derecho */
+.tabla-excel thead th.col-acciones,
+.tabla-excel tbody td:last-child {
+  position: sticky;
+  right: 0;
+  width: 152px;
+  min-width: 152px;
+  max-width: 152px;
+  z-index: 4;
+  background-color: var(--fh-surface);
+  box-shadow: -9px 0 10px -8px rgba(0, 0, 0, .18);
+}
+
+.tabla-excel thead th.col-acciones {
+  z-index: 7;
+  background: var(--fh-table-head) !important;
+}
+
+.tabla-excel tbody tr:hover td:last-child {
+  background-color: var(--fh-table-hover);
 }
 
 .avatar-colab {
@@ -768,7 +787,15 @@ main.container-fluid {
 }
 
 .btn-accion i {
-  font-size: 1.02rem;
+  font-size: 1.06rem;
+}
+
+.btn-accion.accion-ver i {
+  font-size: 1.12rem;
+}
+
+.btn-accion.accion-eliminar i {
+  font-size: 1.12rem;
 }
 
 .btn-accion:hover {

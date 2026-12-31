@@ -65,11 +65,11 @@ document.addEventListener("DOMContentLoaded", function () {
             abrirModalEditar(id);
             return;
         }
-        // Clic en cualquier parte de la fila -> abrir modal de edición
-        // (salvo que se haya hecho clic en un botón, switch o enlace de la fila)
-        const fila = e.target.closest('tr[data-id]');
-        if (fila && !e.target.closest('button, a, input, label, .switch-comp, .acciones-group')) {
-            abrirModalEditar(fila.getAttribute('data-id'));
+        // Clic en cualquier parte de la fila o tarjeta -> abrir modal de edición
+        // (salvo que se haya hecho clic en un botón, switch o enlace)
+        const registro = e.target.closest('tr[data-id], .colab-card[data-id]');
+        if (registro && !e.target.closest('button, a, input, label, .switch-comp, .acciones-group, .colab-card-actions')) {
+            abrirModalEditar(registro.getAttribute('data-id'));
         }
     });
 
@@ -1447,7 +1447,7 @@ function activarTabColaborador(tabId) {
 }
 
 function actualizarAvisosPestanas() {
-    ['tabCapacitaciones', 'tabExperiencia', 'tabFamiliares', 'tabSaludOcupacional', 'tabDocumentos'].forEach(id => {
+    ['tabCapacitaciones', 'tabFamiliares', 'tabSaludOcupacional', 'tabDocumentos'].forEach(id => {
         const aviso = document.getElementById('aviso_' + id);
         if (aviso) aviso.classList.toggle('d-none', !!colaboradorActualId);
     });
@@ -1455,12 +1455,10 @@ function actualizarAvisosPestanas() {
 
 function reiniciarPestanasAuxiliares() {
     cacheCapacitaciones = [];
-    cacheExperiencia = [];
     cacheFamiliares = [];
     cacheExamenes = [];
     cacheDocumentos = [];
     renderCapacitaciones();
-    renderExperiencia();
     renderFamiliares();
     renderExamenes();
     renderDocumentos();
@@ -1473,7 +1471,6 @@ function reiniciarPestanasAuxiliares() {
 function cargarPestanasAuxiliares() {
     actualizarAvisosPestanas();
     cargarCapacitaciones();
-    cargarExperiencia();
     cargarFamiliares();
     cargarExamenes();
     cargarDocumentos();

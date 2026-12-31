@@ -64,9 +64,9 @@ class Colaborador:
 
     # Columnas que almacenan opciones de lista: se normalizan (MAYÚSCULAS, sin tilde)
     CAMPOS_OPCION = (
-        'tipo_doc', 'genero', 'estado_civil', 'zona', 'sede_planta', 'tipo_contrato',
-        'tipo_vinculacion', 'estado', 'tipo_cuenta', 'nivel_educativo', 'pais_origen',
-        'etnia', 'tipo_vivienda', 'tipo_vivienda_detalle', 'transporte_tipo',
+        'tipo_doc', 'genero', 'estado_civil', 'zona', 'tipo_contrato',
+        'estado', 'tipo_cuenta', 'nivel_educativo', 'pais_origen',
+        'etnia', 'tipo_vivienda', 'transporte_tipo',
         'ciudad', 'departamento', 'area', 'lugar_expedicion_doc',
         'lugar_nacimiento_ciudad', 'lugar_nacimiento_departamento', 'lugar_nacimiento_pais',
         'nacionalidad', 'eps', 'arl', 'fondo_pension', 'fondo_cesantias',
@@ -84,16 +84,12 @@ class Colaborador:
             'fecha_ultimo_examen_medico',
             'examen_visual_fecha', 'examen_auditivo_fecha',
             'espirometria_fecha',
-            'certificado_discapacidad_vencimiento'
         )
         campos_int = (
             'estrato', 'num_hijos', 'num_dependientes_economicos', 'tiempo_traslado_minutos',
-            'certificado_discapacidad_porcentaje',
-            'certificado_discapacidad_porcentaje'
         )
         campos_bool = (
-            'discapacidad', 'victima_conflicto', 'comunidad_lgtbi',
-            'desplazado', 'tiene_servicios_publicos', 'tiene_internet',
+            'tiene_servicios_publicos',
             'vive_con_colaborador', 'dependiente_economico', 'estudia', 'trabaja'
         )
         
@@ -299,7 +295,6 @@ class Colaborador:
             ('contacto_emergencia_parentesco', parse_empty(data.get('contacto_emergencia_parentesco'))),
             ('cargo', parse_empty(data.get('cargo'))),
             ('area', normalizar_opcion(parse_empty(data.get('area')))),
-            ('centro_costo', parse_empty(data.get('centro_costo'))),
             ('jefe_inmediato_id', parse_empty(data.get('jefe_inmediato_id'), cast_int=True)),
             ('tipo_contrato', normalizar_opcion(parse_empty(data.get('tipo_contrato')))),
             ('fecha_ingreso', parse_empty(data.get('fecha_ingreso'))),
@@ -316,11 +311,8 @@ class Colaborador:
             ('profesion_oficio', parse_empty(data.get('profesion_oficio'))),
             ('estrato', parse_empty(data.get('estrato'), cast_int=True)),
             ('sisben', parse_empty(data.get('sisben'))),
-            ('discapacidad', data.get('discapacidad', False)),
-            ('victima_conflicto', data.get('victima_conflicto', False)),
             ('pais_origen', normalizar_opcion(parse_empty(data.get('pais_origen', 'COLOMBIA')))),
             ('etnia', normalizar_opcion(parse_empty(data.get('etnia')))),
-            ('comunidad_lgtbi', data.get('comunidad_lgtbi', False)),
             ('foto_perfil', foto_rel),
             (columna_usuario, usuario_id),
 
@@ -337,7 +329,6 @@ class Colaborador:
             ('documento_conyuge', ce.get('documento_conyuge')),
             ('telefono_conyuge', ce.get('telefono_conyuge')),
             ('ocupacion_conyuge', ce.get('ocupacion_conyuge')),
-            ('empresa_conyuge', ce.get('empresa_conyuge')),
 
             # --- Contacto de emergencia ---
             ('contacto_emergencia_direccion', ce.get('contacto_emergencia_direccion')),
@@ -349,26 +340,16 @@ class Colaborador:
             ('contacto_emergencia2_correo', ce.get('contacto_emergencia2_correo')),
 
             # --- Laboral ---
-            ('sede_planta', normalizar_opcion(ce.get('sede_planta'))),
-            ('tipo_vinculacion', normalizar_opcion(ce.get('tipo_vinculacion'))),
             ('clase_riesgo_arl', ce.get('clase_riesgo_arl')),
 
             # --- Sociodemográfico ---
             ('num_hijos', ce.get('num_hijos')),
             ('num_dependientes_economicos', ce.get('num_dependientes_economicos')),
             ('tipo_vivienda', normalizar_opcion(ce.get('tipo_vivienda'))),
-            ('tipo_vivienda_detalle', normalizar_opcion(ce.get('tipo_vivienda_detalle'))),
             ('servicios_publicos', normalizar_lista_opciones(ce.get('servicios_publicos'))),
             ('tiene_servicios_publicos', ce.get('tiene_servicios_publicos', False)),
-            ('tiene_internet', ce.get('tiene_internet', False)),
             ('transporte_tipo', normalizar_opcion(ce.get('transporte_tipo'))),
             ('tiempo_traslado_minutos', ce.get('tiempo_traslado_minutos')),
-            ('desplazado', ce.get('desplazado')),
-            ('registro_unico_victimas', ce.get('registro_unico_victimas')),
-            ('certificado_discapacidad_numero', ce.get('certificado_discapacidad_numero')),
-            ('certificado_discapacidad_porcentaje', ce.get('certificado_discapacidad_porcentaje')),
-            ('certificado_discapacidad_entidad', ce.get('certificado_discapacidad_entidad')),
-            ('certificado_discapacidad_vencimiento', ce.get('certificado_discapacidad_vencimiento')),
             ('tipo_discapacidad', normalizar_lista_opciones(ce.get('tipo_discapacidad'))),
 
             # --- Salud ocupacional ---
