@@ -853,10 +853,10 @@
                         placeholder="Describe el documento o trámite..."></textarea>
             </label>
             <label class="vert-campo full">
-              Carpeta destino *
-              <select name="carpeta" id="vertCarpetaDestino" required></select>
+              Carpeta destino
+              <select name="carpeta" id="vertCarpetaDestino"></select>
               <span class="vert-ayuda">
-                El archivo se guardará en la carpeta seleccionada.
+                El archivo se guardará en la carpeta seleccionada o en la raíz del año si no eliges una carpeta.
               </span>
             </label>
             <div class="vert-campo full">
@@ -1703,6 +1703,10 @@
   function llenarSelectCarpetas(select, prefijoRaiz) {
     if (!select) return;
     select.innerHTML = '';
+    var optRaiz = document.createElement('option');
+    optRaiz.value = '';
+    optRaiz.textContent = 'Raíz del año (se crea automáticamente)';
+    select.appendChild(optRaiz);
     function agregar(nodos, nivel) {
       (nodos || []).forEach(function (nodo) {
         var opt = document.createElement('option');
@@ -1761,15 +1765,9 @@
   }
 
   window.prepararSubida = function (carpetaId) {
-    var destino = carpetaId && CARPETAS[carpetaId] ? carpetaId : null;
-    if (!destino) {
-      destino = (ANIOS.length ? ANIOS[0] : '');
-    }
-    if (!destino) {
-      if (window.Swal) {
-        Swal.fire('Sin años disponibles', 'Primero crea una carpeta o año para subir archivos.', 'info');
-      }
-      return;
+    var destino = carpetaId && CARPETAS[carpetaId] ? carpetaId : '';
+    if (!destino && ANIOS.length) {
+      destino = ANIOS[0];
     }
     if (selectDestino) {
       selectDestino.value = destino;
@@ -1862,13 +1860,30 @@
     ubicacionModal.appendChild(icono);
     var texto = padreCarpetaSeleccionada
       ? 'Se creará en: ' + padreCarpetaSeleccionada.replace(/\//g, ' / ')
-      : 'Selecciona una ubicación en el árbol.';
+      : 'Se creará en la raíz de ' + (CONFIG.raiz_nombre || 'Expedientes') + '.';
     ubicacionModal.appendChild(crear('span', '', texto));
   }
 
   function renderArbolModalCarpeta() {
     if (!arbolModal) return;
     arbolModal.innerHTML = '';
+    var raizWrap = crear('div', 'varbol-nodo');
+    var raizFila = document.createElement('button');
+    raizFila.type = 'button';
+    raizFila.className = 'varbol-fila' + (!padreCarpetaSeleccionada ? ' is-selected' : '');
+    raizFila.style.paddingLeft = '7px';
+    raizFila.setAttribute('role', 'treeitem');
+    raizFila.innerHTML = '<span class="varbol-toggle is-invisible"></span>' +
+      '<i class="bx bx-folder-open varbol-icono" aria-hidden="true"></i>' +
+      '<span class="varbol-nombre">' +
+      escapeHtml(CONFIG.raiz_nombre || 'Expedientes') + '</span>';
+    raizFila.addEventListener('click', function () {
+      padreCarpetaSeleccionada = '';
+      renderArbolModalCarpeta();
+      actualizarUbicacionNuevaCarpeta();
+    });
+    raizWrap.appendChild(raizFila);
+    arbolModal.appendChild(raizWrap);
     ARBOL.forEach(function (nodo) {
       arbolModal.appendChild(crearNodoPadreModal(nodo, 0));
     });
@@ -1966,16 +1981,6 @@
   }
   if (formCarpeta && btnGuardarCarpeta) {
     formCarpeta.addEventListener('submit', function (ev) {
-      if (!padreCarpetaSeleccionada) {
-        ev.preventDefault();
-        if (window.Swal) {
-          Swal.fire(
-            'Falta la ubicación',
-            'Selecciona un año o una carpeta del árbol.',
-            'warning');
-        }
-        return;
-      }
       if (!formCarpeta.checkValidity()) return;
       btnGuardarCarpeta.disabled = true;
       btnGuardarCarpeta.innerHTML = "<i class='bx bx-loader-alt bx-spin'></i> Creando...";

@@ -28,8 +28,26 @@ CATEGORIAS_EXPEDIENTES = {
         'nombre': 'Olor',
         'carpeta': 'OLOR',
     },
+    'otros': {
+        'nombre': 'Otros',
+        'carpeta': 'OTROS',
+    },
 }
 TABLA_DOCUMENTOS = 'ga_expedientes_documentos'
+LINEA_POR_DEFECTO = 'produccion'
+
+
+def _linea_valida(linea):
+    linea = (linea or LINEA_POR_DEFECTO).strip().lower()
+    return linea if linea in ('produccion', 'levante') else LINEA_POR_DEFECTO
+
+
+def _categoria_bd(categoria, linea=LINEA_POR_DEFECTO):
+    """Clave de metadata por linea; Produccion conserva la clave original."""
+    linea = _linea_valida(linea)
+    if linea == 'produccion':
+        return categoria
+    return '%s:%s' % (linea, categoria)
 
 
 def es_categoria(clave):
@@ -46,10 +64,13 @@ def nombre_categoria(categoria):
     return info.get('nombre') or 'Expedientes'
 
 
-def raiz_categoria(categoria):
+def raiz_categoria(categoria, linea=LINEA_POR_DEFECTO):
     info = categoria_info(categoria)
     if not info:
         raise ValueError('Categoría de expediente no válida.')
+    linea = _linea_valida(linea)
+    if linea == 'levante':
+        return archivos.ruta_expedientes('LEVANTE', info['carpeta'])
     return archivos.ruta_expedientes(info['carpeta'])
 
 EXTENSIONES_PERMITIDAS = ('.pdf', '.doc', '.docx', '.xls', '.xlsx')
@@ -256,8 +277,10 @@ def _asegurar_tabla(conn):
         cur.close()
 
 
-def listar_metadatos(categoria=CATEGORIA_POR_DEFECTO):
+def listar_metadatos(categoria=CATEGORIA_POR_DEFECTO,
+                     linea=LINEA_POR_DEFECTO):
     """{ruta_relativa_en_minusculas: fila} de los registros de la categoría."""
+    clave_bd = _categoria_bd(categoria, linea)
     conn = None
     cur = None
     try:
@@ -273,7 +296,7 @@ def listar_metadatos(categoria=CATEGORIA_POR_DEFECTO):
             WHERE categoria = %s
             ORDER BY id DESC
             """,
-            (categoria,),
+            (clave_bd,),
         )
         filas = cur.fetchall()
         conn.rollback()
@@ -412,12 +435,14 @@ def _leer_carpeta(ruta_abs, anio, carpeta_anio, metadatos,
     return docs, docs_grupos, carpetas, total
 
 
-def listar_documentos(categoria=CATEGORIA_POR_DEFECTO):
+def listar_documentos(categoria=CATEGORIA_POR_DEFECTO,
+                      linea=LINEA_POR_DEFECTO):
     """Árbol por años/carpetas: archivos existentes + metadata."""
-    raiz = raiz_categoria(categoria)
+    linea = _linea_valida(linea)
+    raiz = raiz_categoria(categoria, linea)
     if not os.path.isdir(raiz):
         return []
-    metadatos = listar_metadatos(categoria)
+    metadatos = listar_metadatos(categoria, linea)
     anios = []
     otras = []
     docs_raiz = []
@@ -436,31 +461,29 @@ def listar_documentos(categoria=CATEGORIA_POR_DEFECTO):
                 anio = int(entrada)
                 docs, docs_grupos, carpetas, total = _leer_carpeta(
                     ruta, anio, ruta, metadatos, raiz)
-                if total or carpetas:
-                    anios.append({
-                        'anio': anio,
-                        'id': entrada,
-                        'nombre': entrada,
-                        'tipo': 'anio',
-                        'docs': docs,
-                        'docs_grupos': docs_grupos,
-                        'carpetas': carpetas,
-                        'total': total,
-                    })
+                anios.append({
+                    'anio': anio,
+                    'id': entrada,
+                    'nombre': entrada,
+                    'tipo': 'anio',
+                    'docs': docs,
+                    'docs_grupos': docs_grupos,
+                    'carpetas': carpetas,
+                    'total': total,
+                })
             else:
                 docs, docs_grupos, carpetas, total = _leer_carpeta(
                     ruta, None, ruta, metadatos, raiz)
-                if total or carpetas:
-                    otras.append({
-                        'anio': None,
-                        'id': entrada,
-                        'nombre': entrada,
-                        'tipo': 'carpeta',
-                        'docs': docs,
-                        'docs_grupos': docs_grupos,
-                        'carpetas': carpetas,
-                        'total': total,
-                    })
+                otras.append({
+                    'anio': None,
+                    'id': entrada,
+                    'nombre': entrada,
+                    'tipo': 'carpeta',
+                    'docs': docs,
+                    'docs_grupos': docs_grupos,
+                    'carpetas': carpetas,
+                    'total': total,
+                })
         elif os.path.isfile(ruta):
             doc = _doc_desde_ruta(
                 None, ruta, raiz, metadatos, raiz)
@@ -498,13 +521,24 @@ def _normalizar_carpeta(carpeta):
     return '/'.join(partes)
 
 
-def resolver_carpeta(carpeta, categoria=CATEGORIA_POR_DEFECTO):
-    """Devuelve (ruta_absoluta, ruta_relativa) si la carpeta existe y es segura."""
+def resolver_carpeta(carpeta, categoria=CATEGORIA_POR_DEFECTO,
+                     linea=LINEA_POR_DEFECTO):
+    """Devuelve (ruta_absoluta, ruta_relativa) si la carpeta existe y es segura.
+
+    La carpeta vacía representa la raíz de la categoría.
+    """
+    linea = _linea_valida(linea)
     rel = _normalizar_carpeta(carpeta)
-    if rel is None or not rel:
-        return None, rel or ''
+    if rel is None:
+        return None, ''
+    base = os.path.realpath(raiz_categoria(categoria, linea))
+    if not rel:
+        try:
+            archivos.asegurar(base)
+        except OSError:
+            return None, ''
+        return base, ''
     partes = rel.split('/')
-    base = os.path.realpath(raiz_categoria(categoria))
     candidato = os.path.realpath(os.path.join(base, *partes))
     base_norm = os.path.normcase(base)
     cand_norm = os.path.normcase(candidato)
@@ -518,9 +552,12 @@ def resolver_carpeta(carpeta, categoria=CATEGORIA_POR_DEFECTO):
     return candidato, rel
 
 
-def crear_carpeta(carpeta_padre, nombre, categoria=CATEGORIA_POR_DEFECTO):
+def crear_carpeta(carpeta_padre, nombre, categoria=CATEGORIA_POR_DEFECTO,
+                  linea=LINEA_POR_DEFECTO):
     """Crea una subcarpeta dentro de la categoría y devuelve su ruta relativa."""
-    padre_abs, padre_rel = resolver_carpeta(carpeta_padre, categoria)
+    linea = _linea_valida(linea)
+    padre_abs, padre_rel = resolver_carpeta(
+        carpeta_padre, categoria, linea)
     if not padre_abs:
         raise ValueError('Selecciona una ubicación válida para la nueva carpeta.')
     nombre_original = str(nombre or '').strip()
@@ -553,14 +590,18 @@ def crear_carpeta(carpeta_padre, nombre, categoria=CATEGORIA_POR_DEFECTO):
         raise ValueError('Ya existe una carpeta con ese nombre en esa ubicación.')
     except OSError:
         raise ValueError('No se pudo crear la carpeta en el almacenamiento.')
-    return '%s/%s' % (padre_rel, nombre_limpio)
+    return ('%s/%s' % (padre_rel, nombre_limpio)
+            if padre_rel else nombre_limpio)
 
 
 def _preparar_destino(carpeta_texto, anio_texto,
-                      categoria=CATEGORIA_POR_DEFECTO):
+                      categoria=CATEGORIA_POR_DEFECTO,
+                      linea=LINEA_POR_DEFECTO):
     """Resuelve (año, carpeta_absoluta, carpeta_relativa) para guardar."""
+    linea = _linea_valida(linea)
     if (carpeta_texto or '').strip():
-        carpeta_abs, carpeta_rel = resolver_carpeta(carpeta_texto, categoria)
+        carpeta_abs, carpeta_rel = resolver_carpeta(
+            carpeta_texto, categoria, linea)
         if not carpeta_abs:
             raise ValueError('Selecciona una carpeta destino válida.')
         primera = carpeta_rel.split('/')[0]
@@ -579,17 +620,18 @@ def _preparar_destino(carpeta_texto, anio_texto,
         raise ValueError('Ingresa un año válido.')
     if not 2000 <= anio <= 2100:
         raise ValueError('El año debe estar entre 2000 y 2100.')
-    carpeta_abs = os.path.join(raiz_categoria(categoria), str(anio))
+    carpeta_abs = os.path.join(raiz_categoria(categoria, linea), str(anio))
     os.makedirs(carpeta_abs, exist_ok=True)
     return anio, carpeta_abs, str(anio)
 
 
-def resolver_archivo(ruta, categoria=CATEGORIA_POR_DEFECTO):
+def resolver_archivo(ruta, categoria=CATEGORIA_POR_DEFECTO,
+                     linea=LINEA_POR_DEFECTO):
     """Devuelve la ruta absoluta segura dentro de la categoría o None."""
     ruta = (ruta or '').replace('\\', '/').strip()
     if not ruta or ruta.startswith('/') or '\x00' in ruta:
         return None
-    base = os.path.realpath(raiz_categoria(categoria))
+    base = os.path.realpath(raiz_categoria(categoria, linea))
     if not ruta:
         return None
     candidato = os.path.realpath(os.path.join(
@@ -682,10 +724,13 @@ def _validar_datos(fecha_texto, radicado_texto, anio_texto,
 
 def guardar_registros(fecha_texto, radicado_texto, anio_texto,
                       descripcion_texto, archivos, usuario_id=None,
-                      carpeta_texto=None, categoria=CATEGORIA_POR_DEFECTO):
+                      carpeta_texto=None, categoria=CATEGORIA_POR_DEFECTO,
+                      linea=LINEA_POR_DEFECTO):
     """Guarda archivos nuevos en la carpeta destino y su metadata."""
+    linea = _linea_valida(linea)
+    categoria_bd = _categoria_bd(categoria, linea)
     anio_destino, carpeta_anio, carpeta_rel = _preparar_destino(
-        carpeta_texto, anio_texto, categoria)
+        carpeta_texto, anio_texto, categoria, linea)
     fecha, radicado, anio, descripcion, validos = _validar_datos(
         fecha_texto, radicado_texto,
         '' if anio_destino is None else str(anio_destino),
@@ -724,7 +769,7 @@ def guardar_registros(fecha_texto, radicado_texto, anio_texto,
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
-                (categoria, fecha, radicado, anio_final, descripcion,
+                (categoria_bd, fecha, radicado, anio_final, descripcion,
                  os.path.basename(destino), rel, mime, tamano, usuario_id),
             )
             nuevo_id = cur.fetchone()[0]

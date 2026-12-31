@@ -798,12 +798,10 @@ def _render_modulo_base(clave):
 @login_requerido
 @gestion_ambiental_requerido
 def expedientes_ambientales():
-    """Expedientes ambientales: en Producción muestra sus submódulos."""
+    """Expedientes ambientales: submódulos por línea."""
     linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
     if linea_slug not in LINEAS_GENERAL:
         linea_slug = 'produccion'
-    if linea_slug != 'produccion':
-        return _render_modulo_base('expedientes-ambientales')
 
     modulo = MODULOS_BASE_CAPTURA['expedientes-ambientales']
     info = LINEAS_GENERAL[linea_slug]
@@ -842,9 +840,9 @@ def expedientes_ambientales():
     )
 
 
-def _contexto_expediente_explorador(categoria):
+def _contexto_expediente_explorador(categoria, linea_slug='produccion'):
     """Datos comunes del explorador de una categoría de expedientes."""
-    linea_slug = 'produccion'
+    linea_slug = _linea_expediente_valida(linea_slug)
     info = LINEAS_GENERAL[linea_slug]
     modulo = next((
         item for item in expedientes_ambientales_de(linea_slug)
@@ -871,7 +869,7 @@ def _migas_expediente_explorador(info, linea_slug, modulo):
     )
 
 
-def _datos_explorador_expedientes(grupos, categoria):
+def _datos_explorador_expedientes(grupos, categoria, linea_slug='produccion'):
     """Datos compactos para el explorador de carpetas y documentos."""
     docs_por_carpeta = {}
     total_docs = 0
@@ -902,10 +900,12 @@ def _datos_explorador_expedientes(grupos, categoria):
             'subido': bool(d.get('subido')),
             'url': url_for(
                 'gestion_ambiental.expediente_categoria_archivo',
-                categoria=categoria, ruta=d.get('ruta')),
+                categoria=categoria, ruta=d.get('ruta'),
+                linea=linea_slug),
             'url_descarga': url_for(
                 'gestion_ambiental.expediente_categoria_archivo',
-                categoria=categoria, ruta=d.get('ruta'), descargar=1),
+                categoria=categoria, ruta=d.get('ruta'), descargar=1,
+                linea=linea_slug),
         }
 
     def nodo_carpeta(carpeta, anio):
@@ -961,19 +961,15 @@ def _render_explorador_expedientes(categoria):
     categoria = (categoria or '').strip().lower()
     if not expedientes_docs.es_categoria(categoria):
         return redirect(url_for('gestion_ambiental.inicio'), code=302)
-    linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
-    if linea_slug not in LINEAS_GENERAL:
-        linea_slug = 'produccion'
-    if linea_slug != 'produccion':
-        return redirect(url_for(
-            'gestion_ambiental.expedientes_ambientales',
-            linea=linea_slug), code=302)
-
-    linea_slug, info, modulo = _contexto_expediente_explorador(categoria)
-    grupos = expedientes_docs.listar_documentos(categoria)
-    datos_explorador = _datos_explorador_expedientes(grupos, categoria)
+    linea_slug = _linea_expediente_valida(
+        request.args.get('linea') or 'produccion')
+    linea_slug, info, modulo = _contexto_expediente_explorador(
+        categoria, linea_slug)
+    grupos = expedientes_docs.listar_documentos(categoria, linea_slug)
+    datos_explorador = _datos_explorador_expedientes(
+        grupos, categoria, linea_slug)
     carpeta_abs, carpeta_inicial = expedientes_docs.resolver_carpeta(
-        request.args.get('carpeta') or '', categoria)
+        request.args.get('carpeta') or '', categoria, linea_slug)
     if not carpeta_abs:
         carpeta_inicial = ''
     hoy = date.today()
@@ -982,6 +978,7 @@ def _render_explorador_expedientes(categoria):
         'hoy': hoy.isoformat(),
         'anio_actual': hoy.year,
         'categoria': categoria,
+        'linea': linea_slug,
         'raiz_nombre': modulo['nombre'],
     }
     return render_template(
@@ -1020,10 +1017,6 @@ def expediente_categoria_guardar(categoria):
     linea_slug = _linea_expediente_valida((
         request.args.get('linea') or request.form.get('linea')
         or 'produccion').strip().lower())
-    if linea_slug != 'produccion':
-        return redirect(url_for(
-            'gestion_ambiental.expedientes_ambientales',
-            linea=linea_slug), code=303)
 
     archivos = request.files.getlist('archivos')
     anio_form = (request.form.get('anio') or '').strip()
@@ -1039,6 +1032,7 @@ def expediente_categoria_guardar(categoria):
             session.get('user_id'),
             carpeta_texto=carpeta_form or None,
             categoria=categoria,
+            linea=linea_slug,
         )
     except ValueError as error:
         flash(str(error), 'danger')
@@ -1056,7 +1050,7 @@ def expediente_categoria_guardar(categoria):
 
     if not carpeta_redirect:
         _, carpeta_valida = expedientes_docs.resolver_carpeta(
-            carpeta_form, categoria)
+            carpeta_form, categoria, linea_slug)
         if carpeta_valida:
             carpeta_redirect = carpeta_valida
     parametros = {'linea': linea_slug, 'clave': categoria}
@@ -1079,17 +1073,13 @@ def expediente_categoria_carpeta(categoria):
     linea_slug = _linea_expediente_valida((
         request.args.get('linea') or request.form.get('linea')
         or 'produccion').strip().lower())
-    if linea_slug != 'produccion':
-        return redirect(url_for(
-            'gestion_ambiental.expedientes_ambientales',
-            linea=linea_slug), code=303)
 
     padre_form = (request.form.get('carpeta_padre') or '').strip()
     nombre = request.form.get('nombre') or ''
     carpeta_redirect = ''
     try:
         nueva = expedientes_docs.crear_carpeta(
-            padre_form, nombre, categoria)
+            padre_form, nombre, categoria, linea_slug)
     except ValueError as error:
         flash(str(error), 'danger')
     except Exception as error:
@@ -1101,7 +1091,7 @@ def expediente_categoria_carpeta(categoria):
 
     if not carpeta_redirect:
         _, padre_valido = expedientes_docs.resolver_carpeta(
-            padre_form, categoria)
+            padre_form, categoria, linea_slug)
         if padre_valido:
             carpeta_redirect = padre_valido
     parametros = {'linea': linea_slug, 'clave': categoria}
@@ -1121,7 +1111,10 @@ def expediente_categoria_archivo(categoria, ruta):
     categoria = (categoria or '').strip().lower()
     if not expedientes_docs.es_categoria(categoria):
         abort(404)
-    ruta_abs = expedientes_docs.resolver_archivo(ruta, categoria)
+    linea_slug = _linea_expediente_valida(
+        request.args.get('linea') or 'produccion')
+    ruta_abs = expedientes_docs.resolver_archivo(
+        ruta, categoria, linea_slug)
     if not ruta_abs:
         abort(404)
     nombre = os.path.basename(ruta_abs)
@@ -1150,10 +1143,6 @@ def expediente_ambiental_detalle(clave):
     linea_slug = (request.args.get('linea') or 'produccion').strip().lower()
     if linea_slug not in LINEAS_GENERAL:
         linea_slug = 'produccion'
-    if linea_slug != 'produccion':
-        return redirect(url_for(
-            'gestion_ambiental.expedientes_ambientales',
-            linea=linea_slug), code=302)
 
     modulo = next((
         item for item in expedientes_ambientales_de(linea_slug)

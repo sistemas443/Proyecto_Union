@@ -238,34 +238,36 @@ def huella_carbono_de(linea):
         (linea or '').strip().lower(), [])]
 
 
-# Submódulos de Expedientes ambientales (Producción).
+# Submódulos de Expedientes ambientales (Producción y Levante).
+_EXPEDIENTES_AMBIENTALES_TARJETAS = [
+    {'clave': 'licencias-construccion',
+     'nombre': 'Licencias de construcción',
+     'detalle': 'Licencias y permisos de construcción.',
+     'icono': 'bx-buildings'},
+    {'clave': 'archivos-planeacion',
+     'nombre': 'Archivos planeación',
+     'detalle': 'Documentos de planeación ambiental.',
+     'icono': 'bx-file'},
+    {'clave': 'olor',
+     'nombre': 'Olor',
+     'detalle': 'Registro y seguimiento de olores.',
+     'icono': 'bx-wind'},
+    {'clave': 'uso-suelos',
+     'nombre': 'Uso de suelos',
+     'detalle': 'Soportes y seguimiento del uso del suelo.',
+     'icono': 'bx-map'},
+    {'clave': 'vertimientos',
+     'nombre': 'Vertimientos',
+     'detalle': 'Permisos y seguimiento de vertimientos.',
+     'icono': 'bx-water'},
+    {'clave': 'otros',
+     'nombre': 'Otros',
+     'detalle': 'Otros expedientes y documentos ambientales.',
+     'icono': 'bx-folder'},
+]
 EXPEDIENTES_AMBIENTALES_POR_LINEA = {
-    'produccion': [
-        {'clave': 'licencias-construccion',
-         'nombre': 'Licencias de construcción',
-         'detalle': 'Licencias y permisos de construcción.',
-         'icono': 'bx-buildings'},
-        {'clave': 'archivos-planeacion',
-         'nombre': 'Archivos planeación',
-         'detalle': 'Documentos de planeación ambiental.',
-         'icono': 'bx-file'},
-        {'clave': 'olor',
-         'nombre': 'Olor',
-         'detalle': 'Registro y seguimiento de olores.',
-         'icono': 'bx-wind'},
-        {'clave': 'uso-suelos',
-         'nombre': 'Uso de suelos',
-         'detalle': 'Soportes y seguimiento del uso del suelo.',
-         'icono': 'bx-map'},
-        {'clave': 'vertimientos',
-         'nombre': 'Vertimientos',
-         'detalle': 'Permisos y seguimiento de vertimientos.',
-         'icono': 'bx-water'},
-        {'clave': 'otros',
-         'nombre': 'Otros',
-         'detalle': 'Otros expedientes y documentos ambientales.',
-         'icono': 'bx-folder'},
-    ],
+    'produccion': _EXPEDIENTES_AMBIENTALES_TARJETAS,
+    'levante': _EXPEDIENTES_AMBIENTALES_TARJETAS,
 }
 
 

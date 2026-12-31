@@ -83,6 +83,13 @@ CLAVES = {
     'ga_expedientes_produccion_uso_suelos',
     'ga_expedientes_produccion_vertimientos',
     'ga_expedientes_produccion_otros',
+    # Tarjetas de Expedientes ambientales (Levante)
+    'ga_expedientes_levante_licencias_construccion',
+    'ga_expedientes_levante_archivos_planeacion',
+    'ga_expedientes_levante_olor',
+    'ga_expedientes_levante_uso_suelos',
+    'ga_expedientes_levante_vertimientos',
+    'ga_expedientes_levante_otros',
     # Tarjetas del hub principal de Gestión Ambiental (/ga)
     'ga_hub_general',
     'ga_hub_produccion',
