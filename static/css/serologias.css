@@ -711,7 +711,6 @@
   white-space: nowrap;
 }
 .ser-code { font-weight: 650; overflow-wrap: anywhere; }
-.ser-date { white-space: nowrap; }
 .ser-lote-tag {
   display: inline-flex;
   align-items: center;
@@ -3918,293 +3917,6 @@
   color: var(--ser-ink-2);
 }
 
-/* ============================================================
-   CALENDARIO DE FILTRO DE FECHA CON DÍAS MARCADOS
-   ============================================================ */
-.ser-page .ser-filter-card .ser-field-fecha {
-  flex: 0 0 132px;
-}
-.ser-page .ser-date-picker {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  width: 100%;
-  min-width: 0;
-}
-.ser-page .ser-date-trigger {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  min-width: 0;
-  height: 27px;
-  min-height: 27px;
-  padding: 1px 6px;
-  border: 1px solid var(--ser-border-strong);
-  border-radius: 4px;
-  background: var(--ser-surface);
-  color: var(--ser-ink);
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1.15;
-  text-align: left;
-  cursor: pointer;
-}
-.ser-page .ser-date-trigger:hover,
-.ser-page .ser-date-trigger[aria-expanded="true"] {
-  border-color: var(--ser-primary);
-}
-.ser-page .ser-date-trigger:focus-visible {
-  outline: 0;
-  border-color: var(--ser-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ser-primary) 22%, transparent);
-}
-.ser-page .ser-date-valor {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.ser-page .ser-date-valor.ser-date-placeholder {
-  color: var(--ser-muted);
-  font-weight: 400;
-}
-.ser-page .ser-date-trigger > i {
-  flex: 0 0 auto;
-  color: var(--ser-primary);
-  font-size: 14px;
-  line-height: 1;
-}
-.ser-page .ser-date-clear {
-  flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
-  width: 23px;
-  height: 27px;
-  min-height: 27px;
-  padding: 0;
-  border: 1px solid var(--ser-border-strong);
-  border-radius: 4px;
-  background: var(--ser-surface);
-  color: var(--ser-muted);
-  cursor: pointer;
-  font-size: 15px;
-  line-height: 1;
-}
-.ser-page .ser-date-clear:hover {
-  border-color: var(--ser-primary);
-  background: var(--ser-primary-soft);
-  color: var(--ser-primary);
-}
-.ser-page .ser-date-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 1040;
-  width: 274px;
-  max-width: calc(100vw - 16px);
-  padding: 8px;
-  background: var(--ser-surface);
-  color: var(--ser-ink);
-  border: 1px solid var(--ser-border-strong);
-  border-radius: 8px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
-  font-family: Calibri, "Segoe UI", Arial, sans-serif;
-}
-[data-bs-theme="dark"] .ser-page .ser-date-popover {
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48);
-}
-.ser-page .ser-date-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  margin-bottom: 6px;
-}
-.ser-page .ser-date-mes {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--ser-ink);
-}
-.ser-page .ser-date-nav {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--ser-border);
-  border-radius: 4px;
-  background: var(--ser-surface-alt);
-  color: var(--ser-ink);
-  cursor: pointer;
-  font-size: 17px;
-  line-height: 1;
-}
-.ser-page .ser-date-nav:hover {
-  border-color: var(--ser-primary);
-  color: var(--ser-primary);
-  background: var(--ser-primary-soft);
-}
-.ser-page .ser-date-semana,
-.ser-page .ser-date-dias {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
-}
-.ser-page .ser-date-semana {
-  margin-bottom: 3px;
-  color: var(--ser-muted);
-  font-size: 10px;
-  font-weight: 700;
-  text-align: center;
-}
-.ser-page .ser-date-semana span {
-  padding: 2px 0;
-}
-.ser-page .ser-date-dia {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-width: 0;
-  min-height: 31px;
-  padding: 2px 1px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ser-ink-2);
-  font-family: inherit;
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
-}
-.ser-page .ser-date-dia:hover {
-  background: var(--ser-primary-soft);
-  border-color: color-mix(in srgb, var(--ser-primary) 35%, transparent);
-}
-.ser-page .ser-date-dia.ser-date-dia-vacio {
-  visibility: hidden;
-  pointer-events: none;
-  border-color: transparent;
-  background: transparent;
-}
-.ser-page .ser-date-dia.sin-mediciones {
-  color: var(--ser-muted);
-  opacity: 0.58;
-}
-.ser-page .ser-date-dia.con-mediciones {
-  background: color-mix(in srgb, var(--ser-primary) 12%, var(--ser-surface));
-  border-color: color-mix(in srgb, var(--ser-primary) 35%, var(--ser-border));
-  color: var(--ser-ink);
-  font-weight: 800;
-}
-.ser-page .ser-date-dia.con-mediciones:hover {
-  background: var(--ser-primary-soft);
-  border-color: var(--ser-primary);
-}
-.ser-page .ser-date-dia.hoy:not(.seleccionado) {
-  border-color: var(--ser-border-strong);
-  box-shadow: inset 0 0 0 1px var(--ser-border-strong);
-}
-.ser-page .ser-date-dia.seleccionado {
-  background: var(--ser-primary);
-  border-color: var(--ser-primary);
-  color: #ffffff;
-  font-weight: 800;
-}
-[data-bs-theme="dark"] .ser-page .ser-date-dia.seleccionado {
-  color: #1b1407;
-}
-.ser-page .ser-date-num {
-  display: block;
-  font-weight: inherit;
-  font-variant-numeric: tabular-nums;
-}
-.ser-page .ser-date-cuenta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 14px;
-  height: 12px;
-  padding: 0 3px;
-  border-radius: 999px;
-  background: var(--ser-primary);
-  color: #ffffff;
-  font-size: 8.5px;
-  font-weight: 800;
-  line-height: 1;
-}
-[data-bs-theme="dark"] .ser-page .ser-date-cuenta {
-  color: #1b1407;
-}
-.ser-page .ser-date-dia.seleccionado .ser-date-cuenta {
-  background: rgba(255, 255, 255, 0.28);
-  color: inherit;
-}
-.ser-page .ser-date-punto {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ser-primary);
-}
-.ser-page .ser-date-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--ser-border);
-  color: var(--ser-muted);
-  font-size: 10px;
-  line-height: 1.2;
-}
-.ser-page .ser-date-leyenda {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.ser-page .ser-date-foot-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.ser-page .ser-date-accion {
-  padding: 2px 6px;
-  border: 1px solid var(--ser-border-strong);
-  border-radius: 4px;
-  background: var(--ser-surface);
-  color: var(--ser-ink-2);
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.2;
-  cursor: pointer;
-}
-.ser-page .ser-date-accion:hover {
-  border-color: var(--ser-primary);
-  background: var(--ser-primary-soft);
-  color: var(--ser-primary);
-}
-.ser-page .ser-date-estado {
-  min-height: 12px;
-  margin-top: 4px;
-  color: var(--ser-muted);
-  font-size: 10px;
-  line-height: 1.25;
-}
-.ser-page .ser-date-estado:empty {
-  display: none;
-}
 @media (max-width: 760px) {
   .ser-page .ser-filter-card .ser-field-fecha {
     flex: 1 1 calc(50% - 6px);
@@ -4339,7 +4051,7 @@
 }
 
 /* ============================================================
-   PESTANAS DE VISTA Y ANALISIS ENFERMEDAD-LOTE
+   PESTANAS DE VISTA Y SEROLOGIAS-PRODUCCION
    ============================================================ */
 .ser-page .ser-tabs .ser-tab-vista {
   font-family: inherit;
@@ -4436,34 +4148,6 @@
   font-size: 12px;
 }
 .ser-page .ser-analisis-lote-picker .lp-trigger .lp-chevron { font-size: 14px; }
-.ser-page .ser-analisis-escala {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--ser-border-strong);
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--ser-surface-alt);
-}
-.ser-page .ser-analisis-escala-btn {
-  border: 0;
-  border-right: 1px solid var(--ser-border);
-  background: transparent;
-  color: var(--ser-ink-2);
-  padding: 4px 7px;
-  font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 650;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.ser-page .ser-analisis-escala-btn:last-child { border-right: 0; }
-.ser-page .ser-analisis-escala-btn:hover { color: var(--ser-primary); }
-.ser-page .ser-analisis-escala-btn.is-active {
-  background: var(--ser-primary-soft);
-  color: var(--ser-primary);
-  font-weight: 800;
-}
 .ser-page .ser-analisis-lotes-barra {
   grid-column: 1 / -1;
   display: flex;
@@ -4491,6 +4175,24 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  max-height: 76px;
+  overflow-y: auto;
+  align-content: flex-start;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ser-border-strong) transparent;
+}
+.ser-page .ser-analisis-lotes-chips::-webkit-scrollbar { width: 6px; }
+.ser-page .ser-analisis-lotes-chips::-webkit-scrollbar-thumb {
+  background: var(--ser-border-strong);
+  border-radius: 999px;
+}
+.ser-page .ser-analisis-lotes-acciones {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 .ser-page .ser-analisis-chip {
   display: inline-flex;
@@ -4556,6 +4258,9 @@
 .ser-page .ser-analisis-limpiar:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.ser-page .ser-analisis-lotes-acciones .ser-analisis-limpiar {
+  margin-left: 0;
 }
 .ser-page .ser-analisis-enfermedades {
   border: 1px solid var(--ser-border);
@@ -4627,6 +4332,96 @@
   opacity: 0.85;
 }
 .ser-page .ser-analisis-enf-btn.is-empty { opacity: 0.55; }
+.ser-page .ser-analisis-filtros {
+  padding: 8px 10px 9px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  box-shadow: none;
+  min-width: 0;
+}
+.ser-page .ser-analisis-filtros-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+  min-width: 0;
+}
+.ser-page .ser-analisis-filtros-head .ser-analisis-banner-title {
+  grid-column: auto;
+  min-width: 0;
+  text-align: left;
+}
+.ser-page .ser-analisis-fila-enfermedad {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 7px;
+}
+.ser-page .ser-analisis-fila-enfermedad .ser-label { margin: 0; }
+.ser-page .ser-analisis-fila-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 7px 8px;
+  min-width: 0;
+}
+.ser-page .ser-analisis-fila-controles .ser-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  grid-column: auto;
+}
+.ser-page .ser-analisis-fila-controles .ser-analisis-field-lotes {
+  flex: 1 1 230px;
+  min-width: 190px;
+  max-width: 310px;
+}
+.ser-page .ser-analisis-fila-controles .ser-analisis-field-kit {
+  flex: 0 1 200px;
+  min-width: 175px;
+}
+.ser-page .ser-analisis-fila-controles .ser-label {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.ser-page .ser-analisis-filtros .ser-input,
+.ser-page .ser-analisis-filtros .lp-trigger {
+  width: 100%;
+  min-height: 37px;
+  height: 37px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+}
+.ser-page .ser-analisis-filtros .ser-input {
+  padding-top: 0.36rem;
+  padding-bottom: 0.36rem;
+  padding-left: 0.65rem;
+}
+.ser-page .ser-analisis-filtros select.ser-input {
+  padding-right: 2rem;
+}
+.ser-page .ser-analisis-filtros .lp-trigger {
+  padding: 0.38rem 0.65rem;
+}
+.ser-page .ser-analisis-filtros .lp-trigger .lp-chevron { font-size: 16px; }
+.ser-page .ser-analisis-fila-controles .ser-analisis-lotes-barra {
+  flex: 1 1 250px;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 37px;
+  margin-left: auto;
+  padding-top: 0;
+  border-top: 0;
+}
+.ser-page .ser-analisis-fila-controles .ser-analisis-lotes-chips {
+  justify-content: flex-end;
+}
 .ser-page .ser-analisis-chart-card {
   border: 1px solid var(--ser-border);
   border-radius: 6px;
@@ -4681,15 +4476,18 @@
 .ser-page .ser-analisis-leyenda {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 10px;
+  flex-wrap: nowrap;
+  gap: 3px 12px;
   margin: 0 0 6px;
-  padding: 0 2px;
+  padding: 3px 2px;
+  border-bottom: 1px solid var(--ser-border);
+  min-width: 0;
 }
 .ser-page .ser-analisis-leyenda-item {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  flex: 0 0 auto;
   padding: 2px 4px;
   border: 0;
   border-radius: 4px;
@@ -4701,6 +4499,10 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+}
+.ser-page .ser-analisis-leyenda-item:focus-visible {
+  outline: 2px solid var(--ser-primary);
+  outline-offset: 2px;
 }
 .ser-page .ser-analisis-leyenda-item:hover {
   background: color-mix(in srgb, var(--ser-primary) 9%, transparent);
@@ -4798,6 +4600,7 @@
 @media (max-width: 680px) {
   .ser-page .ser-analisis-enf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ser-page .ser-analisis-chart-wrap { height: 360px; }
+  .ser-page .ser-analisis-leyenda { flex-wrap: wrap; gap: 3px 8px; }
   .ser-page .ser-analisis-controles { flex-wrap: wrap; }
   .ser-page .ser-analisis-control { flex: 1 1 100%; }
   .ser-page .ser-analisis-control select {
@@ -4810,8 +4613,32 @@
     width: auto;
     min-width: 0;
   }
-  .ser-page .ser-analisis-escala { width: 100%; }
-  .ser-page .ser-analisis-escala-btn { flex: 1 1 0; }
+}
+@media (max-width: 680px) {
+  .ser-page .ser-analisis-filtros { padding: 8px; }
+  .ser-page .ser-analisis-filtros-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ser-page .ser-analisis-fila-controles { align-items: stretch; }
+  .ser-page .ser-analisis-fila-controles .ser-field,
+  .ser-page .ser-analisis-fila-controles .ser-analisis-field-lotes,
+  .ser-page .ser-analisis-fila-controles .ser-analisis-field-kit {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  .ser-page .ser-analisis-fila-controles .ser-analisis-lotes-barra {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 0;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .ser-page .ser-analisis-fila-controles .ser-analisis-lotes-chips {
+    justify-content: flex-start;
+  }
 }
 
 /* ============================================================
@@ -5678,7 +5505,9 @@
   width: 250px;
   min-width: 220px;
   max-width: 300px;
-  padding: 3px 4px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 2px 4px !important;
   vertical-align: middle;
   background: var(--ser-xls-bg) !important;
   border-left: 2px solid var(--ser-xls-strong) !important;
@@ -5692,14 +5521,17 @@
 .ser-page .ser-grupo-chart-wrap {
   position: relative;
   width: 100%;
-  height: max(78px, calc((var(--filas, 1) + 1) * 21px - 6px));
-  min-height: 78px;
-  max-height: 520px;
+  /* N=1: 42px, N=2: 68px, N>=3: 94px+ con tope de 240px. Nunca empuja las filas. */
+  height: min(max(68px, calc((var(--filas, 1) + 1) * 26px - 10px)), 240px);
+  min-height: 0;
+  max-height: 240px;
+  overflow: hidden;
 }
 .ser-page .ser-grupo-chart-wrap canvas {
   display: block;
   width: 100% !important;
   height: 100% !important;
+  max-height: 100%;
   cursor: pointer;
 }
 .ser-page .ser-grupo-chart-vacio {
@@ -5809,35 +5641,22 @@
 }
 .ser-page .ser-tabla-unificada tbody tr.ser-fila-total-grupo td.ser-col-pdfcol { padding: 0 1px; }
 
-/* 2. Filas amarillas de totales: altura compacta y uniforme (34px) */
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-fila-total-grupo {
-  height: 34px;
-}
-/* En grupos de 1 o 2 filas el gráfico compacto (78px) exige repartir su altura
-   en las filas de datos para que la fila amarilla mida siempre 34px. */
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="1"][data-grupo-fin="0"],
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="1"][data-grupo-fin="0"] > td {
-  height: 52px;
+/* 2. Filas de datos y filas amarillas: altura compacta y uniforme (26px)
+   sin importar si el grupo tiene 1, 2, 3 o mas evaluaciones. */
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion,
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion > td {
+  height: 26px !important;
+  min-height: 0 !important;
   vertical-align: middle;
 }
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="1"][data-grupo-fin="1"],
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="1"][data-grupo-fin="1"] > td {
-  height: 53px;
-  vertical-align: middle;
-}
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="2"][data-grupo-fin="0"],
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="2"][data-grupo-fin="0"] > td {
-  height: 26px;
-  vertical-align: middle;
-}
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="2"][data-grupo-fin="1"],
-.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion[data-grupo-filas="2"][data-grupo-fin="1"] > td {
-  height: 26.5px;
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-fila-total-grupo,
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-fila-total-grupo > td {
+  height: 26px !important;
+  min-height: 0 !important;
   vertical-align: middle;
 }
 .ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-fila-total-grupo td {
-  height: 34px;
-  padding: 2px 4px;
+  padding: 1px 3px;
   font-size: 10px;
   line-height: 1.1;
   vertical-align: middle;
@@ -5852,16 +5671,31 @@
   white-space: nowrap;
 }
 .ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-fila-total-grupo td.ser-total-hist {
-  padding: 2px 2px;
+  padding: 1px 2px;
   line-height: 0;
+  vertical-align: middle;
 }
 .ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-fila-total-grupo td.ser-total-hist .ser-mini-hist {
   display: block;
   width: 60px !important;
   max-width: 60px !important;
-  height: 24px !important;
+  height: 16px !important;
+  max-height: 16px !important;
   margin: 0 auto;
+  vertical-align: middle;
   overflow: visible;
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion td.ser-xls-histcell {
+  padding: 1px 2px !important;
+  line-height: 0;
+  vertical-align: middle;
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion td.ser-xls-histcell .ser-mini-hist {
+  display: block;
+  height: 15px !important;
+  max-height: 15px !important;
+  margin: 0 auto;
+  vertical-align: middle;
 }
 /* Homologar altura de la fila amarilla del pie en el modal de bloque */
 .ser-page .ser-xls-modal-table tfoot .ser-xls-totals td {
@@ -6389,4 +6223,1893 @@ body.ser-personas-abierto { overflow: hidden; }
   .ser-persona-row { flex-wrap: wrap; align-items: flex-start; }
   .ser-persona-row-actions { width: 100%; justify-content: flex-end; }
   .ser-persona-row-actions .ser-btn { flex: 1 1 auto; justify-content: center; }
+}/* ============================================================
+   AJUSTES 2026-12-28: TABLA G0-G18, SOLO PDF Y CLIC DE FILA/GR?FICA
+   ============================================================ */
+
+/* 1. Gu?a Grupo/Sueros y diferenciaci?n visual en la tabla g0-g18 del modal */
+.ser-page .ser-table.ser-individual-g-table {
+  min-width: 680px;
+  table-layout: fixed;
+}
+.ser-page .ser-individual-g-table col.ser-g-guia-col { width: 58px; }
+.ser-page .ser-individual-g-table th.ser-g-guia,
+.ser-page .ser-individual-g-table td.ser-g-guia {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  width: 58px;
+  min-width: 58px;
+  max-width: 58px;
+  height: 24px;
+  padding: 1px 5px !important;
+  border: 1px solid var(--ser-xls-border);
+  border-right: 2px solid var(--ser-xls-strong) !important;
+  border-radius: 0;
+  background: var(--ser-xls-bg) !important;
+  color: var(--ser-xls-ink) !important;
+  font-family: Calibri, "Segoe UI", Arial, sans-serif;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: left;
+  text-transform: none !important;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.ser-page .ser-individual-g-table thead th.ser-xls-ghead,
+.ser-page .ser-individual-g-table thead th.ser-g-guia-grupo {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  height: 24px !important;
+  padding: 1px 2px !important;
+  border: 1px solid var(--ser-xls-border) !important;
+  border-bottom: 2px solid #000000 !important;
+  border-radius: 0 !important;
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+  font-family: Calibri, "Segoe UI", Arial, sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: 1.1;
+  text-transform: none !important;
+  vertical-align: middle;
+}
+.ser-page .ser-individual-g-table thead th.ser-g-guia-grupo {
+  padding-left: 5px !important;
+  text-align: left;
+}
+.ser-page .ser-individual-g-table thead th.ser-xls-ghead.ser-g-ref-hint {
+  box-shadow: inset 0 3px 0 #e58b70;
+}
+.ser-page .ser-individual-g-table tbody td.ser-xls-gcell,
+.ser-page .ser-individual-g-table tbody th.ser-g-guia-sueros {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  height: 24px !important;
+  padding: 1px 2px !important;
+  border: 1px solid var(--ser-xls-border) !important;
+  border-radius: 0 !important;
+  background: var(--ser-xls-bg) !important;
+  color: var(--ser-xls-ink) !important;
+  font-family: Calibri, "Segoe UI", Arial, sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.1;
+  vertical-align: middle;
+}
+.ser-page .ser-individual-g-table tbody td.ser-xls-gcell.ser-g-cero {
+  background: var(--ser-xls-bg) !important;
+  color: var(--ser-xls-ink) !important;
+  font-weight: 400 !important;
+}
+.ser-page .ser-individual-g-table tbody td.ser-xls-gcell.ser-g-valor {
+  background: #e0edff !important;
+  color: #0b3d91 !important;
+  font-weight: 800 !important;
+}
+.ser-page .ser-individual-g-table tbody th.ser-g-guia-sueros {
+  padding-left: 5px !important;
+  text-transform: none !important;
+  background: var(--ser-xls-bg) !important;
+  color: #334155 !important;
+  font-weight: 700 !important;
+  text-align: left;
+}
+[data-bs-theme="dark"] .ser-page .ser-individual-g-table thead th.ser-xls-ghead,
+[data-bs-theme="dark"] .ser-page .ser-individual-g-table thead th.ser-g-guia-grupo {
+  background: #334155 !important;
+  color: #cbd5e1 !important;
+  border-bottom: 2px solid #94a3b8 !important;
+}
+[data-bs-theme="dark"] .ser-page .ser-individual-g-table tbody th.ser-g-guia-sueros {
+  background: #252d36 !important;
+  color: #cbd5e1 !important;
+}
+[data-bs-theme="dark"] .ser-page .ser-individual-g-table tbody td.ser-xls-gcell {
+  background: var(--ser-xls-bg) !important;
+  color: var(--ser-xls-ink) !important;
+}
+[data-bs-theme="dark"] .ser-page .ser-individual-g-table tbody td.ser-xls-gcell.ser-g-cero {
+  background: var(--ser-xls-bg) !important;
+  color: var(--ser-xls-ink) !important;
+}
+[data-bs-theme="dark"] .ser-page .ser-individual-g-table tbody td.ser-xls-gcell.ser-g-valor {
+  background: #17365f !important;
+  color: #dbeafe !important;
+}
+
+/* 2. Columna PDF: solo badge PDF o guion, sin ojo ni DETALLE */
+.ser-page .ser-tabla-unificada .ser-col-pdfcol {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  padding: 0 1px !important;
+  text-align: center;
+  vertical-align: middle;
+}
+.ser-page .ser-tabla-unificada .ser-col-pdfcol .ser-pdf-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 36px;
+  max-width: none;
+  height: 18px;
+  min-height: 18px;
+  padding: 0 3px;
+  gap: 2px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.ser-page .ser-tabla-unificada .ser-col-pdfcol .ser-pdf-badge span {
+  display: inline !important;
+  font-size: 8.5px;
+  line-height: 1;
+}
+.ser-page .ser-tabla-unificada .ser-col-pdfcol .ser-pdf-badge i { font-size: 10px; }
+
+/* 3. Toda la fila abre detalle individual; solo la celda del gr?fico abre el lote */
+.ser-page .ser-tabla-unificada tbody tr.js-fila-evaluacion { cursor: pointer; }
+.ser-page .ser-tabla-unificada tbody tr.js-fila-evaluacion .ser-xls-lote { cursor: pointer; }
+.ser-page .ser-tabla-unificada tbody tr.ser-fila-total-grupo {
+  cursor: default !important;
+}
+.ser-page .ser-tabla-unificada tbody tr.ser-fila-total-grupo:hover td {
+  filter: none !important;
+}
+.ser-page .ser-tabla-unificada tbody tr.ser-fila-total-grupo .js-ampliar-histograma-grupo {
+  cursor: pointer;
+}
+.ser-page .ser-tabla-unificada tbody td.ser-col-grafico,
+.ser-page .ser-tabla-unificada tbody td.ser-col-grafico canvas,
+.ser-page .ser-tabla-unificada tbody td.ser-col-grafico .ser-grupo-chart-wrap {
+  cursor: pointer;
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody td.ser-col-grafico {
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody td.ser-col-grafico:hover {
+  background: color-mix(in srgb, var(--ser-xls-bg) 92%, #2563EB 8%) !important;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, #2563EB 72%, transparent);
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody td.ser-col-grafico:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: -2px;
+}
+
+/* ============================================================
+   GESTION DE CATALOGOS (ENFERMEDAD, KIT ELISA, LABORATORIO)
+   ============================================================ */
+body.ser-catalogos-abierto { overflow: hidden; }
+.ser-catalogos-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.62);
+}
+.ser-catalogos-overlay[hidden] { display: none !important; }
+.ser-catalogos-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(880px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--ser-border-strong, #cbd5e1);
+  border-radius: 12px;
+  background: var(--ser-surface, #ffffff);
+  color: var(--ser-ink, #1f2937);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
+  outline: none;
+}
+.ser-catalogos-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px 9px;
+  border-bottom: 1px solid var(--ser-border, #dbe2ea);
+}
+.ser-catalogos-kicker {
+  display: block;
+  color: var(--ser-primary, #8a5a00);
+  font-size: 0.61rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ser-catalogos-head h2 {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.ser-catalogos-cerrar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--ser-border, #dbe2ea);
+  border-radius: 7px;
+  background: var(--ser-surface, #ffffff);
+  color: var(--ser-ink, #1f2937);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ser-catalogos-cerrar:hover,
+.ser-catalogos-cerrar:focus-visible {
+  border-color: var(--ser-primary, #8a5a00);
+  outline: 0;
+}
+.ser-catalogos-nuevo { padding: 10px 14px 2px; }
+.ser-catalogos-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ser-ink-2, #52606d);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.ser-catalogos-nuevo-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.7fr) minmax(160px, 1.5fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.ser-catalogos-nuevo-row .form-control { min-width: 0; font-size: 0.8rem; }
+.ser-catalogos-nuevo-row .ser-btn { flex: 0 0 auto; min-height: 31px; }
+.ser-catalogos-msg {
+  min-height: 17px;
+  padding: 2px 14px 0;
+  color: var(--ser-muted, #6b7480);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+.ser-catalogos-msg.is-ok { color: #166534; }
+.ser-catalogos-msg.is-error { color: var(--ser-bad, #b02a37); }
+.ser-catalogos-list-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: 4px 14px 8px;
+  border: 1px solid var(--ser-border, #dbe2ea);
+  border-radius: 8px;
+  background: var(--ser-surface, #ffffff);
+}
+.ser-catalogos-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+.ser-catalogos-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--ser-border-strong, #cbd5e1);
+  background: var(--ser-surface-alt, #f6f8fb);
+  color: var(--ser-ink-2, #52606d);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ser-catalogos-table thead th.num { text-align: right; }
+.ser-catalogos-table thead th.acciones { text-align: right; }
+.ser-catalogos-table tbody td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ser-border, #dbe2ea);
+  vertical-align: middle;
+}
+.ser-catalogos-table tbody tr:last-child td { border-bottom: 0; }
+.ser-catalogos-table tbody tr:hover td { background: var(--ser-surface-alt, #f6f8fb); }
+.ser-catalogos-table tbody tr.is-inactivo { opacity: 0.78; }
+.ser-catalogos-table tbody tr.is-editing { opacity: 1; background: var(--ser-surface-alt, #f6f8fb); }
+.ser-catalogos-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ser-catalogo-codigo { font-weight: 800; font-variant-numeric: tabular-nums; }
+.ser-catalogo-nombre { overflow-wrap: anywhere; }
+.ser-catalogos-vacio {
+  padding: 18px 8px !important;
+  color: var(--ser-muted, #6b7480);
+  text-align: center;
+}
+.ser-catalogo-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.ser-catalogo-badge.is-activo { background: #e7f6ec; border-color: #a9d8b8; color: #166534; }
+.ser-catalogo-badge.is-inactivo { background: #f1f5f9; border-color: #cbd5e1; color: #52606d; }
+.ser-catalogo-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ser-catalogo-acciones .ser-btn { min-height: 26px; padding: 0 7px; font-size: 0.68rem; }
+.ser-catalogo-eliminar-wrap { display: inline-flex; }
+.ser-catalogo-acciones .ser-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+}
+.ser-catalogo-edit-input { min-width: 90px; width: 100%; font-size: 0.76rem; padding: 3px 6px; }
+.ser-catalogos-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--ser-border, #dbe2ea);
+}
+.ser-catalogos-resumen { color: var(--ser-muted, #6b7480); font-size: 0.69rem; }
+
+/* Modo oscuro del modal de catalogos */
+[data-bs-theme="dark"] .ser-catalogos-dialog { background: #1e242b; color: #e8edf3; border-color: #46515e; }
+[data-bs-theme="dark"] .ser-catalogos-head,
+[data-bs-theme="dark"] .ser-catalogos-foot { border-color: #3c4754; }
+[data-bs-theme="dark"] .ser-catalogos-cerrar { background: #252d36; color: #e8edf3; border-color: #46515e; }
+[data-bs-theme="dark"] .ser-catalogos-list-wrap { background: #1e242b; border-color: #46515e; }
+[data-bs-theme="dark"] .ser-catalogos-table thead th { background: #252d36; color: #cbd5e1; border-color: #46515e; }
+[data-bs-theme="dark"] .ser-catalogos-table tbody td { border-color: #3c4754; }
+[data-bs-theme="dark"] .ser-catalogos-table tbody tr:hover td,
+[data-bs-theme="dark"] .ser-catalogos-table tbody tr.is-editing { background: #252d36; }
+[data-bs-theme="dark"] .ser-catalogo-badge.is-activo { background: #173f2b; border-color: #2f7d55; color: #b9f3d1; }
+[data-bs-theme="dark"] .ser-catalogo-badge.is-inactivo { background: #29323c; border-color: #4b5764; color: #cbd5e1; }
+[data-bs-theme="dark"] .ser-catalogos-msg.is-ok { color: #86efac; }
+[data-bs-theme="dark"] .ser-catalogos-msg.is-error { color: #fca5a5; }
+
+@media (max-width: 680px) {
+  .ser-catalogos-overlay { padding: 8px; }
+  .ser-catalogos-dialog { width: 100%; max-height: calc(100vh - 16px); border-radius: 10px; }
+  .ser-catalogos-head,
+  .ser-catalogos-nuevo,
+  .ser-catalogos-msg,
+  .ser-catalogos-foot { padding-left: 10px; padding-right: 10px; }
+  .ser-catalogos-nuevo-row { grid-template-columns: 1fr; }
+  .ser-catalogos-nuevo-row .ser-btn { width: 100%; justify-content: center; }
+  .ser-catalogos-list-wrap { margin-left: 10px; margin-right: 10px; }
+  .ser-catalogos-table { min-width: 640px; }
+}
+
+/* ============================================================
+   ALTURA UNIFORME DE FILAS Y FILA EN BLANCO PARA GRUPOS DE 1 MEDICION
+   ============================================================ */
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer,
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer > td {
+  height: 26px !important;
+  min-height: 0 !important;
+  cursor: default !important;
+  vertical-align: middle;
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer > td {
+  padding: 1px 3px;
+  border: 1px solid var(--ser-xls-border) !important;
+  background: var(--ser-xls-bg) !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer:hover > td {
+  background: var(--ser-xls-bg) !important;
+  filter: none !important;
+  box-shadow: none !important;
+}
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer > td.ser-xls-gcell,
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer > td.ser-col-hist {
+  padding-left: 1px;
+  padding-right: 1px;
+}
+
+/* ============================================================
+   TERCERA PESTANA: SEROLOGIAS X ENFERMEDAD
+   Estilo oscuro de puntos conectados exclusivo de esta vista.
+   ============================================================ */
+.ser-page .ser-xenf {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.ser-page .ser-xenf [hidden] {
+  display: none !important;
+}
+.ser-page .ser-xenf-barra {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ser-border);
+  border-radius: 6px;
+  background: var(--ser-surface);
+}
+.ser-page .ser-xenf-barra-1 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ser-page .ser-xenf-titulo {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.ser-page .ser-xenf-titulo h2 {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.2;
+  font-weight: 750;
+  color: var(--ser-ink);
+  letter-spacing: -0.01em;
+}
+.ser-page .ser-xenf-controles {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ser-page .ser-xenf-fila-enfermedades {
+  width: 100%;
+  min-width: 0;
+  padding-top: 6px;
+  border-top: 1px dashed var(--ser-border);
+}
+.ser-page .ser-xenf-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+}
+.ser-page .ser-xenf-control > span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ser-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-control select {
+  width: auto;
+  max-width: 145px;
+  min-height: 27px;
+  height: 27px;
+  padding: 1px 22px 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.ser-page .ser-xenf-control-lotes {
+  align-items: center;
+}
+.ser-page .ser-xenf-lote-picker {
+  width: 195px;
+  max-width: 100%;
+}
+.ser-page .ser-xenf-lote-picker .lp-trigger {
+  min-height: 27px;
+  height: 27px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11.5px;
+}
+.ser-page .ser-xenf-lote-picker .lp-trigger .lp-chevron {
+  font-size: 14px;
+}
+.ser-page .ser-xenf-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ser-ink-2);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.ser-page .ser-xenf-switch-track {
+  position: relative;
+  display: inline-block;
+  width: 28px;
+  height: 15px;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 999px;
+  background: var(--ser-surface-alt);
+  transition: background 0.14s ease, border-color 0.14s ease;
+  flex: 0 0 auto;
+}
+.ser-page .ser-xenf-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ser-muted);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.ser-page .ser-xenf-switch input:checked + .ser-xenf-switch-track {
+  background: var(--ser-primary-soft);
+  border-color: var(--ser-primary);
+}
+.ser-page .ser-xenf-switch input:checked + .ser-xenf-switch-track::after {
+  transform: translateX(13px);
+  background: var(--ser-primary);
+}
+.ser-page .ser-xenf-switch input:focus-visible + .ser-xenf-switch-track {
+  outline: 2px solid var(--ser-primary);
+  outline-offset: 2px;
+}
+.ser-page .ser-xenf-lotes-barra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+  padding-top: 5px;
+  border-top: 1px dashed var(--ser-border);
+}
+.ser-page .ser-xenf-lotes-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-lotes-chips {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-height: 72px;
+  overflow-y: auto;
+  align-content: flex-start;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ser-border-strong) transparent;
+}
+.ser-page .ser-xenf-lotes-chips::-webkit-scrollbar { width: 6px; }
+.ser-page .ser-xenf-lotes-chips::-webkit-scrollbar-thumb {
+  background: var(--ser-border-strong);
+  border-radius: 999px;
+}
+.ser-page .ser-xenf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 170px;
+  padding: 1px 3px 1px 6px;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 999px;
+  background: var(--ser-surface-alt);
+  color: var(--ser-ink);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.ser-page .ser-xenf-chip-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-chip-quitar {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ser-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ser-page .ser-xenf-chip-quitar:hover {
+  background: color-mix(in srgb, var(--ser-primary) 12%, transparent);
+  color: var(--ser-primary);
+}
+.ser-page .ser-xenf-lotes-acciones,
+.ser-page .ser-xenf-enf-acciones {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.ser-page .ser-xenf-mini-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 4px;
+  background: var(--ser-surface);
+  color: var(--ser-ink-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ser-page .ser-xenf-mini-btn:hover:not(:disabled) {
+  border-color: var(--ser-primary);
+  color: var(--ser-primary);
+}
+.ser-page .ser-xenf-mini-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ser-page .ser-xenf-barra-2 {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.ser-page .ser-xenf-seccion-label {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ser-muted);
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-enf-grid {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 1px 1px 3px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ser-border-strong) transparent;
+}
+.ser-page .ser-xenf-enf-grid::-webkit-scrollbar { height: 6px; }
+.ser-page .ser-xenf-enf-grid::-webkit-scrollbar-thumb {
+  background: var(--ser-border-strong);
+  border-radius: 999px;
+}
+.ser-page .ser-xenf-enf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 4px;
+  background: var(--ser-surface-alt);
+  color: var(--ser-ink);
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ser-page .ser-xenf-enf-btn:hover { border-color: var(--ser-primary); }
+.ser-page .ser-xenf-enf-btn.is-active {
+  border-color: var(--ser-primary);
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+  font-weight: 800;
+}
+.ser-page .ser-xenf-enf-btn.is-empty { opacity: 0.55; }
+.ser-page .ser-xenf-enf-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+.ser-page .ser-xenf-enf-btn strong {
+  font-size: 11px;
+  font-weight: 800;
+}
+.ser-page .ser-xenf-enf-btn .ser-xenf-enf-nombre {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  color: var(--ser-ink-2);
+}
+.ser-page .ser-xenf-enf-btn.is-active .ser-xenf-enf-nombre { color: inherit; opacity: 0.85; }
+.ser-page .ser-xenf-enf-btn em {
+  font-style: normal;
+  font-size: 9.5px;
+  color: var(--ser-muted);
+}
+.ser-page .ser-xenf-chart-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--ser-border);
+  border-radius: 6px;
+  background: var(--ser-surface);
+}
+.ser-page .ser-xenf-leyenda {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid #b8c0cc;
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #1f2937;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.ser-page .ser-xenf-leyenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ser-page .ser-xenf-leyenda-item:hover { background: rgba(37, 99, 235, 0.08); }
+.ser-page .ser-xenf-leyenda-item.is-off {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.ser-page .ser-xenf-leyenda-linea {
+  display: inline-block;
+  width: 17px;
+  height: 0;
+  border-top: 2px solid #2563eb;
+  flex: 0 0 auto;
+}
+.ser-page .ser-xenf-leyenda-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: -8px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+.ser-page .ser-xenf-chart-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 460px;
+  min-width: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #3a3a3a 0%, #1f1f1f 100%);
+}
+.ser-page .ser-xenf-chart-scroll {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #9ca3af #1f1f1f;
+}
+.ser-page .ser-xenf-chart-scroll::-webkit-scrollbar { height: 8px; }
+.ser-page .ser-xenf-chart-scroll::-webkit-scrollbar-track { background: #1f1f1f; }
+.ser-page .ser-xenf-chart-scroll::-webkit-scrollbar-thumb {
+  background: #6b7280;
+  border-radius: 999px;
+}
+.ser-page .ser-xenf-chart-inner {
+  position: relative;
+  width: 100%;
+  min-width: 100%;
+  height: 100%;
+}
+.ser-page .ser-xenf-chart-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.ser-page .ser-xenf-vacio {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 45%, #3a3a3a 0%, #1f1f1f 100%);
+  color: #e5e7eb;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+@media (max-width: 1200px) {
+  .ser-page .ser-xenf-controles {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 760px) {
+  .ser-page .ser-xenf-barra {
+    padding: 7px 8px;
+  }
+  .ser-page .ser-xenf-controles {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px 6px;
+  }
+  .ser-page .ser-xenf-control {
+    flex: 1 1 100%;
+  }
+  .ser-page .ser-xenf-control > span {
+    flex: 0 0 auto;
+  }
+  .ser-page .ser-xenf-control select {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+  }
+  .ser-page .ser-xenf-control-lotes .ser-xenf-lote-picker {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .ser-page .ser-xenf-switch {
+    flex: 1 1 100%;
+  }
+  .ser-page .ser-xenf-barra-2 {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .ser-page .ser-xenf-enf-grid {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .ser-page .ser-xenf-enf-btn {
+    padding: 4px 6px;
+  }
+  .ser-page .ser-xenf-enf-btn .ser-xenf-enf-nombre {
+    display: none;
+  }
+  .ser-page .ser-xenf-enf-acciones {
+    margin-left: auto;
+  }
+  .ser-page .ser-xenf-leyenda {
+    gap: 2px 7px;
+    padding: 5px 6px;
+  }
+  .ser-page .ser-xenf-leyenda-item {
+    font-size: 9.5px;
+  }
+  .ser-page .ser-xenf-chart-wrap {
+    height: 320px;
+  }
+}
+
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer.ser-row-spacer-fin-lote > td {
+  border-bottom: 2px solid #111111 !important;
+}
+[data-bs-theme="dark"] .ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.ser-row-spacer.ser-row-spacer-fin-lote > td {
+  border-bottom-color: #9aa7b4 !important;
+}
+
+/* ============================================================
+   AJUSTES SEROLOGIAS: GRAFICOS COMPACTOS, ETIQUETAS Y PANELES
+   ============================================================ */
+.ser-page .ser-analisis-chart-wrap {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.ser-page .ser-analisis-chart-wrap .ser-analisis-chart-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ser-page .ser-analisis-y-fijo[hidden],
+.ser-page .ser-analisis-ref-fijas[hidden] {
+  display: none !important;
+}
+.ser-page .ser-analisis-y-fijo {
+  position: relative;
+  flex: 0 0 54px;
+  min-width: 54px;
+  border-right: 1px solid var(--ser-border);
+  pointer-events: none;
+}
+.ser-page .ser-analisis-y-tick {
+  position: absolute;
+  right: 5px;
+  transform: translateY(-50%);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--ser-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ser-page .ser-analisis-y-titulo {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%) rotate(-90deg);
+  transform-origin: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ser-muted);
+  white-space: nowrap;
+}
+.ser-page .ser-analisis-ref-fijas {
+  position: relative;
+  flex: 0 0 92px;
+  min-width: 92px;
+  pointer-events: none;
+}
+.ser-page .ser-analisis-ref-fija {
+  position: absolute;
+  right: 2px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.ser-page .ser-analisis-ref-fija-label { opacity: 0.92; }
+.ser-page .ser-analisis-atipicos {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid #d6b26a;
+  border-radius: 999px;
+  background: #fff8e8;
+  color: #7a5208;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+[data-bs-theme="dark"] .ser-page .ser-analisis-atipicos {
+  background: #322512;
+  border-color: #6b5222;
+  color: #ffd28a;
+}
+.ser-page .ser-xenf-paneles-acciones {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.ser-page .ser-xenf-paneles-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-paneles {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+.ser-page .ser-xenf-paneles-1 { --n: 1; }
+.ser-page .ser-xenf-paneles-2 { --n: 2; }
+.ser-page .ser-xenf-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  background: var(--ser-surface);
+  border: 1px solid var(--ser-border);
+  border-top: 3px solid var(--panel-color, #97271C);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ser-page .ser-xenf-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--ser-border);
+  background: var(--ser-surface-alt);
+  min-width: 0;
+}
+.ser-page .ser-xenf-panel-letra {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--panel-color, #97271C);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+.ser-page .ser-xenf-panel-nombre {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ser-ink);
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-panel-meta {
+  min-width: 0;
+  margin-left: 2px;
+  font-size: 9.5px;
+  color: var(--ser-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ser-page .ser-xenf-panel-cerrar {
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 4px;
+  background: var(--ser-surface);
+  color: var(--ser-ink-2);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-panel-cerrar:hover { border-color: var(--ser-bad); color: var(--ser-bad); }
+.ser-page .ser-xenf-panel .ser-xenf-barra {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 7px 8px;
+}
+.ser-page .ser-xenf-panel .ser-xenf-chart-card {
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  padding: 7px 8px 9px;
+}
+.ser-page .ser-xenf-enf-botones {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ser-page .ser-xenf-modo {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ser-surface-alt);
+}
+.ser-page .ser-xenf-modo-btn {
+  border: 0;
+  border-right: 1px solid var(--ser-border);
+  background: transparent;
+  color: var(--ser-ink-2);
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ser-page .ser-xenf-modo-btn:last-child { border-right: 0; }
+.ser-page .ser-xenf-modo-btn:hover { color: var(--ser-primary); }
+.ser-page .ser-xenf-modo-btn.is-active {
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+  font-weight: 800;
+}
+.ser-page .ser-xenf-panel-head .ser-xenf-panel-cerrar[hidden] { display: none; }
+@media (max-width: 1000px) {
+  .ser-page .ser-xenf-paneles-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .ser-page .ser-analisis-chart-wrap { min-height: 0; }
+  .ser-page .ser-analisis-ref-fijas { flex-basis: 72px; min-width: 72px; }
+  .ser-page .ser-analisis-ref-fija { font-size: 8px; padding: 1.5px 3px; }
+  .ser-page .ser-analisis-y-fijo { flex-basis: 42px; min-width: 42px; }
+  .ser-page .ser-analisis-y-tick { font-size: 8px; right: 3px; }
+  .ser-page .ser-analisis-y-titulo { display: none; }
+  .ser-page .ser-xenf-panel .ser-xenf-barra { padding: 6px; }
+  .ser-page .ser-xenf-panel .ser-xenf-chart-card { padding: 6px; }
+  .ser-page .ser-xenf-panel-meta { display: none; }
+  .ser-page .ser-xenf-modo { flex: 1 1 100%; }
+  .ser-page .ser-xenf-modo-btn { flex: 1 1 0; }
+}
+
+.ser-page .ser-xenf-fila-enfermedades {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.ser-page .ser-xenf-fila-enfermedades .ser-xenf-seccion-label {
+  align-self: flex-start;
+}
+
+
+/* ============================================================
+   AJUSTES RONDA 2026-12-28: A1, B3, D7, D8, E10
+   ============================================================ */
+
+/* A1. FECHA en negrita en filas de medici?n (sin tocar spacer, ancho ni alto) */
+.ser-page .ser-tabla-card .ser-tabla-unificada tbody tr.js-fila-evaluacion td.ser-col-fecha .ser-xls-date {
+  font-weight: 700;
+}
+
+/* B3. Bloque superior de 5 fechas del formulario */
+.ser-fechas-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin: 0 0 16px;
+}
+.ser-fechas-grid .ser-field {
+  grid-column: auto;
+  min-width: 0;
+}
+.ser-fechas-grid .ser-label {
+  align-items: flex-start;
+  line-height: 1.2;
+  white-space: normal;
+}
+.ser-input-readonly,
+.ser-input[readonly] {
+  background-color: var(--ser-surface-alt);
+  color: var(--ser-ink-2);
+  cursor: default;
+}
+.ser-input-readonly:focus,
+.ser-input[readonly]:focus {
+  border-color: var(--ser-border-strong);
+  box-shadow: none;
+  background-color: var(--ser-surface-alt);
+}
+@media (max-width: 1100px) {
+  .ser-fechas-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .ser-fechas-grid { grid-template-columns: 1fr; gap: 10px; }
+}
+
+/* D7/D8. SEROLOGIAS-PRODUCCION: 3 filas, enfermedad neutral y controles compactos */
+.ser-page .ser-analisis-enf-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.ser-page .ser-analisis-enf-botones .ser-enf-btn {
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: var(--ser-surface-alt);
+  color: var(--ser-ink-2);
+}
+.ser-page .ser-analisis-enf-botones .ser-enf-btn:hover {
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+}
+.ser-page .ser-analisis-enf-botones .ser-enf-btn.is-active {
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+  border-color: var(--ser-primary);
+  box-shadow: none;
+}
+[data-bs-theme="dark"] .ser-page .ser-analisis-enf-botones .ser-enf-btn.is-active {
+  color: var(--ser-primary);
+}
+.ser-page .ser-analisis-fila-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.ser-page .ser-analisis-fila-controles .ser-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  grid-column: auto;
+}
+.ser-page .ser-analisis-fila-controles .ser-label {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ser-muted);
+  white-space: nowrap;
+}
+.ser-page .ser-analisis-fila-controles .ser-analisis-field-lotes {
+  flex: 0 1 235px;
+  min-width: 190px;
+  max-width: 300px;
+}
+.ser-page .ser-analisis-fila-controles .ser-analisis-field-kit {
+  flex: 0 1 185px;
+  min-width: 160px;
+  max-width: 240px;
+}
+.ser-page .ser-analisis-filtros .ser-analisis-fila-controles .ser-input,
+.ser-page .ser-analisis-filtros .ser-analisis-fila-controles .lp-trigger {
+  width: 100%;
+  min-height: 27px;
+  height: 27px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+.ser-page .ser-analisis-filtros .ser-analisis-fila-controles .ser-input {
+  padding: 2px 6px;
+}
+.ser-page .ser-analisis-filtros .ser-analisis-fila-controles select.ser-input {
+  padding: 2px 22px 2px 6px;
+}
+.ser-page .ser-analisis-filtros .ser-analisis-fila-controles .lp-trigger {
+  padding: 1px 6px;
+}
+.ser-page .ser-analisis-lotes-barra {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--ser-border);
+}
+.ser-page .ser-analisis-lotes-barra .ser-analisis-lotes-count {
+  flex: 0 0 auto;
+}
+.ser-page .ser-analisis-lotes-barra .ser-analisis-lotes-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 54px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  justify-content: flex-start;
+  padding-right: 3px;
+}
+@media (max-width: 680px) {
+  .ser-page .ser-analisis-fila-controles { align-items: stretch; }
+  .ser-page .ser-analisis-fila-controles .ser-field,
+  .ser-page .ser-analisis-fila-controles .ser-analisis-field-lotes,
+  .ser-page .ser-analisis-fila-controles .ser-analisis-field-kit {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+  .ser-page .ser-analisis-fila-controles .ser-label { align-self: flex-start; }
+  .ser-page .ser-analisis-lotes-barra { flex-wrap: wrap; }
+  .ser-page .ser-analisis-lotes-barra .ser-analisis-lotes-chips {
+    flex: 1 1 100%;
+    max-height: 54px;
+  }
+}
+
+/* E10. Pantalla completa CSS para las 3 vistas del listado */
+body.ser-pantalla-completa-abierta {
+  overflow: hidden !important;
+}
+body.ser-pantalla-completa-abierta .modal-backdrop {
+  z-index: 2000 !important;
+}
+body.ser-pantalla-completa-abierta .modal {
+  z-index: 2010 !important;
+}
+.ser-fs-contenido.ser-pantalla-completa {
+  --nav-h: 0px;
+  position: fixed;
+  inset: 0;
+  z-index: 1052;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px 14px 24px;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #ffffff;
+  color: var(--ser-ink);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+[data-bs-theme="dark"] .ser-fs-contenido.ser-pantalla-completa {
+  background: #151a20;
+}
+@media (max-width: 680px) {
+  .ser-fs-contenido.ser-pantalla-completa {
+    padding: 4px 4px 16px;
+  }
+}
+
+
+/* ============================================================
+   AJUSTES RONDA 2026-12-29: FORMULARIO, ORDEN, LOTES Y GRAFICOS
+   ============================================================ */
+
+/* 1. Observaciones y Adjuntar PDF lado a lado */
+.ser-contexto-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 13px 16px;
+  align-items: stretch;
+  min-width: 0;
+}
+.ser-contexto-grid > .ser-field {
+  grid-column: auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ser-contexto-grid .ser-textarea {
+  min-height: 96px;
+  height: 96px;
+  resize: vertical;
+}
+.ser-contexto-grid .ser-contexto-pdf .ser-help {
+  margin-top: 3px;
+}
+.ser-contexto-grid .ser-pdf-actual {
+  margin-top: 6px;
+  padding: 6px 8px;
+  gap: 6px;
+  border-radius: 8px;
+}
+.ser-contexto-grid .ser-pdf-actual .ser-btn {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 0.7rem;
+}
+@media (max-width: 680px) {
+  .ser-contexto-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ser-contexto-grid .ser-textarea {
+    height: auto;
+    min-height: 86px;
+  }
+}
+
+/* 4. Selector ORDEN compacto al ancho real de su opcion mas larga */
+.ser-page .ser-filter-card .ser-field-orden {
+  flex: 0 0 auto;
+  width: fit-content;
+  min-width: 0;
+  max-width: none;
+}
+.ser-page .ser-filter-card .ser-field-orden select#serFiltroOrden {
+  width: auto;
+  min-width: 108px;
+  max-width: 150px;
+  padding-left: 7px;
+  padding-right: 1.75rem;
+  text-overflow: clip;
+}
+@media (max-width: 680px) {
+  .ser-page .ser-filter-card .ser-field-orden {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .ser-page .ser-filter-card .ser-field-orden select#serFiltroOrden {
+    width: auto;
+    min-width: 108px;
+    max-width: none;
+  }
+}
+
+/* 5. Casilla unica Todos los lotes dentro del desplegable LOTE (solo Serologias) */
+.ser-page .lp-sel-fila {
+  margin-bottom: 2px;
+}
+.ser-page .lp-sel-check {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  margin: 0;
+  accent-color: var(--ser-primary);
+  cursor: pointer;
+}
+
+/* 6. SEROLOGIAS X ENFERMEDAD: selector de grafico activo, rejilla 1-4 y tarjeta activa */
+.ser-page .ser-xenf-grafico-activo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--ser-border);
+}
+.ser-page .ser-xenf-grafico-activo[hidden] { display: none !important; }
+.ser-page .ser-xenf-grafico-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.ser-page .ser-xenf-grafico-tab {
+  padding: 3px 9px;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 4px;
+  background: var(--ser-surface-alt);
+  color: var(--ser-ink-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ser-page .ser-xenf-grafico-tab:hover { border-color: var(--ser-primary); color: var(--ser-primary); }
+.ser-page .ser-xenf-grafico-tab.is-active {
+  border-color: var(--ser-primary);
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+  font-weight: 800;
+}
+.ser-page .ser-xenf-paneles-1 { grid-template-columns: minmax(0, 1fr); }
+.ser-page .ser-xenf-paneles-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ser-page .ser-xenf-paneles-3,
+.ser-page .ser-xenf-paneles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ser-page .ser-xenf-panel {
+  min-width: 0;
+  cursor: default;
+}
+.ser-page .ser-xenf-panel.is-activo {
+  border-color: var(--ser-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ser-primary) 45%, transparent), 0 4px 12px var(--ser-shadow);
+}
+.ser-page .ser-xenf-panel-head {
+  cursor: pointer;
+}
+.ser-page .ser-xenf-panel-editando {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ser-primary-soft);
+  color: var(--ser-primary);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.ser-page .ser-xenf-panel-editando[hidden] { display: none !important; }
+.ser-page .ser-xenf-panel-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--ser-muted);
+}
+.ser-page .ser-xenf-panel-cerrar {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font-size: 15px;
+  line-height: 1;
+}
+@media (max-width: 1000px) {
+  .ser-page .ser-xenf-paneles-2,
+  .ser-page .ser-xenf-paneles-3,
+  .ser-page .ser-xenf-paneles-4 { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 680px) {
+  .ser-page .ser-xenf-panel-meta { display: block; }
+}
+
+/* RONDA 2026-12-29: SEROLOGIAS-PRODUCCION compacta y con mas area real de barras */
+.ser-page .ser-analisis {
+  gap: 5px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-filtros {
+  padding: 6px 9px;
+  margin-bottom: 0;
+}
+.ser-page #serVistaAnalisis .ser-analisis-filtros-head {
+  margin-bottom: 3px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-fila-enfermedad {
+  gap: 3px;
+  margin-bottom: 4px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-fila-controles {
+  gap: 4px 8px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-lotes-barra {
+  margin-top: 3px;
+  padding-top: 3px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-chart-card {
+  padding: 6px 8px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-ref-strip {
+  min-height: 18px;
+  margin-bottom: 2px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-leyenda {
+  margin: 0 0 3px;
+  padding: 2px 2px;
+}
+.ser-page #serVistaAnalisis .ser-analisis-chart-wrap {
+  height: 500px;
+}
+@media (max-width: 992px) {
+  .ser-page #serVistaAnalisis .ser-analisis-chart-wrap {
+    height: 380px;
+  }
+}
+@media (max-width: 680px) {
+  .ser-page #serVistaAnalisis .ser-analisis-chart-wrap {
+    height: 360px;
+  }
+}
+
+/* Modal de detalle: orden y bloques equivalentes al formulario */
+#serModalMedicion .modal-dialog { max-width: min(97vw, 1240px); }
+#serModalMedicion .modal-body { overflow-y: auto; }
+.ser-lectura-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ser-lectura-seccion { border: 1px solid var(--ser-border); border-radius: 10px; padding: 12px 14px 14px; background: var(--ser-surface); min-width: 0; }
+.ser-lectura-head { margin-bottom: 10px; }
+.ser-lectura-head h2 { margin: 0; font-size: 0.94rem; font-weight: 750; color: var(--ser-ink); }
+.ser-lectura-head p { margin: 2px 0 0; font-size: 0.72rem; color: var(--ser-muted); line-height: 1.4; }
+.ser-lectura-fechas { margin-bottom: 10px; }
+.ser-lectura-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; align-items: start; min-width: 0; }
+.ser-lectura-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ser-lectura-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0; color: var(--ser-ink-2); line-height: 1.25; }
+.ser-lectura-valor, .ser-lectura-valor-contenido { min-height: 34px; padding: 7px 9px; border: 1px solid var(--ser-border); border-radius: 8px; background: var(--ser-surface-alt); color: var(--ser-ink); font-size: 0.78rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.ser-lectura-valor-contenido { padding: 0; border: 0; background: transparent; min-height: 0; }
+.ser-lectura-contexto { grid-column: 1 / -1; margin-top: 2px; gap: 10px 14px; }
+.ser-lectura-contexto > .ser-lectura-campo { min-width: 0; }
+.ser-lectura-contexto .ser-lectura-valor-contenido { min-height: 96px; padding: 8px 10px; border: 1px solid var(--ser-border); border-radius: 8px; background: var(--ser-surface-alt); }
+.ser-lectura-obs { white-space: pre-wrap; font-weight: 600; font-size: 0.78rem; line-height: 1.45; min-height: 80px; }
+.ser-lectura-pdf-archivo { display: flex; flex-direction: column; gap: 8px; }
+.ser-lectura-pdf-meta { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.ser-lectura-pdf-meta > i { font-size: 1.4rem; color: #c0392b; flex: 0 0 auto; }
+.ser-lectura-pdf-meta > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ser-lectura-pdf-meta span { font-size: 0.58rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ser-muted); }
+.ser-lectura-pdf-meta strong { font-size: 0.75rem; color: var(--ser-ink); overflow-wrap: anywhere; line-height: 1.3; }
+.ser-lectura-pdf-acciones { display: flex; flex-wrap: wrap; gap: 5px; }
+.ser-lectura-pdf-acciones .ser-btn { min-height: 28px; padding: 0 8px; font-size: 0.7rem; }
+.ser-lectura-pdf-vacio { display: flex; align-items: center; gap: 7px; min-height: 80px; justify-content: center; color: var(--ser-muted); font-size: 0.75rem; text-align: center; }
+.ser-lectura-pdf-vacio i { font-size: 1.2rem; }
+.ser-lote-info-lectura { margin-top: 12px; margin-bottom: 0; }
+.ser-lectura-subhead { margin: 14px 0 9px; padding-top: 11px; }
+.ser-lectura-hist-toolbar { margin-bottom: 6px; }
+.ser-lectura-hist-scroll { overflow-x: auto; padding-bottom: 4px; margin-bottom: 4px; }
+.ser-lectura-hist-grid { display: grid; grid-template-columns: repeat(19, minmax(48px, 1fr)); gap: 4px; min-width: 960px; }
+.ser-lectura-hist-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 3px; border: 1px solid var(--ser-border); border-radius: 6px; background: var(--ser-surface-alt); min-width: 0; }
+.ser-lectura-hist-cell span { font-size: 0.62rem; font-weight: 750; color: var(--ser-muted); }
+.ser-lectura-hist-cell strong { font-size: 0.74rem; color: var(--ser-ink); font-variant-numeric: tabular-nums; }
+.ser-lectura-hist-cell.is-zero strong { color: var(--ser-muted); font-weight: 500; }
+.ser-lectura-chart-title { margin-top: 8px; }
+.ser-lectura-chart-wrap { height: 230px; }
+.ser-lectura-alerta-anulada { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; padding: 7px 9px; border: 1px solid var(--ser-border-strong); border-radius: 8px; background: var(--ser-surface-alt); color: var(--ser-ink-2); font-size: 0.72rem; font-weight: 650; line-height: 1.35; }
+@media (max-width: 1000px) {
+  .ser-lectura-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ser-lectura-fechas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  #serModalMedicion .modal-dialog { max-width: calc(100vw - 0.8rem); }
+  .ser-lectura-seccion { padding: 10px; }
+  .ser-lectura-grid { grid-template-columns: 1fr; }
+  .ser-lectura-fechas { grid-template-columns: 1fr; gap: 8px; }
+  .ser-lectura-contexto { grid-template-columns: 1fr; }
+  .ser-lectura-pdf-acciones .ser-btn { flex: 1 1 auto; justify-content: center; }
+  .ser-lectura-chart-wrap { height: 210px; }
+}
+
+/* ============================================================
+   RONDA 2026-12-30: PDF PRIMERO, COMPACIDAD, RANGO SEMANAL,
+   EXPORTAR PDF, FULLSCREEN LIMPIO Y BARRA X ENFERMEDAD
+   ============================================================ */
+
+/* 1. Formulario compacto con PDF como primer bloque */
+.ser-page .ser-form > .ser-card,
+#serPaginaFormulario .ser-form > .ser-card {
+  padding: 13px 15px;
+  margin-bottom: 11px;
+}
+.ser-page .ser-form .ser-card-head { margin-bottom: 10px; }
+.ser-page .ser-form .ser-form-subhead { margin-top: 14px; margin-bottom: 8px; }
+.ser-pdf-first { border-color: color-mix(in srgb, var(--ser-primary) 30%, var(--ser-border)); }
+.ser-pdf-first .ser-step { color: #b02a37; background: color-mix(in srgb, #b02a37 12%, transparent); }
+.ser-pdf-first-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 10px 16px;
+  align-items: end;
+  min-width: 0;
+}
+.ser-pdf-first-grid > .ser-field { min-width: 0; grid-column: auto; }
+.ser-pdf-first-grid .ser-contexto-pdf { display: flex; flex-direction: column; justify-content: flex-end; }
+.ser-pdf-feedback {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--ser-border);
+  border-radius: 6px;
+  background: var(--ser-surface-alt);
+  color: var(--ser-ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.ser-pdf-feedback[hidden] { display: none !important; }
+.ser-pdf-feedback.is-ok {
+  border-color: #9fd3ad;
+  background: #eef9f0;
+  color: #1b6534;
+}
+[data-bs-theme="dark"] .ser-pdf-feedback.is-ok {
+  border-color: #3a6b47;
+  background: #17291d;
+  color: #b9e8c4;
+}
+.ser-pdf-feedback.is-empty {
+  border-color: #e5c07b;
+  background: #fff7e0;
+  color: #7a5208;
+}
+[data-bs-theme="dark"] .ser-pdf-feedback.is-empty {
+  border-color: #6b5222;
+  background: #322512;
+  color: #ffd28a;
+}
+.ser-pdf-feedback.is-loading { color: var(--ser-muted); font-style: italic; }
+.ser-pdf-first-grid .ser-pdf-actual {
+  margin-top: 0;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+}
+.ser-grid-compact {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.ser-grid-compact > .ser-field { grid-column: auto; }
+.ser-grid-compact > .ser-obs-compact { grid-column: span 3; }
+.ser-grid-compact .ser-obs-compact .ser-textarea {
+  min-height: 62px;
+  height: 62px;
+  resize: vertical;
+}
+.ser-grid-compact .ser-obs-compact .ser-counter { margin-top: 1px; }
+@media (max-width: 1100px) {
+  .ser-grid-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ser-grid-compact > .ser-obs-compact { grid-column: span 3; }
+}
+@media (max-width: 900px) {
+  .ser-grid-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ser-grid-compact > .ser-obs-compact { grid-column: span 2; }
+}
+@media (max-width: 760px) {
+  .ser-pdf-first-grid { grid-template-columns: 1fr; align-items: start; }
+}
+@media (max-width: 680px) {
+  .ser-grid-compact { grid-template-columns: 1fr; gap: 9px; }
+  .ser-grid-compact > .ser-obs-compact { grid-column: auto; }
+  .ser-pdf-first-grid { gap: 8px; }
+}
+
+/* 4. Rango de semanas compacto en SEROLOGIAS-PRODUCCION */
+.ser-page #serVistaAnalisis .ser-analisis-field-semana {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.ser-page .ser-analisis-semana-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.ser-page .ser-analisis-filtros .ser-analisis-semana-range .ser-input {
+  width: 62px;
+  min-width: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+  text-align: center;
+  font-size: 11px;
+  color-scheme: light;
+}
+[data-bs-theme="dark"] .ser-page .ser-analisis-filtros .ser-analisis-semana-range .ser-input {
+  color-scheme: dark;
+}
+.ser-page .ser-analisis-semana-range span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ser-muted);
+}
+@media (max-width: 680px) {
+  .ser-page #serVistaAnalisis .ser-analisis-field-semana {
+    flex: 1 1 100%;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+  }
+  .ser-page #serVistaAnalisis .ser-analisis-semana-range { flex: 1 1 auto; }
+  .ser-page #serVistaAnalisis .ser-analisis-semana-range .ser-input {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
+
+/* 8. Pantalla completa limpia en las 3 vistas */
+.ser-fs-contenido.ser-pantalla-completa .ser-miga,
+.ser-fs-contenido.ser-pantalla-completa .ser-head,
+.ser-fs-contenido.ser-pantalla-completa .ser-tabs {
+  display: none !important;
+}
+.ser-fs-contenido.ser-pantalla-completa #serVistaAnalisis .ser-analisis-filtros-head {
+  display: none !important;
+}
+.ser-fs-contenido.ser-pantalla-completa { padding-top: 7px; }
+.ser-fs-salir {
+  display: none;
+  position: fixed;
+  top: 8px;
+  right: 10px;
+  z-index: 1055;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid var(--ser-border-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ser-surface) 90%, transparent);
+  color: var(--ser-ink-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  opacity: 0.92;
+}
+.ser-fs-salir:not([hidden]) { display: inline-flex; }
+.ser-fs-salir:hover,
+.ser-fs-salir:focus-visible {
+  color: var(--ser-primary);
+  border-color: var(--ser-primary);
+  opacity: 1;
+}
+@media (max-width: 680px) {
+  .ser-fs-salir { top: 4px; right: 4px; min-height: 24px; padding: 2px 7px; font-size: 9px; }
+}
+
+/* 11. Acciones inferiores integradas en la barra de filtros X ENFERMEDAD */
+.ser-page .ser-xenf-acciones-inferiores {
+  justify-content: flex-start;
+  margin-left: 0;
+  width: 100%;
+  padding-top: 5px;
+  border-top: 1px dashed var(--ser-border);
+  gap: 5px 8px;
+}
+.ser-page .ser-xenf-acciones-inferiores .ser-xenf-grafico-activo {
+  width: auto;
+  padding-bottom: 0;
+  margin: 0;
+  border-bottom: 0;
+  flex: 1 1 auto;
+}
+.ser-page .ser-xenf-acciones-inferiores .ser-xenf-enf-botones {
+  flex: 0 1 auto;
+}
+@media (max-width: 680px) {
+  .ser-page .ser-xenf-acciones-inferiores .ser-xenf-grafico-activo {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .ser-page .ser-xenf-acciones-inferiores .ser-xenf-paneles-count {
+    margin-left: auto;
+  }
+}
+
+#serExportarDropdown[hidden],
+#serBtnExportarPdfVista[hidden],
+#serBtnNuevaMedicion[hidden] {
+  display: none !important;
 }

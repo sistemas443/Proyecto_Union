@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import io
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from flask import (
-    abort, flash, make_response, redirect, render_template, request, send_file,
-    url_for,
+    abort, flash, jsonify, make_response, redirect, render_template, request,
+    send_file, url_for,
 )
 
 from models.serologias import adjuntos, services
@@ -44,6 +45,28 @@ def _redirigir_si_sin_edicion():
     return None
 
 
+def _hoy_colombia() -> date:
+    """Fecha actual en zona horaria local de Colombia."""
+    try:
+        return datetime.now(ZoneInfo('America/Bogota')).date()
+    except Exception:
+        return (datetime.utcnow() - timedelta(hours=5)).date()
+
+
+def _fecha_registro_display(existente=None) -> str:
+    """Texto readonly de fecha de registro: hoy en creación o creado_en en edición."""
+    if existente and existente.get('creado_en'):
+        valor = existente.get('creado_en')
+        if isinstance(valor, datetime):
+            return valor.strftime('%d/%m/%Y %H:%M')
+        if isinstance(valor, date):
+            return valor.strftime('%d/%m/%Y')
+        texto = str(valor).strip()
+        if texto:
+            return texto.replace('T', ' ')[:16]
+    return _hoy_colombia().strftime('%d/%m/%Y')
+
+
 @serologias_bp.route('/proceso-seguimiento-lotes/serologias/')
 @serologias_bp.route('/proceso-seguimiento-lotes/serologias')
 @login_requerido
@@ -57,16 +80,42 @@ def listado():
         flash(exc.mensaje, 'warning')
         return redirect(url_for('serologias.listado'))
 
-    semanas = services.listar_semanas_disponibles(filtros)
-    if filtros.get('semana') is not None and filtros['semana'] not in semanas:
-        filtros['semana'] = None
-
     modo_listado = (
         'continuo'
         if str(request.args.get('modo') or '').strip().lower() in ('continuo', 'continuo-todos', 'todo')
         else 'paginas'
     )
+    vista_raw = str(request.args.get('vista') or '').strip().lower()
+    if vista_raw == 'analisis':
+        vista_inicial = 'analisis'
+    elif vista_raw in (
+        'serologias-x-enfermedad', 'serologias_x_enfermedad', 'x-enfermedad',
+    ):
+        vista_inicial = 'serologias-x-enfermedad'
+    else:
+        vista_inicial = 'listado'
+
     consulta_realizada = services.hay_consulta(filtros)
+    # Al abrir directamente una pestaña de gráficos sin filtros de Listado
+    # General, no se calculan ni serializan opciones/tabla del listado. Esos
+    # datos se piden de forma diferida al cambiar a la pestaña Listado.
+    listado_diferido = bool(vista_inicial != 'listado' and not consulta_realizada)
+    if listado_diferido:
+        opciones_filtros = {
+            'lotes': [], 'enfermedades': [], 'kits': [], 'laboratorios': [],
+            'semanas': [], 'fechas': [], 'codigos': [],
+        }
+        semanas = []
+    else:
+        # Una sola consulta a opciones filtrantes: de aquí salen también las
+        # semanas válidas (antes se repetía la consulta de semanas y otra de
+        # opciones, ambas sobre la vista).
+        opciones_filtros = services.opciones_filtros_disponibles(filtros)
+        semanas = [int(s) for s in (opciones_filtros.get('semanas') or [])]
+        if filtros.get('semana') is not None and filtros['semana'] not in semanas:
+            filtros['semana'] = None
+            opciones_filtros = services.opciones_filtros_disponibles(filtros)
+            semanas = [int(s) for s in (opciones_filtros.get('semanas') or [])]
     try:
         pagina = max(1, int(request.args.get('pagina') or 1))
     except (TypeError, ValueError):
@@ -108,18 +157,11 @@ def listado():
                 'pares_enfermedad_kit': 0,
             },
         }
-    opciones_filtros = services.opciones_filtros_disponibles(filtros)
-    catalogos = services.listar_catalogos_filtros()
     query_filtros = services.construir_query_filtros(filtros)
     orden = filtros.get('orden', 'desc')
     paginas = int(resultado.get('paginas') or 1)
     pagina_actual = int(resultado.get('pagina') or 1)
     paginas_lista = services.paginas_visibles(pagina_actual, paginas)
-    vista_inicial = (
-        'analisis'
-        if str(request.args.get('vista') or '').strip().lower() == 'analisis'
-        else 'listado'
-    )
 
     return render_template(
         'serologias/listado.html',
@@ -142,7 +184,6 @@ def listado():
         semanas=opciones_filtros.get('semanas') or semanas,
         fechas=opciones_filtros.get('fechas') or [],
         lotes=opciones_filtros.get('lotes') or [],
-        catalogos=catalogos,
         opciones_filtros=opciones_filtros,
         query_filtros=query_filtros,
         puede_editar=puede_editar(),
@@ -150,6 +191,7 @@ def listado():
         puede_anular=puede_eliminar(),
         tab_activa='listado',
         vista_inicial=vista_inicial,
+        listado_diferido=listado_diferido,
     )
 
 
@@ -164,7 +206,8 @@ def nueva():
     lotes = services.listar_lotes_selector()
     catalogos = services.listar_catalogos_formulario(None)
     valores = services.valores_formulario(None)
-    hoy = date.today().isoformat()
+    hoy_obj = _hoy_colombia()
+    hoy = hoy_obj.isoformat()
     valores['fecha'] = hoy
     return render_template(
         'serologias/formulario.html',
@@ -174,6 +217,8 @@ def nueva():
         lotes=lotes,
         catalogos=catalogos,
         fecha_max=hoy,
+        fecha_registro=_fecha_registro_display(None),
+        fecha_registro_hoy=hoy_obj.strftime('%d/%m/%Y'),
         puede_editar=True,
         puede_eliminar=puede_eliminar(),
         puede_anular=puede_eliminar(),
@@ -200,6 +245,7 @@ def editar(id_medicion: int):
     lotes = services.listar_lotes_selector()
     catalogos = services.listar_catalogos_formulario(existente)
     valores = services.valores_formulario(existente)
+    hoy_obj = _hoy_colombia()
     return render_template(
         'serologias/formulario.html',
         modo='editar',
@@ -207,7 +253,9 @@ def editar(id_medicion: int):
         valores=valores,
         lotes=lotes,
         catalogos=catalogos,
-        fecha_max=date.today().isoformat(),
+        fecha_max=hoy_obj.isoformat(),
+        fecha_registro=_fecha_registro_display(existente),
+        fecha_registro_hoy=hoy_obj.strftime('%d/%m/%Y'),
         puede_editar=True,
         puede_eliminar=puede_eliminar(),
         puede_anular=puede_eliminar(),
@@ -252,7 +300,8 @@ def exportar_excel():
         flash(exc.mensaje, 'warning')
         return redirect(url_for('serologias.listado'))
 
-    contenido = services.exportar_mediciones_excel(filtros)
+    columnas = request.args.get('columnas')
+    contenido = services.exportar_mediciones_excel(filtros, columnas=columnas)
     nombre = f"Serologias_{datetime.now():%Y%m%d_%H%M%S}.xlsx"
     respuesta = send_file(
         io.BytesIO(contenido),
@@ -277,8 +326,41 @@ def exportar_pdf():
         flash(exc.mensaje, 'warning')
         return redirect(url_for('serologias.listado'))
 
-    contenido = services.exportar_mediciones_pdf(filtros)
+    columnas = request.args.get('columnas')
+    contenido = services.exportar_mediciones_pdf(filtros, columnas=columnas)
     nombre = f"Serologias_{datetime.now():%Y%m%d_%H%M%S}.pdf"
+    respuesta = send_file(
+        io.BytesIO(contenido),
+        mimetype=MIMETYPE_PDF,
+        as_attachment=True,
+        download_name=nombre,
+        max_age=0,
+    )
+    respuesta.headers['Cache-Control'] = 'private, no-store, max-age=0'
+    return respuesta
+
+
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/exportar-vista.pdf', methods=['POST'],
+)
+@serologias_bp.route('/api/serologias/exportar-vista-pdf', methods=['POST'])
+@login_requerido
+def exportar_vista_pdf():
+    """Genera el PDF horizontal de SEROLOGIAS-PRODUCCION o X ENFERMEDAD."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        contenido = services.exportar_reporte_grafico_pdf(payload)
+    except ErrorValidacion as exc:
+        respuesta = jsonify({
+            'status': 'error',
+            'msg': exc.mensaje,
+            'errores': exc.errores,
+        })
+        respuesta.status_code = exc.codigo or 400
+        return respuesta
+    vista = str(payload.get('vista') or 'grafico').strip().lower()
+    etiqueta = 'X_ENFERMEDAD' if 'x' in vista else 'PRODUCCION'
+    nombre = f"Serologias_{etiqueta}_{datetime.now():%Y%m%d_%H%M%S}.pdf"
     respuesta = send_file(
         io.BytesIO(contenido),
         mimetype=MIMETYPE_PDF,

@@ -3,7 +3,7 @@
 {% block title %}{{ 'Editar medición' if modo == 'editar' else 'Nueva medición' }} · Serologías — Avícola San Martín{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=27">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=46">
 {% endblock %}
 
 {% block content %}
@@ -39,8 +39,10 @@
         data-url-catalogo-enfermedad="{{ url_for('serologias.api_crear_catalogo', tipo='enfermedad') }}"
         data-url-catalogo-laboratorio="{{ url_for('serologias.api_crear_catalogo', tipo='laboratorio') }}"
         data-url-catalogo-kit="{{ url_for('serologias.api_crear_catalogo', tipo='kit') }}"
+        data-url-extraer-pdf="{{ url_for('serologias.api_extraer_pdf') }}"
         data-fecha-max="{{ fecha_max }}"
         data-fecha-hoy="{{ fecha_max }}"
+        data-fecha-registro-hoy="{{ fecha_registro_hoy }}"
         data-quien-diligencia-default="{{ valores.id_quien_diligencia if modo == 'nuevo' else '' }}"
         data-granja-existente="{{ '1' if existente and existente.granja_sede else '0' }}"
         data-pos-existente="{{ '1' if existente and (existente.muestras_negativas is not none or existente.muestras_positivas is not none) else '0' }}"
@@ -48,24 +50,99 @@
 
     <input type="hidden" name="id_medicion" id="serIdMedicion" value="{{ existente.id if existente else '' }}">
 
+    <!-- PASO INICIAL: PDF COMO PRIMER CAMPO DEL FORMULARIO -->
+    <section class="ser-card ser-pdf-first" aria-labelledby="serTituloPdf">
+      <div class="ser-card-head ser-pdf-first-head">
+        <span class="ser-step" aria-hidden="true"><i class='bx bxs-file-pdf'></i></span>
+        <div>
+          <h2 id="serTituloPdf">Adjuntar PDF</h2>
+          <p>Opcional. Si el PDF contiene texto, se intentarán detectar automáticamente los campos con coincidencia clara; siempre puedes corregirlos antes de guardar.</p>
+        </div>
+      </div>
+      <div class="ser-pdf-first-grid">
+        <div class="ser-field ser-pdf-input-field">
+          <label class="ser-label" for="serPdf">Adjuntar PDF <span class="ser-opt">(opcional, máximo 10 MB)</span></label>
+          <input type="file" class="form-control ser-input" id="serPdf" name="pdf"
+                 accept=".pdf,application/pdf">
+          <div class="ser-help">Se valida extensión .pdf, MIME application/pdf y cabecera %PDF-. En edición, si seleccionas otro archivo reemplaza el actual.</div>
+          <div class="ser-error" data-error-for="pdf" aria-live="polite"></div>
+          <div class="ser-pdf-feedback" id="serPdfAutocompletado" role="status" aria-live="polite" hidden></div>
+        </div>
+
+        <div class="ser-field ser-contexto-pdf">
+          <div class="ser-pdf-actual" id="serPdfActual"
+               {% if not existente or not existente.id_adjunto %}hidden{% endif %}>
+            <i class='bx bxs-file-pdf' aria-hidden="true"></i>
+            <div class="ser-pdf-meta">
+              <span>Adjunto actual</span>
+              <strong id="serPdfNombre">{{ existente.adjunto_nombre if existente and existente.id_adjunto else '' }}</strong>
+            </div>
+            <a class="ser-btn ser-btn-ghost ser-btn-sm" id="serPdfVer" target="_blank" rel="noopener"
+               {% if existente and existente.id_adjunto %}href="{{ url_for('serologias.adjunto', id_adjunto=existente.id_adjunto) }}"{% else %}href="#"{% endif %}>
+              <i class='bx bx-show'></i> Ver
+            </a>
+            <a class="ser-btn ser-btn-ghost ser-btn-sm" id="serPdfDescargar"
+               {% if existente and existente.id_adjunto %}href="{{ url_for('serologias.adjunto', id_adjunto=existente.id_adjunto, descargar=1) }}"{% else %}href="#"{% endif %}>
+              <i class='bx bx-download'></i> Descargar
+            </a>
+            {% if existente and existente.id_adjunto and puede_eliminar %}
+            <button type="button" class="ser-btn ser-btn-danger-ghost ser-btn-sm" id="serPdfEliminar"
+                    data-url="{{ url_for('serologias.api_eliminar_adjunto_medicion', id_medicion=existente.id) }}">
+              <i class='bx bx-trash'></i> Eliminar PDF
+            </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- SECCIÓN 1: DATOS PRINCIPALES Y RESULTADOS -->
     <section class="ser-card" aria-labelledby="serTituloSeccion1">
       <div class="ser-card-head">
         <span class="ser-step" aria-hidden="true">1</span>
         <div>
           <h2 id="serTituloSeccion1">Datos principales y resultados</h2>
-          <p>Fecha de ingreso, identificación, sede, lote, edad, enfermedad, laboratorio, kit y resultados numéricos obligatorios.</p>
+          <p>Fechas de la medición, identificación, sede, lote, edad, enfermedad, laboratorio, kit, responsables, observaciones, PDF y resultados numéricos obligatorios.</p>
         </div>
       </div>
 
-      <div class="ser-grid">
+      <div class="ser-fechas-grid" role="group" aria-label="Fechas de la medición">
         <div class="ser-field">
-          <label class="ser-label" for="serFecha">Fecha de ingreso <span class="ser-req" aria-hidden="true">*</span></label>
+          <label class="ser-label" for="serFecha">Fecha de toma de muestras <span class="ser-req" aria-hidden="true">*</span></label>
           <input type="date" class="form-control ser-input" id="serFecha" name="fecha"
                  value="{{ valores.fecha }}" max="{{ fecha_max }}" required>
           <div class="ser-error" data-error-for="fecha" aria-live="polite"></div>
         </div>
 
+        <div class="ser-field">
+          <label class="ser-label" for="serFechaIngresoLab">Fecha ingreso laboratorio</label>
+          <input type="date" class="form-control ser-input" id="serFechaIngresoLab" name="fecha_ingreso_lab"
+                 value="{{ valores.fecha_ingreso_lab }}" max="{{ fecha_max }}">
+          <div class="ser-error" data-error-for="fecha_ingreso_lab" aria-live="polite"></div>
+        </div>
+
+        <div class="ser-field">
+          <label class="ser-label" for="serFechaAnalisisLab">Fecha análisis laboratorio</label>
+          <input type="date" class="form-control ser-input" id="serFechaAnalisisLab" name="fecha_analisis_lab"
+                 value="{{ valores.fecha_analisis_lab }}" max="{{ fecha_max }}">
+          <div class="ser-error" data-error-for="fecha_analisis_lab" aria-live="polite"></div>
+        </div>
+
+        <div class="ser-field">
+          <label class="ser-label" for="serFechaEmisionLab">Fecha de emisión resultado laboratorio</label>
+          <input type="date" class="form-control ser-input" id="serFechaEmisionLab" name="fecha_emision_lab"
+                 value="{{ valores.fecha_emision_lab }}" max="{{ fecha_max }}">
+          <div class="ser-error" data-error-for="fecha_emision_lab" aria-live="polite"></div>
+        </div>
+
+        <div class="ser-field">
+          <label class="ser-label" for="serFechaRegistro">Fecha de registro de datos</label>
+          <input type="text" class="form-control ser-input ser-input-readonly" id="serFechaRegistro"
+                 value="{{ fecha_registro }}" readonly aria-readonly="true" tabindex="-1">
+        </div>
+      </div>
+
+      <div class="ser-grid ser-grid-compact">
         <div class="ser-field">
           <label class="ser-label" for="serCodigo">Código / Historia <span class="ser-req" aria-hidden="true">*</span></label>
           <input type="text" class="form-control ser-input" id="serCodigo" name="codigo_historia"
@@ -138,6 +215,11 @@
                     title="Agregar enfermedad" aria-label="Agregar enfermedad">
               <i class='bx bx-plus'></i>
             </button>
+            <button type="button" class="ser-catalogo-btn js-ser-catalogo-gestion"
+                    data-tipo-catalogo="enfermedad" data-select-destino="serEnfermedad"
+                    title="Gestionar enfermedades" aria-label="Gestionar enfermedades">
+              <i class='bx bx-cog'></i>
+            </button>
             {% endif %}
           </div>
           <div class="ser-error" data-error-for="id_enfermedad" aria-live="polite"></div>
@@ -146,8 +228,9 @@
         <div class="ser-field">
           <label class="ser-label" for="serLaboratorio">Laboratorio <span class="ser-req" aria-hidden="true">*</span></label>
           <div class="ser-select-acciones">
-            <select class="form-select ser-input" id="serLaboratorio" name="id_laboratorio" required>
-              <option value="">-- Seleccione --</option>
+            <select class="form-select ser-input" id="serLaboratorio" name="id_laboratorio"
+                    data-valor-inicial="{{ valores.id_laboratorio }}" required>
+              <option value="">Seleccionar...</option>
               {% for lab in catalogos.laboratorio %}
               <option value="{{ lab.id }}" {% if valores.id_laboratorio == (lab.id|string) %}selected{% endif %}>
                 {{ lab.nombre }}{% if not lab.activo %} (inactivo){% endif %}
@@ -160,6 +243,11 @@
                     title="Agregar laboratorio" aria-label="Agregar laboratorio">
               <i class='bx bx-plus'></i>
             </button>
+            <button type="button" class="ser-catalogo-btn js-ser-catalogo-gestion"
+                    data-tipo-catalogo="laboratorio" data-select-destino="serLaboratorio"
+                    title="Gestionar laboratorios" aria-label="Gestionar laboratorios">
+              <i class='bx bx-cog'></i>
+            </button>
             {% endif %}
           </div>
           <div class="ser-error" data-error-for="id_laboratorio" aria-live="polite"></div>
@@ -168,8 +256,9 @@
         <div class="ser-field">
           <label class="ser-label" for="serKit">Kit ELISA <span class="ser-req" aria-hidden="true">*</span></label>
           <div class="ser-select-acciones">
-            <select class="form-select ser-input" id="serKit" name="id_kit" required>
-              <option value="">-- Seleccione --</option>
+            <select class="form-select ser-input" id="serKit" name="id_kit"
+                    data-valor-inicial="{{ valores.id_kit }}" required>
+              <option value="">Seleccionar...</option>
               {% for kit in catalogos.kit %}
               <option value="{{ kit.id }}" {% if valores.id_kit == (kit.id|string) %}selected{% endif %}>
                 {{ kit.nombre }}{% if not kit.activo %} (inactivo){% endif %}
@@ -182,12 +271,17 @@
                     title="Agregar kit ELISA" aria-label="Agregar kit ELISA">
               <i class='bx bx-plus'></i>
             </button>
+            <button type="button" class="ser-catalogo-btn js-ser-catalogo-gestion"
+                    data-tipo-catalogo="kit" data-select-destino="serKit"
+                    title="Gestionar kits ELISA" aria-label="Gestionar kits ELISA">
+              <i class='bx bx-cog'></i>
+            </button>
             {% endif %}
           </div>
           <div class="ser-error" data-error-for="id_kit" aria-live="polite"></div>
         </div>
 
-        <div class="ser-field ser-span-6">
+        <div class="ser-field">
           <label class="ser-label" for="serQuienDiligencia">Quien diligencia</label>
           <div class="nec-select-acciones ser-persona-select">
             <select id="serQuienDiligencia" name="id_quien_diligencia" data-catalogo="quien_diligencia">
@@ -209,7 +303,7 @@
           <div class="ser-error" data-error-for="id_quien_diligencia" aria-live="polite"></div>
         </div>
 
-        <div class="ser-field ser-span-6">
+        <div class="ser-field">
           <label class="ser-label" for="serTecnico">Tecnico</label>
           <div class="nec-select-acciones ser-persona-select">
             <select id="serTecnico" name="id_tecnico" data-catalogo="responsable">
@@ -231,15 +325,15 @@
           <div class="ser-help">Responsable de la toma de muestras</div>
           <div class="ser-error" data-error-for="id_tecnico" aria-live="polite"></div>
         </div>
-      </div>
 
-      <div class="ser-lote-info" id="serLoteInfo" hidden>
-        <div><span>Lote</span><strong data-info="lote">—</strong></div>
-        <div><span>Empresa</span><strong data-info="empresa">—</strong></div>
-        <div><span>Variedad</span><strong data-info="variedad">—</strong></div>
-        <div><span>Granja</span><strong data-info="granja">—</strong></div>
-        <div><span>Galpón</span><strong data-info="galpon">—</strong></div>
-        <div><span>Fecha base</span><strong data-info="fecha_base">—</strong></div>
+        <div class="ser-field ser-obs-compact">
+          <label class="ser-label" for="serObservaciones">Observaciones</label>
+          <textarea class="form-control ser-input ser-textarea" id="serObservaciones" name="observaciones"
+                    maxlength="500" rows="2"
+                    placeholder="Notas opcionales de la medición…">{{ valores.observaciones }}</textarea>
+          <div class="ser-counter"><span id="serObsContador">{{ valores.observaciones|length }}</span>/500</div>
+          <div class="ser-error" data-error-for="observaciones" aria-live="polite"></div>
+        </div>
       </div>
 
       <div class="ser-form-subhead">
@@ -249,7 +343,7 @@
         </div>
       </div>
 
-      <div class="ser-grid">
+      <div class="ser-grid ser-grid-compact">
         <div class="ser-field">
           <label class="ser-label" for="serMediaG">MediaG / PG <span class="ser-req" aria-hidden="true">*</span></label>
           <input type="number" class="form-control ser-input" id="serMediaG" name="media_g"
@@ -323,7 +417,7 @@
         </div>
       </div>
 
-      <div class="ser-grid">
+      <div class="ser-grid ser-grid-compact">
         <div class="ser-field">
           <label class="ser-label" for="serMuestrasNegativas">Muestras negativas <span class="ser-req" aria-hidden="true">*</span></label>
           <input type="number" class="form-control ser-input" id="serMuestrasNegativas" name="muestras_negativas"
@@ -361,83 +455,6 @@
       <div class="ser-error" data-error-for="positividad" aria-live="polite"></div>
     </section>
 
-    <!-- SECCIÓN 3: TRAZABILIDAD Y CONTEXTO SANITARIO -->
-    <section class="ser-card" aria-labelledby="serTituloSeccion3">
-      <div class="ser-card-head">
-        <span class="ser-step" aria-hidden="true">3</span>
-        <div>
-          <h2 id="serTituloSeccion3">Fechas de laboratorio y contexto</h2>
-          <p>Sección opcional y compacta: fechas de laboratorio, observaciones y PDF de respaldo.</p>
-        </div>
-      </div>
-
-      <details class="ser-accordion" id="serAcordeonContexto"
-               {% if existente and (existente.fecha_ingreso_lab or existente.fecha_analisis_lab or existente.fecha_emision_lab or existente.observaciones or existente.id_adjunto) %}open{% endif %}>
-        <summary>
-          <span><i class='bx bx-detail' aria-hidden="true"></i> Abrir fechas de laboratorio y contexto</span>
-          <em>Opcional</em>
-        </summary>
-        <div class="ser-accordion-body">
-          <div class="ser-grid">
-            <div class="ser-field ser-span-4">
-              <label class="ser-label" for="serFechaIngresoLab">Fecha ingreso laboratorio</label>
-              <input type="date" class="form-control ser-input" id="serFechaIngresoLab" name="fecha_ingreso_lab"
-                     value="{{ valores.fecha_ingreso_lab }}" max="{{ fecha_max }}">
-              <div class="ser-error" data-error-for="fecha_ingreso_lab" aria-live="polite"></div>
-            </div>
-
-            <div class="ser-field ser-span-4">
-              <label class="ser-label" for="serFechaAnalisisLab">Fecha análisis laboratorio</label>
-              <input type="date" class="form-control ser-input" id="serFechaAnalisisLab" name="fecha_analisis_lab"
-                     value="{{ valores.fecha_analisis_lab }}" max="{{ fecha_max }}">
-              <div class="ser-error" data-error-for="fecha_analisis_lab" aria-live="polite"></div>
-            </div>
-
-            <div class="ser-field ser-span-4">
-              <label class="ser-label" for="serFechaEmisionLab">Fecha de emisión resultado laboratorio</label>
-              <input type="date" class="form-control ser-input" id="serFechaEmisionLab" name="fecha_emision_lab"
-                     value="{{ valores.fecha_emision_lab }}" max="{{ fecha_max }}">
-              <div class="ser-error" data-error-for="fecha_emision_lab" aria-live="polite"></div>
-            </div>
-
-            <div class="ser-field ser-span-12">
-              <label class="ser-label" for="serObservaciones">Observaciones</label>
-              <textarea class="form-control ser-input ser-textarea" id="serObservaciones" name="observaciones"
-                        maxlength="500" rows="3"
-                        placeholder="Notas opcionales de la medición…">{{ valores.observaciones }}</textarea>
-              <div class="ser-counter"><span id="serObsContador">{{ valores.observaciones|length }}</span>/500</div>
-              <div class="ser-error" data-error-for="observaciones" aria-live="polite"></div>
-            </div>
-
-            <div class="ser-field ser-span-12">
-              <label class="ser-label" for="serPdf">Adjuntar PDF <span class="ser-opt">(opcional, solo respaldo visual sin extracción automática)</span></label>
-              <input type="file" class="form-control ser-input" id="serPdf" name="pdf"
-                     accept=".pdf,application/pdf">
-              <div class="ser-help">Máximo 10 MB. Se valida extensión .pdf, MIME application/pdf y cabecera %PDF-. Si en edición seleccionas otro archivo, reemplaza el actual.</div>
-              <div class="ser-error" data-error-for="pdf" aria-live="polite"></div>
-
-              <div class="ser-pdf-actual" id="serPdfActual"
-                   {% if not existente or not existente.id_adjunto %}hidden{% endif %}>
-                <i class='bx bxs-file-pdf' aria-hidden="true"></i>
-                <div class="ser-pdf-meta">
-                  <span>Adjunto actual</span>
-                  <strong id="serPdfNombre">{{ existente.adjunto_nombre if existente and existente.id_adjunto else '' }}</strong>
-                </div>
-                <a class="ser-btn ser-btn-ghost ser-btn-sm" id="serPdfVer" target="_blank" rel="noopener"
-                   {% if existente and existente.id_adjunto %}href="{{ url_for('serologias.adjunto', id_adjunto=existente.id_adjunto) }}"{% else %}href="#"{% endif %}>
-                  <i class='bx bx-show'></i> Ver
-                </a>
-                <a class="ser-btn ser-btn-ghost ser-btn-sm" id="serPdfDescargar"
-                   {% if existente and existente.id_adjunto %}href="{{ url_for('serologias.adjunto', id_adjunto=existente.id_adjunto, descargar=1) }}"{% else %}href="#"{% endif %}>
-                  <i class='bx bx-download'></i> Descargar
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </details>
-    </section>
-
     <div class="ser-form-actions">
       <a class="ser-btn ser-btn-ghost" href="{{ url_for('serologias.listado') }}">
         <i class='bx bx-x'></i> Cancelar
@@ -455,6 +472,54 @@
     </div>
   </form>
 
+  <!-- Modal interno de gestión de Enfermedad, Kit ELISA y Laboratorio -->
+  <div class="ser-catalogos-overlay" id="serModalCatalogos" hidden
+       data-puede-eliminar="{{ '1' if puede_eliminar else '0' }}">
+    <div class="ser-catalogos-dialog" role="dialog" aria-modal="true"
+         aria-labelledby="serCatalogosTitulo" tabindex="-1">
+      <div class="ser-catalogos-head">
+        <div>
+          <span class="ser-catalogos-kicker">Catálogo interno de Serologías</span>
+          <h2 id="serCatalogosTitulo">Gestionar catálogo</h2>
+        </div>
+        <button type="button" class="ser-catalogos-cerrar js-catalogos-cerrar" aria-label="Cerrar gestión de catálogo">
+          <i class="bx bx-x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <form class="ser-catalogos-nuevo" id="serCatalogosNuevoForm" autocomplete="off" novalidate data-form-propio>
+        <label class="ser-catalogos-label" for="serCatalogoNuevoCodigo" id="serCatalogosNuevoLabel">Agregar registro</label>
+        <div class="ser-catalogos-nuevo-row">
+          <input type="text" class="form-control ser-input" id="serCatalogoNuevoCodigo" name="codigo"
+                 maxlength="30" placeholder="Código" required aria-label="Código del nuevo registro">
+          <input type="text" class="form-control ser-input" id="serCatalogoNuevoNombre" name="nombre"
+                 maxlength="100" placeholder="Nombre" required aria-label="Nombre del nuevo registro">
+          <button type="submit" class="ser-btn ser-btn-primary ser-btn-sm" id="serCatalogoNuevoBtn">
+            <i class="bx bx-plus" aria-hidden="true"></i> Agregar
+          </button>
+        </div>
+      </form>
+      <div class="ser-catalogos-msg" id="serCatalogosMensaje" role="status" aria-live="polite"></div>
+      <div class="ser-catalogos-list-wrap">
+        <table class="ser-catalogos-table" aria-label="Registros del catálogo">
+          <thead>
+            <tr>
+              <th scope="col">Código</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="num">Mediciones asociadas</th>
+              <th scope="col" class="acciones">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="serCatalogosListado"></tbody>
+        </table>
+      </div>
+      <div class="ser-catalogos-foot">
+        <span class="ser-catalogos-resumen" id="serCatalogosResumen"></span>
+        <button type="button" class="ser-btn ser-btn-ghost ser-btn-sm js-catalogos-cerrar">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   {% include 'serologias/_modal_personas.html' %}
 </div>
 {% endblock %}
@@ -462,5 +527,5 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/necropsias/catalogo_select.js') }}"></script>
 <script src="{{ url_for('static', filename='js/serologias/personas_admin.js') }}?v=2"></script>
-<script src="{{ url_for('static', filename='js/serologias/formulario.js') }}?v=10"></script>
+<script src="{{ url_for('static', filename='js/serologias/formulario.js') }}?v=16"></script>
 {% endblock %}

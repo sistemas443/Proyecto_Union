@@ -9,15 +9,17 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from models import archivos
 from models.serologias.schemas import ErrorValidacion, PDF_MAX_BYTES, PDF_MIME
+
+_RAIZ_LEGADA = (
+    Path(__file__).resolve().parents[2] / 'respaldos' / 'serologias' / 'pdf'
+)
 
 
 def base_dir() -> Path:
-    """Carpeta raíz de adjuntos: respaldos/serologias/pdf (fuera de static)."""
-    override = os.environ.get('SEROLOGIAS_ARCHIVOS')
-    if override and override.strip():
-        return Path(override).expanduser().resolve()
-    return (Path(__file__).resolve().parents[2] / 'respaldos' / 'serologias' / 'pdf').resolve()
+    """Carpeta central de PDFs de serologías dentro de AVICOLA_ARCHIVOS."""
+    return Path(archivos.ruta_uploads('serologias', 'pdf'))
 
 
 def _dentro_de_raiz(ruta: Path, raiz: Path) -> bool:
@@ -26,6 +28,37 @@ def _dentro_de_raiz(ruta: Path, raiz: Path) -> bool:
         return os.path.commonpath([str(ruta), str(raiz)]) == str(raiz)
     except (TypeError, ValueError, OSError):
         return False
+
+
+def _texto_relativo_seguro(ruta_relativa) -> str:
+    """Normaliza una ruta de BD rechazando vacíos, .., rutas absolutas y NUL."""
+    texto = str(ruta_relativa or '').strip().replace('\\', '/')
+    if not texto or '\x00' in texto:
+        return ''
+    if texto.startswith('/') or re.match(r'^[A-Za-z]:', texto):
+        return ''
+    partes = [parte for parte in texto.split('/') if parte not in ('', '.')]
+    if not partes or any(parte == '..' for parte in partes):
+        return ''
+    return '/'.join(partes)
+
+
+def _validar_pdf_en_raiz(ruta: Path, raiz: Path) -> Path | None:
+    """Valida PDF regular, realpath contenido y padre directo dentro de raíz."""
+    try:
+        raiz_real = raiz.resolve()
+        ruta_real = ruta.resolve()
+    except OSError:
+        return None
+    if ruta_real.parent != raiz_real:
+        return None
+    if ruta_real.suffix.lower() != '.pdf':
+        return None
+    if not _dentro_de_raiz(ruta_real, raiz_real):
+        return None
+    if not ruta_real.is_file():
+        return None
+    return ruta_real
 
 
 def _nombre_original_limpio(filename: str) -> str:
@@ -80,10 +113,9 @@ def procesar_pdf(file_storage) -> dict[str, Any] | None:
         )
 
     nombre_archivo = f'{uuid.uuid4().hex}.pdf'
-    carpeta = base_dir()
-    carpeta.mkdir(parents=True, exist_ok=True)
+    carpeta = Path(archivos.asegurar(str(base_dir()))).resolve()
     ruta_abs = (carpeta / nombre_archivo).resolve()
-    if not _dentro_de_raiz(ruta_abs.parent, carpeta) or ruta_abs.parent != carpeta:
+    if not _dentro_de_raiz(ruta_abs, carpeta) or ruta_abs.parent != carpeta:
         raise ErrorValidacion(
             'No se pudo resolver una ruta segura para el adjunto.',
             {'pdf': 'Ruta no válida.'},
@@ -102,7 +134,7 @@ def procesar_pdf(file_storage) -> dict[str, Any] | None:
     return {
         'nombre_original': nombre_original,
         'nombre_archivo': nombre_archivo,
-        'ruta_relativa': nombre_archivo,
+        'ruta_relativa': f'uploads/serologias/pdf/{nombre_archivo}',
         'mime': PDF_MIME,
         'tamano_bytes': tamano,
         'hash_sha256': hashlib.sha256(datos).hexdigest(),
@@ -110,27 +142,49 @@ def procesar_pdf(file_storage) -> dict[str, Any] | None:
 
 
 def eliminar_pdf(ruta_relativa: str | None) -> None:
-    """Elimina un PDF solo si resuelve dentro de la carpeta base."""
-    if not ruta_relativa:
+    """Elimina un PDF válido dentro de la raíz central o legada autorizada."""
+    ruta = resolver_pdf(ruta_relativa)
+    if not ruta:
         return
     try:
-        raiz = base_dir()
-        ruta = (raiz / Path(ruta_relativa).name).resolve()
-        if _dentro_de_raiz(ruta, raiz) and ruta.parent == raiz and ruta.is_file():
-            ruta.unlink()
+        ruta.unlink()
     except OSError:
         pass
 
 
 def resolver_pdf(ruta_relativa: str | None) -> Path | None:
-    """Devuelve la ruta absoluta del PDF si existe dentro de la carpeta base."""
-    if not ruta_relativa:
+    """Resuelve un PDF canónico o legado con validación estricta de raíz."""
+    texto = _texto_relativo_seguro(ruta_relativa)
+    if not texto:
         return None
-    try:
-        raiz = base_dir()
-        ruta = (raiz / Path(ruta_relativa).name).resolve()
-        if _dentro_de_raiz(ruta, raiz) and ruta.parent == raiz and ruta.is_file():
-            return ruta
-    except OSError:
-        pass
+    nombre = Path(texto).name
+    if not nombre.lower().endswith('.pdf'):
+        return None
+
+    if texto.startswith('uploads/'):
+        resuelto = archivos.resolver_upload(texto)
+        if resuelto:
+            valido = _validar_pdf_en_raiz(Path(resuelto), base_dir())
+            if valido:
+                return valido
+        absoluto = archivos.ruta_desde_bd(texto)
+        if absoluto:
+            valido = _validar_pdf_en_raiz(Path(absoluto), base_dir())
+            if valido:
+                return valido
+        # Compatibilidad: un registro canónico cuyo archivo aún esté en la
+        # carpeta legada puede seguir resolviéndose por el nombre del archivo.
+        for raiz in (base_dir(), _RAIZ_LEGADA):
+            valido = _validar_pdf_en_raiz(raiz / nombre, raiz)
+            if valido:
+                return valido
+        return None
+
+    # Registros locales antiguos: ruta_relativa contiene solo <nombre>.pdf.
+    if '/' in texto:
+        return None
+    for raiz in (base_dir(), _RAIZ_LEGADA):
+        valido = _validar_pdf_en_raiz(raiz / nombre, raiz)
+        if valido:
+            return valido
     return None

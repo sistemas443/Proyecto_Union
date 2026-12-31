@@ -44,7 +44,7 @@ def puede_administrar() -> bool:
 
 
 def puede_eliminar() -> bool:
-    """Bandera explícita: solo Superadmin puede eliminar/anular mediciones."""
+    """Bandera explícita: solo Superadmin puede eliminar/anular mediciones, catálogos y adjuntos."""
     return session.get('user_rol') in ROLES_ADMIN
 
 

@@ -18,6 +18,8 @@
     '/api/serologias/filtros-disponibles';
   const urlAnalisis = pagina.dataset.urlAnalisis ||
     '/proceso-seguimiento-lotes/serologias/api/analisis-enfermedad-lote';
+  const urlXEnfermedad = pagina.dataset.urlXEnfermedad ||
+    '/proceso-seguimiento-lotes/serologias/api/serologias-x-enfermedad';
   const urlVistaGeneral = pagina.dataset.urlVistaGeneral ||
     '/proceso-seguimiento-lotes/serologias/api/vista-general';
 
@@ -35,12 +37,40 @@
   datosVista.grupos = Array.isArray(datosVista.grupos) ? datosVista.grupos : [];
 
   let filasPorId = new Map();
+  let filasPorGrupo = new Map();
+  let filasPorBloque = new Map();
+  let filasPorLote = new Map();
   let bloquesPorClave = new Map();
   let gruposPorClave = new Map();
+  let detallesPorId = new Map();
+  let tokenDetalle = 0;
+  let observadorLateralGraficos = null;
+  let frameOcultarTooltips = 0;
+  let inicializarOpcionesDiferidas = null;
+  let resumenListadoListo = false;
+
   function sincronizarMapasDatosVista() {
     filasPorId = new Map();
+    filasPorGrupo = new Map();
+    filasPorBloque = new Map();
+    filasPorLote = new Map();
     (datosVista.filas || []).forEach(function (fila) {
       filasPorId.set(Number(fila.id), fila);
+      const grupoClave = String(fila.grupo_clave || '');
+      if (grupoClave) {
+        if (!filasPorGrupo.has(grupoClave)) filasPorGrupo.set(grupoClave, []);
+        filasPorGrupo.get(grupoClave).push(fila);
+      }
+      const bloqueClave = String(fila.bloque_clave || '');
+      if (bloqueClave) {
+        if (!filasPorBloque.has(bloqueClave)) filasPorBloque.set(bloqueClave, []);
+        filasPorBloque.get(bloqueClave).push(fila);
+      }
+      const loteId = Number(fila.id_lote || 0);
+      if (loteId) {
+        if (!filasPorLote.has(loteId)) filasPorLote.set(loteId, []);
+        filasPorLote.get(loteId).push(fila);
+      }
     });
     bloquesPorClave = new Map();
     (datosVista.bloques || []).forEach(function (bloque) {
@@ -50,6 +80,7 @@
     (datosVista.grupos || []).forEach(function (grupo) {
       gruposPorClave.set(String(grupo.clave), grupo);
     });
+    detallesPorId = new Map();
   }
   sincronizarMapasDatosVista();
 
@@ -73,6 +104,7 @@
     bloqueEvolucion: null,
     histogramaIndividual: null,
     analisis: null,
+    xEnfermedad: null,
     laterales: []
   };
   let estadoDetalle = null;
@@ -90,13 +122,21 @@
   const estadoAnalisis = {
     datos: null,
     cargando: false,
+    abort: null,
     token: 0,
     enfermedadId: null,
     loteIds: [],
+    lotesExplicitos: false,
     kitId: null,
-    escala: '1-100',
-    vistaActual: 'listado'
+    semanaDesde: null,
+    semanaHasta: null,
+    metaGrafico: null,
+    vistaActual: 'listado',
+    reseleccionarTodos: false
   };
+  let exportandoPdfVista = false;
+  let timerSemanaAnalisis = 0;
+
 
   function escaparHtml(texto) {
     return String(texto == null ? '' : texto)
@@ -122,6 +162,12 @@
     const numero = Number(valor);
     if (!isFinite(numero)) return '—';
     return formatMiles(numero, decimales);
+  }
+
+  function referenciaPromedioAnalisis(refs) {
+    if (!refs) return null;
+    const valor = refs.ref_promedio != null ? refs.ref_promedio : refs.ref_prom_pg;
+    return valor == null ? null : valor;
   }
 
   function formatoEjeCompacto(valor) {
@@ -157,6 +203,210 @@
       tooltipBg: oscuro ? '#0f1419' : '#1f2937',
       tooltipInk: '#ffffff'
     };
+  }
+
+  const ORDEN_ENFERMEDAD_PRIORIDAD = { IBV: 1, ILT: 2, NDV: 3 };
+
+  function compararEnfermedadesFiltro(a, b) {
+    const codigoA = String((a && a.codigo) || '').trim().toUpperCase();
+    const codigoB = String((b && b.codigo) || '').trim().toUpperCase();
+    const prioridadA = ORDEN_ENFERMEDAD_PRIORIDAD[codigoA] || 4;
+    const prioridadB = ORDEN_ENFERMEDAD_PRIORIDAD[codigoB] || 4;
+    if (prioridadA !== prioridadB) return prioridadA - prioridadB;
+    if (codigoA !== codigoB) return codigoA < codigoB ? -1 : 1;
+    const nombreA = String((a && a.nombre) || '').trim().toUpperCase();
+    const nombreB = String((b && b.nombre) || '').trim().toUpperCase();
+    if (nombreA !== nombreB) return nombreA < nombreB ? -1 : 1;
+    return Number((a && a.id) || 0) - Number((b && b.id) || 0);
+  }
+
+  function formatearVariedadCorta(variedad) {
+    const texto = String(variedad || '').trim();
+    if (!texto) return '';
+    const upper = texto.toUpperCase();
+    if (upper.indexOf('HY LINE') !== -1 || upper.indexOf('HY-LINE') !== -1) return 'Hy-Line';
+    if (upper.indexOf('LOHMANN') !== -1) return 'Lohmann';
+    return texto.length > 18 ? texto.slice(0, 17).trim() + '?' : texto;
+  }
+
+  function crearMapaMetaLotes(data) {
+    const mapa = {};
+    function agregar(id, obj) {
+      if (id == null || id === '') return;
+      const clave = String(id);
+      const base = mapa[clave] || {};
+      if (obj) {
+        const variedad = String(obj.variedad || '').trim();
+        if (variedad) base.variedad = variedad;
+        const galpon = String(obj.galpon || obj.sububicacion_galpon || '').trim();
+        if (galpon) base.galpon = galpon;
+        if (obj.marca_galpon != null) base.marca_galpon = String(obj.marca_galpon || '').trim();
+        if (obj.nombre || obj.lote) base.nombre = String(obj.nombre || obj.lote || '').trim();
+        if (obj.fecha_encasetamiento) base.fecha_encasetamiento = String(obj.fecha_encasetamiento).slice(0, 10);
+        if (obj.fecha_recepcion) base.fecha_recepcion = String(obj.fecha_recepcion).slice(0, 10);
+        if (obj.fecha_base) base.fecha_base = String(obj.fecha_base).slice(0, 10);
+      }
+      mapa[clave] = base;
+    }
+    if (data && data.lotes_meta && typeof data.lotes_meta === 'object') {
+      Object.keys(data.lotes_meta).forEach(function (clave) {
+        agregar(clave, data.lotes_meta[clave]);
+      });
+    }
+    if (data && Array.isArray(data.lotes)) {
+      data.lotes.forEach(function (lote) { agregar(lote.id, lote); });
+    }
+    const seleccion = data && data.seleccion_actual ? data.seleccion_actual : null;
+    if (seleccion && Array.isArray(seleccion.lotes_ordenados)) {
+      seleccion.lotes_ordenados.forEach(function (lote) { agregar(lote.id, lote); });
+    }
+    if (seleccion && seleccion.lotes_meta && typeof seleccion.lotes_meta === 'object') {
+      Object.keys(seleccion.lotes_meta).forEach(function (clave) {
+        agregar(clave, seleccion.lotes_meta[clave]);
+      });
+    }
+    return mapa;
+  }
+
+  function fechaCronologicaInfo(info) {
+    if (!info) return '';
+    return String(
+      info.fecha_encasetamiento || info.fecha_recepcion || info.fecha_base || ''
+    ).slice(0, 10);
+  }
+
+  function compararInfoLotesCronologico(a, b) {
+    const infoA = a || {};
+    const infoB = b || {};
+    const fechaA = fechaCronologicaInfo(infoA);
+    const fechaB = fechaCronologicaInfo(infoB);
+    if (fechaA && fechaB && fechaA !== fechaB) return fechaA < fechaB ? -1 : 1;
+    if (fechaA && !fechaB) return -1;
+    if (!fechaA && fechaB) return 1;
+    const nombreA = String(infoA.nombre || infoA.lote_nombre || infoA.lote || '');
+    const nombreB = String(infoB.nombre || infoB.lote_nombre || infoB.lote || '');
+    const natural = compararLotesNatural(nombreA, nombreB);
+    if (natural) return natural;
+    return (Number(infoA.id || infoA.lote_id || 0)) - (Number(infoB.id || infoB.lote_id || 0));
+  }
+
+  function ordenarIdsLotesCronologico(ids, infoMap) {
+    const mapa = infoMap instanceof Map
+      ? infoMap
+      : new Map(Object.entries(infoMap || {}).map(function (par) {
+        return [Number(par[0]), par[1]];
+      }));
+    return (Array.isArray(ids) ? ids : []).slice().sort(function (a, b) {
+      const infoA = Object.assign({ id: Number(a) }, mapa.get(Number(a)) || {});
+      const infoB = Object.assign({ id: Number(b) }, mapa.get(Number(b)) || {});
+      return compararInfoLotesCronologico(infoA, infoB);
+    });
+  }
+
+  function formatearMortalidadPct(valor) {
+    if (valor == null || valor === '') return '—';
+    const numero = Number(valor);
+    if (!isFinite(numero)) return '—';
+    return numero.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }) + '%';
+  }
+
+  function construirHtmlTooltipMedicion(punto, info) {
+    const datos = punto || {};
+    const contexto = info || {};
+    const meta = contexto.meta || {};
+    const lote = String(contexto.loteNombre || datos.lote_nombre || '');
+    const semana = contexto.semana != null ? contexto.semana : datos.semana;
+    const filas = [
+      ['Variedad:', String(meta.variedad || '').trim() || '—'],
+      ['Marca galpón:', String(meta.marca_galpon || meta.marcaGalpon || '').trim() || '—'],
+      ['MediaG:', numeroODash(datos.media_g, 1)],
+      ['Fecha:', String(datos.fecha_display || datos.fecha || '—')],
+      ['%CV:', datos.cv_pct != null ? numeroODash(datos.cv_pct, 2) + '%' : '—'],
+      ['Mortalidad semanal:', formatearMortalidadPct(datos.mortalidad_semanal)],
+      ['Mortalidad acumulada:', formatearMortalidadPct(datos.mortalidad_acumulada)]
+    ];
+    return '<div class="ser-chart-tip-title">Lote ' + escaparHtml(lote) +
+      ' \u00b7 Semana ' + escaparHtml(String(semana == null ? '' : semana)) + '</div>' +
+      '<div class="ser-chart-tip-list">' +
+      filas.map(function (fila) {
+        return '<div class="ser-chart-tip-row"><span>' + escaparHtml(fila[0]) +
+          '</span><strong>' + escaparHtml(fila[1]) + '</strong></div>';
+      }).join('') +
+      '</div>';
+  }
+
+  function obtenerMetaLoteVista(idLote, loteNombre) {
+    const id = Number(idLote);
+    let item = null;
+    if (id && Array.isArray(datosVista.lotes)) {
+      item = datosVista.lotes.find(function (l) { return Number(l.id_lote) === id; }) || null;
+    }
+    if (!item && id && datosVista.lotes_meta && datosVista.lotes_meta[String(id)]) {
+      item = datosVista.lotes_meta[String(id)];
+    }
+    if (!item && loteNombre && Array.isArray(datosVista.lotes)) {
+      item = datosVista.lotes.find(function (l) {
+        return String(l.lote || '') === String(loteNombre);
+      }) || null;
+    }
+    const meta = {};
+    if (item) {
+      const variedad = String(item.variedad || '').trim();
+      if (variedad) meta.variedad = variedad;
+      const galpon = String(item.galpon || item.sububicacion_galpon || '').trim();
+      if (galpon) meta.galpon = galpon;
+    }
+    return meta;
+  }
+
+  function textoMetaCompacto(meta) {
+    if (!meta) return '';
+    const partes = [];
+    if (meta.galpon) partes.push(String(meta.galpon).trim());
+    const variedad = formatearVariedadCorta(meta.variedad);
+    if (variedad) partes.push(variedad);
+    return partes.filter(Boolean).join(' ? ');
+  }
+
+  function textoEtiquetaEjeAnalisis(segmento) {
+    const meta = segmento && segmento.meta ? segmento.meta : null;
+    const galpon = meta && meta.galpon ? String(meta.galpon).trim() : '';
+    if (galpon) return galpon;
+    return String(segmento && segmento.loteNombre || '').trim();
+  }
+
+  function techoEscalaAnalisis(chart) {
+    if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return 1;
+    let maxVisible = 0;
+    let hayVisible = false;
+    chart.data.datasets.forEach(function (dataset, indice) {
+      let visible = true;
+      try { visible = chart.isDatasetVisible(indice); } catch (error) { visible = true; }
+      if (!visible) return;
+      const datos = Array.isArray(dataset.data) ? dataset.data : [];
+      datos.forEach(function (valor) {
+        if (valor == null || valor === '') return;
+        const numero = Number(valor);
+        if (!isFinite(numero)) return;
+        hayVisible = true;
+        if (numero > maxVisible) maxVisible = numero;
+      });
+    });
+    if (!hayVisible || maxVisible <= 0) return 1;
+    return maxVisible * 1.03;
+  }
+
+  function colorTextoContraste(hex) {
+    const limpio = String(hex || '').replace('#', '');
+    if (limpio.length !== 6) return '#ffffff';
+    const r = parseInt(limpio.slice(0, 2), 16);
+    const g = parseInt(limpio.slice(2, 4), 16);
+    const b = parseInt(limpio.slice(4, 6), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.62 ? '#111111' : '#ffffff';
   }
 
   function enRangoSombra(bloque, indice) {
@@ -207,14 +457,13 @@
     return svg + '</svg>';
   }
 
-  function urlEditar(id) {
-    const tpl = pagina.dataset.urlEditarTpl || '';
-    return tpl.replace(/0\/editar$/, encodeURIComponent(String(id)) + '/editar');
-  }
-
   function urlEdicionMedicion(id) {
     const tpl = urlEdicionTpl || '/api/serologias/mediciones/0/edicion';
     return tpl.replace(/\/0\/edicion$/, '/' + encodeURIComponent(String(id)) + '/edicion');
+  }
+
+  function urlDetalleMedicion(id) {
+    return apiBase + '/' + encodeURIComponent(String(id)) + '/detalle';
   }
 
   function urlAdjunto(idAdjunto) {
@@ -222,21 +471,33 @@
     return tpl.replace(/\/0$/, '/' + encodeURIComponent(String(idAdjunto)));
   }
 
+  function urlEliminarPdf(idMedicion) {
+    const tpl = pagina.dataset.urlEliminarPdfTpl || '';
+    return tpl.replace(/\/0\/adjunto$/, '/' + encodeURIComponent(String(idMedicion)) + '/adjunto');
+  }
+
   function temaOscuro() {
     return document.documentElement.getAttribute('data-bs-theme') === 'dark';
   }
 
-  function colorSemana(indice, total) {
-    return AZUL_BARRA;
+  function neutralizarChartDestruido(chart) {
+    if (!chart) return;
+    try { chart.destroy(); } catch (error) { /* grafico ya destruido */ }
+    // Evita que el debounce interno de resize de Chart.js actualice un canvas liberado.
+    try {
+      chart.update = function () {};
+      chart.resize = function () {};
+    } catch (error) { /* objeto congelado */ }
   }
 
   function destruirGrafico(clave) {
     if (graficos[clave]) {
-      graficos[clave].destroy();
+      neutralizarChartDestruido(graficos[clave]);
       graficos[clave] = null;
     }
     if (clave === 'resumenHist') ocultarTooltipExterno('resumenHist');
     if (clave === 'resumenEvolucion') ocultarTooltipExterno('resumenEvolucion');
+    if (clave === 'analisis') ocultarTooltipExterno('analisis');
   }
 
   function opcionesTooltipBase(color) {
@@ -278,6 +539,16 @@
     ocultarTooltipExterno('resumenHist');
     ocultarTooltipExterno('resumenEvolucion');
     ocultarTooltipExterno('gruposTabla');
+    ocultarTooltipExterno('analisis');
+    ocultarTooltipExterno('xenf');
+  }
+
+  function programarOcultarTooltipsResumen() {
+    if (frameOcultarTooltips) return;
+    frameOcultarTooltips = window.requestAnimationFrame(function () {
+      frameOcultarTooltips = 0;
+      ocultarTooltipsResumen();
+    });
   }
 
   function crearManejadorTooltipExterno(clave, construirHtml) {
@@ -537,13 +808,14 @@
       const cantidad = esSemana
         ? nSemanas + ' ' + unidadSemana + ' apilada' + (nSemanas === 1 ? '' : 's')
         : nSemanas + ' ' + unidadSemana + ' consolidada' + (nSemanas === 1 ? '' : 's');
-      leyenda.textContent = cantidad + ' · ' + formatMiles(total) + ' sueros totales';
+      leyenda.textContent = cantidad;
     }
 
     graficos.resumenHist = new Chart(canvas, {
       type: 'bar',
       data: datos,
       options: {
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
@@ -581,127 +853,6 @@
         }
       }
     });
-  }
-
-  function datasetsEvolucion(evolucion, color) {
-    return [
-      {
-        label: 'PG (MediaG)',
-        data: evolucion.pg,
-        borderColor: color.primary,
-        backgroundColor: color.primary,
-        borderWidth: 2.4,
-        pointRadius: 2.5,
-        pointHoverRadius: 4,
-        pointBackgroundColor: color.primary,
-        tension: 0.25,
-        spanGaps: true,
-        yAxisID: 'y'
-      },
-      {
-        label: 'Máximo',
-        data: evolucion.maximo,
-        borderColor: color.max,
-        backgroundColor: color.max,
-        borderWidth: 1.4,
-        borderDash: [5, 3],
-        pointRadius: 2,
-        pointHoverRadius: 4,
-        pointBackgroundColor: color.max,
-        tension: 0.2,
-        spanGaps: true,
-        fill: false,
-        yAxisID: 'y'
-      },
-      {
-        label: 'Mínimo',
-        data: evolucion.minimo,
-        borderColor: color.min,
-        backgroundColor: color.rangeFill,
-        borderWidth: 1.4,
-        borderDash: [5, 3],
-        pointRadius: 2,
-        pointHoverRadius: 4,
-        pointBackgroundColor: color.min,
-        tension: 0.2,
-        spanGaps: true,
-        fill: '-1',
-        yAxisID: 'y'
-      },
-      {
-        label: '% CV',
-        data: evolucion.cv,
-        borderColor: color.cv,
-        backgroundColor: color.cv,
-        borderWidth: 1.8,
-        pointRadius: 2,
-        pointHoverRadius: 4,
-        pointBackgroundColor: color.cv,
-        tension: 0.25,
-        spanGaps: true,
-        yAxisID: 'y1'
-      }
-    ];
-  }
-
-  function opcionesEvolucion(color, evolucion) {
-    return {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      scales: {
-        x: {
-          grid: { display: false },
-          ticks: { color: color.text, font: { size: 10 } },
-          title: { display: true, text: 'Edad (semana)', color: color.text, font: { size: 10, weight: '600' } }
-        },
-        y: {
-          beginAtZero: true,
-          position: 'left',
-          grid: { color: color.grid },
-          ticks: {
-            color: color.text,
-            font: { size: 10 },
-            callback: function (valor) { return formatMiles(valor); }
-          },
-          title: { display: true, text: 'Títulos (PG / Mín / Máx)', color: color.text, font: { size: 10, weight: '600' } }
-        },
-        y1: {
-          beginAtZero: true,
-          position: 'right',
-          grid: { drawOnChartArea: false },
-          ticks: {
-            color: color.text,
-            font: { size: 10 },
-            callback: function (valor) { return formatMiles(valor, 1) + '%'; }
-          },
-          title: { display: true, text: '% CV', color: color.text, font: { size: 10, weight: '600' } }
-        }
-      },
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { color: color.text, boxWidth: 12, boxHeight: 8, font: { size: 10 } }
-        },
-        tooltip: Object.assign(opcionesTooltipBase(color), {
-          callbacks: {
-            title: function (items) {
-              if (!items.length) return '';
-              const idx = items[0].dataIndex;
-              const n = evolucion.n && evolucion.n[idx] ? evolucion.n[idx] : 0;
-              return 'Edad ' + evolucion.labels[idx] + (n ? ' (n=' + n + ')' : '');
-            },
-            label: function (ctx) {
-              const esCv = ctx.dataset.yAxisID === 'y1';
-              const valor = ctx.parsed.y;
-              if (valor == null) return ctx.dataset.label + ': —';
-              return ctx.dataset.label + ': ' +
-                (esCv ? formatMiles(valor, 1) + '%' : formatMiles(valor));
-            }
-          }
-        })
-      }
-    };
   }
 
   function renderizarEvolucionResumen(filas) {
@@ -754,6 +905,7 @@
         }]
       },
       options: {
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
@@ -798,10 +950,17 @@
 
   function destruirGraficosLaterales() {
     ocultarTooltipExterno('gruposTabla');
+    if (observadorLateralGraficos) {
+      try { observadorLateralGraficos.disconnect(); } catch (error) { /* sin observador */ }
+      observadorLateralGraficos = null;
+    }
     (graficos.laterales || []).forEach(function (chart) {
-      try { chart.destroy(); } catch (error) { /* gráfico ya destruido */ }
+      neutralizarChartDestruido(chart);
     });
     graficos.laterales = [];
+    document.querySelectorAll('.js-grafico-grupo').forEach(function (canvas) {
+      delete canvas.dataset.graficoTrabajado;
+    });
   }
 
   function esLayoutGraficaLateral() {
@@ -839,6 +998,8 @@
       canvasWrap.style.height = altura + 'px';
     });
     (graficos.laterales || []).forEach(function (chart) {
+      const canvas = chart && chart.canvas;
+      if (!canvas || !canvas.classList || !canvas.classList.contains('js-grafico-pg-bloque')) return;
       try { chart.resize(); } catch (error) { /* gráfico aún no montado */ }
     });
   }
@@ -857,10 +1018,12 @@
       observadorResizeBloques = null;
     }
     if (typeof ResizeObserver === 'undefined') return;
+    const tablas = document.querySelectorAll('.ser-bloques .ser-xls-table');
+    if (!tablas.length && !document.querySelector('.js-grafico-pg-bloque')) return;
     observadorResizeBloques = new ResizeObserver(function () {
       programarAjusteLaterales();
     });
-    document.querySelectorAll('.ser-bloques .ser-xls-table, #serTablaUnificada').forEach(function (tabla) {
+    tablas.forEach(function (tabla) {
       observadorResizeBloques.observe(tabla);
     });
   }
@@ -869,8 +1032,15 @@
     const idx = Number(dataPoints && dataPoints[0] && dataPoints[0].dataIndex);
     if (!Number.isFinite(idx)) return '';
     const semana = info.semanas[idx];
+    const metaLote = info.metaLote || {};
     let html = '<div class="ser-chart-tip-title">Semana/Edad: S' +
       escaparHtml(String(semana)) + '</div>';
+    if (metaLote.galpon) {
+      html += '<div class="ser-chart-tip-meta">Galpón: ' + escaparHtml(metaLote.galpon) + '</div>';
+    }
+    if (metaLote.variedad) {
+      html += '<div class="ser-chart-tip-meta">Variedad: ' + escaparHtml(metaLote.variedad) + '</div>';
+    }
     const kitsActivos = [];
     (dataPoints || []).forEach(function (punto) {
       if (!punto || !punto.dataset) return;
@@ -909,17 +1079,18 @@
 
   function crearGraficoGrupo(canvas) {
     if (!canvas || typeof Chart === 'undefined') return;
+    if (window.Chart && typeof Chart.getChart === 'function' && Chart.getChart(canvas)) return;
+    if (canvas.dataset && canvas.dataset.graficoTrabajado === '1') return;
     const clave = canvas.dataset ? String(canvas.dataset.grupoClave || '') : '';
     const wrap = canvas.parentElement;
     const vacio = wrap ? wrap.querySelector('.ser-grupo-chart-vacio') : null;
-    let filas = (datosVista.filas || []).filter(function (fila) {
-      return String(fila.grupo_clave || '') === clave;
-    });
+    const filas = (filasPorGrupo.get(clave) || []).slice();
     filas.sort(function (a, b) {
       return Number(a.semana || 0) - Number(b.semana || 0) ||
         String(a.fecha_iso || '').localeCompare(String(b.fecha_iso || '')) ||
         Number(a.id || 0) - Number(b.id || 0);
     });
+    if (canvas.dataset) canvas.dataset.graficoTrabajado = '1';
     const conPg = filas.some(function (f) { return f.media_g != null; });
     if (!filas.length || !conPg) {
       canvas.hidden = true;
@@ -934,7 +1105,7 @@
     }))).sort(function (a, b) { return a - b; });
     const kits = [];
     filas.forEach(function (fila) {
-      const nombre = String(fila.kit_nombre || '—');
+      const nombre = String(fila.kit_nombre || 'Sin especificar');
       if (!kits.some(function (k) { return k.nombre === nombre; })) {
         kits.push({ nombre: nombre, tono: Number(fila.kit_tono) || 0 });
       }
@@ -943,7 +1114,7 @@
     const stats = new Map();
     filas.forEach(function (fila) {
       const semana = Number(fila.semana || 0);
-      const kit = String(fila.kit_nombre || '—');
+      const kit = String(fila.kit_nombre || 'Sin especificar');
       const llave = semana + '|' + kit;
       if (!stats.has(llave)) {
         stats.set(llave, {
@@ -975,7 +1146,18 @@
         barPercentage: 0.82
       };
     });
-    const info = { semanas: semanas, kits: kits, stats: stats };
+    const metaLote = obtenerMetaLoteVista(
+      filas.length ? filas[0].id_lote : null,
+      filas.length ? filas[0].lote : ''
+    );
+    const metaLoteTexto = textoMetaCompacto(metaLote);
+    if (metaLoteTexto) {
+      const loteGrafico = filas.length ? filas[0].lote : '';
+      canvas.title = 'Lote ' + loteGrafico + ' \u00b7 ' + metaLoteTexto;
+      const ariaBase = canvas.getAttribute('aria-label') || 'Grafico PG por edad';
+      canvas.setAttribute('aria-label', ariaBase + ' \u00b7 Lote ' + loteGrafico + ' \u00b7 ' + metaLoteTexto);
+    }
+    const info = { semanas: semanas, kits: kits, stats: stats, metaLote: metaLote };
     const color = coloresTema();
     const compacto = filas.length <= 2;
     const mostrarLeyenda = kits.length > 1 && !compacto;
@@ -987,6 +1169,7 @@
         datasets: datasets
       },
       options: {
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
@@ -1050,8 +1233,21 @@
   }
 
   function crearGraficosGrupos() {
-    document.querySelectorAll('.js-grafico-grupo').forEach(function (canvas) {
-      crearGraficoGrupo(canvas);
+    const canvases = Array.from(document.querySelectorAll('.js-grafico-grupo'));
+    if (!canvases.length) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      canvases.forEach(function (canvas) { crearGraficoGrupo(canvas); });
+      return;
+    }
+    observadorLateralGraficos = new IntersectionObserver(function (entries, observador) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        observador.unobserve(entry.target);
+        crearGraficoGrupo(entry.target);
+      });
+    }, { root: null, rootMargin: '300px 0px', threshold: 0.01 });
+    canvases.forEach(function (canvas) {
+      observadorLateralGraficos.observe(canvas);
     });
   }
 
@@ -1059,9 +1255,11 @@
     destruirGraficosLaterales();
     if (typeof Chart === 'undefined') return;
     crearGraficosGrupos();
-    ajustarAlturaGraficosLaterales();
-    iniciarResizeObserverLaterales();
-    window.requestAnimationFrame(programarAjusteLaterales);
+    if (document.querySelector('.js-grafico-pg-bloque')) {
+      ajustarAlturaGraficosLaterales();
+      iniciarResizeObserverLaterales();
+      window.requestAnimationFrame(programarAjusteLaterales);
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -1091,20 +1289,77 @@
       '</div>';
   }
 
-  function granjaVariedad(fila) {
-    const granjas = [fila.granja_prod, fila.granja_lev].filter(Boolean).join(' / ');
-    return [granjas, fila.variedad].filter(Boolean).join(' · ') || '—';
+  function textoLectura(valor) {
+    if (valor == null) return '—';
+    const texto = String(valor).trim();
+    if (!texto || texto === 'null' || texto === 'None' || texto === 'undefined') return '—';
+    return texto;
   }
 
-  function botonesPdf(fila) {
+  function campoLectura(etiqueta, valor, claseExtra) {
+    return '<div class="ser-lectura-campo' + (claseExtra ? ' ' + claseExtra : '') + '">' +
+      '<span class="ser-lectura-label">' + escaparHtml(etiqueta) + '</span>' +
+      '<div class="ser-lectura-valor">' + escaparHtml(textoLectura(valor)) + '</div>' +
+    '</div>';
+  }
+
+  function campoLecturaHtml(etiqueta, html, claseExtra) {
+    return '<div class="ser-lectura-campo' + (claseExtra ? ' ' + claseExtra : '') + '">' +
+      '<span class="ser-lectura-label">' + escaparHtml(etiqueta) + '</span>' +
+      '<div class="ser-lectura-valor-contenido">' + html + '</div>' +
+    '</div>';
+  }
+
+  function bloquePdfDetalle(fila) {
+    let contenido;
     if (!fila.id_adjunto) {
-      return '<span class="ser-detalle-nota"><i class="bx bx-file"></i> Sin PDF adjunto.</span>';
+      contenido = '<div class="ser-lectura-pdf-vacio"><i class="bx bx-file" aria-hidden="true"></i>' +
+        '<span>Sin archivo PDF adjunto</span></div>';
+    } else {
+      const url = urlAdjunto(fila.id_adjunto);
+      const nombre = textoLectura(fila.adjunto_nombre || 'documento.pdf');
+      contenido = '<div class="ser-lectura-pdf-archivo">' +
+        '<div class="ser-lectura-pdf-meta">' +
+          '<i class="bx bxs-file-pdf" aria-hidden="true"></i>' +
+          '<div><span>Archivo adjunto</span><strong>' + escaparHtml(nombre) + '</strong></div>' +
+        '</div>' +
+        '<div class="ser-lectura-pdf-acciones">' +
+          '<a class="ser-btn ser-btn-secondary ser-btn-sm" href="' + escaparHtml(url) +
+            '" target="_blank" rel="noopener"><i class="bx bx-show"></i> Ver</a>' +
+          '<a class="ser-btn ser-btn-ghost ser-btn-sm" href="' + escaparHtml(url) +
+            '?descargar=1"><i class="bx bx-download"></i> Descargar</a>' +
+          (puedeEliminar
+            ? '<button type="button" class="ser-btn ser-btn-danger-ghost ser-btn-sm js-eliminar-pdf-inline" data-id="' +
+              escaparHtml(fila.id || '') + '" title="Eliminar PDF adjunto (solo Superadmin)">' +
+              '<i class="bx bx-trash"></i> Eliminar PDF</button>'
+            : '') +
+        '</div>' +
+      '</div>';
     }
-    const url = urlAdjunto(fila.id_adjunto);
-    return '<a class="ser-btn ser-btn-secondary ser-btn-sm" href="' + escaparHtml(url) +
-      '" target="_blank" rel="noopener"><i class="bx bx-show"></i> Ver PDF</a>' +
-      '<a class="ser-btn ser-btn-ghost ser-btn-sm" href="' + escaparHtml(url) +
-      '?descargar=1"><i class="bx bx-download"></i> Descargar PDF</a>';
+    return campoLecturaHtml('PDF adjunto', contenido, 'ser-lectura-campo-pdf');
+  }
+
+  function bloqueObservacionesDetalle(fila) {
+    const texto = textoLectura(fila.observaciones);
+    return campoLecturaHtml(
+      'Observaciones',
+      '<div class="ser-lectura-obs">' + escaparHtml(texto) + '</div>',
+      'ser-lectura-campo-obs'
+    );
+  }
+
+  function bloqueHistogramaDetalle(fila) {
+    const gs = Array.isArray(fila.g_valores)
+      ? fila.g_valores
+      : (Array.isArray(fila.histograma) ? fila.histograma : Array(19).fill(0));
+    let html = '<div class="ser-lectura-hist-scroll"><div class="ser-lectura-hist-grid" role="group" aria-label="Distribución g0 a g18">';
+    for (let i = 0; i < 19; i += 1) {
+      const valor = Math.max(0, Math.trunc(Number(gs[i]) || 0));
+      html += '<div class="ser-lectura-hist-cell' + (valor === 0 ? ' is-zero' : '') + '">' +
+        '<span>g' + i + '</span><strong>' + escaparHtml(formatMiles(valor)) + '</strong></div>';
+    }
+    html += '</div></div>';
+    return html;
   }
 
   function botonEditar(fila) {
@@ -1141,19 +1396,28 @@
     const gs = Array.isArray(fila.g_valores)
       ? fila.g_valores
       : (Array.isArray(fila.histograma) ? fila.histograma : Array(19).fill(0));
-    let heads = '';
-    let cells = '';
+    const grupo = gruposPorClave.get(String(fila.grupo_clave || ''));
+    const refInicio = grupo && grupo.ref_inicio != null ? Number(grupo.ref_inicio) : null;
+    const refFin = grupo && grupo.ref_fin != null ? Number(grupo.ref_fin) : null;
+    const cols = '<colgroup><col class="ser-g-guia-col"><col>' +
+      new Array(19).fill('<col>').join('') + '</colgroup>';
+    let heads = '<th class="ser-g-guia ser-g-guia-grupo" scope="col">Grupo</th>';
+    let cells = '<th class="ser-g-guia ser-g-guia-sueros" scope="row">Sueros</th>';
     for (let i = 0; i < 19; i += 1) {
       const valor = Math.max(0, Math.trunc(Number(gs[i]) || 0));
+      const enRef = refInicio != null && refFin != null && i >= refInicio && i <= refFin;
       heads += '<th class="ser-xls-th ser-xls-ghead num' +
+        (enRef ? ' ser-g-ref-hint' : '') +
         (i === 0 ? ' ser-col-gfirst' : '') + (i === 18 ? ' ser-col-glast' : '') +
-        '" title="Grupo de título ' + i + '">' + i + '</th>';
-      cells += '<td class="ser-xls-td ser-xls-gcell num' +
+        '" scope="col" title="Grupo de título ' + i + '">' + i + '</th>';
+      cells += '<td class="ser-xls-td ser-xls-gcell num ' +
+        (valor > 0 ? 'ser-g-valor' : 'ser-g-cero') +
         (i === 0 ? ' ser-col-gfirst' : '') + (i === 18 ? ' ser-col-glast' : '') +
         '" data-g="g' + i + '">' + (valor > 0 ? escaparHtml(String(valor)) : '') + '</td>';
     }
     return '<div class="ser-individual-g-wrap">' +
-      '<table class="ser-table ser-xls-table ser-individual-g-table" aria-label="Valores g0 a g18 de la medición">' +
+      '<table class="ser-table ser-xls-table ser-individual-g-table" aria-label="Grupo y sueros: valores g0 a g18 de la medición">' +
+        cols +
         '<thead><tr>' + heads + '</tr></thead>' +
         '<tbody><tr>' + cells + '</tr></tbody>' +
       '</table>' +
@@ -1194,6 +1458,7 @@
         datasets: [datasetPG]
       },
       options: {
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
         layout: compacta
@@ -1239,16 +1504,25 @@
               title: function (items) {
                 if (!items.length) return '';
                 const fila = ordenadas[items[0].dataIndex];
-                return 'Edad S' + fila.semana + ' · ' + (fila.fecha_display || '—');
+                const meta = obtenerMetaLoteVista(fila.id_lote, fila.lote);
+                const partes = ['Edad S' + fila.semana, fila.fecha_display || '—'];
+                if (meta.galpon) partes.push('Galpón ' + meta.galpon);
+                if (meta.variedad) partes.push('Variedad ' + meta.variedad);
+                return partes.join(' · ');
               },
               label: function (ctx) {
                 const fila = ordenadas[ctx.dataIndex];
-                return [
+                const meta = obtenerMetaLoteVista(fila.id_lote, fila.lote);
+                const lineas = [
+                  'Lote: ' + (fila.lote || '—'),
                   'Código: ' + (fila.codigo_historia || '—'),
                   'Edad: ' + fila.semana + ' sem',
                   'PG: ' + numeroODash(fila.media_g),
                   'CV: ' + numeroODash(fila.cv_pct, 1) + '%'
                 ];
+                if (meta.galpon) lineas.splice(1, 0, 'Galpón: ' + meta.galpon);
+                if (meta.variedad) lineas.splice(meta.galpon ? 2 : 1, 0, 'Variedad: ' + meta.variedad);
+                return lineas;
               }
             }
           })
@@ -1268,7 +1542,7 @@
         labels: LABELS_HIST,
         datasets: [{
           label: 'Sueros',
-          data: fila.histograma || [],
+          data: fila.histograma || fila.g_valores || [],
           backgroundColor: AZUL_BARRA,
           borderColor: AZUL_BARRA_BORDE,
           hoverBackgroundColor: AZUL_BARRA_HOVER,
@@ -1292,6 +1566,8 @@
             ticks: {
               color: color.text,
               font: { size: 10 },
+              stepSize: 1,
+              precision: 0,
               callback: function (valor) { return formatMiles(valor); }
             },
             title: { display: true, text: 'Sueros', color: color.text, font: { size: 10, weight: '600' } }
@@ -1323,111 +1599,147 @@
     return formatMiles(Number(valor));
   }
 
-  function tarjetaDetalle(titulo, icono, contenido, claseExtra) {
-    return '<section class="ser-detalle-card' + (claseExtra ? ' ' + claseExtra : '') + '">' +
-      '<h4 class="ser-detalle-card-title"><i class="bx ' + icono + '"></i> ' + escaparHtml(titulo) + '</h4>' +
-      contenido +
-      '</section>';
-  }
-
   function renderizarDetalleLectura(fila, mantenerModal) {
     estadoDetalle = fila;
     estadoDetalleEditando = false;
     datosEdicionDetalle = null;
     if (modalMedicionTitulo) {
-      modalMedicionTitulo.textContent = 'Evaluación ' + fila.codigo_historia +
-        ' · Lote ' + fila.lote;
+      modalMedicionTitulo.textContent = 'Evaluación ' + textoLectura(fila.codigo_historia) +
+        ' · Lote ' + textoLectura(fila.lote);
     }
     renderizarAccionesDetalle(fila, false);
 
-    const enfermedad = [fila.enfermedad_codigo, fila.enfermedad_nombre].filter(Boolean).join(' · ');
-    const granja = granjaVariedad(fila);
-    const pdfAcciones = fila.id_adjunto ? botonesPdf(fila) : '';
-
-    const sinPositividad = fila.muestras_negativas == null &&
-      fila.muestras_dudosas == null &&
-      fila.muestras_positivas == null;
+    const enfermedad = [textoLectura(fila.enfermedad_codigo), textoLectura(fila.enfermedad_nombre)]
+      .filter(function (parte) { return parte && parte !== '—'; })
+      .join(' · ') || '—';
+    const granjas = [fila.granja_prod, fila.granja_lev]
+      .map(function (valor) { return String(valor || '').trim(); })
+      .filter(Boolean)
+      .filter(function (valor, indice, lista) { return lista.indexOf(valor) === indice; })
+      .join(' / ');
+    const granja = granjas || textoLectura(fila.granja_sede);
+    const sede = textoLectura(fila.granja_sede || fila.granja_prod || fila.granja_lev);
+    const galpon = [fila.galpon, fila.marca_galpon, fila.sububicacion_galpon]
+      .map(function (valor) { return String(valor || '').trim(); })
+      .filter(Boolean)
+      .filter(function (valor, indice, lista) { return lista.indexOf(valor) === indice; })
+      .join(' · ');
+    const fechaBase = fila.fecha_base_display || fila.fecha_recepcion_display ||
+      fila.fecha_encasetamiento_display || '—';
+    const gs = Array.isArray(fila.g_valores)
+      ? fila.g_valores
+      : (Array.isArray(fila.histograma) ? fila.histograma : []);
+    const totalSueros = fila.total_sueros != null
+      ? Number(fila.total_sueros)
+      : gs.reduce(function (acumulado, valor) {
+        return acumulado + Math.max(0, Math.trunc(Number(valor) || 0));
+      }, 0);
     const alertaPositivos = fila.alerta_positivos
       ? '<div class="ser-pos-alert-badge"><i class="bx bx-error-circle"></i> ' +
-        'Alerta: hay muestras positivas en ' + escaparHtml(fila.enfermedad_codigo) +
+        'Alerta: hay muestras positivas en ' + escaparHtml(textoLectura(fila.enfermedad_codigo)) +
         ' (enfermedad de seguimiento especial).</div>'
       : '';
-    const cardPositividad = tarjetaDetalle(
-      'Resumen de positividad', 'bx-test-tube',
-      '<div class="ser-detalle-grid">' +
-        itemDetalle('Muestras negativas', enteroDetalle(fila.muestras_negativas)) +
-        itemDetalle('Muestras dudosas', enteroDetalle(fila.muestras_dudosas)) +
-        itemDetalle('Muestras positivas', enteroDetalle(fila.muestras_positivas)) +
-        itemDetalle('% Positivos', textoDetalle(fila.porcentaje_positivos_fmt)) +
-      '</div>' + alertaPositivos +
-      (sinPositividad
-        ? '<p class="ser-detalle-nota">Sin datos de positividad registrados (histórico de Excel).</p>'
-        : '')
-    );
+    const alertaAnulada = !fila.activa
+      ? '<div class="ser-lectura-alerta-anulada"><i class="bx bx-block" aria-hidden="true"></i> ' +
+        'Medición anulada' +
+        (fila.anulado_en_display ? ' el ' + escaparHtml(fila.anulado_en_display) : '') +
+        (fila.motivo_anulacion ? ': ' + escaparHtml(fila.motivo_anulacion) : '') +
+        '</div>'
+      : '';
 
-    const cardLaboratorio = tarjetaDetalle(
-      'Fechas de laboratorio', 'bxs-flask',
-      '<div class="ser-detalle-grid ser-detalle-grid-3">' +
-        itemDetalle('Fecha ingreso laboratorio', textoDetalle(fila.fecha_ingreso_lab_display)) +
-        itemDetalle('Fecha análisis laboratorio', textoDetalle(fila.fecha_analisis_lab_display)) +
-        itemDetalle('Fecha de emisión resultado laboratorio', textoDetalle(fila.fecha_emision_lab_display)) +
-      '</div>'
-    );
+    const bloqueLote = '<div class="ser-lote-info ser-lote-info-lectura">' +
+      '<div><span>Lote</span><strong>' + escaparHtml(textoLectura(fila.lote)) + '</strong></div>' +
+      '<div><span>Empresa</span><strong>' + escaparHtml(textoLectura(fila.empresa)) + '</strong></div>' +
+      '<div><span>Variedad</span><strong>' + escaparHtml(textoLectura(fila.variedad)) + '</strong></div>' +
+      '<div><span>Granja</span><strong>' + escaparHtml(granja) + '</strong></div>' +
+      '<div><span>Galpón</span><strong>' + escaparHtml(galpon || '—') + '</strong></div>' +
+      '<div><span>Fecha base</span><strong>' + escaparHtml(fechaBase) + '</strong></div>' +
+    '</div>';
 
-    const cardContexto = tarjetaDetalle(
-      'Contexto sanitario', 'bx-building-house',
-      '<div class="ser-detalle-grid">' +
-        itemDetalle('Sede', textoDetalle(fila.granja_sede || fila.granja_prod || fila.granja_lev)) +
-        itemDetalle('Cut-off S/P', textoDetalle(fila.cutoff_sp)) +
-        itemDetalle('PDF adjunto', textoDetalle(fila.adjunto_nombre || 'Sin PDF adjunto'), true) +
+    const fechasHtml = '<div class="ser-fechas-grid ser-lectura-fechas" role="group" aria-label="Fechas de la medición">' +
+      campoLectura('Fecha de toma de muestras', fila.fecha_display) +
+      campoLectura('Fecha ingreso laboratorio', fila.fecha_ingreso_lab_display) +
+      campoLectura('Fecha análisis laboratorio', fila.fecha_analisis_lab_display) +
+      campoLectura('Fecha de emisión resultado laboratorio', fila.fecha_emision_lab_display) +
+      campoLectura('Fecha de registro de datos', fila.creado_en_display) +
+    '</div>';
+
+    const datosHtml = '<div class="ser-lectura-grid ser-lectura-grid-principal">' +
+      campoLectura('Código / Historia', fila.codigo_historia) +
+      campoLectura('Sede', sede) +
+      campoLectura('Lote', fila.lote) +
+      campoLectura('Semana / Edad', fila.semana != null ? formatMiles(fila.semana) : '') +
+      campoLectura('Enfermedad', enfermedad) +
+      campoLectura('Laboratorio', fila.laboratorio_nombre || 'Sin especificar') +
+      campoLectura('Kit ELISA', fila.kit_nombre || 'Sin especificar') +
+      campoLectura('Quién diligencia', fila.quien_diligencia_nombre) +
+      campoLectura('Técnico', fila.tecnico_nombre) +
+      '<div class="ser-contexto-grid ser-lectura-contexto">' +
+        bloqueObservacionesDetalle(fila) +
+        bloquePdfDetalle(fila) +
       '</div>' +
-      '<div class="ser-detalle-obs">' +
-        '<p class="ser-detalle-obs-titulo">Observaciones</p>' +
-        '<div>' + escaparHtml(fila.observaciones || 'Sin observaciones.') + '</div>' +
-      '</div>'
-    );
+    '</div>';
 
-    const cardResponsables = tarjetaDetalle(
-      'Responsables', 'bx-user-check',
-      '<div class="ser-detalle-grid">' +
-        itemDetalle('Quién diligencia', fila.quien_diligencia_nombre || '-') +
-        itemDetalle('Técnico', fila.tecnico_nombre || '-') +
-      '</div>'
-    );
+    const resultadosHtml = '<div class="ser-form-subhead ser-lectura-subhead"><div>' +
+      '<h3>Resultados numéricos de serología</h3>' +
+      '<p>Todos los campos son obligatorios y deben ser ≥ 0. Se valida que Mínimo ≤ MediaG ≤ Máximo.</p>' +
+    '</div></div>' +
+    '<div class="ser-lectura-grid ser-lectura-grid-4">' +
+      campoLectura('MediaG / PG', fila.media_g_fmt) +
+      campoLectura('% CV', fila.cv_pct_fmt) +
+      campoLectura('Mínimo / Min', fila.minimo_fmt) +
+      campoLectura('Máximo / Max', fila.maximo_fmt) +
+    '</div>';
+
+    const histogramaHtml = '<div class="ser-form-subhead ser-lectura-subhead"><div>' +
+      '<h3>Histograma de títulos (g0–g18)</h3>' +
+      '<p>Casillas enteras ≥ 0. Las casillas vacías equivalen a 0; el total de sueros se calcula automáticamente.</p>' +
+    '</div></div>' +
+    '<div class="ser-hist-toolbar ser-lectura-hist-toolbar">' +
+      '<p class="ser-help">Distribución de sueros por título entre g0 y g18.</p>' +
+      '<div class="ser-total"><span>Total sueros / muestras</span>' +
+        '<output>' + escaparHtml(formatMiles(totalSueros)) + '</output></div>' +
+    '</div>' +
+    bloqueHistogramaDetalle(fila) +
+    '<div class="ser-modal-subtitle ser-lectura-chart-title"><i class="bx bx-bar-chart-alt-2"></i> Histograma 0–18 de la medición</div>' +
+    '<div class="ser-detalle-chart-wrap ser-lectura-chart-wrap">' +
+      '<canvas id="serGraficoDetalleMedicion" role="img" aria-label="Histograma de grupos 0 a 18 de la medición"></canvas>' +
+    '</div>';
+
+    const positividadHtml = '<div class="ser-lectura-grid ser-lectura-grid-4">' +
+      campoLectura('Muestras negativas', enteroDetalle(fila.muestras_negativas)) +
+      campoLectura('Muestras positivas', enteroDetalle(fila.muestras_positivas)) +
+      campoLectura('Media aritmética (opcional)', fila.media_aritmetica_fmt) +
+      campoLectura('Desviación estándar / SD (opcional)', fila.desviacion_estandar_fmt) +
+    '</div>' + alertaPositivos + alertaAnulada;
 
     modalMedicionBody.innerHTML =
-      '<div class="ser-detalle-grid">' +
-        itemDetalle('Fecha ingreso / sangrado', fila.fecha_display) +
-        itemDetalle('Lote', fila.lote) +
-        itemDetalle('Código / Historia', fila.codigo_historia) +
-        itemDetalle('Granja / Variedad', granja, true) +
-        itemDetalle('Edad (Semana)', String(fila.semana)) +
-        itemDetalle('Enfermedad', enfermedad) +
-        itemDetalle('Laboratorio', fila.laboratorio_nombre) +
-        itemDetalle('Kit ELISA', fila.kit_nombre) +
-        itemDetalle('Total sueros', formatMiles(fila.total_sueros)) +
-        itemDetalle('PG (MediaG)', fila.media_g_fmt) +
-        itemDetalle('% CV', fila.cv_pct_fmt) +
-        itemDetalle('Mín', fila.minimo_fmt) +
-        itemDetalle('Máx', fila.maximo_fmt) +
-        itemDetalle('Media aritmética', textoDetalle(fila.media_aritmetica_fmt)) +
-        itemDetalle('Desviación estándar', textoDetalle(fila.desviacion_estandar_fmt)) +
-      '</div>' +
-      '<div class="ser-detalle-cards">' +
-        cardPositividad +
-        cardLaboratorio +
-        cardContexto +
-        cardResponsables +
-      '</div>' +
-      '<div class="ser-modal-subtitle"><i class="bx bx-table"></i> Valores g0–g18 de la medición</div>' +
-      tablaGIndividual(fila) +
-      '<div class="ser-modal-subtitle"><i class="bx bx-bar-chart-alt-2"></i> Histograma 0-18 de la medición</div>' +
-      '<div class="ser-detalle-chart-wrap">' +
-        '<canvas id="serGraficoDetalleMedicion" role="img" aria-label="Histograma de grupos 0 a 18 de la medición"></canvas>' +
-      '</div>' +
-      (pdfAcciones
-        ? '<div class="ser-detalle-acciones">' + pdfAcciones + '</div>'
-        : '');
+      '<div class="ser-lectura-form">' +
+        '<section class="ser-lectura-seccion" aria-labelledby="serDetalleTitulo1">' +
+          '<div class="ser-card-head ser-lectura-head">' +
+            '<span class="ser-step" aria-hidden="true">1</span>' +
+            '<div>' +
+              '<h2 id="serDetalleTitulo1">Datos principales y resultados</h2>' +
+              '<p>Fechas de la medición, identificación, sede, lote, edad, enfermedad, laboratorio, kit, responsables, observaciones, PDF y resultados numéricos obligatorios.</p>' +
+            '</div>' +
+          '</div>' +
+          fechasHtml +
+          datosHtml +
+          bloqueLote +
+          resultadosHtml +
+          histogramaHtml +
+        '</section>' +
+        '<section class="ser-lectura-seccion" aria-labelledby="serDetalleTitulo2">' +
+          '<div class="ser-card-head ser-lectura-head">' +
+            '<span class="ser-step" aria-hidden="true">2</span>' +
+            '<div>' +
+              '<h2 id="serDetalleTitulo2">Positividad y estadística complementaria</h2>' +
+              '<p>Negativas + positivas debe coincidir con el total de sueros del histograma. La media aritmética y la desviación estándar son opcionales.</p>' +
+            '</div>' +
+          '</div>' +
+          positividadHtml +
+        '</section>' +
+      '</div>';
 
     const modalYaAbierto = modalMedicionEl.classList.contains('show');
     if (!modalYaAbierto) {
@@ -1443,10 +1755,74 @@
     }
   }
 
-  function abrirDetalleMedicion(id, filaExterna) {
-    const fila = filaExterna || filasPorId.get(Number(id));
-    if (!fila || !modalMedicionEl || !modalMedicionBody || !modalMedicion) return;
-    renderizarDetalleLectura(fila, true);
+  async function cargarDetalleCompleto(id) {
+    const idNum = Number(id);
+    if (detallesPorId.has(idNum)) return detallesPorId.get(idNum);
+    const respuesta = await fetch(urlDetalleMedicion(idNum), {
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json'
+      }
+    });
+    let data = {};
+    try { data = await respuesta.json(); } catch (error) { data = {}; }
+    if (!respuesta.ok || data.status !== 'ok' || !data.medicion) {
+      throw new Error(data.msg || 'No se pudo cargar el detalle de la evaluación.');
+    }
+    detallesPorId.set(idNum, data.medicion);
+    return data.medicion;
+  }
+
+  async function abrirDetalleMedicion(id, filaExterna) {
+    if (filaExterna) {
+      renderizarDetalleLectura(filaExterna, true);
+      return;
+    }
+    if (!modalMedicionEl || !modalMedicionBody || !modalMedicion) return;
+    const idNum = Number(id);
+    if (!isFinite(idNum) || idNum <= 0) return;
+    const filaBase = filasPorId.get(idNum) || { id: idNum };
+    if (detallesPorId.has(idNum)) {
+      ++tokenDetalle;
+      renderizarDetalleLectura(detallesPorId.get(idNum), true);
+      return;
+    }
+    // Si la fila ya trae la ficha completa (por ejemplo desde otro flujo),
+    // se renderiza de inmediato sin viaje adicional al servidor.
+    if (filaBase.muestras_negativas !== undefined &&
+        filaBase.porcentaje_positivos_fmt !== undefined &&
+        filaBase.quien_diligencia_nombre !== undefined) {
+      renderizarDetalleLectura(filaBase, true);
+      return;
+    }
+    const token = ++tokenDetalle;
+    if (modalMedicionTitulo) {
+      modalMedicionTitulo.textContent = 'Evaluación ' + (filaBase.codigo_historia || '');
+    }
+    renderizarAccionesDetalle(null, false);
+    modalMedicionBody.innerHTML =
+      '<div class="ser-inline-cargando"><span><span class="ser-spinner" aria-hidden="true"></span> ' +
+      'Cargando detalle de la evaluación.</span></div>';
+    if (!modalMedicionEl.classList.contains('show')) {
+      modalMedicion.show();
+    }
+    try {
+      const fila = await cargarDetalleCompleto(idNum);
+      if (token !== tokenDetalle) return;
+      renderizarDetalleLectura(fila, true);
+    } catch (error) {
+      if (token !== tokenDetalle) return;
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          icon: 'error',
+          title: 'No se pudo cargar el detalle',
+          text: error && error.message ? error.message : 'Intenta de nuevo.',
+          confirmButtonColor: '#8a5a00'
+        });
+      }
+      if (modalMedicion) modalMedicion.hide();
+    }
   }
 
   function etiquetaPersonaInline(item) {
@@ -1483,6 +1859,7 @@
     const cat = (data && data.catalogos) || {};
     const med = (data && data.medicion) || {};
     const fechaMax = (data && data.fecha_max) || '';
+    const fechaRegistro = med.creado_en_display || '—';
     const valor = function (clave) { return v[clave] == null ? '' : String(v[clave]); };
     const idLote = String(valor('id_lote'));
     const opcionesLotes = (data && data.lotes || []).map(function (lote) {
@@ -1538,6 +1915,11 @@
           '<strong>' + escaparHtml(med.adjunto_nombre || 'documento.pdf') + '</strong>' +
           '<a class="ser-btn ser-btn-ghost ser-btn-xs" href="' +
             escaparHtml(urlAdjunto(med.id_adjunto)) + '" target="_blank" rel="noopener">Ver PDF</a>' +
+          (puedeEliminar
+            ? '<button type="button" class="ser-btn ser-btn-danger-ghost ser-btn-xs js-eliminar-pdf-inline" data-id="' +
+                escaparHtml(med.id || '') + '" title="Eliminar PDF adjunto (solo Superadmin)">' +
+                '<i class="bx bx-trash" aria-hidden="true"></i> Eliminar PDF</button>'
+            : '') +
         '</div>'
       : '<span class="ser-detalle-nota">Sin PDF adjunto.</span>';
 
@@ -1548,12 +1930,29 @@
         '. Los cambios se guardan con las mismas validaciones del módulo.</span></div>' +
       '<div class="ser-inline-general-error" id="serInlineErrorGeneral" role="alert"></div>' +
       '<section class="ser-inline-group">' +
-        '<h3 class="ser-inline-group-title"><i class="bx bx-detail"></i> Datos principales y catálogos</h3>' +
+        '<h3 class="ser-inline-group-title"><i class="bx bx-detail"></i> Fechas, datos principales y catálogos</h3>' +
         '<div class="ser-inline-grid">' +
-          campoInline('Fecha de ingreso / Fecha de sangrado *',
+          campoInline('Fecha de toma de muestras *',
             '<input type="date" class="form-control ser-input" id="serInlineFecha" name="fecha" max="' +
               escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha')) + '">',
             'fecha', '', 'serInlineFecha') +
+          campoInline('Fecha ingreso laboratorio',
+            '<input type="date" class="form-control ser-input" id="serInlineFechaIngresoLab" name="fecha_ingreso_lab" max="' +
+              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_ingreso_lab')) + '">',
+            'fecha_ingreso_lab', '', 'serInlineFechaIngresoLab') +
+          campoInline('Fecha análisis laboratorio',
+            '<input type="date" class="form-control ser-input" id="serInlineFechaAnalisisLab" name="fecha_analisis_lab" max="' +
+              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_analisis_lab')) + '">',
+            'fecha_analisis_lab', '', 'serInlineFechaAnalisisLab') +
+          campoInline('Fecha de emisión resultado laboratorio',
+            '<input type="date" class="form-control ser-input" id="serInlineFechaEmisionLab" name="fecha_emision_lab" max="' +
+              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_emision_lab')) + '">',
+            'fecha_emision_lab', '', 'serInlineFechaEmisionLab') +
+          '<div class="ser-inline-field">' +
+            '<label for="serInlineFechaRegistro">Fecha de registro de datos</label>' +
+            '<input type="text" class="form-control ser-input" id="serInlineFechaRegistro" value="' +
+              escaparHtml(fechaRegistro) + '" readonly aria-readonly="true" tabindex="-1">' +
+          '</div>' +
           campoInline('Código / Historia *',
             '<input type="text" class="form-control ser-input" id="serInlineCodigo" name="codigo_historia" maxlength="80" value="' +
               escaparHtml(valor('codigo_historia')) + '">',
@@ -1606,10 +2005,6 @@
             '<input type="number" class="form-control ser-input" id="serInlineSd" name="desviacion_estandar" min="0" step="0.01" inputmode="decimal" value="' +
               escaparHtml(valor('desviacion_estandar')) + '">',
             'desviacion_estandar', '', 'serInlineSd') +
-          campoInline('Cut-off S/P',
-            '<input type="text" class="form-control ser-input" id="serInlineCutoff" name="cutoff_sp" maxlength="40" value="' +
-              escaparHtml(valor('cutoff_sp')) + '">',
-            'cutoff_sp', '', 'serInlineCutoff') +
         '</div>' +
       '</section>' +
       '<section class="ser-inline-group">' +
@@ -1638,23 +2033,6 @@
           '<span>NEG + DUD + POS debe ser igual al total 0–18.</span>' +
         '</div>' +
         '<div class="ser-inline-error" data-inline-error="positividad"></div>' +
-      '</section>' +
-      '<section class="ser-inline-group">' +
-        '<h3 class="ser-inline-group-title"><i class="bx bx-calendar"></i> Fechas de laboratorio</h3>' +
-        '<div class="ser-inline-grid">' +
-          campoInline('Fecha ingreso laboratorio',
-            '<input type="date" class="form-control ser-input" id="serInlineFechaIngresoLab" name="fecha_ingreso_lab" max="' +
-              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_ingreso_lab')) + '">',
-            'fecha_ingreso_lab', '', 'serInlineFechaIngresoLab') +
-          campoInline('Fecha análisis laboratorio',
-            '<input type="date" class="form-control ser-input" id="serInlineFechaAnalisisLab" name="fecha_analisis_lab" max="' +
-              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_analisis_lab')) + '">',
-            'fecha_analisis_lab', '', 'serInlineFechaAnalisisLab') +
-          campoInline('Fecha emisión laboratorio',
-            '<input type="date" class="form-control ser-input" id="serInlineFechaEmisionLab" name="fecha_emision_lab" max="' +
-              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_emision_lab')) + '">',
-            'fecha_emision_lab', '', 'serInlineFechaEmisionLab') +
-        '</div>' +
       '</section>' +
       '<section class="ser-inline-group">' +
         '<h3 class="ser-inline-group-title"><i class="bx bx-user-check"></i> Responsables, observaciones y PDF</h3>' +
@@ -1837,6 +2215,9 @@
       if (token !== tokenEdicionDetalle) return;
       datosEdicionDetalle = data;
       estadoDetalle = data.medicion || filaBase;
+      if (estadoDetalle && estadoDetalle.id) {
+        detallesPorId.set(Number(estadoDetalle.id), estadoDetalle);
+      }
       modalMedicionBody.innerHTML = construirFormularioInline(data);
       inicializarFormularioInline();
       const form = modalMedicionBody.querySelector('#serInlineEditForm');
@@ -1857,16 +2238,26 @@
           confirmButtonColor: '#8a5a00'
         });
       }
-      renderizarDetalleLectura(filaBase, true);
+      let filaFallback = detallesPorId.get(Number(id)) || null;
+      if (!filaFallback) {
+        try { filaFallback = await cargarDetalleCompleto(id); } catch (e) { filaFallback = filaBase; }
+      }
+      renderizarDetalleLectura(filaFallback, true);
     }
   }
 
-  function cancelarEdicionInline() {
+  async function cancelarEdicionInline() {
     if (!estadoDetalle) return;
-    const fila = filasPorId.get(Number(estadoDetalle.id)) || estadoDetalle;
+    const id = Number(estadoDetalle.id);
     estadoDetalleEditando = false;
     datosEdicionDetalle = null;
-    renderizarDetalleLectura(fila, true);
+    let fila = detallesPorId.get(id) || null;
+    if (!fila) {
+      try { fila = await cargarDetalleCompleto(id); } catch (error) {
+        fila = filasPorId.get(id) || estadoDetalle;
+      }
+    }
+    if (fila) renderizarDetalleLectura(fila, true);
   }
 
   async function actualizarVistaDesdeServidor() {
@@ -1948,6 +2339,8 @@
       }
 
       estadoAnalisis.datos = null;
+      detallesPorId = new Map();
+      resumenListadoListo = true;
       renderizarResumen();
       crearGraficosLaterales();
       window.dispatchEvent(new Event('resize'));
@@ -1988,18 +2381,11 @@
         return;
       }
       await actualizarVistaDesdeServidor();
-      let nuevaFila = filasPorId.get(id) || null;
-      if (!nuevaFila) {
-        try {
-          const respDetalle = await fetch(urlEdicionMedicion(id), {
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-          });
-          const dataDetalle = await respDetalle.json();
-          if (respDetalle.ok && dataDetalle.status === 'ok' && dataDetalle.medicion) {
-            nuevaFila = dataDetalle.medicion;
-          }
-        } catch (error) { /* sin fallback */ }
+      let nuevaFila = null;
+      try {
+        nuevaFila = await cargarDetalleCompleto(id);
+      } catch (error) {
+        nuevaFila = filasPorId.get(id) || null;
       }
       estadoDetalleEditando = false;
       datosEdicionDetalle = null;
@@ -2036,13 +2422,13 @@
   // Modal ampliado de un bloque de lote
   // --------------------------------------------------------------------------
   function filasDelBloque(clave) {
-    return (datosVista.filas || [])
-      .filter(function (fila) { return String(fila.bloque_clave) === String(clave); })
-      .sort(function (a, b) {
-        return Number(a.semana) - Number(b.semana) ||
-          String(a.fecha_iso).localeCompare(String(b.fecha_iso)) ||
-          Number(a.id) - Number(b.id);
-      });
+    const filas = (filasPorBloque.get(String(clave)) || []).slice();
+    filas.sort(function (a, b) {
+      return Number(a.semana) - Number(b.semana) ||
+        String(a.fecha_iso).localeCompare(String(b.fecha_iso)) ||
+        Number(a.id) - Number(b.id);
+    });
+    return filas;
   }
 
   function crearGraficosBloque(estado) {
@@ -2137,10 +2523,17 @@
     }
 
     const laboratorios = (bloque.laboratorios || []).join(', ');
+    const metaBloque = obtenerMetaLoteVista(bloque.id_lote, bloque.lote);
     const enfermedadCabecera = [bloque.enfermedad_codigo, bloque.enfermedad_nombre]
       .filter(Boolean).join(' · ');
     const cabecera = [
       '<span class="ser-block-lote"><i class="bx bx-package"></i> LOTE ' + escaparHtml(bloque.lote) + '</span>',
+      metaBloque.galpon
+        ? '<span class="ser-block-chip"><i class="bx bx-home-alt"></i> Galpón ' + escaparHtml(metaBloque.galpon) + '</span>'
+        : '',
+      metaBloque.variedad
+        ? '<span class="ser-block-chip"><i class="bx bx-purchase-tag-alt"></i> ' + escaparHtml(metaBloque.variedad) + '</span>'
+        : '',
       '<span class="ser-block-chip ser-block-chip-enf"><i class="bx bx-test-tube"></i> ' +
         escaparHtml(enfermedadCabecera) + '</span>',
       '<span class="ser-block-chip ser-block-chip-kit"><i class="bx bx-purchase-tag"></i> Kit ' +
@@ -2226,10 +2619,10 @@
           '" data-id="' + escaparHtml(fila.id) + '" data-campo="max" data-resaltado="' + escaparHtml(fila.max_resaltado || '') + '">' +
           escaparHtml(fila.maximo_fmt || '') + '</td>' +
         '<td class="ser-xls-td ser-xls-ext-cell ser-xls-ext-left ser-col-lab" title="' +
-          escaparHtml(fila.laboratorio_nombre || '—') + '">' + escaparHtml(fila.laboratorio_nombre || '—') + '</td>' +
+          escaparHtml(fila.laboratorio_nombre || 'Sin especificar') + '">' + escaparHtml(fila.laboratorio_nombre || 'Sin especificar') + '</td>' +
         '<td class="ser-xls-td ser-xls-ext-cell ser-xls-ext-left ser-col-kit ser-kit-cell ser-kit-tone-' +
           escaparHtml(String(fila.kit_tono || 0)) + '" title="' +
-          escaparHtml(fila.kit_nombre || '—') + '">' + escaparHtml(fila.kit_nombre || '—') + '</td>' +
+          escaparHtml(fila.kit_nombre || 'Sin especificar') + '">' + escaparHtml(fila.kit_nombre || 'Sin especificar') + '</td>' +
         '<td class="ser-xls-td ser-xls-totals-total num ser-col-total">' +
           escaparHtml(formatMiles(fila.total_sueros)) + '</td>' +
         '<td class="ser-xls-td ser-xls-ext-cell ser-xls-ext-obs ser-col-obs" title="' +
@@ -2314,9 +2707,7 @@
   function abrirResumenLote(idLote) {
     const id = Number(idLote);
     if (!id) return;
-    let filas = (datosVista.filas || []).filter(function (fila) {
-      return Number(fila.id_lote) === id;
-    });
+    let filas = (filasPorLote.get(id) || []).slice();
     if (!filas.length) {
       const metaLote = (datosVista.lotes || []).find(function (l) {
         return Number(l.id_lote) === id;
@@ -2345,9 +2736,9 @@
     filas.forEach(function (fila) {
       const enf = String(fila.enfermedad_codigo || '').trim();
       if (enf && enfermedades.indexOf(enf) === -1) enfermedades.push(enf);
-      const kit = String(fila.kit_nombre || '').trim();
+      const kit = String(fila.kit_nombre || 'Sin especificar').trim() || 'Sin especificar';
       if (kit && kits.indexOf(kit) === -1) kits.push(kit);
-      const lab = String(fila.laboratorio_nombre || '').trim();
+      const lab = String(fila.laboratorio_nombre || 'Sin especificar').trim() || 'Sin especificar';
       if (lab && labs.indexOf(lab) === -1) labs.push(lab);
     });
     const semanas = filas.map(function (f) { return Number(f.semana) || 0; });
@@ -2556,16 +2947,6 @@
       encodeURIComponent(String(id)) + '/resaltado';
   }
 
-  function urlPgResaltado(id) {
-    const plantilla = pgResaltadoTpl || '/proceso-seguimiento-lotes/serologias/api/mediciones/0/pg-resaltado';
-    const sufijo = '/0/pg-resaltado';
-    if (plantilla.indexOf(sufijo) !== -1) {
-      return plantilla.replace(sufijo, '/' + encodeURIComponent(String(id)) + '/pg-resaltado');
-    }
-    return '/proceso-seguimiento-lotes/serologias/api/mediciones/' +
-      encodeURIComponent(String(id)) + '/pg-resaltado';
-  }
-
   function cerrarPopoverPg() {
     if (popoverPg && popoverPg.parentNode) {
       popoverPg.parentNode.removeChild(popoverPg);
@@ -2641,10 +3022,6 @@
     }
   }
 
-  function abrirPopoverPg(celda) {
-    abrirPopoverResaltado(celda);
-  }
-
   async function guardarResaltado(celda, valor, boton) {
     if (!celda || !puedeEditar) return;
     const id = celda.dataset.id;
@@ -2699,50 +3076,6 @@
         });
       }
     }
-  }
-
-  async function guardarPgResaltado(celda, valor) {
-    return guardarResaltado(celda, valor);
-  }
-
-  if (modalMedicionEl) {
-    modalMedicionEl.addEventListener('shown.bs.modal', function () {
-      if (estadoDetalle) crearGraficoDetalle(estadoDetalle);
-    });
-    modalMedicionEl.addEventListener('hidden.bs.modal', function () {
-      tokenEdicionDetalle += 1;
-      estadoDetalleEditando = false;
-      datosEdicionDetalle = null;
-      destruirGrafico('detalle');
-      cerrarPopoverPg();
-      if (modalMedicionAcciones) {
-        modalMedicionAcciones.innerHTML = '';
-        modalMedicionAcciones.hidden = true;
-      }
-      if (modalMedicionBody) modalMedicionBody.innerHTML = '';
-      estadoDetalle = null;
-    });
-  }
-  if (modalBloqueEl) {
-    modalBloqueEl.addEventListener('shown.bs.modal', function () {
-      if (estadoBloque) crearGraficosBloque(estadoBloque);
-    });
-    modalBloqueEl.addEventListener('hidden.bs.modal', function () {
-      destruirGrafico('bloqueHist');
-      destruirGrafico('bloqueEvolucion');
-      if (modalBloqueBody) modalBloqueBody.innerHTML = '';
-      estadoBloque = null;
-    });
-  }
-  if (modalHistogramaEl) {
-    modalHistogramaEl.addEventListener('shown.bs.modal', function () {
-      if (estadoHistograma) crearGraficoHistogramaIndividual(estadoHistograma);
-    });
-    modalHistogramaEl.addEventListener('hidden.bs.modal', function () {
-      destruirGrafico('histogramaIndividual');
-      if (modalHistogramaBody) modalHistogramaBody.innerHTML = '';
-      estadoHistograma = null;
-    });
   }
 
   // --------------------------------------------------------------------------
@@ -2838,6 +3171,83 @@
     });
   }
 
+  function eliminarPdfInline(id) {
+    if (!puedeEliminar || !id) return;
+    const ejecutar = async function () {
+      try {
+        const respuesta = await fetch(urlEliminarPdf(id), {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          }
+        });
+        let data = {};
+        try { data = await respuesta.json(); } catch (error) { data = {}; }
+        if (!respuesta.ok || data.status !== 'ok') {
+          throw new Error(data.msg || 'No se pudo eliminar el PDF adjunto.');
+        }
+        detallesPorId.delete(Number(id));
+        if (estadoDetalle && Number(estadoDetalle.id) === Number(id)) {
+          estadoDetalle.id_adjunto = null;
+          estadoDetalle.adjunto_nombre = '';
+        }
+        if (datosEdicionDetalle && datosEdicionDetalle.medicion) datosEdicionDetalle.medicion.id_adjunto = null;
+        const filaMap = filasPorId.get(Number(id));
+        if (filaMap) filaMap.id_adjunto = null;
+        const bloquePdf = modalMedicionBody ? modalMedicionBody.querySelector('.ser-inline-pdf') : null;
+        if (bloquePdf) {
+          bloquePdf.querySelectorAll('.ser-inline-pdf-actual').forEach(function (el) { el.remove(); });
+          if (!bloquePdf.querySelector('.ser-detalle-nota')) {
+            const nota = document.createElement('span');
+            nota.className = 'ser-detalle-nota';
+            nota.textContent = 'Sin PDF adjunto.';
+            bloquePdf.insertBefore(nota, bloquePdf.firstChild);
+          }
+        }
+        if (estadoDetalle && Number(estadoDetalle.id) === Number(id) &&
+            !estadoDetalleEditando && modalMedicionEl && modalMedicionEl.classList.contains('show')) {
+          renderizarDetalleLectura(estadoDetalle, true);
+        }
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: data.msg || 'PDF adjunto eliminado correctamente.',
+            showConfirmButton: false,
+            timer: 2200
+          });
+        }
+      } catch (error) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'error',
+            title: 'No se pudo eliminar el PDF',
+            text: error && error.message ? error.message : 'Intenta de nuevo.',
+            confirmButtonColor: '#8a5a00'
+          });
+        }
+      }
+    };
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Eliminar PDF adjunto',
+        text: '¿Eliminar el PDF adjunto de esta medición? Esta acción no se puede deshacer.',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#b02a37'
+      }).then(function (resultado) {
+        if (resultado && resultado.isConfirmed) ejecutar();
+      });
+    } else if (window.confirm('¿Eliminar el PDF adjunto de esta medición?')) {
+      ejecutar();
+    }
+  }
+
   function iniciarAccionesPagina() {
     pagina.addEventListener('click', function (evento) {
       if (popoverPg && evento.target.closest &&
@@ -2851,6 +3261,14 @@
         evento.preventDefault();
         evento.stopPropagation();
         iniciarEdicionInlineDetalle(btnEditarInline.dataset.id);
+        return;
+      }
+
+      const btnEliminarPdfInline = evento.target.closest ? evento.target.closest('.js-eliminar-pdf-inline') : null;
+      if (btnEliminarPdfInline) {
+        evento.preventDefault();
+        evento.stopPropagation();
+        eliminarPdfInline(btnEliminarPdfInline.dataset.id);
         return;
       }
 
@@ -2882,20 +3300,13 @@
         abrirHistogramaGrupo(btnHistogramaGrupo.dataset.grupoClave);
         return;
       }
-      const btnGraficoGrupo = evento.target.closest ? evento.target.closest('.js-grafico-grupo') : null;
+      const btnGraficoGrupo = evento.target.closest ? evento.target.closest('.js-grafico-grupo, .js-grafico-celda') : null;
       if (btnGraficoGrupo) {
         evento.preventDefault();
         evento.stopPropagation();
         ocultarTooltipExterno('gruposTabla');
-        abrirResumenLote(btnGraficoGrupo.dataset.loteId);
-        return;
-      }
-      const filaTotalGrupo = evento.target.closest ? evento.target.closest('tr.js-total-grupo') : null;
-      if (filaTotalGrupo) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        ocultarTooltipExterno('gruposTabla');
-        abrirResumenLote(filaTotalGrupo.dataset.loteId);
+        const celdaGrafico = btnGraficoGrupo.closest ? btnGraficoGrupo.closest('.js-grafico-celda') : null;
+        abrirResumenLote(btnGraficoGrupo.dataset.loteId || (celdaGrafico && celdaGrafico.dataset.loteId));
         return;
       }
 
@@ -2926,20 +3337,6 @@
         return;
       }
 
-      const btnDetalle = evento.target.closest ? evento.target.closest('.js-ampliar-medicion') : null;
-      if (btnDetalle) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        abrirDetalleMedicion(btnDetalle.dataset.id);
-        return;
-      }
-      const btnLote = evento.target.closest ? evento.target.closest('.js-ampliar-lote') : null;
-      if (btnLote) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        abrirResumenLote(btnLote.dataset.loteId);
-        return;
-      }
       const btnBloque = evento.target.closest ? evento.target.closest('.js-ampliar-bloque') : null;
       if (btnBloque) {
         abrirBloque(btnBloque.dataset.bloqueId);
@@ -2982,13 +3379,6 @@
         abrirHistogramaMedicion(btnHistograma.dataset.id);
         return;
       }
-      const btnLote = evento.target.closest ? evento.target.closest('.js-ampliar-lote') : null;
-      if (btnLote) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        abrirResumenLote(btnLote.dataset.loteId);
-        return;
-      }
       const btnHistogramaGrupo = evento.target.closest ? evento.target.closest('.js-ampliar-histograma-grupo') : null;
       if (btnHistogramaGrupo) {
         evento.preventDefault();
@@ -2997,18 +3387,12 @@
         abrirHistogramaGrupo(btnHistogramaGrupo.dataset.grupoClave);
         return;
       }
-      const btnGraficoGrupo = evento.target.closest ? evento.target.closest('.js-grafico-grupo') : null;
+      const btnGraficoGrupo = evento.target.closest ? evento.target.closest('.js-grafico-grupo, .js-grafico-celda') : null;
       if (btnGraficoGrupo) {
         evento.preventDefault();
         evento.stopPropagation();
-        abrirResumenLote(btnGraficoGrupo.dataset.loteId);
-        return;
-      }
-      const filaTotalGrupo = evento.target.closest ? evento.target.closest('tr.js-total-grupo') : null;
-      if (filaTotalGrupo && (evento.target === filaTotalGrupo || evento.target.closest('td.ser-total-label'))) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        abrirResumenLote(filaTotalGrupo.dataset.loteId);
+        const celdaGrafico = btnGraficoGrupo.closest ? btnGraficoGrupo.closest('.js-grafico-celda') : null;
+        abrirResumenLote(btnGraficoGrupo.dataset.loteId || (celdaGrafico && celdaGrafico.dataset.loteId));
         return;
       }
       const celdaResaltado = evento.target.closest ? evento.target.closest('.js-resaltado-cell') : null;
@@ -3046,296 +3430,6 @@
   // --------------------------------------------------------------------------
   // Filtros en cascada (semanas disponibles)
   // --------------------------------------------------------------------------
-  function iniciarCalendarioFechas(urlFechas, obtenerParams) {
-    const fechaInput = document.getElementById('serFiltroFecha');
-    const trigger = document.getElementById('serFiltroFechaTrigger');
-    const valorEl = document.getElementById('serFiltroFechaValor');
-    const clearBtn = document.getElementById('serFiltroFechaClear');
-    const popover = document.getElementById('serFiltroFechaPopover');
-    const mesEl = document.getElementById('serFiltroFechaMes');
-    const diasEl = document.getElementById('serFiltroFechaDias');
-    const prevBtn = document.getElementById('serFiltroFechaPrev');
-    const nextBtn = document.getElementById('serFiltroFechaNext');
-    const hoyBtn = document.getElementById('serFiltroFechaHoy');
-    const limpiarBtn = document.getElementById('serFiltroFechaLimpiar');
-    const estadoEl = document.getElementById('serFiltroFechaEstado');
-    if (!fechaInput || !trigger || !valorEl || !popover || !mesEl || !diasEl) return;
-
-    const MESES = [
-      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
-    ];
-    let abierto = false;
-    let mesVisible = null;
-    let fechasPorIso = new Map();
-    let ultimaConsulta = null;
-    let tokenCarga = 0;
-
-    function dosDigitos(numero) {
-      return String(numero).padStart(2, '0');
-    }
-
-    function isoDesdeDate(fecha) {
-      return fecha.getFullYear() + '-' + dosDigitos(fecha.getMonth() + 1) + '-' +
-        dosDigitos(fecha.getDate());
-    }
-
-    function parseIso(iso) {
-      const coincidencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
-      if (!coincidencia) return null;
-      const anio = Number(coincidencia[1]);
-      const mes = Number(coincidencia[2]) - 1;
-      const dia = Number(coincidencia[3]);
-      const fecha = new Date(anio, mes, dia);
-      if (fecha.getFullYear() !== anio || fecha.getMonth() !== mes || fecha.getDate() !== dia) {
-        return null;
-      }
-      return fecha;
-    }
-
-    function formatoVisible(iso) {
-      const fecha = parseIso(iso);
-      if (!fecha) return '';
-      return dosDigitos(fecha.getDate()) + '/' + dosDigitos(fecha.getMonth() + 1) + '/' +
-        fecha.getFullYear();
-    }
-
-    function actualizarValorFecha() {
-      const iso = (fechaInput.value || '').trim();
-      const fecha = parseIso(iso);
-      valorEl.textContent = fecha ? formatoVisible(iso) : 'dd/mm/aaaa';
-      valorEl.classList.toggle('ser-date-placeholder', !fecha);
-      if (clearBtn) clearBtn.hidden = !fecha;
-      trigger.title = fecha ? 'Cambiar fecha: ' + formatoVisible(iso) : 'Seleccionar fecha';
-    }
-
-    function actualizarEstado(texto) {
-      if (estadoEl) estadoEl.textContent = texto || '';
-    }
-
-    function pintarCalendario() {
-      if (!mesVisible) {
-        const base = parseIso(fechaInput.value) || new Date();
-        mesVisible = new Date(base.getFullYear(), base.getMonth(), 1);
-      }
-      const anio = mesVisible.getFullYear();
-      const mes = mesVisible.getMonth();
-      mesEl.textContent = MESES[mes].charAt(0).toUpperCase() + MESES[mes].slice(1) + ' ' + anio;
-      const primerDia = new Date(anio, mes, 1);
-      const desplazamiento = (primerDia.getDay() + 6) % 7;
-      const totalDias = new Date(anio, mes + 1, 0).getDate();
-      const hoyIso = isoDesdeDate(new Date());
-      const seleccionIso = (fechaInput.value || '').trim();
-      const fragmento = document.createDocumentFragment();
-
-      for (let i = 0; i < desplazamiento; i += 1) {
-        const vacio = document.createElement('span');
-        vacio.className = 'ser-date-dia ser-date-dia-vacio';
-        vacio.setAttribute('aria-hidden', 'true');
-        fragmento.appendChild(vacio);
-      }
-
-      for (let dia = 1; dia <= totalDias; dia += 1) {
-        const iso = anio + '-' + dosDigitos(mes + 1) + '-' + dosDigitos(dia);
-        const total = fechasPorIso.get(iso) || 0;
-        const boton = document.createElement('button');
-        boton.type = 'button';
-        let clase = 'ser-date-dia ';
-        clase += total > 0 ? 'con-mediciones ' : 'sin-mediciones ';
-        if (iso === seleccionIso) clase += 'seleccionado ';
-        if (iso === hoyIso) clase += 'hoy ';
-        boton.className = clase.trim();
-        boton.dataset.fecha = iso;
-        boton.dataset.total = String(total);
-        boton.setAttribute('role', 'gridcell');
-        boton.setAttribute('aria-selected', iso === seleccionIso ? 'true' : 'false');
-        const etiqueta = dia + ' de ' + MESES[mes] + ' de ' + anio + ', ' +
-          (total > 0 ? total + ' ' + (total === 1 ? 'medición' : 'mediciones') : 'sin mediciones');
-        boton.setAttribute('aria-label', etiqueta);
-        boton.title = etiqueta;
-
-        const numero = document.createElement('span');
-        numero.className = 'ser-date-num';
-        numero.textContent = String(dia);
-        boton.appendChild(numero);
-        if (total > 0) {
-          const cuenta = document.createElement('span');
-          cuenta.className = 'ser-date-cuenta';
-          cuenta.textContent = total > 99 ? '99+' : String(total);
-          boton.appendChild(cuenta);
-        }
-        boton.addEventListener('click', function (evento) {
-          evento.preventDefault();
-          seleccionarFecha(iso);
-        });
-        fragmento.appendChild(boton);
-      }
-
-      diasEl.innerHTML = '';
-      diasEl.appendChild(fragmento);
-    }
-
-    function seleccionarFecha(iso) {
-      if (!parseIso(iso)) return;
-      fechaInput.value = iso;
-      actualizarValorFecha();
-      fechaInput.dispatchEvent(new Event('change', { bubbles: true }));
-      cerrarCalendario(true);
-    }
-
-    function limpiarFecha() {
-      if ((fechaInput.value || '').trim()) {
-        fechaInput.value = '';
-        actualizarValorFecha();
-        fechaInput.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      pintarCalendario();
-    }
-
-    function cargarFechas() {
-      const token = ++tokenCarga;
-      const params = typeof obtenerParams === 'function' ? obtenerParams() : new URLSearchParams();
-      const consulta = params ? params.toString() : '';
-      actualizarEstado('Cargando fechas...');
-      const separador = urlFechas.indexOf('?') === -1 ? '?' : '&';
-      const url = urlFechas + (consulta ? separador + consulta : '');
-      fetch(url, {
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        credentials: 'same-origin'
-      })
-        .then(async function (respuesta) {
-          let data = {};
-          try { data = await respuesta.json(); } catch (e) { data = {}; }
-          if (!respuesta.ok || data.status !== 'ok') {
-            throw new Error(data.msg || 'No se pudieron cargar las fechas.');
-          }
-          return data;
-        })
-        .then(function (data) {
-          if (token !== tokenCarga) return;
-          const lista = Array.isArray(data.fechas) ? data.fechas : [];
-          const nuevoMapa = new Map();
-          let ultimaIso = '';
-          lista.forEach(function (item) {
-            const iso = String(item && item.fecha || '').slice(0, 10);
-            if (!parseIso(iso)) return;
-            const total = Math.max(0, Number(item.total || 0));
-            nuevoMapa.set(iso, total);
-            if (!ultimaIso || iso > ultimaIso) ultimaIso = iso;
-          });
-          fechasPorIso = nuevoMapa;
-          const consultaCambio = ultimaConsulta !== consulta;
-          ultimaConsulta = consulta;
-          if (consultaCambio && !parseIso(fechaInput.value)) {
-            const base = parseIso(ultimaIso) || new Date();
-            mesVisible = new Date(base.getFullYear(), base.getMonth(), 1);
-          }
-          if (!mesVisible) {
-            const base = parseIso(fechaInput.value) || parseIso(ultimaIso) || new Date();
-            mesVisible = new Date(base.getFullYear(), base.getMonth(), 1);
-          }
-          if (lista.length) {
-            actualizarEstado(lista.length + (lista.length === 1 ? ' día con mediciones' : ' días con mediciones'));
-          } else {
-            actualizarEstado('Sin mediciones para los filtros actuales.');
-          }
-          pintarCalendario();
-        })
-        .catch(function (error) {
-          if (token !== tokenCarga) return;
-          fechasPorIso = new Map();
-          actualizarEstado(error && error.message ? error.message : 'No se pudieron cargar las fechas.');
-          pintarCalendario();
-        });
-    }
-
-    function abrirCalendario() {
-      if (abierto) return;
-      abierto = true;
-      popover.hidden = false;
-      trigger.setAttribute('aria-expanded', 'true');
-      if (!mesVisible) {
-        const seleccion = parseIso(fechaInput.value) || new Date();
-        mesVisible = new Date(seleccion.getFullYear(), seleccion.getMonth(), 1);
-      }
-      pintarCalendario();
-      cargarFechas();
-    }
-
-    function cerrarCalendario(devolverFoco) {
-      if (!abierto) return;
-      abierto = false;
-      popover.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
-      if (devolverFoco) {
-        try { trigger.focus(); } catch (error) { /* sin foco */ }
-      }
-    }
-
-    trigger.addEventListener('click', function (evento) {
-      evento.preventDefault();
-      evento.stopPropagation();
-      if (abierto) cerrarCalendario(); else abrirCalendario();
-    });
-    if (clearBtn) {
-      clearBtn.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        limpiarFecha();
-        cerrarCalendario();
-      });
-    }
-    if (prevBtn) {
-      prevBtn.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        if (!mesVisible) return;
-        mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() - 1, 1);
-        pintarCalendario();
-      });
-    }
-    if (nextBtn) {
-      nextBtn.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        if (!mesVisible) return;
-        mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
-        pintarCalendario();
-      });
-    }
-    if (hoyBtn) {
-      hoyBtn.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        seleccionarFecha(isoDesdeDate(new Date()));
-      });
-    }
-    if (limpiarBtn) {
-      limpiarBtn.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        evento.stopPropagation();
-        limpiarFecha();
-        cerrarCalendario(true);
-      });
-    }
-    document.addEventListener('click', function (evento) {
-      if (!abierto) return;
-      if (popover.contains(evento.target) || trigger.contains(evento.target) ||
-          (clearBtn && clearBtn.contains(evento.target))) return;
-      cerrarCalendario();
-    });
-    document.addEventListener('keydown', function (evento) {
-      if (!abierto || evento.key !== 'Escape') return;
-      evento.preventDefault();
-      cerrarCalendario(true);
-    });
-    fechaInput.addEventListener('change', function () {
-      actualizarValorFecha();
-      if (abierto) pintarCalendario();
-    });
-    actualizarValorFecha();
-  }
-
   function iniciarFiltros() {
     const form = document.getElementById('serFormFiltros');
     if (!form) return;
@@ -3356,6 +3450,7 @@
     const lotePopover = lotePicker ? lotePicker.querySelector('.lp-popover') : null;
 
     let token = 0;
+    let abortOpciones = null;
     let recargando = false;
     let resetPendienteLote = false;
     let codigoTimer = null;
@@ -3405,40 +3500,32 @@
 
     function pintarEnfermedadBotones(enfermedades, seleccionado) {
       if (!enfermedadBotones) return;
-      limpiarNodo(enfermedadBotones);
       const actual = String(seleccionado || '');
-      const todas = document.createElement('button');
-      todas.type = 'button';
-      todas.className = 'ser-enf-btn' + (!actual ? ' is-active' : '');
-      todas.dataset.idEnfermedad = '';
-      todas.setAttribute('aria-pressed', !actual ? 'true' : 'false');
-      todas.title = 'Todas las enfermedades';
-      todas.textContent = 'Todas';
-      enfermedadBotones.appendChild(todas);
-      (enfermedades || []).forEach(function (e) {
+      const botones = [
+        '<button type="button" class="ser-enf-btn' + (!actual ? ' is-active' : '') +
+        '" data-id-enfermedad="" aria-pressed="' + (!actual ? 'true' : 'false') +
+        '" title="Todas las enfermedades">Todas</button>'
+      ];
+      (enfermedades || []).slice().sort(compararEnfermedadesFiltro).forEach(function (e) {
         const id = String(e.id || '');
-        const boton = document.createElement('button');
-        boton.type = 'button';
-        boton.className = 'ser-enf-btn' + (actual === id ? ' is-active' : '');
-        boton.dataset.idEnfermedad = id;
-        boton.setAttribute('aria-pressed', actual === id ? 'true' : 'false');
-        boton.title = String(e.codigo || '') + ' · ' + String(e.nombre || '') +
+        const titulo = String(e.codigo || '') + ' · ' + String(e.nombre || '') +
           (e.activo === false ? ' (inactivo)' : '');
-        const cod = document.createElement('span');
-        cod.className = 'ser-enf-codigo';
-        cod.textContent = String(e.codigo || '');
-        const nom = document.createElement('span');
-        nom.className = 'ser-enf-nombre';
-        nom.textContent = String(e.nombre || '');
-        boton.appendChild(cod);
-        boton.appendChild(nom);
-        enfermedadBotones.appendChild(boton);
+        botones.push(
+          '<button type="button" class="ser-enf-btn' + (actual === id ? ' is-active' : '') +
+          '" data-id-enfermedad="' + escaparHtml(id) + '" aria-pressed="' +
+          (actual === id ? 'true' : 'false') + '" title="' + escaparHtml(titulo) + '">' +
+          '<span class="ser-enf-codigo">' + escaparHtml(String(e.codigo || '')) + '</span>' +
+          '<span class="ser-enf-nombre">' + escaparHtml(String(e.nombre || '')) + '</span>' +
+          '</button>'
+        );
       });
+      enfermedadBotones.innerHTML = botones.join('');
     }
 
     function pintarLotes(lotes, seleccionadosPrevios) {
       const previos = new Set((seleccionadosPrevios || []).map(String));
       limpiarNodo(loteSelect);
+      const fragmento = document.createDocumentFragment();
       (lotes || []).forEach(function (l) {
         const id = String(l.id == null ? '' : l.id);
         if (!id) return;
@@ -3451,8 +3538,9 @@
         opt.dataset.fecha = String(l.fecha_base || '');
         opt.dataset.variedad = String(l.variedad || '');
         if (previos.has(id)) opt.selected = true;
-        loteSelect.appendChild(opt);
+        fragmento.appendChild(opt);
       });
+      loteSelect.appendChild(fragmento);
       if (typeof loteSelect.lpRefrescar === 'function') {
         try { loteSelect.lpRefrescar(); } catch (error) { /* picker aún no listo */ }
       }
@@ -3470,14 +3558,16 @@
       if (!select) return '';
       limpiarNodo(select);
       const previo = String(seleccionPrevia == null ? '' : seleccionPrevia);
-      select.appendChild(opcionSimple('', placeholder, !previo));
+      const fragmento = document.createDocumentFragment();
+      fragmento.appendChild(opcionSimple('', placeholder, !previo));
       (items || []).forEach(function (item) {
         const valor = valueKey == null
           ? String(item == null ? '' : item)
           : String(item[valueKey] == null ? '' : item[valueKey]);
         if (!valor) return;
-        select.appendChild(opcionSimple(valor, labelFn(item), valor === previo));
+        fragmento.appendChild(opcionSimple(valor, labelFn(item), valor === previo));
       });
+      select.appendChild(fragmento);
       const disponible = Array.from(select.options).some(function (o) { return o.value === previo; });
       select.value = previo && disponible ? previo : '';
       return select.value;
@@ -3504,13 +3594,16 @@
         return '';
       }
       actualizarEstadoKit(true);
-      kitSelect.appendChild(opcionSimple('', 'Todos', !previo));
+      const fragmento = document.createDocumentFragment();
+      fragmento.appendChild(opcionSimple('', 'Todos', !previo));
+      fragmento.appendChild(opcionSimple('sin_especificar', 'Sin especificar', previo === 'sin_especificar'));
       (kits || []).forEach(function (kit) {
         const valor = String(kit.id == null ? '' : kit.id);
         if (!valor) return;
         const etiqueta = String(kit.nombre || '') + (kit.activo === false ? ' (inactivo)' : '');
-        kitSelect.appendChild(opcionSimple(valor, etiqueta, valor === previo));
+        fragmento.appendChild(opcionSimple(valor, etiqueta, valor === previo));
       });
+      kitSelect.appendChild(fragmento);
       const disponible = Array.from(kitSelect.options).some(function (o) { return o.value === previo; });
       kitSelect.value = previo && disponible ? previo : '';
       return kitSelect.value;
@@ -3520,12 +3613,14 @@
       if (!fechaSelect) return '';
       const previo = String(seleccionPrevia == null ? '' : seleccionPrevia);
       limpiarNodo(fechaSelect);
-      fechaSelect.appendChild(opcionSimple('', 'Todas', !previo));
+      const fragmento = document.createDocumentFragment();
+      fragmento.appendChild(opcionSimple('', 'Todas', !previo));
       (fechas || []).forEach(function (f) {
         const iso = String(f && f.fecha || '').slice(0, 10);
         if (!iso) return;
-        fechaSelect.appendChild(opcionSimple(iso, f.fecha_display || iso, iso === previo));
+        fragmento.appendChild(opcionSimple(iso, f.fecha_display || iso, iso === previo));
       });
+      fechaSelect.appendChild(fragmento);
       const disponible = Array.from(fechaSelect.options).some(function (o) { return o.value === previo; });
       fechaSelect.value = previo && disponible ? previo : '';
       return fechaSelect.value;
@@ -3533,14 +3628,16 @@
 
     function pintarCodigos(codigos) {
       if (!codigosList) return;
-      limpiarNodo(codigosList);
+      const fragmento = document.createDocumentFragment();
       (codigos || []).forEach(function (codigo) {
         const texto = String(codigo || '').trim();
         if (!texto) return;
         const opcion = document.createElement('option');
         opcion.value = texto;
-        codigosList.appendChild(opcion);
+        fragmento.appendChild(opcion);
       });
+      limpiarNodo(codigosList);
+      codigosList.appendChild(fragmento);
     }
 
     function aplicarOpciones(data, origen) {
@@ -3580,13 +3677,18 @@
       // Laboratorio
       if (laboratorioSelect) {
         const labPrevio = String(laboratorioSelect.value || '');
-        const labFinal = pintarSelect(
+        pintarSelect(
           laboratorioSelect, 'Todos', data.laboratorios || [], 'id',
           function (lab) {
             return String(lab.nombre || '') + (lab.activo === false ? ' (inactivo)' : '');
           },
           labPrevio
         );
+        laboratorioSelect.appendChild(opcionSimple(
+          'sin_especificar', 'Sin especificar', labPrevio === 'sin_especificar'
+        ));
+        if (labPrevio === 'sin_especificar') laboratorioSelect.value = 'sin_especificar';
+        const labFinal = String(laboratorioSelect.value || '');
         if (labPrevio && !labFinal) huboReset = true;
       }
 
@@ -3611,12 +3713,18 @@
 
     function cargarOpciones(origen) {
       const solicitud = ++token;
+      if (abortOpciones) {
+        try { abortOpciones.abort(); } catch (error) { /* sin petición previa */ }
+      }
+      const controlador = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      abortOpciones = controlador;
       const params = paramsDesdeSeleccion();
       const consulta = params.toString();
       const url = urlFiltrosDisponibles + (consulta ? '?' + consulta : '');
       fetch(url, {
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        credentials: 'same-origin'
+        credentials: 'same-origin',
+        signal: controlador ? controlador.signal : undefined
       })
         .then(async function (respuesta) {
           let data = {};
@@ -3630,7 +3738,8 @@
           if (solicitud !== token) return;
           aplicarOpciones(data, origen);
         })
-        .catch(function () {
+        .catch(function (error) {
+          if (error && error.name === 'AbortError') return;
           /* Si falla la cascada se conservan las opciones vigentes. */
         });
     }
@@ -3686,15 +3795,43 @@
       if (evento.persisted) cargarOpciones('inicio');
     });
 
-    // Sincroniza opciones y respeta la regla Kit => Enfermedad al cargar.
-    cargarOpciones('inicio');
+    // Las opciones iniciales ya vienen renderizadas por el servidor (SSR)
+    // cuando la vista inicial es Listado General. Si se abrió directamente
+    // otra pestaña, se solicitan una sola vez al cambiar a Listado General.
+    if (pagina.dataset.listadoDiferido === '1') {
+      inicializarOpcionesDiferidas = function () {
+        if (pagina.dataset.listadoDiferido !== '1') return;
+        pagina.dataset.listadoDiferido = '0';
+        cargarOpciones('inicio');
+      };
+    }
   }
 
   // --------------------------------------------------------------------------
-  // Pestaña Análisis Enfermedad-Lote (hoja SEROLOGIAS-PRODUCCION)
+  // Pestaña SEROLOGIAS-PRODUCCION (hoja SEROLOGIAS-PRODUCCION)
   // --------------------------------------------------------------------------
-  function estiloSerieAnalisis(indice, total) {
-    return { fondo: AZUL_BARRA, borde: AZUL_BARRA_BORDE, hover: AZUL_BARRA_HOVER };
+  function estiloSerieAnalisis(indice, total, loteId) {
+    const i = Number.isFinite(Number(indice)) ? Math.max(0, Math.trunc(Number(indice))) : 0;
+    const hue = (12 + i * 137.508) % 360;
+    const luz = 46 + (i % 2) * 7;
+    return {
+      fondo: 'hsl(' + hue.toFixed(1) + ', 68%, ' + luz + '%)',
+      borde: 'hsl(' + hue.toFixed(1) + ', 68%, ' + Math.max(25, luz - 11) + '%)',
+      hover: 'hsl(' + hue.toFixed(1) + ', 72%, ' + Math.min(74, luz + 9) + '%)'
+    };
+  }
+
+  function estanTodosLosLotesSeleccionadosAnalisis(data) {
+    const lotes = (data && data.lotes) || [];
+    const disponibles = lotes.map(function (lote) { return Number(lote.id); })
+      .filter(function (id) { return isFinite(id) && id > 0; });
+    if (!disponibles.length) return false;
+    const seleccion = (data && data.seleccion_actual) || {};
+    let ids = Array.isArray(seleccion.lote_ids) ? seleccion.lote_ids.map(Number) : [];
+    if (!ids.length && seleccion.lote_id != null) ids = [Number(seleccion.lote_id)];
+    if (ids.length !== disponibles.length) return false;
+    const mapa = new Set(ids.map(String));
+    return disponibles.every(function (id) { return mapa.has(String(id)); });
   }
 
   function idsLotesSeleccionadosAnalisis() {
@@ -3767,18 +3904,64 @@
     if (estadoAnalisis.enfermedadId != null) {
       params.set('enfermedad_id', String(estadoAnalisis.enfermedadId));
     }
-    idsLotesSeleccionadosAnalisis().forEach(function (id) {
-      params.append('lote_ids', String(id));
-    });
+    const idsLotes = idsLotesSeleccionadosAnalisis();
+    if (estadoAnalisis.lotesExplicitos && !idsLotes.length) {
+      params.append('lote_ids', '');
+    } else {
+      idsLotes.forEach(function (id) {
+        params.append('lote_ids', String(id));
+      });
+    }
     if (estadoAnalisis.kitId != null) {
       params.set('kit_id', String(estadoAnalisis.kitId));
+    }
+    if (estadoAnalisis.semanaDesde != null && estadoAnalisis.semanaDesde !== '') {
+      params.set('semana_desde', String(estadoAnalisis.semanaDesde));
+    }
+    if (estadoAnalisis.semanaHasta != null && estadoAnalisis.semanaHasta !== '') {
+      params.set('semana_hasta', String(estadoAnalisis.semanaHasta));
     }
     const consulta = params.toString();
     return urlAnalisis + (consulta ? '?' + consulta : '');
   }
 
+  function actualizarInputsSemanaAnalisis(desde, hasta) {
+    const inputDesde = document.getElementById('serAnalisisSemanaDesde');
+    const inputHasta = document.getElementById('serAnalisisSemanaHasta');
+    if (inputDesde) inputDesde.value = desde != null && desde !== '' ? String(desde) : '';
+    if (inputHasta) inputHasta.value = hasta != null && hasta !== '' ? String(hasta) : '';
+  }
+
+  function normalizarSemanaAnalisis() {
+    const inputDesde = document.getElementById('serAnalisisSemanaDesde');
+    const inputHasta = document.getElementById('serAnalisisSemanaHasta');
+    const leer = function (input) {
+      if (!input) return null;
+      const texto = String(input.value || '').trim();
+      if (!/^\d+$/.test(texto)) return null;
+      const numero = Number(texto);
+      if (!isFinite(numero) || numero < 1 || numero > 120) return null;
+      return Math.trunc(numero);
+    };
+    let desde = leer(inputDesde);
+    let hasta = leer(inputHasta);
+    if (desde != null && hasta != null && desde > hasta) {
+      const temporal = desde;
+      desde = hasta;
+      hasta = temporal;
+    }
+    estadoAnalisis.semanaDesde = desde;
+    estadoAnalisis.semanaHasta = hasta;
+    actualizarInputsSemanaAnalisis(desde, hasta);
+  }
+
   function cargarAnalisis() {
     const token = ++estadoAnalisis.token;
+    if (estadoAnalisis.abort) {
+      try { estadoAnalisis.abort.abort(); } catch (error) { /* sin peticion previa */ }
+    }
+    const controlador = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    estadoAnalisis.abort = controlador;
     estadoAnalisis.cargando = true;
     const vacio = document.getElementById('serAnalisisVacio');
     if (vacio) {
@@ -3787,7 +3970,8 @@
     }
     fetch(construirUrlAnalisis(), {
       headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      credentials: 'same-origin'
+      credentials: 'same-origin',
+      signal: controlador ? controlador.signal : undefined
     })
       .then(async function (respuesta) {
         let data = {};
@@ -3811,11 +3995,41 @@
         estadoAnalisis.loteIds = ids
           .map(Number)
           .filter(function (id) { return isFinite(id) && id > 0; });
-        estadoAnalisis.kitId = seleccion.kit_id != null
-          ? Number(seleccion.kit_id) : null;
+        if (seleccion.kit_id === 'sin_especificar') {
+          estadoAnalisis.kitId = 'sin_especificar';
+        } else {
+          estadoAnalisis.kitId = seleccion.kit_id != null
+            ? Number(seleccion.kit_id) : null;
+        }
+        estadoAnalisis.semanaDesde = seleccion.semana_desde != null
+          ? Number(seleccion.semana_desde) : null;
+        estadoAnalisis.semanaHasta = seleccion.semana_hasta != null
+          ? Number(seleccion.semana_hasta) : null;
+        const inputDesdeActivo = document.getElementById('serAnalisisSemanaDesde');
+        const inputHastaActivo = document.getElementById('serAnalisisSemanaHasta');
+        if (document.activeElement !== inputDesdeActivo &&
+            document.activeElement !== inputHastaActivo) {
+          actualizarInputsSemanaAnalisis(
+            estadoAnalisis.semanaDesde, estadoAnalisis.semanaHasta
+          );
+        }
+        if (estadoAnalisis.reseleccionarTodos) {
+          estadoAnalisis.reseleccionarTodos = false;
+          const disponibles = (data.lotes || []).map(function (lote) {
+            return Number(lote.id);
+          }).filter(function (id) { return isFinite(id) && id > 0; });
+          if (disponibles.length) {
+            estadoAnalisis.loteIds = disponibles;
+            estadoAnalisis.lotesExplicitos = true;
+            aplicarSeleccionLotesAnalisis(disponibles);
+            cargarAnalisis();
+            return;
+          }
+        }
         renderizarAnalisis();
       })
       .catch(function (error) {
+        if (error && error.name === 'AbortError') return;
         if (token !== estadoAnalisis.token) return;
         estadoAnalisis.cargando = false;
         destruirGrafico('analisis');
@@ -3838,7 +4052,7 @@
     }
     const seleccionadosSet = new Set(idsSeleccionados.map(String));
     if (select) {
-      while (select.firstChild) select.removeChild(select.firstChild);
+      const fragmento = document.createDocumentFragment();
       lotes.forEach(function (lote) {
         const opt = document.createElement('option');
         opt.value = String(lote.id);
@@ -3848,9 +4062,14 @@
         opt.dataset.prefijo = String(lote.prefijo || 'Otros');
         opt.dataset.fecha = String(lote.fecha_base || '');
         opt.dataset.variedad = String(lote.variedad || '');
+        opt.dataset.marcaGalpon = String(lote.marca_galpon || '');
+        opt.dataset.fechaEncasetamiento = String(lote.fecha_encasetamiento || '');
+        opt.dataset.fechaRecepcion = String(lote.fecha_recepcion || '');
         if (seleccionadosSet.has(String(lote.id))) opt.selected = true;
-        select.appendChild(opt);
+        fragmento.appendChild(opt);
       });
+      select.innerHTML = '';
+      select.appendChild(fragmento);
       if (typeof select.lpRefrescar === 'function') {
         try { select.lpRefrescar(); } catch (error) { /* picker aun no listo */ }
       } else if (typeof window.refrescarLotePicker === 'function') {
@@ -3863,7 +4082,6 @@
   function renderizarChipsLotesAnalisis(data) {
     const contenedor = document.getElementById('serAnalisisLotesChips');
     const contador = document.getElementById('serAnalisisLotesCount');
-    const botonLimpiar = document.getElementById('serAnalisisLimpiarLotes');
     const lotes = (data && data.lotes) || [];
     const series = obtenerSeriesAnalisis(data);
     const seleccion = (data && data.seleccion_actual) || {};
@@ -3873,28 +4091,41 @@
       ids = [Number(seleccion.lote_id)];
     }
     const nombresPorId = new Map();
+    const infoLotes = new Map();
     lotes.forEach(function (lote) {
-      nombresPorId.set(Number(lote.id), String(lote.nombre || ''));
+      const id = Number(lote.id);
+      nombresPorId.set(id, String(lote.nombre || ''));
+      infoLotes.set(id, Object.assign({}, lote, { nombre: String(lote.nombre || '') }));
     });
     series.forEach(function (serie) {
       const id = Number(serie.lote_id);
       if (!nombresPorId.has(id) && serie.lote_nombre) {
         nombresPorId.set(id, String(serie.lote_nombre));
       }
+      infoLotes.set(id, Object.assign({}, infoLotes.get(id) || {}, serie, {
+        nombre: String(serie.lote_nombre || nombresPorId.get(id) || '')
+      }));
     });
     const idsSeries = series.map(function (serie) { return Number(serie.lote_id); })
       .filter(function (id) { return isFinite(id) && id > 0; });
     const orden = idsSeries.length ? idsSeries : ids;
     const seleccionados = [];
-    orden.forEach(function (id) {
+    ordenarIdsLotesCronologico(orden, infoLotes).forEach(function (id) {
       if (isFinite(id) && id > 0 && seleccionados.indexOf(id) === -1) {
         seleccionados.push(id);
       }
     });
+    const disponibles = lotes.map(function (lote) { return Number(lote.id); })
+      .filter(function (id) { return isFinite(id) && id > 0; });
+    const todosSeleccionados = disponibles.length > 1 &&
+      seleccionados.length === disponibles.length &&
+      disponibles.every(function (id) { return seleccionados.indexOf(id) !== -1; });
     if (contador) {
-      contador.textContent = seleccionados.length === 1
-        ? '1 lote'
-        : seleccionados.length + ' lotes';
+      contador.textContent = todosSeleccionados
+        ? 'Todos los lotes (' + seleccionados.length + ')'
+        : (seleccionados.length === 1
+          ? '1 lote'
+          : seleccionados.length + ' lotes');
       contador.title = seleccionados.length
         ? seleccionados.map(function (id) {
           return 'LOTE ' + (nombresPorId.get(id) || id);
@@ -3914,11 +4145,6 @@
           '" title="Quitar lote"><i class="bx bx-x" aria-hidden="true"></i></button>' +
           '</span>';
       }).join('');
-    }
-    if (botonLimpiar) {
-      const recienteId = lotes.length ? Number(lotes[0].id) : null;
-      botonLimpiar.disabled = !recienteId ||
-        (seleccionados.length <= 1 && seleccionados[0] === recienteId);
     }
   }
 
@@ -3957,20 +4183,28 @@
 
     const contenedorEnf = document.getElementById('serAnalisisEnfermedades');
     if (contenedorEnf) {
-      contenedorEnf.innerHTML = (data.enfermedades || []).map(function (enf) {
-        const activa = Number(enf.id) === Number(seleccion.enfermedad_id);
-        const vacia = Number(enf.conteo_mediciones || 0) === 0;
-        const titulo = enf.codigo + ' · ' + enf.nombre + ' · ' +
-          enf.conteo_mediciones + ' mediciones';
-        return '<button type="button" class="ser-analisis-enf-btn' +
-          (activa ? ' is-active' : '') + (vacia ? ' is-empty' : '') +
-          '" data-enfermedad-id="' + escaparHtml(enf.id) +
+      const enfermedadesOrdenadas = (data.enfermedades || []).slice().sort(compararEnfermedadesFiltro);
+      const enfermedadActiva = seleccion.enfermedad_id != null
+        ? String(seleccion.enfermedad_id) : '';
+      const botones = [];
+      enfermedadesOrdenadas.forEach(function (enf) {
+        const id = String(enf.id == null ? '' : enf.id);
+        const activa = id === enfermedadActiva;
+        const titulo = String(enf.codigo || '') + ' · ' +
+          String(enf.nombre || '') + ' · ' +
+          String(enf.conteo_mediciones || 0) + ' mediciones';
+        botones.push(
+          '<button type="button" class="ser-enf-btn' +
+          (activa ? ' is-active' : '') +
+          '" data-id-enfermedad="' + escaparHtml(id) +
           '" aria-pressed="' + (activa ? 'true' : 'false') +
           '" title="' + escaparHtml(titulo) + '">' +
-          '<strong>' + escaparHtml(enf.codigo) + '</strong>' +
-          '<span>' + escaparHtml(enf.nombre) + '</span>' +
-          '<em>' + escaparHtml(String(enf.conteo_mediciones)) + ' med.</em></button>';
-      }).join('');
+          '<span class="ser-enf-codigo">' + escaparHtml(enf.codigo) + '</span>' +
+          '<span class="ser-enf-nombre">' + escaparHtml(enf.nombre) + '</span>' +
+          '</button>'
+        );
+      });
+      contenedorEnf.innerHTML = botones.join('');
     }
 
     const kitSelect = document.getElementById('serAnalisisKit');
@@ -3999,15 +4233,23 @@
     renderizarSelectorLotesAnalisis(data);
 
     const refs = data.referencias_historicas || {};
+    const refPromedio = referenciaPromedioAnalisis(refs);
     const refsEl = document.getElementById('serAnalisisReferencias');
     if (refsEl) {
+      const atipicos = Math.max(0, Number(refs.atipicos_excluidos || 0));
+      const avisoAtipicos = atipicos > 0
+        ? '<span class="ser-analisis-atipicos" title="Valores irreales excluidos solo del calculo de Min, Max y Promedio MediaG; las barras y el detalle conservan todos los registros">' +
+            escaparHtml(String(atipicos)) + ' atipico' + (atipicos === 1 ? '' : 's') +
+            ' excl.</span>'
+        : '';
       refsEl.innerHTML =
         '<span><b>Min:</b> <strong>' + escaparHtml(numeroODash(refs.ref_min, 1)) + '</strong></span>' +
-        '<span><b>Promedio MediaG:</b> <strong>' + escaparHtml(numeroODash(refs.ref_prom_pg, 1)) + '</strong></span>' +
+        '<span><b>Promedio MediaG:</b> <strong>' + escaparHtml(numeroODash(refPromedio, 1)) + '</strong></span>' +
         '<span><b>Max:</b> <strong>' + escaparHtml(numeroODash(refs.ref_max, 1)) + '</strong></span>' +
         '<span class="ser-analisis-base">Base: ' +
         escaparHtml(String(refs.total_mediciones_ref || 0)) + ' mediciones / ' +
-        escaparHtml(String(refs.total_lotes_ref || 0)) + ' lotes</span>';
+        escaparHtml(String(refs.total_lotes_ref || 0)) + ' lotes</span>' +
+        avisoAtipicos;
     }
 
     const aviso = document.getElementById('serAnalisisAvisoEscalas');
@@ -4018,291 +4260,253 @@
 
   function abrirDetalleAnalisis(punto) {
     if (!punto) return;
-    const detalle = punto.detalle;
-    if (detalle && detalle.id) {
-      filasPorId.set(Number(detalle.id), detalle);
-      abrirDetalleMedicion(detalle.id);
-      return;
+    const id = Number(punto.medicion_id || 0);
+    if (!isFinite(id) || id <= 0) return;
+    if (!filasPorId.has(id)) {
+      filasPorId.set(id, { id: id, codigo_historia: punto.codigo_historia || '' });
     }
-    if (punto.medicion_id) abrirDetalleMedicion(punto.medicion_id);
-  }
-
-  function ajustarAnchoGraficoAnalisis(cantidadSemanas) {
-    const wrap = document.getElementById('serAnalisisChartWrap');
-    const scroll = document.getElementById('serAnalisisChartScroll');
-    const inner = document.getElementById('serAnalisisChartInner');
-    if (!scroll || !inner) return;
-    const disponible = scroll.clientWidth || (wrap ? wrap.clientWidth : 0) || 0;
-    const total = Math.max(0, Number(cantidadSemanas) || 0);
-    const minimoPorSemana = 14;
-    const anchoMinimo = total > 0 ? total * minimoPorSemana : 0;
-    if (!disponible) {
-      inner.style.width = '100%';
-      return;
-    }
-    const ancho = Math.max(disponible, anchoMinimo);
-    inner.style.width = Math.round(ancho) + 'px';
+    abrirDetalleMedicion(id);
   }
 
   function restablecerAnchoGraficoAnalisis() {
     const scroll = document.getElementById('serAnalisisChartScroll');
     const inner = document.getElementById('serAnalisisChartInner');
-    if (inner) inner.style.width = '100%';
-    if (scroll) scroll.scrollLeft = 0;
-  }
-
-  function contarSemanasGraficadasAnalisis(data) {
-    const series = obtenerSeriesAnalisis(data);
-    if (!series.length) return 0;
-    const listas = series.map(function (serie) {
-      return (Array.isArray(serie.puntos) ? serie.puntos : [])
-        .map(function (punto) { return Number(punto.semana); })
-        .filter(function (semana) { return isFinite(semana); });
-    });
-    const totalPuntos = listas.reduce(function (acumulado, lista) {
-      return acumulado + lista.length;
-    }, 0);
-    if (!totalPuntos) return 0;
-    if (estadoAnalisis.escala !== 'lote') return series.length * 100;
-    if (series.length > 1) {
-      let minimo = Infinity;
-      let maximo = -Infinity;
-      listas.forEach(function (lista) {
-        lista.forEach(function (semana) {
-          if (semana < minimo) minimo = semana;
-          if (semana > maximo) maximo = semana;
-        });
-      });
-      if (!isFinite(minimo) || !isFinite(maximo) || maximo < minimo) {
-        return series.length * 100;
-      }
-      return series.length * (maximo - minimo + 1);
+    if (inner) {
+      inner.style.width = '100%';
+      inner.style.minWidth = '100%';
     }
-    const semanas = listas[0];
-    if (!semanas.length) return 100;
-    return Math.max.apply(null, semanas) - Math.min.apply(null, semanas) + 1;
+    if (scroll) scroll.scrollLeft = 0;
+    const yFijo = document.getElementById('serAnalisisYFijo');
+    if (yFijo) {
+      yFijo.hidden = true;
+      yFijo.innerHTML = '';
+    }
+    const refFijas = document.getElementById('serAnalisisRefFijas');
+    if (refFijas) {
+      refFijas.hidden = true;
+      refFijas.innerHTML = '';
+    }
   }
 
-  function esLeyendaHtmlAnalisis() {
-    return Boolean(
-      window.matchMedia && window.matchMedia('(max-width: 992px)').matches
-    );
+  function indicesDatasetLogicoAnalisis(chart, indiceLogico) {
+    const salida = [];
+    if (!chart || !chart.data || !Array.isArray(chart.data.datasets)) return salida;
+    chart.data.datasets.forEach(function (dataset, indice) {
+      if (Number(dataset._serDatasetLogico) === Number(indiceLogico)) {
+        salida.push(indice);
+      }
+    });
+    return salida;
   }
 
   function actualizarLeyendaHtmlAnalisis(chart) {
     const contenedor = document.getElementById('serAnalisisLeyenda');
     if (!contenedor) return;
     contenedor.querySelectorAll('[data-dataset-index]').forEach(function (boton) {
-      const indice = Number(boton.dataset.datasetIndex);
-      const visible = chart ? chart.isDatasetVisible(indice) : true;
+      const logico = Number(boton.dataset.datasetIndex);
+      const indices = chart ? indicesDatasetLogicoAnalisis(chart, logico) : [];
+      const visible = chart && indices.length
+        ? indices.some(function (indice) { return chart.isDatasetVisible(indice); })
+        : true;
       boton.classList.toggle('is-off', !visible);
       boton.setAttribute('aria-pressed', visible ? 'true' : 'false');
     });
   }
 
-  function diferenciaPorcentualAnalisis(valor, referencia) {
-    const numero = Number(valor);
-    const ref = Number(referencia);
-    if (!isFinite(numero) || !isFinite(ref) || ref === 0) return null;
-    return ((numero - ref) / ref) * 100;
-  }
-
-  function formatearDiferenciaAnalisis(valor) {
-    if (valor == null || !isFinite(valor)) return '—';
-    const signo = valor > 0 ? '+' : (valor < 0 ? '-' : '');
-    return signo + Math.abs(valor).toFixed(1) + '%';
-  }
-
-  function construirTramosGraficoAnalisis(seriesInfo, escala) {
-    const etiquetas = [];
-    const metaPuntos = [];
-    const datos = [];
-    const tramos = [];
-    let rangoComun = null;
-    if (seriesInfo.length > 1 && escala === 'lote') {
-      let minimo = Infinity;
-      let maximo = -Infinity;
-      seriesInfo.forEach(function (serie) {
-        serie.puntos.forEach(function (punto) {
-          if (punto.semana < minimo) minimo = punto.semana;
-          if (punto.semana > maximo) maximo = punto.semana;
-        });
-      });
-      if (isFinite(minimo) && isFinite(maximo) && maximo >= minimo) {
-        rangoComun = { minimo: minimo, maximo: maximo };
-      }
-    }
-    seriesInfo.forEach(function (serie, indice) {
-      let semanaInicio = 1;
-      let semanaFin = 100;
-      if (escala === 'lote') {
-        if (rangoComun) {
-          semanaInicio = rangoComun.minimo;
-          semanaFin = rangoComun.maximo;
-        } else if (serie.puntos.length) {
-          const semanas = serie.puntos.map(function (punto) {
-            return Number(punto.semana);
-          }).filter(function (semana) { return isFinite(semana); });
-          if (semanas.length) {
-            semanaInicio = Math.min.apply(null, semanas);
-            semanaFin = Math.max.apply(null, semanas);
-          }
-        }
-      }
-      if (!isFinite(semanaInicio) || !isFinite(semanaFin) || semanaFin < semanaInicio) {
-        semanaInicio = 1;
-        semanaFin = 100;
-      }
-      const inicioIdx = etiquetas.length;
-      for (let semana = semanaInicio; semana <= semanaFin; semana += 1) {
-        const punto = serie.mapa.get(semana) || null;
-        etiquetas.push(String(semana));
-        metaPuntos.push({
-          loteIndex: indice,
-          loteId: serie.lote_id,
-          loteNombre: serie.lote_nombre,
-          semana: semana,
-          punto: punto
-        });
-        datos.push(punto && punto.media_g != null ? Number(punto.media_g) : null);
-      }
-      const finIdx = etiquetas.length - 1;
-      tramos.push({
-        loteIndex: indice,
-        loteId: serie.lote_id,
-        loteNombre: serie.lote_nombre,
-        inicioIdx: inicioIdx,
-        finIdx: finIdx,
-        semanaInicio: semanaInicio,
-        semanaFin: semanaFin
+  function itemsReferenciaAnalisis(chart, metaGrafico) {
+    const area = chart.chartArea;
+    const y = chart.scales && chart.scales.y;
+    const resultado = [];
+    if (!area || !y) return resultado;
+    (metaGrafico.lineasReferencia || []).forEach(function (linea) {
+      const valor = Number(linea.valor);
+      if (linea.valor == null || !isFinite(valor)) return;
+      if (!chart.isDatasetVisible(linea.datasetIndex)) return;
+      const py = y.getPixelForValue(valor);
+      if (!isFinite(py)) return;
+      resultado.push({
+        datasetIndex: linea.datasetIndex,
+        etiqueta: linea.etiqueta,
+        color: linea.color,
+        valor: valor,
+        texto: linea.etiqueta + ': ' + numeroODash(valor, 1),
+        y: py,
+        textoColor: colorTextoContraste(linea.color)
       });
     });
-    return {
-      etiquetas: etiquetas,
-      metaPuntos: metaPuntos,
-      datos: datos,
-      tramos: tramos
-    };
+    // Las etiquetas derechas se dibujan exactamente a la altura Y de su línea.
+    return resultado;
   }
 
-  function calcularBordesTramosAnalisis(tramos, chart) {
-    const area = chart.chartArea;
-    const x = chart.scales && chart.scales.x;
-    const bordes = [];
-    if (!area || !x || !tramos.length) return bordes;
-    for (let i = 0; i <= tramos.length; i += 1) {
-      if (i === 0) {
-        bordes.push(area.left);
-      } else if (i === tramos.length) {
-        bordes.push(area.right);
+  function dibujarPildoraReferencia(ctx, x, y, item, esMovil) {
+    const fuente = esMovil ? 8 : 9.5;
+    const alto = esMovil ? 13 : 16;
+    ctx.save();
+    ctx.font = '800 ' + fuente + 'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+    const anchoTexto = ctx.measureText(item.texto).width;
+    const ancho = Math.min(110, Math.max(24, anchoTexto + 8));
+    const top = y - alto / 2;
+    ctx.fillStyle = item.color;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(x, top, ancho, alto, 4);
+    } else {
+      ctx.rect(x, top, ancho, alto);
+    }
+    ctx.fill();
+    ctx.fillStyle = item.textoColor;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(item.texto, x + 4, y + 0.5, ancho - 8);
+    ctx.restore();
+  }
+
+  function actualizarOverlaysAnalisis(chart, metaGrafico) {
+    if (metaGrafico && metaGrafico.exportacion) return;
+    const yFijo = document.getElementById('serAnalisisYFijo');
+    if (yFijo) {
+      if (!metaGrafico.scrollActivo) {
+        yFijo.hidden = true;
+        yFijo.innerHTML = '';
       } else {
-        const anterior = tramos[i - 1];
-        const actual = tramos[i];
-        bordes.push(
-          (x.getPixelForValue(anterior.finIdx) + x.getPixelForValue(actual.inicioIdx)) / 2
-        );
+        const y = chart.scales && chart.scales.y;
+        const ticks = y && Array.isArray(y.ticks) ? y.ticks : [];
+        let html = '<span class="ser-analisis-y-titulo">MediaG (PG)</span>';
+        ticks.forEach(function (tick) {
+          const valor = Number(tick.value);
+          if (!isFinite(valor)) return;
+          const py = y.getPixelForValue(valor);
+          if (!isFinite(py) || py < y.top - 1 || py > y.bottom + 1) return;
+          html += '<span class="ser-analisis-y-tick" style="top:' + py.toFixed(1) + 'px">' +
+            escaparHtml(formatMiles(valor)) + '</span>';
+        });
+        yFijo.innerHTML = html;
+        yFijo.hidden = false;
       }
     }
-    return bordes;
+    const refFijas = document.getElementById('serAnalisisRefFijas');
+    if (refFijas) {
+      if (!metaGrafico.scrollActivo) {
+        refFijas.hidden = true;
+        refFijas.innerHTML = '';
+      } else {
+        const items = itemsReferenciaAnalisis(chart, metaGrafico);
+        refFijas.innerHTML = items.map(function (item) {
+          return '<span class="ser-analisis-ref-fija" style="top:' + item.y.toFixed(1) +
+            'px;background:' + escaparHtml(item.color) + ';color:' + escaparHtml(item.textoColor) +
+            '">' + escaparHtml(item.texto) + '</span>';
+        }).join('');
+        refFijas.hidden = !items.length;
+      }
+    }
   }
 
-  function crearPluginComparacionLotesAnalisis(metaGrafico) {
+  function crearPluginAnalisis(metaGrafico) {
     return {
-      id: 'serComparacionLotes',
+      id: 'serAnalisisProduccion',
       beforeDatasetsDraw: function (chart) {
         const area = chart.chartArea;
-        const bordes = calcularBordesTramosAnalisis(metaGrafico.tramos, chart);
-        if (!area || bordes.length < 2) return;
+        const x = chart.scales && chart.scales.x;
+        if (!area || !x || !metaGrafico.segmentos || metaGrafico.segmentos.length < 2) return;
         const ctx = chart.ctx;
         ctx.save();
-        metaGrafico.tramos.forEach(function (tramo, indice) {
+        metaGrafico.segmentos.forEach(function (segmento, indice) {
           if (indice % 2 !== 1) return;
+          const izquierda = x.getPixelForValue(segmento.inicioIdx);
+          const derecha = x.getPixelForValue(segmento.finIdx);
+          if (!isFinite(izquierda) || !isFinite(derecha)) return;
+          const extra = Math.max(2, (derecha - izquierda) * 0.02);
           ctx.fillStyle = metaGrafico.oscuro
             ? 'rgba(147, 197, 253, 0.032)'
             : 'rgba(37, 99, 235, 0.022)';
-          ctx.fillRect(
-            bordes[indice],
-            area.top,
-            bordes[indice + 1] - bordes[indice],
-            area.height
-          );
+          ctx.fillRect(izquierda - extra, area.top, derecha - izquierda + extra * 2, area.height);
         });
-        if (metaGrafico.tramos.length > 1) {
-          ctx.strokeStyle = metaGrafico.oscuro
-            ? 'rgba(184, 195, 207, 0.30)'
-            : 'rgba(70, 80, 90, 0.24)';
-          ctx.lineWidth = 1;
-          ctx.setLineDash([4, 4]);
-          for (let i = 1; i < bordes.length - 1; i += 1) {
-            ctx.beginPath();
-            ctx.moveTo(bordes[i], area.top);
-            ctx.lineTo(bordes[i], area.bottom);
-            ctx.stroke();
-          }
-          ctx.setLineDash([]);
-        }
         ctx.restore();
       },
       afterDatasetsDraw: function (chart) {
         const area = chart.chartArea;
-        const x = chart.scales && chart.scales.x;
         const y = chart.scales && chart.scales.y;
-        const bordes = calcularBordesTramosAnalisis(metaGrafico.tramos, chart);
-        if (!area || !x || !y || bordes.length < 2) return;
+        if (!area || !y) return;
         const ctx = chart.ctx;
-        const cantidadLotes = metaGrafico.tramos.length;
         ctx.save();
-        metaGrafico.lineasReferencia.forEach(function (linea) {
+        (metaGrafico.lineasReferencia || []).forEach(function (linea) {
           const valor = Number(linea.valor);
           if (linea.valor == null || !isFinite(valor)) return;
           if (!chart.isDatasetVisible(linea.datasetIndex)) return;
           const py = y.getPixelForValue(valor);
           if (!isFinite(py)) return;
+          const pyLinea = Math.min(Math.max(py, area.top + 0.5), area.bottom - 0.5);
           ctx.beginPath();
           ctx.strokeStyle = linea.color;
-          ctx.lineWidth = 2;
+          ctx.lineWidth = metaGrafico.esMovil ? 1.5 : 2;
           ctx.setLineDash([]);
-          ctx.moveTo(area.left, py);
-          ctx.lineTo(area.right, py);
+          ctx.moveTo(area.left, pyLinea);
+          ctx.lineTo(area.right, pyLinea);
           ctx.stroke();
         });
-        ctx.strokeStyle = metaGrafico.oscuro
-          ? 'rgba(184, 195, 207, 0.42)'
-          : 'rgba(70, 80, 90, 0.34)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(area.left, area.bottom);
-        ctx.lineTo(area.right, area.bottom);
-        ctx.stroke();
-        const inicioZonaSuperior = Math.max(2, area.top - 28);
-        if (cantidadLotes > 1) {
+        if (!metaGrafico.scrollActivo) {
+          const items = itemsReferenciaAnalisis(chart, metaGrafico);
+          const margenDerecho = 3;
+          const xPill = area.right + margenDerecho;
+          items.forEach(function (item) {
+            dibujarPildoraReferencia(
+              ctx, xPill, item.y,
+              item,
+              metaGrafico.esMovil
+            );
+          });
+        }
+        actualizarOverlaysAnalisis(chart, metaGrafico);
+        ctx.restore();
+      },
+      afterDraw: function (chart) {
+        const area = chart.chartArea;
+        const x = chart.scales && chart.scales.x;
+        if (!area || !x || !metaGrafico.segmentos || !metaGrafico.segmentos.length) return;
+        const ctx = chart.ctx;
+        const altoCanvas = (Number.isFinite(chart.height) && chart.height > 0)
+          ? chart.height
+          : ((chart.canvas && chart.canvas.clientHeight) || area.bottom);
+        const fondoEje = (Number.isFinite(x.bottom) && x.bottom > area.bottom)
+          ? x.bottom
+          : area.bottom;
+        ctx.save();
+        if (metaGrafico.segmentos.length > 1) {
           ctx.strokeStyle = metaGrafico.oscuro
-            ? 'rgba(184, 195, 207, 0.68)'
-            : 'rgba(70, 80, 90, 0.64)';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([]);
-          for (let i = 1; i < bordes.length - 1; i += 1) {
+            ? 'rgba(184, 195, 207, 0.62)'
+            : 'rgba(70, 80, 90, 0.58)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 3]);
+          for (let i = 1; i < metaGrafico.segmentos.length; i += 1) {
+            const anterior = metaGrafico.segmentos[i - 1];
+            const actual = metaGrafico.segmentos[i];
+            const borde = (x.getPixelForValue(anterior.finIdx) +
+              x.getPixelForValue(actual.inicioIdx)) / 2;
+            if (!isFinite(borde)) continue;
             ctx.beginPath();
-            ctx.moveTo(bordes[i], inicioZonaSuperior);
-            ctx.lineTo(bordes[i], area.top);
+            ctx.moveTo(borde, area.top);
+            ctx.lineTo(borde, altoCanvas - 1);
             ctx.stroke();
           }
+          ctx.setLineDash([]);
         }
-        const yNombreLote = Math.max(12, area.top - 15);
-        ctx.font = '700 11px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
-        ctx.fillStyle = metaGrafico.colorTexto;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        metaGrafico.tramos.forEach(function (tramo, indice) {
-          const izquierda = bordes[indice];
-          const derecha = bordes[indice + 1];
-          const centro = izquierda + (derecha - izquierda) / 2;
-          ctx.fillText(
-            String(tramo.loteNombre || ''),
-            centro,
-            yNombreLote,
-            Math.max(20, derecha - izquierda - 10)
-          );
+        const yCentro = fondoEje + (altoCanvas - fondoEje) / 2 + 1;
+        const fuente1 = metaGrafico.esMovil ? 8.5 : 10;
+        const anchoCategoria = area.width / Math.max(1, (metaGrafico.categorias || []).length);
+        metaGrafico.segmentos.forEach(function (segmento) {
+          const pxInicio = x.getPixelForValue(segmento.inicioIdx);
+          const pxFin = x.getPixelForValue(segmento.finIdx);
+          if (!isFinite(pxInicio) || !isFinite(pxFin)) return;
+          const ancho = Math.max(anchoCategoria, pxFin - pxInicio + anchoCategoria);
+          if (ancho < 16) return;
+          const centro = (pxInicio + pxFin) / 2;
+          const maxAncho = Math.max(18, ancho - 5);
+          const etiquetaEje = textoEtiquetaEjeAnalisis(segmento);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = metaGrafico.colorTexto;
+          ctx.font = '800 ' + fuente1 + 'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+          ctx.fillText(etiquetaEje, centro, yCentro, maxAncho);
         });
         ctx.restore();
       }
@@ -4315,17 +4519,42 @@
     const canvas = document.getElementById('serGraficoAnalisisEnfermedadLote');
     const vacio = document.getElementById('serAnalisisVacio');
     if (!data || !canvas || typeof Chart === 'undefined') return;
-
+    const metaLotes = crearMapaMetaLotes(data);
     const seriesRaw = obtenerSeriesAnalisis(data);
     const nombresLotes = new Map();
     ((data && data.lotes) || []).forEach(function (lote) {
       nombresLotes.set(Number(lote.id), String(lote.nombre || ''));
     });
-    const seriesInfo = seriesRaw.map(function (serie, indice) {
-      const loteId = Number(serie.lote_id);
-      const nombre = String(
-        serie.lote_nombre || nombresLotes.get(loteId) || loteId || ''
+    const infoPorLote = new Map();
+    ((data && data.lotes) || []).forEach(function (lote) {
+      infoPorLote.set(Number(lote.id), lote);
+    });
+    seriesRaw.forEach(function (serie) {
+      const id = Number(serie.lote_id);
+      infoPorLote.set(id, Object.assign(
+        {}, infoPorLote.get(id) || {}, serie,
+        { nombre: String(serie.lote_nombre || (infoPorLote.get(id) || {}).nombre || '') }
+      ));
+    });
+    const seriesOrdenadas = seriesRaw.slice().sort(function (a, b) {
+      const idA = Number(a.lote_id);
+      const idB = Number(b.lote_id);
+      return compararInfoLotesCronologico(
+        Object.assign({ id: idA }, infoPorLote.get(idA) || {}),
+        Object.assign({ id: idB }, infoPorLote.get(idB) || {})
       );
+    });
+    const seriesInfo = seriesOrdenadas.map(function (serie, indice) {
+      const loteId = Number(serie.lote_id);
+      const nombre = String(serie.lote_nombre || nombresLotes.get(loteId) || loteId || '');
+      const metaLote = Object.assign({}, metaLotes[String(loteId)] || {});
+      if (!metaLote.variedad && serie.variedad) metaLote.variedad = String(serie.variedad);
+      if (!metaLote.galpon && (serie.galpon || serie.sububicacion_galpon)) {
+        metaLote.galpon = String(serie.galpon || serie.sububicacion_galpon);
+      }
+      if (!metaLote.marca_galpon && serie.marca_galpon) {
+        metaLote.marca_galpon = String(serie.marca_galpon);
+      }
       const puntos = (Array.isArray(serie.puntos) ? serie.puntos : [])
         .map(function (punto) {
           return Object.assign({}, punto, { semana: Number(punto.semana) });
@@ -4333,11 +4562,14 @@
         .filter(function (punto) { return isFinite(punto.semana); })
         .sort(function (a, b) { return a.semana - b.semana; });
       const mapa = new Map();
-      puntos.forEach(function (punto) { mapa.set(punto.semana, punto); });
+      puntos.forEach(function (punto) {
+        if (!mapa.has(punto.semana)) mapa.set(punto.semana, punto);
+      });
       return {
         lote_id: loteId,
         lote_nombre: nombre,
         indice: indice,
+        meta: metaLote,
         puntos: puntos,
         mapa: mapa
       };
@@ -4346,114 +4578,220 @@
       return acumulado + serie.puntos.length;
     }, 0);
     const leyendaHtml = document.getElementById('serAnalisisLeyenda');
-    if (!seriesInfo.length || !totalPuntos) {
+    const seleccionActual = data.seleccion_actual || {};
+    const sinLotesSeleccionados = Array.isArray(seleccionActual.lote_ids) &&
+      seleccionActual.lote_ids.length === 0;
+    function mostrarVacioAnalisis(mensaje) {
       restablecerAnchoGraficoAnalisis();
-      if (leyendaHtml) leyendaHtml.hidden = true;
+      if (leyendaHtml) {
+        leyendaHtml.hidden = false;
+        actualizarLeyendaHtmlAnalisis(null);
+      }
       if (vacio) {
         vacio.hidden = false;
-        vacio.textContent = 'No hay mediciones activas para la seleccion actual.';
+        vacio.textContent = mensaje || (sinLotesSeleccionados
+          ? 'Selecciona uno o varios lotes para visualizar la comparativa.'
+          : 'No hay mediciones activas para la seleccion actual.');
       }
+    }
+    if (!seriesInfo.length || !totalPuntos) {
+      mostrarVacioAnalisis();
       return;
     }
+    if (leyendaHtml) leyendaHtml.hidden = false;
+
+    const categorias = [];
+    const segmentos = [];
+    seriesInfo.forEach(function (serie, indiceLote) {
+      const semanasLote = Array.from(serie.mapa.keys()).sort(function (a, b) { return a - b; });
+      if (!semanasLote.length) return;
+      const inicioIdx = categorias.length;
+      semanasLote.forEach(function (semana) {
+        const punto = serie.mapa.get(semana) || null;
+        categorias.push({
+          semana: semana,
+          loteId: serie.lote_id,
+          loteIdx: indiceLote,
+          loteNombre: serie.lote_nombre,
+          meta: serie.meta,
+          punto: punto
+        });
+      });
+      const finIdx = categorias.length - 1;
+      segmentos.push({
+        loteId: serie.lote_id,
+        loteNombre: serie.lote_nombre,
+        meta: serie.meta,
+        indiceLote: indiceLote,
+        inicioIdx: inicioIdx,
+        finIdx: finIdx
+      });
+    });
+    if (!categorias.length) {
+      mostrarVacioAnalisis();
+      return;
+    }
+    const scroll = document.getElementById('serAnalisisChartScroll');
+    const inner = document.getElementById('serAnalisisChartInner');
+    const wrap = document.getElementById('serAnalisisChartWrap');
+    const disponible = (scroll && scroll.clientWidth) || (wrap && wrap.clientWidth) || 1000;
+    const anchoMinSlot = 6;
+    const anchoMinSegmento = 38;
+    const anchoCategorias = categorias.length * anchoMinSlot;
+    const anchoSegmentos = segmentos.length * anchoMinSegmento;
+    const anchoNecesario = Math.max(anchoCategorias, anchoSegmentos);
+    const scrollActivo = anchoNecesario > disponible + 1;
+    const esMovil = window.innerWidth <= 680;
+    estadoAnalisis.esMovil = esMovil;
+    const yFijoEl = document.getElementById('serAnalisisYFijo');
+    const refFijasEl = document.getElementById('serAnalisisRefFijas');
+    if (yFijoEl) yFijoEl.hidden = !scrollActivo;
+    if (refFijasEl) refFijasEl.hidden = !scrollActivo;
+    if (scroll) scroll.scrollLeft = 0;
+    if (inner) {
+      if (scrollActivo) {
+        inner.style.width = Math.round(Math.max(disponible, anchoNecesario)) + 'px';
+        inner.style.minWidth = inner.style.width;
+      } else {
+        inner.style.width = '100%';
+        inner.style.minWidth = '100%';
+      }
+    }
     if (vacio) vacio.hidden = true;
-
-    const usarLeyendaHtml = esLeyendaHtmlAnalisis();
-    if (leyendaHtml) leyendaHtml.hidden = !usarLeyendaHtml;
-    const escala = estadoAnalisis.escala === 'lote' ? 'lote' : '1-100';
-    const construccion = construirTramosGraficoAnalisis(seriesInfo, escala);
-    const labels = construccion.etiquetas;
-    const metaPuntos = construccion.metaPuntos;
-    const datosBarras = construccion.datos;
-    const tramos = construccion.tramos;
-    ajustarAnchoGraficoAnalisis(labels.length);
+    const labels = categorias.map(function (cat) { return String(cat.semana); });
     const refs = data.referencias_historicas || {};
-    const datosMax = labels.map(function () {
-      return refs.ref_max != null ? Number(refs.ref_max) : null;
-    });
-    const datosProm = labels.map(function () {
-      return refs.ref_prom_pg != null ? Number(refs.ref_prom_pg) : null;
-    });
-    const datosMin = labels.map(function () {
-      return refs.ref_min != null ? Number(refs.ref_min) : null;
-    });
-
     const color = coloresTema();
     const oscuro = temaOscuro();
     const colorMax = '#DC2626';
     const colorProm = '#16A34A';
     const colorMin = '#D97706';
-
-    const datasets = [
-      {
-        type: 'bar',
-        label: 'MediaG (PG)',
-        data: datosBarras,
-        backgroundColor: AZUL_BARRA,
-        borderColor: AZUL_BARRA_BORDE,
-        hoverBackgroundColor: AZUL_BARRA_HOVER,
-        borderWidth: 1,
-        borderRadius: 2,
-        maxBarThickness: 26,
-        categoryPercentage: 1,
-        barPercentage: 0.95,
-        minBarLength: 2,
-        order: 1
-      },
-      {
-        type: 'line',
-        label: 'Max',
-        data: datosMax,
-        borderColor: colorMax,
-        backgroundColor: colorMax,
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 0,
-        fill: false,
-        tension: 0,
-        spanGaps: true,
-        order: 2
-      },
-      {
-        type: 'line',
-        label: 'Promedio MediaG',
-        data: datosProm,
-        borderColor: colorProm,
-        backgroundColor: colorProm,
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 0,
-        fill: false,
-        tension: 0,
-        spanGaps: true,
-        order: 3
-      },
-      {
-        type: 'line',
-        label: 'Min',
-        data: datosMin,
-        borderColor: colorMin,
-        backgroundColor: colorMin,
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 0,
-        fill: false,
-        tension: 0,
-        spanGaps: true,
-        order: 4
-      }
+    const coloresFondo = [];
+    const coloresBorde = [];
+    const coloresHover = [];
+    const metaBarra = [];
+    categorias.forEach(function (cat) {
+      const estilo = estiloSerieAnalisis(cat.loteIdx, seriesInfo.length, cat.loteId);
+      coloresFondo.push(estilo.fondo);
+      coloresBorde.push(estilo.borde);
+      coloresHover.push(estilo.hover);
+      metaBarra.push({
+        loteId: cat.loteId,
+        loteIndex: cat.loteIdx,
+        loteNombre: cat.loteNombre,
+        meta: cat.meta || {},
+        galpon: cat.meta && cat.meta.galpon ? cat.meta.galpon : '',
+        variedad: cat.meta && cat.meta.variedad ? cat.meta.variedad : '',
+        marcaGalpon: cat.meta && cat.meta.marca_galpon ? cat.meta.marca_galpon : '',
+        semana: cat.semana,
+        punto: cat.punto
+      });
+    });
+    const valores = categorias.map(function (cat) {
+      return cat.punto && cat.punto.media_g != null ? Number(cat.punto.media_g) : null;
+    });
+    const metaPorDataset = [];
+    metaPorDataset[0] = metaBarra;
+    const datasets = [{
+      type: 'bar',
+      label: 'MediaG (PG)',
+      data: valores,
+      backgroundColor: coloresFondo,
+      borderColor: coloresBorde,
+      hoverBackgroundColor: coloresHover,
+      borderWidth: 1,
+      borderRadius: 2,
+      maxBarThickness: 6,
+      categoryPercentage: 0.9,
+      barPercentage: 0.78,
+      minBarLength: 2,
+      order: 1,
+      _serDatasetLogico: 0
+    }];
+    const datosMax = labels.map(function () {
+      return refs.ref_max != null ? Number(refs.ref_max) : null;
+    });
+    const refPromedio = referenciaPromedioAnalisis(refs);
+    const datosProm = labels.map(function () {
+      return refPromedio != null ? Number(refPromedio) : null;
+    });
+    const datosMin = labels.map(function () {
+      return refs.ref_min != null ? Number(refs.ref_min) : null;
+    });
+    const idxMax = datasets.length;
+    datasets.push({
+      type: 'line', label: 'Max', data: datosMax,
+      borderColor: colorMax, backgroundColor: colorMax, borderWidth: 2,
+      pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0,
+      fill: false, tension: 0, spanGaps: true, order: 2, _serDatasetLogico: 1
+    });
+    const idxProm = datasets.length;
+    datasets.push({
+      type: 'line', label: 'Promedio MediaG', data: datosProm,
+      borderColor: colorProm, backgroundColor: colorProm, borderWidth: 2,
+      pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0,
+      fill: false, tension: 0, spanGaps: true, order: 3, _serDatasetLogico: 2
+    });
+    const idxMin = datasets.length;
+    datasets.push({
+      type: 'line', label: 'Min', data: datosMin,
+      borderColor: colorMin, backgroundColor: colorMin, borderWidth: 2,
+      pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0,
+      fill: false, tension: 0, spanGaps: true, order: 4, _serDatasetLogico: 3
+    });
+    const lineasReferencia = [
+      { datasetIndex: idxMax, etiqueta: 'Max', valor: refs.ref_max, color: colorMax },
+      { datasetIndex: idxProm, etiqueta: 'Prom', valor: refPromedio, color: colorProm },
+      { datasetIndex: idxMin, etiqueta: 'Min', valor: refs.ref_min, color: colorMin }
     ];
+    const seleccion = data.seleccion_actual || {};
+    const enfermedadTexto = [seleccion.enfermedad_codigo, seleccion.enfermedad_nombre]
+      .filter(Boolean).join(' \u00b7 ');
+    const paddingBottom = esMovil ? 22 : 24;
+    let maxAnchoEtiquetaReferencia = 0;
+    try {
+      const medidor = document.createElement('canvas').getContext('2d');
+      if (medidor) {
+        medidor.font = '800 ' + (esMovil ? 8 : 9.5) +
+          'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+        lineasReferencia.forEach(function (linea) {
+          if (linea.valor == null || !isFinite(Number(linea.valor))) return;
+          const texto = linea.etiqueta + ': ' + numeroODash(linea.valor, 1);
+          maxAnchoEtiquetaReferencia = Math.max(
+            maxAnchoEtiquetaReferencia,
+            medidor.measureText(texto).width
+          );
+        });
+      }
+    } catch (error) { /* medicion no disponible */ }
+    const paddingRight = scrollActivo
+      ? 12
+      : Math.max(
+        esMovil ? 78 : 96,
+        Math.ceil(maxAnchoEtiquetaReferencia) + (esMovil ? 18 : 20)
+      );
     const metaGrafico = {
-      tramos: tramos,
-      metaPuntos: metaPuntos,
-      totalCategorias: labels.length,
+      scrollActivo: scrollActivo,
+      esMovil: esMovil,
+      categorias: categorias,
+      segmentos: segmentos,
+      lineasReferencia: lineasReferencia,
       colorTexto: color.text,
+      colorSecundario: color.muted,
       oscuro: oscuro,
-      lineasReferencia: [
-        { datasetIndex: 1, valor: refs.ref_max, color: colorMax },
-        { datasetIndex: 2, valor: refs.ref_prom_pg, color: colorProm },
-        { datasetIndex: 3, valor: refs.ref_min, color: colorMin }
-      ]
+      anchoCategoria: scrollActivo ? anchoMinSlot : 0
     };
+    estadoAnalisis.metaGrafico = metaGrafico;
+    const valoresEscalaY = [];
+    valores.forEach(function (valor) {
+      if (valor != null && isFinite(Number(valor))) valoresEscalaY.push(Number(valor));
+    });
+    [refs.ref_max, refPromedio, refs.ref_min].forEach(function (valor) {
+      if (valor != null && isFinite(Number(valor))) valoresEscalaY.push(Number(valor));
+    });
+    const maxInicialEscalaY = valoresEscalaY.reduce(function (mayor, valor) {
+      return valor > mayor ? valor : mayor;
+    }, 0);
+    const techoInicialY = maxInicialEscalaY > 0 ? maxInicialEscalaY * 1.03 : 1;
 
     graficos.analisis = new Chart(canvas, {
       type: 'bar',
@@ -4461,12 +4799,13 @@
         labels: labels,
         datasets: datasets
       },
-      plugins: [crearPluginComparacionLotesAnalisis(metaGrafico)],
+      plugins: [crearPluginAnalisis(metaGrafico)],
       options: {
+        animation: false,
         responsive: true,
         maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        layout: { padding: { top: 30, right: 10, bottom: 6, left: 4 } },
+        interaction: { mode: 'nearest', intersect: true },
+        layout: { padding: { top: 4, right: scrollActivo ? 8 : paddingRight, bottom: paddingBottom, left: 2 } },
         scales: {
           x: {
             position: 'bottom',
@@ -4476,10 +4815,10 @@
             ticks: {
               display: true,
               color: color.text,
-              font: { size: 9 },
+              font: { size: esMovil ? 8 : 9 },
               minRotation: 90,
               maxRotation: 90,
-              padding: 3,
+              padding: 2,
               autoSkip: false,
               maxTicksLimit: undefined,
               callback: function (valor, indice) {
@@ -4494,22 +4833,23 @@
             },
             title: {
               display: true,
-              text: 'Semanas',
+              text: 'Semana / edad',
               color: color.text,
-              font: { size: 10, weight: '600' },
-              padding: 4
+              font: { size: 10, weight: '600' }
             }
           },
           y: {
             beginAtZero: true,
+            max: techoInicialY,
             grid: { color: color.grid, drawBorder: false },
             ticks: {
+              display: !scrollActivo,
               color: color.text,
               font: { size: 10 },
               callback: function (valor) { return formatMiles(valor); }
             },
             title: {
-              display: true,
+              display: !scrollActivo,
               text: 'MediaG (PG)',
               color: color.text,
               font: { size: 10, weight: '600' }
@@ -4517,59 +4857,20 @@
           }
         },
         plugins: {
-          legend: {
-            display: !usarLeyendaHtml,
-            position: 'right',
-            align: 'center',
-            labels: {
-              color: color.text,
-              boxWidth: 12,
-              boxHeight: 8,
-              font: { size: 11 },
-              sort: function (a, b) {
-                const indiceA = a.datasetIndex == null ? 0 : a.datasetIndex;
-                const indiceB = b.datasetIndex == null ? 0 : b.datasetIndex;
-                return indiceA - indiceB;
-              }
-            }
-          },
+          legend: { display: false },
           tooltip: Object.assign(opcionesTooltipBase(color), {
             filter: function (item) {
-              if (item.datasetIndex !== 0) return false;
-              const info = metaPuntos[item.dataIndex];
+              const meta = metaPorDataset[item.datasetIndex];
+              const info = meta ? meta[item.dataIndex] : null;
               return Boolean(info && info.punto && info.punto.media_g != null);
             },
-            callbacks: {
-              title: function (items) {
-                if (!items || !items.length) return '';
-                const info = metaPuntos[items[0].dataIndex];
-                if (!info) return '';
-                return 'LOTE ' + info.loteNombre + ' · Semana ' + info.semana;
-              },
-              label: function (ctx) {
-                if (ctx.datasetIndex !== 0) return '';
-                const info = metaPuntos[ctx.dataIndex];
-                const punto = info ? info.punto : null;
-                if (!info || !punto) return '';
-                const diferencia = diferenciaPorcentualAnalisis(
-                  punto.media_g, refs.ref_prom_pg
-                );
-                return [
-                  'Lote: ' + info.loteNombre,
-                  'Semana: ' + info.semana,
-                  'Fecha: ' + (punto.fecha_display || punto.fecha || '—'),
-                  'Código: ' + (punto.codigo_historia || '—'),
-                  'MediaG (PG): ' + numeroODash(punto.media_g, 2),
-                  '%CV: ' + (punto.cv_pct != null
-                    ? numeroODash(punto.cv_pct, 2) + '%' : '—'),
-                  'Min: ' + numeroODash(punto.minimo, 2),
-                  'Max: ' + numeroODash(punto.maximo, 2),
-                  'Kit: ' + (punto.kit_nombre || '—'),
-                  'Diferencia vs Promedio MediaG: ' +
-                    formatearDiferenciaAnalisis(diferencia)
-                ];
-              }
-            }
+            external: crearManejadorTooltipExterno('analisis', function (dataPoints) {
+              const item = dataPoints && dataPoints.length ? dataPoints[0] : null;
+              const meta = item ? metaPorDataset[item.datasetIndex] : null;
+              const info = meta ? meta[item.dataIndex] : null;
+              if (!info || !info.punto) return '';
+              return construirHtmlTooltipMedicion(info.punto, info);
+            })
           })
         },
         onClick: function (evento, elementos, chart) {
@@ -4578,33 +4879,1302 @@
           );
           if (!activos || !activos.length) return;
           const activo = activos[0];
-          if (activo.datasetIndex !== 0) return;
-          const info = metaPuntos[activo.index];
+          const meta = metaPorDataset[activo.datasetIndex];
+          const info = meta ? meta[activo.index] : null;
           if (info && info.punto) abrirDetalleAnalisis(info.punto);
         },
         onHover: function (evento, elementos, chart) {
           const activos = chart.getElementsAtEventForMode(
             evento, 'nearest', { intersect: true }, true
           );
-          const sobreBarra = activos.length > 0 && activos[0].datasetIndex === 0 &&
-            Boolean(metaPuntos[activos[0].index] && metaPuntos[activos[0].index].punto);
-          chart.canvas.style.cursor = sobreBarra ? 'pointer' : 'default';
+          const activo = activos.length ? activos[0] : null;
+          const meta = activo ? metaPorDataset[activo.datasetIndex] : null;
+          const info = meta ? meta[activo.index] : null;
+          chart.canvas.style.cursor = info && info.punto ? 'pointer' : 'default';
         }
       }
     });
     canvas.setAttribute(
       'aria-label',
-      'Grafico de MediaG por semana con ' + seriesInfo.length +
-      ' lote(s) consecutivo(s) y referencias historicas Min, Promedio MediaG y Max'
+      'Grafico de MediaG por semana o edad con ' + seriesInfo.length +
+      ' lote(s) y referencias historicas Min, Promedio MediaG y Max'
     );
     actualizarLeyendaHtmlAnalisis(graficos.analisis);
+  }
+
+  // --------------------------------------------------------------------------
+  // Pestaña Serologías x Enfermedad (puntos conectados estilo Excel oscuro)
+  // --------------------------------------------------------------------------
+  const PALETA_XENF = {
+    IBV: { linea: '#3B82F6', punto: '#2563EB', borde: '#60A5FA' },
+    ILT: { linea: '#FFFFFF', punto: '#FFFFFF', borde: '#FFFFFF' },
+    MG: { linea: '#FACC15', punto: '#FFFF00', borde: '#FACC15' },
+    MS: { linea: '#22C55E', punto: '#00FFFF', borde: '#00B0F0' },
+    NDV: { linea: '#FF2E2E', punto: '#FF0000', borde: '#FF2E2E' },
+    AMPV: { linea: '#F472B6', punto: '#FF00FF', borde: '#F472B6' },
+    IBD: { linea: '#FB923C', punto: '#F97316', borde: '#FB923C' }
+  };
+  const PALETA_XENF_EXTRA = [
+    { linea: '#FB923C', punto: '#F97316', borde: '#FDBA74' },
+    { linea: '#2DD4BF', punto: '#14B8A6', borde: '#5EEAD4' },
+    { linea: '#A78BFA', punto: '#8B5CF6', borde: '#C4B5FD' },
+    { linea: '#60A5FA', punto: '#3B82F6', borde: '#93C5FD' }
+  ];
+
+  function normalizarVistaSerologias(vista) {
+    const valor = String(vista || '').trim().toLowerCase();
+    if (valor === 'analisis') return 'analisis';
+    if (valor === 'serologias-x-enfermedad' ||
+        valor === 'serologias_x_enfermedad' ||
+        valor === 'x-enfermedad') {
+      return 'serologias-x-enfermedad';
+    }
+    return 'listado';
+  }
+
+  function paletaXEnfermedad(codigo, indice) {
+    const clave = String(codigo || '').trim().toUpperCase();
+    if (PALETA_XENF[clave]) return PALETA_XENF[clave];
+    const pos = Number.isFinite(Number(indice)) ? Math.abs(Number(indice)) : 0;
+    return PALETA_XENF_EXTRA[pos % PALETA_XENF_EXTRA.length];
+  }
+
+  const estadosXEnfermedad = [];
+  const MAX_PANELES_XENFERMEDAD = 4;
+  const LETRAS_PANEL_XENFERMEDAD = ['A', 'B', 'C', 'D'];
+  const COLORES_PANEL_XENFERMEDAD = ['#97271C', '#1f4e79', '#2f6f4f', '#8a5a00'];
+  let estadoXEnfermedadActivo = null;
+
+  function panelRolXEnfermedad(estado, rol) {
+    if (!estado || !estado.panelEl) return null;
+    return estado.panelEl.querySelector('[data-role="' + rol + '"]');
+  }
+
+  function crearEstadoPanelXEnfermedad(panelEl, indice) {
+    return {
+      indice: indice,
+      panelEl: panelEl,
+      datos: null,
+      cargando: false,
+      token: 0,
+      abort: null,
+      enfermedadIds: [],
+      loteIds: null,
+      kitId: null,
+      conectar: true,
+      modoEnlace: 'lote',
+      ocultas: new Set(),
+      timerLotes: 0,
+      chart: null
+    };
+  }
+
+  function claveNaturalLote(texto) {
+    return String(texto || '').trim().toUpperCase()
+      .split(/(\d+)/)
+      .filter(function (parte) { return parte !== ''; })
+      .map(function (parte) {
+        return /^\d+$/.test(parte)
+          ? { tipo: 0, valor: parseInt(parte, 10) }
+          : { tipo: 1, valor: parte };
+      });
+  }
+
+  function compararLotesNatural(a, b) {
+    const pa = claveNaturalLote(a);
+    const pb = claveNaturalLote(b);
+    const largo = Math.max(pa.length, pb.length);
+    for (let i = 0; i < largo; i += 1) {
+      if (!pa[i]) return -1;
+      if (!pb[i]) return 1;
+      if (pa[i].tipo !== pb[i].tipo) return pa[i].tipo - pb[i].tipo;
+      if (pa[i].valor < pb[i].valor) return -1;
+      if (pa[i].valor > pb[i].valor) return 1;
+    }
+    return String(a || '').localeCompare(String(b || ''), 'es', {
+      numeric: true,
+      sensitivity: 'base'
+    });
+  }
+
+  function actualizarMetaTarjetaXEnfermedad(estado) {
+    if (!estado || !estado.panelEl) return;
+    const metaEl = panelRolXEnfermedad(estado, 'panel-meta');
+    if (!metaEl) return;
+    if (!estado.datos) {
+      metaEl.textContent = estado.cargando ? ' · Cargando...' : '';
+      return;
+    }
+    const seleccion = estado.datos.seleccion_actual || {};
+    const mapaEnf = new Map();
+    (estado.datos.enfermedades || []).forEach(function (enf) {
+      mapaEnf.set(String(enf.id), String(enf.codigo || ''));
+    });
+    const codigos = (Array.isArray(estado.enfermedadIds) ? estado.enfermedadIds : [])
+      .map(function (id) { return mapaEnf.get(String(id)); })
+      .filter(Boolean);
+    const enfTexto = codigos.length ? codigos.join('/') : 'Sin enfermedad';
+    const nombresLotes = new Map((estado.datos.lotes || []).map(function (lote) {
+      return [Number(lote.id), String(lote.nombre || '')];
+    }));
+    const infoLotes = new Map((estado.datos.lotes || []).map(function (lote) {
+      return [Number(lote.id), lote];
+    }));
+    (estado.datos.seleccion_actual && Array.isArray(estado.datos.seleccion_actual.lotes_ordenados)
+      ? estado.datos.seleccion_actual.lotes_ordenados : []
+    ).forEach(function (lote) {
+      infoLotes.set(Number(lote.id), Object.assign({}, infoLotes.get(Number(lote.id)) || {}, lote));
+    });
+    const idsLotes = ordenarIdsLotesCronologico(estado.loteIds, infoLotes);
+    const nLotes = idsLotes.length;
+    const lotesTexto = nLotes
+      ? nLotes + ' lote' + (nLotes === 1 ? '' : 's') + ' (' +
+        idsLotes.map(function (id) {
+          return 'LOTE ' + (nombresLotes.get(Number(id)) || id);
+        }).join(', ') + ')'
+      : '0 lotes';
+    const kitTexto = String(seleccion.kit_nombre || 'Todos los kits');
+    metaEl.textContent = ' \u00b7 ' + enfTexto + ' \u00b7 ' + lotesTexto + ' \u00b7 ' + kitTexto;
+    metaEl.title = metaEl.textContent;
+  }
+
+  function actualizarSelectorGraficosXEnfermedad(total) {
+    const selector = document.getElementById('serXEnfGraficosSelector');
+    const tabs = document.getElementById('serXEnfGraficoTabs');
+    if (selector) selector.hidden = total < 2;
+    if (!tabs) return;
+    if (total < 2) {
+      tabs.innerHTML = '';
+      return;
+    }
+    tabs.innerHTML = estadosXEnfermedad.map(function (estado, indice) {
+      const letra = LETRAS_PANEL_XENFERMEDAD[indice] || String(indice + 1);
+      const activo = estado === estadoXEnfermedadActivo;
+      return '<button type="button" class="ser-xenf-grafico-tab' +
+        (activo ? ' is-active' : '') +
+        '" data-grafico-index="' + escaparHtml(String(indice)) +
+        '" aria-pressed="' + (activo ? 'true' : 'false') +
+        '" aria-label="Gráfico ' + escaparHtml(letra) +
+        '" title="Editar filtros de Gráfico ' + escaparHtml(letra) + '">' +
+        escaparHtml(letra) + '</button>';
+    }).join('');
+  }
+
+  function actualizarEncabezadosPanelesXEnfermedad() {
+    const contenedor = document.getElementById('serXEnfPaneles');
+    if (!contenedor) return;
+    const total = estadosXEnfermedad.length;
+    contenedor.classList.remove(
+      'ser-xenf-paneles-1', 'ser-xenf-paneles-2', 'ser-xenf-paneles-3', 'ser-xenf-paneles-4'
+    );
+    contenedor.classList.add('ser-xenf-paneles-' + Math.max(1, Math.min(4, total)));
+    contenedor.dataset.paneles = String(total);
+    contenedor.dataset.graficos = String(total);
+    const contador = document.getElementById('serXEnfPanelesCount');
+    if (contador) contador.textContent = total === 1 ? '1 gráfico' : total + ' gráficos';
+    const botonAgregar = document.getElementById('serXEnfAgregarPanel');
+    if (botonAgregar) {
+      botonAgregar.disabled = total >= MAX_PANELES_XENFERMEDAD;
+      botonAgregar.textContent = total >= MAX_PANELES_XENFERMEDAD
+        ? 'Dividir gráfico 4/4'
+        : 'Dividir gráfico';
+      botonAgregar.title = total >= MAX_PANELES_XENFERMEDAD
+        ? 'Máximo 4 gráficos simultáneos'
+        : 'Dividir gráfico';
+    }
+    estadosXEnfermedad.forEach(function (estado, indice) {
+      estado.indice = indice;
+      estado.panelEl.dataset.panel = String(indice);
+      estado.panelEl.dataset.grafico = String(indice);
+      estado.panelEl.style.setProperty(
+        '--panel-color', COLORES_PANEL_XENFERMEDAD[indice] || '#97271C'
+      );
+      const letra = panelRolXEnfermedad(estado, 'panel-letra');
+      const nombre = panelRolXEnfermedad(estado, 'panel-nombre');
+      const letraPanel = LETRAS_PANEL_XENFERMEDAD[indice] || String(indice + 1);
+      if (letra) letra.textContent = letraPanel;
+      if (nombre) nombre.textContent = 'Gráfico ' + letraPanel;
+      const cerrar = panelRolXEnfermedad(estado, 'cerrar-panel');
+      if (cerrar) {
+        cerrar.hidden = total <= 1;
+        cerrar.textContent = '\u00d7';
+        cerrar.title = 'Cerrar gráfico ' + letraPanel;
+        cerrar.setAttribute('aria-label', 'Cerrar gráfico ' + letraPanel);
+      }
+      const activo = estado === estadoXEnfermedadActivo;
+      estado.panelEl.classList.toggle('is-activo', activo);
+      const editando = panelRolXEnfermedad(estado, 'panel-editando');
+      if (editando) {
+        editando.hidden = !activo;
+        editando.textContent = activo ? letraPanel + ' \u00b7 Editando' : '';
+      }
+      actualizarMetaTarjetaXEnfermedad(estado);
+    });
+    actualizarSelectorGraficosXEnfermedad(total);
+  }
+
+  function construirUrlXEnfermedad(estado) {
+    const params = new URLSearchParams();
+    if (Array.isArray(estado.enfermedadIds)) {
+      if (!estado.enfermedadIds.length) {
+        params.append('enfermedad_ids', '');
+      } else {
+        estado.enfermedadIds.forEach(function (id) {
+          params.append('enfermedad_ids', String(id));
+        });
+      }
+    }
+    if (Array.isArray(estado.loteIds)) {
+      if (!estado.loteIds.length) {
+        params.append('lote_ids', '');
+      } else {
+        estado.loteIds.forEach(function (id) {
+          params.append('lote_ids', String(id));
+        });
+      }
+    }
+    if (estado.kitId != null) {
+      params.set('kit_id', String(estado.kitId));
+    }
+    const consulta = params.toString();
+    return urlXEnfermedad + (consulta ? '?' + consulta : '');
+  }
+
+  function destruirGraficoXEnfermedad(estado) {
+    ocultarTooltipExterno('xenf');
+    if (estado && estado.chart) {
+      const chart = estado.chart;
+      neutralizarChartDestruido(chart);
+      if (graficos.xEnfermedad === chart) graficos.xEnfermedad = null;
+      estado.chart = null;
+    }
+  }
+
+  function cargarSerologiasXEnfermedad(estado) {
+    if (!estado || !estado.panelEl) return;
+    const token = ++estado.token;
+    if (estado.abort) {
+      try { estado.abort.abort(); } catch (error) { /* sin peticion previa */ }
+    }
+    const controlador = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    estado.abort = controlador;
+    estado.cargando = true;
+    actualizarMetaTarjetaXEnfermedad(estado);
+    const vacio = panelRolXEnfermedad(estado, 'vacio');
+    if (vacio && !estado.datos) {
+      vacio.hidden = false;
+      vacio.textContent = 'Cargando analisis...';
+    }
+    fetch(construirUrlXEnfermedad(estado), {
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': 'application/json'
+      },
+      credentials: 'same-origin',
+      signal: controlador ? controlador.signal : undefined
+    })
+      .then(async function (respuesta) {
+        let data = {};
+        try { data = await respuesta.json(); } catch (error) { data = {}; }
+        if (!respuesta.ok || data.status !== 'ok') {
+          throw new Error(data.msg || 'No se pudo cargar el analisis.');
+        }
+        return data;
+      })
+      .then(function (data) {
+        if (token !== estado.token) return;
+        estado.cargando = false;
+        estado.datos = data;
+        const seleccion = data.seleccion_actual || {};
+        estado.enfermedadIds = Array.isArray(seleccion.enfermedad_ids)
+          ? seleccion.enfermedad_ids.map(Number).filter(function (id) { return isFinite(id) && id > 0; })
+          : [];
+        estado.loteIds = Array.isArray(seleccion.lote_ids)
+          ? seleccion.lote_ids.map(Number).filter(function (id) { return isFinite(id) && id > 0; })
+          : [];
+        estado.kitId = seleccion.kit_id === 'sin_especificar'
+          ? 'sin_especificar'
+          : (seleccion.kit_id != null ? Number(seleccion.kit_id) : null);
+        const vigentes = new Set(estado.enfermedadIds.map(String));
+        estado.ocultas = new Set(
+          Array.from(estado.ocultas).map(String).filter(function (id) {
+            return vigentes.has(id);
+          })
+        );
+        if (estado === estadoXEnfermedadActivo) {
+          renderizarControlesXEnfermedad(estado);
+        } else {
+          actualizarMetaTarjetaXEnfermedad(estado);
+        }
+        renderizarGraficoXEnfermedad(estado);
+        actualizarMetaTarjetaXEnfermedad(estado);
+      })
+      .catch(function (error) {
+        if (error && error.name === 'AbortError') return;
+        if (token !== estado.token) return;
+        estado.cargando = false;
+        destruirGraficoXEnfermedad(estado);
+        if (vacio) {
+          vacio.hidden = false;
+          vacio.textContent = error && error.message
+            ? error.message : 'No se pudo cargar el analisis.';
+        }
+        if (estado === estadoXEnfermedadActivo) {
+          renderizarControlesCargandoXEnfermedad();
+        }
+      });
+  }
+
+  function programarCargaXEnfermedad(estado) {
+    if (estado.timerLotes) window.clearTimeout(estado.timerLotes);
+    estado.timerLotes = window.setTimeout(function () {
+      estado.timerLotes = 0;
+      cargarSerologiasXEnfermedad(estado);
+    }, 140);
+  }
+
+  function leerLotesSeleccionadosXEnfermedad(estado) {
+    const select = document.getElementById('serXEnfLotes');
+    if (!select) return [];
+    const salida = [];
+    Array.from(select.options).forEach(function (opt) {
+      if (!opt.selected || !opt.value) return;
+      const id = Number(opt.value);
+      if (isFinite(id) && id > 0 && salida.indexOf(id) === -1) salida.push(id);
+    });
+    return salida;
+  }
+
+  function sincronizarSelectLotesXEnfermedad(estado, ids) {
+    const select = document.getElementById('serXEnfLotes');
+    if (!select) return;
+    const mapa = new Set((ids || []).map(String));
+    Array.from(select.options).forEach(function (opt) {
+      opt.selected = mapa.has(String(opt.value));
+    });
+    if (typeof select.lpRefrescar === 'function') {
+      try { select.lpRefrescar(); } catch (error) { /* picker aun no listo */ }
+    } else if (typeof window.refrescarLotePicker === 'function') {
+      try { window.refrescarLotePicker(select); } catch (error) { /* picker aun no listo */ }
+    }
+  }
+
+  function renderizarChipsLotesXEnfermedad(estado, data) {
+    const info = data || estado.datos || {};
+    const contenedor = document.getElementById('serXEnfLotesChips');
+    const contador = document.getElementById('serXEnfLotesCount');
+    const lotes = info.lotes || [];
+    const nombres = new Map();
+    const infoLotes = new Map();
+    lotes.forEach(function (lote) {
+      nombres.set(Number(lote.id), String(lote.nombre || ''));
+      infoLotes.set(Number(lote.id), lote);
+    });
+    const disponibles = lotes.map(function (lote) { return Number(lote.id); })
+      .filter(function (id) { return isFinite(id) && id > 0; });
+    const ids = ordenarIdsLotesCronologico(estado.loteIds, infoLotes);
+    const todosSeleccionados = disponibles.length > 1 &&
+      ids.length === disponibles.length &&
+      disponibles.every(function (id) { return ids.indexOf(id) !== -1; });
+    if (contador) {
+      contador.textContent = todosSeleccionados
+        ? 'Todos los lotes (' + ids.length + ')'
+        : (ids.length === 1 ? '1 lote' : ids.length + ' lotes');
+      contador.title = ids.length
+        ? ids.map(function (id) { return 'LOTE ' + (nombres.get(Number(id)) || id); }).join(', ')
+        : '';
+    }
+    if (contenedor) {
+      contenedor.innerHTML = ids.map(function (id) {
+        const numero = Number(id);
+        const nombre = nombres.get(numero) || String(numero);
+        return '<span class="ser-xenf-chip" data-lote-id="' + escaparHtml(numero) + '">' +
+          '<span class="ser-xenf-chip-texto">LOTE ' + escaparHtml(nombre) + '</span>' +
+          '<button type="button" class="ser-xenf-chip-quitar" data-quitar-lote="' +
+          escaparHtml(numero) + '" aria-label="Quitar LOTE ' + escaparHtml(nombre) +
+          '" title="Quitar lote"><i class="bx bx-x" aria-hidden="true"></i></button>' +
+          '</span>';
+      }).join('');
+    }
+  }
+
+  function renderizarBotonesXEnfermedad(estado, data) {
+    const contenedor = document.getElementById('serXEnfEnfermedades');
+    if (!contenedor) return;
+    const enfermedades = ((data && data.enfermedades) || [])
+      .slice().sort(compararEnfermedadesFiltro);
+    const seleccion = new Set(
+      (Array.isArray(estado.enfermedadIds)
+        ? estado.enfermedadIds
+        : ((data && data.seleccion_actual && data.seleccion_actual.enfermedad_ids) || [])
+      ).map(String)
+    );
+    const todasActivas = enfermedades.length > 0 && enfermedades.every(function (enf) {
+      return seleccion.has(String(enf.id));
+    });
+    const botones = [];
+    botones.push(
+      '<button type="button" class="ser-enf-btn' + (todasActivas ? ' is-active' : '') +
+      '" data-enfermedad-id="" aria-pressed="' + (todasActivas ? 'true' : 'false') +
+      '" title="Todas las enfermedades">Todas</button>'
+    );
+    enfermedades.forEach(function (enf) {
+      const id = String(enf.id == null ? '' : enf.id);
+      const activa = seleccion.has(id);
+      const titulo = String(enf.codigo || '') + ' - ' + String(enf.nombre || '') +
+        ' - ' + String(enf.conteo_mediciones || 0) + ' mediciones';
+      botones.push(
+        '<button type="button" class="ser-enf-btn' + (activa ? ' is-active' : '') +
+        '" data-enfermedad-id="' + escaparHtml(id) + '" aria-pressed="' +
+        (activa ? 'true' : 'false') + '" title="' + escaparHtml(titulo) + '">' +
+        '<span class="ser-enf-codigo">' + escaparHtml(String(enf.codigo || '')) + '</span>' +
+        '<span class="ser-enf-nombre">' + escaparHtml(String(enf.nombre || '')) + '</span>' +
+        '</button>'
+      );
+    });
+    contenedor.innerHTML = botones.join('');
+  }
+
+  function renderizarLeyendaXEnfermedad(estado, data) {
+    const contenedor = panelRolXEnfermedad(estado, 'leyenda');
+    if (!contenedor) return;
+    const series = (data && data.series_enfermedades) || [];
+    if (!series.length) {
+      contenedor.innerHTML = '<span class="ser-xenf-leyenda-vacia">Sin enfermedades seleccionadas.</span>';
+      return;
+    }
+    contenedor.innerHTML = series.map(function (serie, indice) {
+      const id = Number(serie.enfermedad_id);
+      const oculta = estado.ocultas.has(String(id));
+      const estilo = paletaXEnfermedad(serie.codigo, indice);
+      const etiqueta = String(serie.codigo || '') + ' - ' + String(serie.nombre || '');
+      return '<button type="button" class="ser-xenf-leyenda-item' +
+        (oculta ? ' is-off' : '') +
+        '" data-enfermedad-id="' + escaparHtml(id) +
+        '" data-codigo="' + escaparHtml(String(serie.codigo || '')) +
+        '" aria-pressed="' + (oculta ? 'false' : 'true') +
+        '" title="' + escaparHtml(etiqueta) + '">' +
+        '<span class="ser-xenf-leyenda-linea" style="border-top-color:' +
+          escaparHtml(estilo.linea) + '"></span>' +
+        '<span class="ser-xenf-leyenda-dot" style="background-color:' +
+          escaparHtml(estilo.punto) + ';border-color:' + escaparHtml(estilo.borde) +
+        '"></span>' +
+        '<span>' + escaparHtml(etiqueta) + '</span>' +
+        '</button>';
+    }).join('');
+  }
+
+  function actualizarControlesEnlaceXEnfermedad(estado) {
+    if (!estado) return;
+    const vista = document.getElementById('serVistaXEnfermedad');
+    if (!vista) return;
+    vista.querySelectorAll('.ser-xenf-modo [data-modo]').forEach(function (boton) {
+      const activo = String(boton.dataset.modo || '') === estado.modoEnlace;
+      boton.classList.toggle('is-active', activo);
+      boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    });
+    const conectar = document.getElementById('serXEnfConectar');
+    if (conectar) conectar.checked = Boolean(estado.conectar);
+  }
+
+  function renderizarControlesCargandoXEnfermedad() {
+    const contEnf = document.getElementById('serXEnfEnfermedades');
+    if (contEnf) contEnf.innerHTML = '';
+    const selectLotes = document.getElementById('serXEnfLotes');
+    if (selectLotes) {
+      while (selectLotes.firstChild) selectLotes.removeChild(selectLotes.firstChild);
+      if (typeof selectLotes.lpRefrescar === 'function') {
+        try { selectLotes.lpRefrescar(); } catch (error) { /* picker aun no listo */ }
+      } else if (typeof window.refrescarLotePicker === 'function') {
+        try { window.refrescarLotePicker(selectLotes); } catch (error) { /* picker aun no listo */ }
+      }
+    }
+    const kitSelect = document.getElementById('serXEnfKit');
+    if (kitSelect) {
+      kitSelect.innerHTML = '<option value="">Cargando...</option>';
+      kitSelect.disabled = true;
+    }
+    const contador = document.getElementById('serXEnfLotesCount');
+    if (contador) {
+      contador.textContent = '0 lotes';
+      contador.title = '';
+    }
+    const chips = document.getElementById('serXEnfLotesChips');
+    if (chips) chips.innerHTML = '';
+    if (estadoXEnfermedadActivo) {
+      actualizarControlesEnlaceXEnfermedad(estadoXEnfermedadActivo);
+    }
+  }
+
+  function renderizarControlesXEnfermedad(estado) {
+    const data = estado.datos;
+    if (!data) {
+      renderizarControlesCargandoXEnfermedad();
+      return;
+    }
+    const seleccion = data.seleccion_actual || {};
+    renderizarBotonesXEnfermedad(estado, data);
+    const kitSelect = document.getElementById('serXEnfKit');
+    if (kitSelect) {
+      const kits = data.kits || [];
+      let html = '<option value="">Todos los kits</option>';
+      kits.forEach(function (kit) {
+        html += '<option value="' + escaparHtml(kit.id) + '">' +
+          escaparHtml(kit.nombre) + ' (' + escaparHtml(String(kit.conteo_mediciones)) + ')</option>';
+      });
+      kitSelect.innerHTML = html;
+      kitSelect.disabled = kits.length === 0;
+      kitSelect.value = estado.kitId != null ? String(estado.kitId) : '';
+    }
+    const selectLotes = document.getElementById('serXEnfLotes');
+    if (selectLotes) {
+      const lotes = data.lotes || [];
+      const seleccionados = new Set((Array.isArray(estado.loteIds)
+        ? estado.loteIds : (seleccion.lote_ids || [])).map(String));
+      const fragmento = document.createDocumentFragment();
+      lotes.forEach(function (lote) {
+        const opt = document.createElement('option');
+        opt.value = String(lote.id);
+        opt.textContent = 'LOTE ' + String(lote.nombre || '');
+        opt.dataset.etiqueta = String(lote.nombre || '');
+        opt.dataset.estado = String(lote.estado || 'ACTIVO');
+        opt.dataset.prefijo = String(lote.prefijo || 'Otros');
+        opt.dataset.fecha = String(lote.fecha_base || '');
+        opt.dataset.variedad = String(lote.variedad || '');
+        if (seleccionados.has(String(lote.id))) opt.selected = true;
+        fragmento.appendChild(opt);
+      });
+      selectLotes.innerHTML = '';
+      selectLotes.appendChild(fragmento);
+      if (typeof selectLotes.lpRefrescar === 'function') {
+        try { selectLotes.lpRefrescar(); } catch (error) { /* picker aun no listo */ }
+      } else if (typeof window.refrescarLotePicker === 'function') {
+        try { window.refrescarLotePicker(selectLotes); } catch (error) { /* picker aun no listo */ }
+      }
+    }
+    renderizarChipsLotesXEnfermedad(estado, data);
+    renderizarLeyendaXEnfermedad(estado, data);
+    actualizarControlesEnlaceXEnfermedad(estado);
+    actualizarMetaTarjetaXEnfermedad(estado);
+  }
+
+  function redimensionarGraficosXEnfermedad() {
+    window.requestAnimationFrame(function () {
+      estadosXEnfermedad.forEach(function (estado) {
+        if (!estado.chart || !estado.chart.canvas || !estado.chart.ctx) return;
+        try {
+          ajustarAnchoGraficoXEnfermedad(estado);
+          estado.chart.resize();
+        } catch (error) { /* grafico no montado */ }
+      });
+    });
+  }
+
+  function seleccionarGraficoXEnfermedad(estado) {
+    if (!estado || estadosXEnfermedad.indexOf(estado) === -1) return;
+    estadoXEnfermedadActivo = estado;
+    actualizarEncabezadosPanelesXEnfermedad();
+    if (estado.datos) {
+      renderizarControlesXEnfermedad(estado);
+    } else {
+      renderizarControlesCargandoXEnfermedad();
+      if (!estado.cargando) cargarSerologiasXEnfermedad(estado);
+    }
+  }
+
+  function ajustarAnchoGraficoXEnfermedad(estado) {
+    const scroll = panelRolXEnfermedad(estado, 'chart-scroll');
+    const inner = panelRolXEnfermedad(estado, 'chart-inner');
+    if (inner) {
+      inner.style.width = '100%';
+      inner.style.minWidth = '100%';
+    }
+    if (scroll) scroll.scrollLeft = 0;
+  }
+
+  function abrirDetallePuntoXEnfermedad(punto) {
+    if (!punto) return;
+    const id = Number(punto.medicion_id || 0);
+    if (!isFinite(id) || id <= 0) return;
+    if (!filasPorId.has(id)) {
+      filasPorId.set(id, { id: id, codigo_historia: punto.codigo_historia || '' });
+    }
+    abrirDetalleMedicion(id);
+  }
+
+  function crearPluginXEnfermedad(metaGrafico) {
+    return {
+      id: 'serXEnfermedadLotes',
+      beforeDatasetsDraw: function (chart) {
+        const area = chart.chartArea;
+        const x = chart.scales && chart.scales.x;
+        if (!area || !x || metaGrafico.segmentos.length < 2) return;
+        const ctx = chart.ctx;
+        ctx.save();
+        const esExportacion = Boolean(metaGrafico.exportLight);
+        metaGrafico.segmentos.forEach(function (segmento, indice) {
+          if (indice % 2 !== 1) return;
+          const izquierda = x.getPixelForValue(segmento.inicioIdx);
+          const derecha = x.getPixelForValue(segmento.finIdx);
+          if (!isFinite(izquierda) || !isFinite(derecha)) return;
+          ctx.fillStyle = esExportacion
+            ? 'rgba(15,23,42,0.035)'
+            : 'rgba(255,255,255,0.035)';
+          ctx.fillRect(izquierda - 4, area.top, derecha - izquierda + 8, area.height);
+        });
+        ctx.restore();
+      },
+      afterDraw: function (chart) {
+        const area = chart.chartArea;
+        const x = chart.scales && chart.scales.x;
+        if (!area || !x || !metaGrafico.segmentos.length) return;
+        const ctx = chart.ctx;
+        const altoCanvas = (Number.isFinite(chart.height) && chart.height > 0)
+          ? chart.height
+          : ((chart.canvas && chart.canvas.clientHeight) || area.bottom);
+        const fondoEje = (Number.isFinite(x.bottom) && x.bottom > area.bottom)
+          ? x.bottom : area.bottom;
+        ctx.save();
+        const esExportacion = Boolean(metaGrafico.exportLight);
+        if (metaGrafico.segmentos.length > 1) {
+          ctx.strokeStyle = esExportacion
+            ? 'rgba(55,65,81,0.28)'
+            : 'rgba(255,255,255,0.28)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          for (let i = 1; i < metaGrafico.segmentos.length; i += 1) {
+            const anterior = metaGrafico.segmentos[i - 1];
+            const actual = metaGrafico.segmentos[i];
+            const borde = (x.getPixelForValue(anterior.finIdx) +
+              x.getPixelForValue(actual.inicioIdx)) / 2;
+            if (!isFinite(borde)) continue;
+            ctx.beginPath();
+            ctx.moveTo(borde, area.top);
+            ctx.lineTo(borde, altoCanvas - 1);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+        const yCentro = fondoEje + (altoCanvas - fondoEje) / 2 + 1;
+        const anchoCategoria = area.width / Math.max(1, metaGrafico.totalCategorias || 1);
+        metaGrafico.segmentos.forEach(function (segmento) {
+          const pxInicio = x.getPixelForValue(segmento.inicioIdx);
+          const pxFin = x.getPixelForValue(segmento.finIdx);
+          if (!isFinite(pxInicio) || !isFinite(pxFin)) return;
+          const ancho = Math.max(anchoCategoria, pxFin - pxInicio + anchoCategoria);
+          if (ancho < 16) return;
+          const centro = (pxInicio + pxFin) / 2;
+          const maxAncho = Math.max(18, ancho - 5);
+          const metaTexto = textoMetaCompacto(segmento.meta);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = esExportacion ? '#1f2937' : '#F3F4F6';
+          ctx.font = '800 ' + (metaGrafico.esMovil ? 8.5 : 10) +
+            'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+          ctx.fillText(
+            String(segmento.loteNombre || ''),
+            centro,
+            metaTexto ? (yCentro - 5) : yCentro,
+            maxAncho
+          );
+          if (metaTexto) {
+            ctx.font = '600 ' + (metaGrafico.esMovil ? 7.5 : 9) +
+              'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+            ctx.fillStyle = esExportacion ? '#4b5563' : '#CBD5E1';
+            ctx.fillText(metaTexto, centro, yCentro + 6, maxAncho);
+          }
+        });
+        ctx.restore();
+      }
+    };
+  }
+
+  function renderizarGraficoXEnfermedad(estado) {
+    destruirGraficoXEnfermedad(estado);
+    const data = estado.datos;
+    const canvas = panelRolXEnfermedad(estado, 'canvas');
+    const vacio = panelRolXEnfermedad(estado, 'vacio');
+    if (!data || !canvas || typeof Chart === 'undefined') return;
+    renderizarLeyendaXEnfermedad(estado, data);
+    actualizarMetaTarjetaXEnfermedad(estado);
+    const seleccion = data.seleccion_actual || {};
+    const lotesOrdenados = (Array.isArray(seleccion.lotes_ordenados)
+      ? seleccion.lotes_ordenados : []).slice().sort(function (a, b) {
+      return compararInfoLotesCronologico(a, b);
+    });
+    const series = Array.isArray(data.series_enfermedades)
+      ? data.series_enfermedades : [];
+    const metaLotes = crearMapaMetaLotes(data);
+    const mapasSeries = series.map(function (serie) {
+      const mapa = new Map();
+      (serie.por_lote || []).forEach(function (punto) {
+        const loteId = Number(punto.lote_id);
+        const semana = Number(punto.semana);
+        if (!isFinite(loteId) || !isFinite(semana)) return;
+        mapa.set(loteId + '|' + semana, punto);
+      });
+      return mapa;
+    });
+    const categorias = [];
+    const segmentos = [];
+    lotesOrdenados.forEach(function (lote, loteIdx) {
+      const loteId = Number(lote.id);
+      const meta = Object.assign({}, metaLotes[String(loteId)] || {});
+      if (!meta.variedad && lote.variedad) meta.variedad = lote.variedad;
+      if (!meta.marca_galpon && lote.marca_galpon) meta.marca_galpon = lote.marca_galpon;
+      if (!meta.galpon && (lote.galpon || lote.sububicacion_galpon)) {
+        meta.galpon = lote.galpon || lote.sububicacion_galpon;
+      }
+      const semanasSet = new Set();
+      series.forEach(function (serie) {
+        (serie.por_lote || []).forEach(function (punto) {
+          if (Number(punto.lote_id) !== loteId) return;
+          const semana = Number(punto.semana);
+          if (isFinite(semana)) semanasSet.add(semana);
+        });
+      });
+      const semanas = Array.from(semanasSet).sort(function (a, b) { return a - b; });
+      if (!semanas.length) return;
+      const inicioIdx = categorias.length;
+      semanas.forEach(function (semana) {
+        categorias.push({
+          semana: semana,
+          loteId: loteId,
+          loteIdx: loteIdx,
+          loteNombre: String(lote.nombre || ''),
+          meta: meta
+        });
+      });
+      segmentos.push({
+        loteId: loteId,
+        loteNombre: String(lote.nombre || ''),
+        meta: meta,
+        loteIdx: loteIdx,
+        inicioIdx: inicioIdx,
+        finIdx: categorias.length - 1
+      });
+    });
+    const totalPuntos = series.reduce(function (acumulado, serie) {
+      return acumulado + (serie.por_lote || []).filter(function (p) {
+        return p.media_g != null;
+      }).length;
+    }, 0);
+    if (!lotesOrdenados.length || !series.length || !categorias.length || !totalPuntos) {
+      ajustarAnchoGraficoXEnfermedad(estado);
+      if (vacio) {
+        vacio.hidden = false;
+        vacio.textContent = !series.length
+          ? 'Selecciona una o más enfermedades para visualizar la comparativa'
+          : (!lotesOrdenados.length
+            ? 'Selecciona uno o varios lotes para visualizar la comparativa.'
+            : 'No hay mediciones activas para la selección actual.');
+      }
+      return;
+    }
+    if (vacio) vacio.hidden = true;
+    ajustarAnchoGraficoXEnfermedad(estado);
+    const etiquetas = categorias.map(function (cat) { return String(cat.semana); });
+    const metaPuntos = [];
+    const datasets = [];
+    const agruparPorLote = estado.conectar && estado.modoEnlace !== 'continuo';
+
+    function agregarDataset(serie, indiceEnf, loteFiltro) {
+      const estilo = paletaXEnfermedad(serie.codigo, indiceEnf);
+      const loteIdFiltro = loteFiltro ? Number(loteFiltro.id) : null;
+      const meta = categorias.map(function (cat) {
+        const pertenece = !loteFiltro || Number(cat.loteId) === loteIdFiltro;
+        const punto = pertenece
+          ? (mapasSeries[indiceEnf].get(cat.loteId + '|' + cat.semana) || null)
+          : null;
+        return {
+          loteIdx: cat.loteIdx,
+          loteId: cat.loteId,
+          loteNombre: cat.loteNombre,
+          meta: cat.meta,
+          semana: cat.semana,
+          punto: punto,
+          enfermedad: serie
+        };
+      });
+      const valores = meta.map(function (item) {
+        return item.punto && item.punto.media_g != null
+          ? Number(item.punto.media_g) : null;
+      });
+      if (!valores.some(function (valor) { return valor != null; })) return;
+      const datasetIndex = datasets.length;
+      metaPuntos[datasetIndex] = meta;
+      const dataset = {
+        label: String(serie.codigo || '') + ' - ' + String(serie.nombre || '') +
+          (loteFiltro ? ' \u00b7 LOTE ' + String(loteFiltro.nombre || '') : ''),
+        enfermedadId: Number(serie.enfermedad_id),
+        codigo: String(serie.codigo || ''),
+        loteId: loteFiltro ? loteIdFiltro : null,
+        loteNombre: loteFiltro ? String(loteFiltro.nombre || '') : '',
+        data: valores,
+        borderColor: estilo.linea,
+        backgroundColor: estilo.punto,
+        pointBackgroundColor: estilo.punto,
+        pointBorderColor: estilo.borde,
+        pointBorderWidth: 1.5,
+        pointHoverBorderWidth: 2,
+        pointRadius: 4.5,
+        pointHoverRadius: 6.5,
+        pointHitRadius: 12,
+        pointStyle: 'circle',
+        borderWidth: 2,
+        tension: 0,
+        spanGaps: Boolean(estado.conectar),
+        showLine: Boolean(estado.conectar),
+        fill: false,
+        hidden: estado.ocultas.has(String(serie.enfermedad_id))
+      };
+      if (estado.conectar) {
+        dataset.segment = {
+          borderColor: function () { return estilo.linea; }
+        };
+      }
+      datasets.push(dataset);
+    }
+
+    series.forEach(function (serie, indiceEnf) {
+      if (agruparPorLote) {
+        segmentos.forEach(function (segmento) {
+          const lote = lotesOrdenados.find(function (l) {
+            return Number(l.id) === Number(segmento.loteId);
+          });
+          agregarDataset(serie, indiceEnf, lote || { id: segmento.loteId, nombre: segmento.loteNombre });
+        });
+      } else {
+        agregarDataset(serie, indiceEnf, null);
+      }
+    });
+
+    const esMovil = window.innerWidth <= 680;
+    const hayMetaLinea = segmentos.some(function (s) { return textoMetaCompacto(s.meta); });
+    const metaGrafico = {
+      segmentos: segmentos,
+      esMovil: esMovil,
+      exportLight: false,
+      anchoCategoria: 12,
+      totalCategorias: categorias.length
+    };
+    estado.metaGrafico = metaGrafico;
+
+    estado.chart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: etiquetas,
+        datasets: datasets
+      },
+      plugins: [crearPluginXEnfermedad(metaGrafico)],
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        resizeDelay: 120,
+        interaction: { mode: 'nearest', intersect: true },
+        layout: {
+          padding: {
+            top: 14,
+            right: 12,
+            bottom: hayMetaLinea ? (esMovil ? 58 : 62) : (esMovil ? 46 : 50),
+            left: 6
+          }
+        },
+        scales: {
+          x: {
+            position: 'bottom',
+            offset: true,
+            grid: { display: false, drawBorder: false },
+            border: { display: true, color: 'rgba(255,255,255,0.22)' },
+            ticks: {
+              display: true,
+              color: '#E5E7EB',
+              font: { size: esMovil ? 8 : 9 },
+              minRotation: 90,
+              maxRotation: 90,
+              padding: 2,
+              autoSkip: false,
+              maxTicksLimit: undefined,
+              callback: function (valor, indice) {
+                if (indice != null && indice >= 0 && indice < etiquetas.length) {
+                  return String(etiquetas[indice]);
+                }
+                if (this && typeof this.getLabelForValue === 'function') {
+                  return String(this.getLabelForValue(valor));
+                }
+                return String(valor);
+              }
+            },
+            title: {
+              display: true,
+              text: 'Semana / edad',
+              color: '#E5E7EB',
+              font: { size: 10, weight: '600' }
+            }
+          },
+          y: {
+            type: 'linear',
+            beginAtZero: true,
+            grid: { color: 'rgba(255,255,255,0.14)', drawBorder: false },
+            border: { display: false },
+            ticks: {
+              color: '#E5E7EB',
+              font: { size: 10 },
+              callback: function (valor) { return formatMiles(valor); }
+            },
+            title: {
+              display: true,
+              text: 'MediaG (PG)',
+              color: '#E5E7EB',
+              font: { size: 10, weight: '600' }
+            }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#111827',
+            titleColor: '#FFFFFF',
+            bodyColor: '#E5E7EB',
+            borderColor: 'rgba(255,255,255,0.18)',
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 6,
+            displayColors: true,
+            filter: function (item) {
+              const meta = metaPuntos[item.datasetIndex] &&
+                metaPuntos[item.datasetIndex][item.dataIndex];
+              return Boolean(meta && meta.punto);
+            },
+            external: crearManejadorTooltipExterno('xenf', function (dataPoints) {
+              const item = dataPoints && dataPoints.length ? dataPoints[0] : null;
+              const meta = item && metaPuntos[item.datasetIndex]
+                ? metaPuntos[item.datasetIndex][item.dataIndex] : null;
+              if (!meta || !meta.punto) return '';
+              return construirHtmlTooltipMedicion(meta.punto, meta);
+            })
+          }
+        },
+        onClick: function (evento, elementos, chart) {
+          const activos = chart.getElementsAtEventForMode(
+            evento, 'nearest', { intersect: true }, true
+          );
+          if (!activos || !activos.length) return;
+          const activo = activos[0];
+          const meta = metaPuntos[activo.datasetIndex] &&
+            metaPuntos[activo.datasetIndex][activo.index];
+          if (meta && meta.punto) abrirDetallePuntoXEnfermedad(meta.punto);
+        },
+        onHover: function (evento, elementos, chart) {
+          const activos = chart.getElementsAtEventForMode(
+            evento, 'nearest', { intersect: true }, true
+          );
+          const sobre = activos.length > 0 &&
+            Boolean(metaPuntos[activos[0].datasetIndex] &&
+              metaPuntos[activos[0].datasetIndex][activos[0].index] &&
+              metaPuntos[activos[0].datasetIndex][activos[0].index].punto);
+          chart.canvas.style.cursor = sobre ? 'pointer' : 'default';
+        }
+      }
+    });
+    graficos.xEnfermedad = estadoXEnfermedadActivo && estadoXEnfermedadActivo.chart
+      ? estadoXEnfermedadActivo.chart : estado.chart;
+    canvas.setAttribute(
+      'aria-label',
+      'Grafico de puntos conectados de serologias por enfermedad y lote; eje X solo con semanas o edades con mediciones reales'
+    );
+  }
+
+  function sincronizarVisibilidadXEnfermedad(estado) {
+    if (!estado || !estado.chart) return;
+    estado.chart.data.datasets.forEach(function (dataset, indice) {
+      const oculta = estado.ocultas.has(String(dataset.enfermedadId));
+      try { estado.chart.setDatasetVisibility(indice, !oculta); } catch (error) { /* dataset */ }
+    });
+    try { estado.chart.update('none'); } catch (error) { /* chart */ }
+    renderizarLeyendaXEnfermedad(estado, estado.datos);
+  }
+
+  function enlazarEventosPanelXEnfermedad(estado) {
+    const panel = estado.panelEl;
+    if (!panel) return;
+    const cerrar = panelRolXEnfermedad(estado, 'cerrar-panel');
+    if (cerrar) {
+      cerrar.addEventListener('click', function (evento) {
+        evento.preventDefault();
+        evento.stopPropagation();
+        cerrarPanelXEnfermedad(estado);
+      });
+    }
+    const leyenda = panelRolXEnfermedad(estado, 'leyenda');
+    if (leyenda) {
+      leyenda.addEventListener('click', function (evento) {
+        const boton = evento.target.closest('[data-enfermedad-id]');
+        if (!boton) return;
+        const id = String(boton.dataset.enfermedadId || '');
+        if (!id) return;
+        if (estado.ocultas.has(id)) estado.ocultas.delete(id);
+        else estado.ocultas.add(id);
+        sincronizarVisibilidadXEnfermedad(estado);
+      });
+    }
+    panel.addEventListener('click', function (evento) {
+      if (evento.target.closest && evento.target.closest('[data-role="cerrar-panel"]')) return;
+      if (estadoXEnfermedadActivo !== estado) seleccionarGraficoXEnfermedad(estado);
+    });
+  }
+
+  function iniciarControlesXEnfermedad() {
+    const tabs = document.getElementById('serXEnfGraficoTabs');
+    if (tabs) {
+      tabs.addEventListener('click', function (evento) {
+        const boton = evento.target.closest('[data-grafico-index]');
+        if (!boton) return;
+        evento.preventDefault();
+        const indice = Number(boton.dataset.graficoIndex);
+        if (!isFinite(indice)) return;
+        const estado = estadosXEnfermedad[indice];
+        if (estado) seleccionarGraficoXEnfermedad(estado);
+      });
+    }
+    const contEnfermedades = document.getElementById('serXEnfEnfermedades');
+    if (contEnfermedades) {
+      contEnfermedades.addEventListener('click', function (evento) {
+        const estado = estadoXEnfermedadActivo;
+        if (!estado) return;
+        const boton = evento.target.closest('[data-enfermedad-id]');
+        if (!boton) return;
+        evento.preventDefault();
+        const textoId = boton.dataset.enfermedadId;
+        const enfermedades = (estado.datos && estado.datos.enfermedades) || [];
+        if (textoId === '') {
+          estado.enfermedadIds = enfermedades.map(function (enf) { return Number(enf.id); })
+            .filter(function (id) { return isFinite(id) && id > 0; });
+        } else {
+          const id = Number(textoId);
+          if (!id) return;
+          const actuales = new Set((estado.enfermedadIds || []).map(String));
+          if (actuales.has(String(id))) actuales.delete(String(id));
+          else actuales.add(String(id));
+          estado.enfermedadIds = Array.from(actuales).map(Number)
+            .filter(function (n) { return isFinite(n) && n > 0; });
+        }
+        renderizarBotonesXEnfermedad(estado, estado.datos || {});
+        actualizarMetaTarjetaXEnfermedad(estado);
+        cargarSerologiasXEnfermedad(estado);
+      });
+    }
+    const selectLotes = document.getElementById('serXEnfLotes');
+    if (selectLotes) {
+      selectLotes.addEventListener('change', function () {
+        const estado = estadoXEnfermedadActivo;
+        if (!estado) return;
+        estado.loteIds = leerLotesSeleccionadosXEnfermedad(estado);
+        renderizarChipsLotesXEnfermedad(estado, estado.datos || {});
+        actualizarMetaTarjetaXEnfermedad(estado);
+        programarCargaXEnfermedad(estado);
+      });
+    }
+    const chips = document.getElementById('serXEnfLotesChips');
+    if (chips) {
+      chips.addEventListener('click', function (evento) {
+        const estado = estadoXEnfermedadActivo;
+        if (!estado) return;
+        const boton = evento.target.closest('[data-quitar-lote]');
+        if (!boton) return;
+        const id = Number(boton.dataset.quitarLote);
+        if (!id) return;
+        estado.loteIds = (estado.loteIds || []).filter(function (actual) {
+          return Number(actual) !== id;
+        });
+        sincronizarSelectLotesXEnfermedad(estado, estado.loteIds);
+        renderizarChipsLotesXEnfermedad(estado, estado.datos || {});
+        actualizarMetaTarjetaXEnfermedad(estado);
+        cargarSerologiasXEnfermedad(estado);
+      });
+    }
+    const kitSelect = document.getElementById('serXEnfKit');
+    if (kitSelect) {
+      kitSelect.addEventListener('change', function () {
+        const estado = estadoXEnfermedadActivo;
+        if (!estado) return;
+        const valor = kitSelect.value;
+        estado.kitId = valor === 'sin_especificar'
+          ? 'sin_especificar' : (valor ? Number(valor) : null);
+        cargarSerologiasXEnfermedad(estado);
+      });
+    }
+    const conectar = document.getElementById('serXEnfConectar');
+    if (conectar) {
+      conectar.addEventListener('change', function () {
+        const estado = estadoXEnfermedadActivo;
+        if (!estado) return;
+        estado.conectar = Boolean(conectar.checked);
+        renderizarGraficoXEnfermedad(estado);
+      });
+    }
+    document.querySelectorAll('#serVistaXEnfermedad .ser-xenf-modo [data-modo]').forEach(function (boton) {
+      boton.addEventListener('click', function () {
+        const estado = estadoXEnfermedadActivo;
+        if (!estado) return;
+        estado.modoEnlace = boton.dataset.modo === 'continuo' ? 'continuo' : 'lote';
+        actualizarControlesEnlaceXEnfermedad(estado);
+        renderizarGraficoXEnfermedad(estado);
+      });
+    });
+  }
+
+  function cerrarPanelXEnfermedad(estado) {
+    if (!estado || estadosXEnfermedad.length <= 1) return;
+    const eraActivo = estadoXEnfermedadActivo === estado;
+    estado.token += 1;
+    if (estado.timerLotes) {
+      window.clearTimeout(estado.timerLotes);
+      estado.timerLotes = 0;
+    }
+    if (estado.abort) {
+      try { estado.abort.abort(); } catch (error) { /* sin peticion */ }
+      estado.abort = null;
+    }
+    destruirGraficoXEnfermedad(estado);
+    const indice = estadosXEnfermedad.indexOf(estado);
+    if (indice >= 0) estadosXEnfermedad.splice(indice, 1);
+    if (estado.panelEl && estado.panelEl.parentNode) {
+      estado.panelEl.parentNode.removeChild(estado.panelEl);
+    }
+    if (eraActivo) {
+      const siguienteIndice = Math.min(indice, estadosXEnfermedad.length - 1);
+      estadoXEnfermedadActivo = estadosXEnfermedad[Math.max(0, siguienteIndice)] || null;
+    }
+    if (!estadoXEnfermedadActivo && estadosXEnfermedad.length) {
+      estadoXEnfermedadActivo = estadosXEnfermedad[0];
+    }
+    actualizarEncabezadosPanelesXEnfermedad();
+    if (estadoXEnfermedadActivo) {
+      if (estadoXEnfermedadActivo.datos) {
+        renderizarControlesXEnfermedad(estadoXEnfermedadActivo);
+      } else {
+        renderizarControlesCargandoXEnfermedad();
+        if (!estadoXEnfermedadActivo.cargando) cargarSerologiasXEnfermedad(estadoXEnfermedadActivo);
+      }
+    }
+    redimensionarGraficosXEnfermedad();
+  }
+
+  function agregarPanelXEnfermedad() {
+    if (estadosXEnfermedad.length >= MAX_PANELES_XENFERMEDAD) return;
+    const contenedor = document.getElementById('serXEnfPaneles');
+    const base = contenedor ? contenedor.querySelector('.ser-xenf-panel') : null;
+    if (!contenedor || !base) return;
+    const clon = base.cloneNode(true);
+    clon.classList.remove('is-activo');
+    clon.removeAttribute('id');
+    clon.querySelectorAll('[id]').forEach(function (el) { el.removeAttribute('id'); });
+    clon.querySelectorAll('[for]').forEach(function (el) { el.removeAttribute('for'); });
+    clon.querySelectorAll('[aria-labelledby]').forEach(function (el) {
+      el.removeAttribute('aria-labelledby');
+    });
+    const canvasViejo = clon.querySelector('[data-role="canvas"]');
+    if (canvasViejo) {
+      const canvasNuevo = document.createElement('canvas');
+      canvasNuevo.setAttribute('data-role', 'canvas');
+      canvasNuevo.setAttribute('role', 'img');
+      canvasNuevo.setAttribute(
+        'aria-label',
+        canvasViejo.getAttribute('aria-label') || 'Grafico de puntos conectados de serologias'
+      );
+      canvasViejo.parentNode.replaceChild(canvasNuevo, canvasViejo);
+    }
+    ['leyenda', 'panel-meta', 'panel-editando'].forEach(function (rol) {
+      const el = clon.querySelector('[data-role="' + rol + '"]');
+      if (!el) return;
+      el.innerHTML = '';
+      if (rol === 'panel-meta' || rol === 'panel-editando') el.textContent = '';
+    });
+    const vacio = clon.querySelector('[data-role="vacio"]');
+    if (vacio) {
+      vacio.hidden = true;
+      vacio.textContent = 'No hay mediciones activas para la seleccion actual.';
+    }
+    const cerrar = clon.querySelector('[data-role="cerrar-panel"]');
+    if (cerrar) {
+      cerrar.hidden = true;
+      cerrar.textContent = '\u00d7';
+    }
+    contenedor.appendChild(clon);
+    const estado = crearEstadoPanelXEnfermedad(clon, estadosXEnfermedad.length);
+    estadosXEnfermedad.push(estado);
+    enlazarEventosPanelXEnfermedad(estado);
+    seleccionarGraficoXEnfermedad(estado);
+    redimensionarGraficosXEnfermedad();
+  }
+
+  function iniciarSerologiasXEnfermedad() {
+    const contenedor = document.getElementById('serXEnfPaneles');
+    if (!contenedor) return;
+    const panelInicial = contenedor.querySelector('.ser-xenf-panel');
+    if (!panelInicial) return;
+    estadosXEnfermedad.length = 0;
+    estadoXEnfermedadActivo = null;
+    const estadoInicial = crearEstadoPanelXEnfermedad(panelInicial, 0);
+    estadosXEnfermedad.push(estadoInicial);
+    estadoXEnfermedadActivo = estadoInicial;
+    enlazarEventosPanelXEnfermedad(estadoInicial);
+    actualizarEncabezadosPanelesXEnfermedad();
+    iniciarControlesXEnfermedad();
+    const btnAgregar = document.getElementById('serXEnfAgregarPanel');
+    if (btnAgregar) {
+      btnAgregar.addEventListener('click', agregarPanelXEnfermedad);
+    }
+    let timerResizeX = 0;
+    window.addEventListener('resize', function () {
+      if (estadoAnalisis.vistaActual !== 'serologias-x-enfermedad') return;
+      if (timerResizeX) window.clearTimeout(timerResizeX);
+      timerResizeX = window.setTimeout(function () {
+        timerResizeX = 0;
+        estadosXEnfermedad.forEach(function (estado) {
+          if (!estado.datos) return;
+          if (!estado.chart || !estado.chart.canvas || !estado.chart.ctx) {
+            renderizarGraficoXEnfermedad(estado);
+            return;
+          }
+          try {
+            ajustarAnchoGraficoXEnfermedad(estado);
+            estado.chart.resize();
+          } catch (error) {
+            renderizarGraficoXEnfermedad(estado);
+          }
+        });
+      }, 120);
+    });
+  }
+
+  function asegurarResumenListado() {
+    if (resumenListadoListo) return;
+    resumenListadoListo = true;
+    renderizarResumen();
+    crearGraficosLaterales();
+  }
+
+  function actualizarControlesVista() {
+    const esListado = estadoAnalisis.vistaActual === 'listado';
+    const dropdown = document.getElementById('serExportarDropdown');
+    const btnPdfVista = document.getElementById('serBtnExportarPdfVista');
+    const btnNueva = document.getElementById('serBtnNuevaMedicion');
+    if (dropdown) dropdown.hidden = !esListado;
+    if (btnPdfVista) btnPdfVista.hidden = esListado;
+    if (btnNueva) btnNueva.hidden = !esListado;
   }
 
   function actualizarUrlVista(vista) {
     try {
       const url = new URL(window.location.href);
-      if (vista === 'analisis') url.searchParams.set('vista', 'analisis');
-      else url.searchParams.delete('vista');
+      if (vista === 'analisis' || vista === 'serologias-x-enfermedad') {
+        url.searchParams.set('vista', vista);
+      } else {
+        url.searchParams.delete('vista');
+      }
       if (url.href !== window.location.href) {
         window.history.pushState({ vista: vista }, '', url.href);
       }
@@ -4614,12 +6184,24 @@
   }
 
   function mostrarVistaSerologias(vista, actualizarUrl) {
-    const esAnalisis = vista === 'analisis';
-    estadoAnalisis.vistaActual = esAnalisis ? 'analisis' : 'listado';
+    const vistaNormalizada = normalizarVistaSerologias(vista);
+    const esAnalisis = vistaNormalizada === 'analisis';
+    const esXEnfermedad = vistaNormalizada === 'serologias-x-enfermedad';
+    estadoAnalisis.vistaActual = vistaNormalizada;
+    actualizarControlesVista();
+    if (vistaNormalizada === 'listado') {
+      if (pagina.dataset.listadoDiferido === '1' &&
+          typeof inicializarOpcionesDiferidas === 'function') {
+        inicializarOpcionesDiferidas();
+      }
+      asegurarResumenListado();
+    }
     const panelListado = document.getElementById('serVistaListado');
     const panelAnalisis = document.getElementById('serVistaAnalisis');
-    if (panelListado) panelListado.hidden = esAnalisis;
+    const panelXEnfermedad = document.getElementById('serVistaXEnfermedad');
+    if (panelListado) panelListado.hidden = vistaNormalizada !== 'listado';
     if (panelAnalisis) panelAnalisis.hidden = !esAnalisis;
+    if (panelXEnfermedad) panelXEnfermedad.hidden = !esXEnfermedad;
     document.querySelectorAll('.ser-tab-vista').forEach(function (boton) {
       const activo = boton.dataset.vista === estadoAnalisis.vistaActual;
       boton.classList.toggle('is-active', activo);
@@ -4629,6 +6211,25 @@
     if (esAnalisis) {
       if (!estadoAnalisis.datos && !estadoAnalisis.cargando) cargarAnalisis();
       else if (estadoAnalisis.datos) window.setTimeout(renderizarGraficoAnalisis, 30);
+    } else if (esXEnfermedad) {
+      estadosXEnfermedad.forEach(function (estado) {
+        if (!estado.datos && !estado.cargando) {
+          cargarSerologiasXEnfermedad(estado);
+        } else if (estado.datos) {
+          window.setTimeout(function () {
+            if (!estado.chart) {
+              renderizarGraficoXEnfermedad(estado);
+              return;
+            }
+            try {
+              ajustarAnchoGraficoXEnfermedad(estado);
+              estado.chart.resize();
+            } catch (error) {
+              renderizarGraficoXEnfermedad(estado);
+            }
+          }, 30);
+        }
+      });
     } else {
       window.requestAnimationFrame(function () {
         window.dispatchEvent(new Event('resize'));
@@ -4653,13 +6254,18 @@
     const contenedorEnf = document.getElementById('serAnalisisEnfermedades');
     if (contenedorEnf) {
       contenedorEnf.addEventListener('click', function (evento) {
-        const boton = evento.target.closest('[data-enfermedad-id]');
+        const boton = evento.target.closest('[data-id-enfermedad]');
         if (!boton) return;
-        const id = Number(boton.dataset.enfermedadId);
-        if (!id || id === estadoAnalisis.enfermedadId) return;
+        const idTexto = boton.dataset.idEnfermedad;
+        const id = idTexto ? Number(idTexto) : null;
+        if (!idTexto || !id) return;
+        if (id === estadoAnalisis.enfermedadId) return;
+        const mantenerTodos = estanTodosLosLotesSeleccionadosAnalisis(estadoAnalisis.datos);
         estadoAnalisis.enfermedadId = id;
         estadoAnalisis.loteIds = [];
+        estadoAnalisis.lotesExplicitos = false;
         estadoAnalisis.kitId = null;
+        estadoAnalisis.reseleccionarTodos = mantenerTodos;
         cargarAnalisis();
       });
     }
@@ -4667,8 +6273,12 @@
     if (kitSelect) {
       kitSelect.addEventListener('change', function () {
         const valor = kitSelect.value;
-        estadoAnalisis.kitId = valor ? Number(valor) : null;
+        const mantenerTodos = estanTodosLosLotesSeleccionadosAnalisis(estadoAnalisis.datos);
+        estadoAnalisis.kitId = valor === 'sin_especificar'
+          ? 'sin_especificar' : (valor ? Number(valor) : null);
         estadoAnalisis.loteIds = [];
+        estadoAnalisis.lotesExplicitos = false;
+        estadoAnalisis.reseleccionarTodos = mantenerTodos;
         cargarAnalisis();
       });
     }
@@ -4676,23 +6286,36 @@
     if (loteSelect) {
       loteSelect.addEventListener('change', function () {
         const anteriores = idsLotesSeleccionadosAnalisis();
-        const lotes = (estadoAnalisis.datos && estadoAnalisis.datos.lotes) || [];
-        let ids = leerLotesSeleccionadosSelect();
-        if (!ids.length && lotes.length) {
-          const reciente = Number(lotes[0].id);
-          if (reciente) {
-            ids = [reciente];
-            aplicarSeleccionLotesAnalisis(ids);
-          }
-        }
-        if (!ids.length) return;
+        const ids = leerLotesSeleccionadosSelect();
         const igual = ids.length === anteriores.length &&
           ids.every(function (id, indice) { return id === anteriores[indice]; });
         if (igual) return;
         estadoAnalisis.loteIds = ids;
+        estadoAnalisis.lotesExplicitos = true;
+        estadoAnalisis.reseleccionarTodos = false;
         cargarAnalisis();
       });
     }
+    const programarCargaSemanaAnalisis = function () {
+      if (timerSemanaAnalisis) window.clearTimeout(timerSemanaAnalisis);
+      timerSemanaAnalisis = window.setTimeout(function () {
+        timerSemanaAnalisis = 0;
+        normalizarSemanaAnalisis();
+        cargarAnalisis();
+      }, 160);
+    };
+    ['serAnalisisSemanaDesde', 'serAnalisisSemanaHasta'].forEach(function (id) {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.addEventListener('change', programarCargaSemanaAnalisis);
+      input.addEventListener('keydown', function (evento) {
+        if (evento.key !== 'Enter') return;
+        evento.preventDefault();
+        if (timerSemanaAnalisis) window.clearTimeout(timerSemanaAnalisis);
+        normalizarSemanaAnalisis();
+        cargarAnalisis();
+      });
+    });
     const chipsLotes = document.getElementById('serAnalisisLotesChips');
     if (chipsLotes) {
       chipsLotes.addEventListener('click', function (evento) {
@@ -4700,43 +6323,15 @@
         if (!boton) return;
         const id = Number(boton.dataset.quitarLote);
         if (!id) return;
-        const lotes = (estadoAnalisis.datos && estadoAnalisis.datos.lotes) || [];
-        let ids = idsLotesSeleccionadosAnalisis().filter(function (actual) {
+        const ids = idsLotesSeleccionadosAnalisis().filter(function (actual) {
           return actual !== id;
         });
-        if (!ids.length && lotes.length) {
-          ids = [Number(lotes[0].id)];
-        }
-        if (!ids.length) return;
+        estadoAnalisis.reseleccionarTodos = false;
+        estadoAnalisis.lotesExplicitos = true;
         aplicarSeleccionLotesAnalisis(ids);
         cargarAnalisis();
       });
     }
-    const botonLimpiar = document.getElementById('serAnalisisLimpiarLotes');
-    if (botonLimpiar) {
-      botonLimpiar.addEventListener('click', function () {
-        const lotes = (estadoAnalisis.datos && estadoAnalisis.datos.lotes) || [];
-        if (!lotes.length) return;
-        const reciente = Number(lotes[0].id);
-        if (!reciente) return;
-        const actuales = idsLotesSeleccionadosAnalisis();
-        if (actuales.length === 1 && actuales[0] === reciente) return;
-        aplicarSeleccionLotesAnalisis([reciente]);
-        cargarAnalisis();
-      });
-    }
-    const botonesEscala = document.querySelectorAll('.ser-analisis-escala-btn');
-    botonesEscala.forEach(function (boton) {
-      boton.addEventListener('click', function () {
-        estadoAnalisis.escala = boton.dataset.escala === 'lote' ? 'lote' : '1-100';
-        botonesEscala.forEach(function (otro) {
-          const activo = otro === boton;
-          otro.classList.toggle('is-active', activo);
-          otro.setAttribute('aria-pressed', activo ? 'true' : 'false');
-        });
-        renderizarGraficoAnalisis();
-      });
-    });
     const leyendaHtml = document.getElementById('serAnalisisLeyenda');
     if (leyendaHtml) {
       leyendaHtml.addEventListener('click', function (evento) {
@@ -4744,39 +6339,48 @@
         if (!boton || !graficos.analisis) return;
         const indice = Number(boton.dataset.datasetIndex);
         if (!isFinite(indice)) return;
-        const visible = graficos.analisis.isDatasetVisible(indice);
-        graficos.analisis.setDatasetVisibility(indice, !visible);
-        graficos.analisis.update();
+        const indices = indicesDatasetLogicoAnalisis(graficos.analisis, indice);
+        if (!indices.length) return;
+        const visible = indices.some(function (idx) {
+          return graficos.analisis.isDatasetVisible(idx);
+        });
+        indices.forEach(function (idx) {
+          graficos.analisis.setDatasetVisibility(idx, !visible);
+        });
+        if (graficos.analisis.options && graficos.analisis.options.scales &&
+            graficos.analisis.options.scales.y) {
+          graficos.analisis.options.scales.y.max = techoEscalaAnalisis(graficos.analisis);
+        }
+        graficos.analisis.update('none');
         actualizarLeyendaHtmlAnalisis(graficos.analisis);
       });
     }
     window.addEventListener('popstate', function () {
-      const vista = new URLSearchParams(window.location.search).get('vista') === 'analisis'
-        ? 'analisis' : 'listado';
+      const vista = normalizarVistaSerologias(
+        new URLSearchParams(window.location.search).get('vista')
+      );
       mostrarVistaSerologias(vista, false);
     });
     window.addEventListener('resize', function () {
       if (!graficos.analisis) return;
-      const angosto = esLeyendaHtmlAnalisis();
-      const leyendaHtmlActiva = !graficos.analisis.options.plugins.legend.display;
-      const datos = estadoAnalisis.datos;
-      if (datos) {
-        ajustarAnchoGraficoAnalisis(contarSemanasGraficadasAnalisis(datos));
-      }
+      if (estadoAnalisis.vistaActual !== 'analisis') return;
       window.clearTimeout(temporizadorResizeAnalisis);
       temporizadorResizeAnalisis = window.setTimeout(function () {
-        if (!graficos.analisis) return;
-        if (angosto !== leyendaHtmlActiva) {
-          if (estadoAnalisis.datos) renderizarGraficoAnalisis();
+        const chart = graficos.analisis;
+        if (!chart) return;
+        const modoMovil = window.innerWidth <= 680;
+        if (estadoAnalisis.esMovil !== modoMovil || !chart.canvas || !chart.ctx ||
+            chart.canvas.getClientRects().length === 0) {
+          renderizarGraficoAnalisis();
           return;
         }
-        try { graficos.analisis.resize(); } catch (error) { /* grafico oculto */ }
-      }, 80);
+        try { chart.resize(); } catch (error) { renderizarGraficoAnalisis(); }
+      }, 100);
     });
-    const vistaInicial = (
-      pagina.dataset.vistaInicial === 'analisis' ||
-      new URLSearchParams(window.location.search).get('vista') === 'analisis'
-    ) ? 'analisis' : 'listado';
+    const vistaParametro = new URLSearchParams(window.location.search).get('vista');
+    const vistaInicial = normalizarVistaSerologias(
+      vistaParametro || pagina.dataset.vistaInicial || 'listado'
+    );
     mostrarVistaSerologias(vistaInicial, false);
   }
 
@@ -4786,6 +6390,11 @@
       renderizarResumen();
       crearGraficosLaterales();
       if (estadoAnalisis.datos) renderizarGraficoAnalisis();
+      if (estadoAnalisis.vistaActual === 'serologias-x-enfermedad') {
+        estadosXEnfermedad.forEach(function (estado) {
+          if (estado.datos) renderizarGraficoXEnfermedad(estado);
+        });
+      }
       if (estadoDetalle && modalMedicionEl && modalMedicionEl.classList.contains('show')) {
         crearGraficoDetalle(estadoDetalle);
       }
@@ -4794,6 +6403,505 @@
       }
     });
     observador.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+  }
+
+  function columnasVisiblesExportacion() {
+    const tabla = document.getElementById('serTablaUnificada');
+    if (!tabla) return [];
+    return Array.from(tabla.querySelectorAll('thead tr:first-child th[data-col]'))
+      .filter(function (th) { return window.getComputedStyle(th).display !== 'none'; })
+      .map(function (th) { return th.dataset.col; });
+  }
+
+  function construirUrlExportacion(enlace) {
+    const base = (enlace.getAttribute('href') || '').split('?')[0];
+    const params = new URLSearchParams();
+    const form = document.getElementById('serFormFiltros');
+    if (form) {
+      const datos = new FormData(form);
+      datos.forEach(function (valor, clave) {
+        if (clave === 'modo') return;
+        const texto = String(valor == null ? '' : valor).trim();
+        if (texto !== '') params.append(clave, texto);
+      });
+    } else {
+      new URLSearchParams(window.location.search).forEach(function (valor, clave) {
+        if (clave === 'vista' || clave === 'modo') return;
+        const texto = String(valor == null ? '' : valor).trim();
+        if (texto !== '') params.append(clave, texto);
+      });
+    }
+    if (!params.has('orden')) params.set('orden', 'desc');
+    const actuales = new URLSearchParams(window.location.search);
+    if (actuales.get('incluir_anuladas') && !params.has('incluir_anuladas')) {
+      params.set('incluir_anuladas', actuales.get('incluir_anuladas'));
+    }
+    const columnas = columnasVisiblesExportacion();
+    if (columnas.length) params.set('columnas', columnas.join(','));
+    return base + '?' + params.toString();
+  }
+
+  const COLORES_IMPRESION_GRAFICO = {
+    text: '#374151',
+    muted: '#6b7280',
+    grid: 'rgba(70, 80, 90, 0.16)',
+    border: 'rgba(70, 80, 90, 0.28)'
+  };
+
+  function colorImpresionXEnfermedad(valor) {
+    const texto = String(valor || '').trim();
+    const clave = texto.toUpperCase();
+    const mapa = {
+      '#FFFFFF': '#97271C',
+      '#FFF': '#97271C',
+      'WHITE': '#97271C',
+      '#FACC15': '#A16207',
+      '#FFFF00': '#EAB308',
+      '#00FFFF': '#0E7490',
+      '#00B0F0': '#0369A1'
+    };
+    return mapa[clave] || texto;
+  }
+
+  function pluginFondoImpresion() {
+    return {
+      id: 'serFondoImpresion',
+      beforeDraw: function (chart) {
+        const ctx = chart && chart.ctx;
+        if (!ctx) return;
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.restore();
+      }
+    };
+  }
+
+  function crearCanvasImpresion(ancho, alto) {
+    const contenedor = document.createElement('div');
+    contenedor.style.cssText =
+      'position:fixed;left:-100000px;top:0;width:' + ancho + 'px;height:' + alto +
+      'px;overflow:hidden;background:#ffffff;pointer-events:none;z-index:-1;';
+    const canvas = document.createElement('canvas');
+    canvas.width = ancho;
+    canvas.height = alto;
+    canvas.style.width = ancho + 'px';
+    canvas.style.height = alto + 'px';
+    canvas.style.background = '#ffffff';
+    contenedor.appendChild(canvas);
+    document.body.appendChild(contenedor);
+    return { contenedor: contenedor, canvas: canvas };
+  }
+
+  function crearImagenGraficoAnalisis() {
+    const original = graficos.analisis;
+    const metaOriginal = estadoAnalisis.metaGrafico;
+    if (!original || !metaOriginal || typeof Chart === 'undefined') return null;
+    const lienzo = crearCanvasImpresion(1400, 640);
+    let chart = null;
+    try {
+      const datasets = original.data.datasets.map(function (dataset, indice) {
+        let visible = true;
+        try { visible = original.isDatasetVisible(indice); } catch (error) { visible = true; }
+        return Object.assign({}, dataset, {
+          data: Array.isArray(dataset.data) ? dataset.data.slice() : [],
+          hidden: !visible
+        });
+      });
+      const metaExport = Object.assign({}, metaOriginal, {
+        oscuro: false,
+        colorTexto: COLORES_IMPRESION_GRAFICO.text,
+        colorSecundario: COLORES_IMPRESION_GRAFICO.muted,
+        scrollActivo: false,
+        esMovil: false,
+        exportacion: true
+      });
+      const escalaX = original.options && original.options.scales && original.options.scales.x
+        ? original.options.scales.x : {};
+      const escalaY = original.options && original.options.scales && original.options.scales.y
+        ? original.options.scales.y : {};
+      const options = {
+        animation: false,
+        responsive: false,
+        maintainAspectRatio: false,
+        devicePixelRatio: 1,
+        interaction: original.options ? original.options.interaction : undefined,
+        layout: { padding: { top: 6, right: 104, bottom: 30, left: 8 } },
+        scales: {
+          x: {
+            position: 'bottom',
+            offset: true,
+            grid: { display: false, drawBorder: false },
+            border: { display: true, color: COLORES_IMPRESION_GRAFICO.border },
+            ticks: Object.assign({}, escalaX.ticks || {}, {
+              display: true,
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10 }
+            }),
+            title: Object.assign({}, escalaX.title || {}, {
+              display: true,
+              text: (escalaX.title && escalaX.title.text) || 'Semana / edad',
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10, weight: '600' }
+            })
+          },
+          y: {
+            beginAtZero: true,
+            max: techoEscalaAnalisis(original),
+            grid: { color: COLORES_IMPRESION_GRAFICO.grid, drawBorder: false },
+            border: { display: false },
+            ticks: Object.assign({}, escalaY.ticks || {}, {
+              display: true,
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10 }
+            }),
+            title: Object.assign({}, escalaY.title || {}, {
+              display: true,
+              text: (escalaY.title && escalaY.title.text) || 'MediaG (PG)',
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10, weight: '600' }
+            })
+          }
+        },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } }
+      };
+      chart = new Chart(lienzo.canvas, {
+        type: 'bar',
+        data: {
+          labels: Array.isArray(original.data.labels) ? original.data.labels.slice() : [],
+          datasets: datasets
+        },
+        plugins: [pluginFondoImpresion(), crearPluginAnalisis(metaExport)],
+        options: options
+      });
+      chart.update('none');
+      return {
+        imagen: lienzo.canvas.toDataURL('image/jpeg', 0.95),
+        ancho: lienzo.canvas.width,
+        alto: lienzo.canvas.height
+      };
+    } catch (error) {
+      return null;
+    } finally {
+      if (chart) {
+        try { chart.destroy(); } catch (error) { /* temporal */ }
+      }
+      if (lienzo.contenedor && lienzo.contenedor.parentNode) {
+        lienzo.contenedor.parentNode.removeChild(lienzo.contenedor);
+      }
+    }
+  }
+
+  function crearImagenGraficoXEnfermedad(estado) {
+    if (!estado || !estado.chart || !estado.metaGrafico || typeof Chart === 'undefined') return null;
+    const original = estado.chart;
+    const lienzo = crearCanvasImpresion(1400, 620);
+    let chart = null;
+    try {
+      const datos = original.data.datasets.map(function (dataset, indice) {
+        let visible = true;
+        try { visible = original.isDatasetVisible(indice); } catch (error) { visible = true; }
+        const linea = colorImpresionXEnfermedad(dataset.borderColor);
+        const punto = colorImpresionXEnfermedad(dataset.backgroundColor);
+        const borde = colorImpresionXEnfermedad(dataset.pointBorderColor);
+        const copia = Object.assign({}, dataset, {
+          data: Array.isArray(dataset.data) ? dataset.data.slice() : [],
+          borderColor: linea,
+          backgroundColor: punto,
+          pointBackgroundColor: punto,
+          pointBorderColor: borde,
+          hidden: !visible
+        });
+        if (estado.conectar) {
+          copia.segment = { borderColor: function () { return linea; } };
+        }
+        return copia;
+      });
+      const metaExport = Object.assign({}, estado.metaGrafico, {
+        exportLight: true,
+        esMovil: false
+      });
+      const escalaX = original.options && original.options.scales && original.options.scales.x
+        ? original.options.scales.x : {};
+      const escalaY = original.options && original.options.scales && original.options.scales.y
+        ? original.options.scales.y : {};
+      const options = {
+        animation: false,
+        responsive: false,
+        maintainAspectRatio: false,
+        devicePixelRatio: 1,
+        interaction: original.options ? original.options.interaction : undefined,
+        layout: { padding: { top: 14, right: 20, bottom: 60, left: 10 } },
+        scales: {
+          x: {
+            position: 'bottom',
+            offset: true,
+            grid: { display: false, drawBorder: false },
+            border: { display: true, color: COLORES_IMPRESION_GRAFICO.border },
+            ticks: Object.assign({}, escalaX.ticks || {}, {
+              display: true,
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10 }
+            }),
+            title: Object.assign({}, escalaX.title || {}, {
+              display: true,
+              text: (escalaX.title && escalaX.title.text) || 'Semana / edad',
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10, weight: '600' }
+            })
+          },
+          y: {
+            type: 'linear',
+            beginAtZero: true,
+            grid: { color: COLORES_IMPRESION_GRAFICO.grid, drawBorder: false },
+            border: { display: false },
+            ticks: Object.assign({}, escalaY.ticks || {}, {
+              display: true,
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10 }
+            }),
+            title: Object.assign({}, escalaY.title || {}, {
+              display: true,
+              text: (escalaY.title && escalaY.title.text) || 'MediaG (PG)',
+              color: COLORES_IMPRESION_GRAFICO.text,
+              font: { size: 10, weight: '600' }
+            })
+          }
+        },
+        plugins: { legend: { display: false }, tooltip: { enabled: false } }
+      };
+      chart = new Chart(lienzo.canvas, {
+        type: 'line',
+        data: {
+          labels: Array.isArray(original.data.labels) ? original.data.labels.slice() : [],
+          datasets: datos
+        },
+        plugins: [pluginFondoImpresion(), crearPluginXEnfermedad(metaExport)],
+        options: options
+      });
+      chart.update('none');
+      return {
+        imagen: lienzo.canvas.toDataURL('image/jpeg', 0.95),
+        ancho: lienzo.canvas.width,
+        alto: lienzo.canvas.height
+      };
+    } catch (error) {
+      return null;
+    } finally {
+      if (chart) {
+        try { chart.destroy(); } catch (error) { /* temporal */ }
+      }
+      if (lienzo.contenedor && lienzo.contenedor.parentNode) {
+        lienzo.contenedor.parentNode.removeChild(lienzo.contenedor);
+      }
+    }
+  }
+
+  function filtrosReporteAnalisis() {
+    const datos = estadoAnalisis.datos || {};
+    const seleccion = datos.seleccion_actual || {};
+    const filtros = [];
+    const enfermedad = [seleccion.enfermedad_codigo, seleccion.enfermedad_nombre]
+      .filter(Boolean).join(' · ') || 'Sin enfermedad';
+    filtros.push('Enfermedad: ' + enfermedad);
+    const lotes = Array.isArray(seleccion.lotes_seleccionados)
+      ? seleccion.lotes_seleccionados.map(function (l) { return 'LOTE ' + (l.nombre || ''); })
+      : [];
+    filtros.push('Lotes: ' + (lotes.length ? lotes.join(', ') : 'Sin lotes'));
+    filtros.push('Kit ELISA: ' + (seleccion.kit_nombre || 'Todos los kits'));
+    const desde = estadoAnalisis.semanaDesde;
+    const hasta = estadoAnalisis.semanaHasta;
+    if (desde != null && hasta != null) {
+      filtros.push(desde === hasta ? 'Semana: ' + desde : 'Semana: ' + desde + ' a ' + hasta);
+    } else if (desde != null) {
+      filtros.push('Semana: desde ' + desde);
+    } else if (hasta != null) {
+      filtros.push('Semana: hasta ' + hasta);
+    } else {
+      filtros.push('Semana: todas');
+    }
+    return filtros;
+  }
+
+  function metricasReporteAnalisis() {
+    const refs = (estadoAnalisis.datos && estadoAnalisis.datos.referencias_historicas) || {};
+    const prom = referenciaPromedioAnalisis(refs);
+    const metricas = [
+      { etiqueta: 'Min', valor: numeroODash(refs.ref_min, 1) },
+      { etiqueta: 'Promedio MediaG', valor: numeroODash(prom, 1) },
+      { etiqueta: 'Max', valor: numeroODash(refs.ref_max, 1) },
+      {
+        etiqueta: 'Base',
+        valor: String(refs.total_mediciones_ref || 0) + ' mediciones / ' +
+          String(refs.total_lotes_ref || 0) + ' lotes'
+      }
+    ];
+    const atipicos = Number(refs.atipicos_excluidos || 0);
+    if (atipicos > 0) {
+      metricas.push({
+        etiqueta: 'Atípicos excluidos',
+        valor: String(atipicos)
+      });
+    }
+    return metricas;
+  }
+
+  function filtrosReportePanelXEnfermedad(estado) {
+    const datos = (estado && estado.datos) || {};
+    const seleccion = datos.seleccion_actual || {};
+    const mapaEnf = new Map();
+    (datos.enfermedades || []).forEach(function (enf) {
+      mapaEnf.set(String(enf.id), String(enf.codigo || enf.nombre || ''));
+    });
+    const codigos = (estado.enfermedadIds || [])
+      .map(function (id) { return mapaEnf.get(String(id)); })
+      .filter(Boolean);
+    const filtros = [];
+    filtros.push('Enfermedad: ' + (codigos.length ? codigos.join(', ') : 'Sin enfermedad'));
+    const nombresLotes = new Map((datos.lotes || []).map(function (l) {
+      return [Number(l.id), String(l.nombre || '')];
+    }));
+    const ids = ordenarIdsLotesCronologico(estado.loteIds || [], new Map(
+      (datos.lotes || []).map(function (l) { return [Number(l.id), l]; })
+    ));
+    filtros.push('Lotes: ' + (ids.length
+      ? ids.map(function (id) { return 'LOTE ' + (nombresLotes.get(Number(id)) || id); }).join(', ')
+      : 'Sin lotes'));
+    const kits = datos.kits || [];
+    const kitSel = kits.find(function (k) {
+      return String(k.id) === String(estado.kitId);
+    });
+    filtros.push('Kit ELISA: ' + (kitSel ? kitSel.nombre : (estado.kitId ? String(estado.kitId) : 'Todos los kits')));
+    filtros.push('Enlace: ' + (estado.conectar ? (estado.modoEnlace === 'continuo' ? 'Continuo' : 'Por lote') : 'Puntos sin conectar'));
+    return filtros;
+  }
+
+  async function exportarVistaPdf() {
+    if (exportandoPdfVista) return;
+    const vista = estadoAnalisis.vistaActual;
+    if (vista !== 'analisis' && vista !== 'serologias-x-enfermedad') return;
+    const boton = document.getElementById('serBtnExportarPdfVista');
+    const contenidoOriginal = boton ? boton.innerHTML : '';
+    exportandoPdfVista = true;
+    if (boton) {
+      boton.disabled = true;
+      boton.innerHTML = '<span class="ser-spinner" aria-hidden="true"></span> Generando PDF…';
+    }
+    try {
+      let payload = {};
+      if (vista === 'analisis') {
+        const imagen = crearImagenGraficoAnalisis();
+        payload = {
+          vista: 'analisis',
+          titulo: 'SEROLOGIAS-PRODUCCION',
+          filtros: filtrosReporteAnalisis(),
+          metricas: metricasReporteAnalisis(),
+          graficos: imagen ? [{
+            titulo: 'MediaG (PG) por semana / edad',
+            filtros: [],
+            imagen: imagen.imagen,
+            ancho: imagen.ancho,
+            alto: imagen.alto
+          }] : []
+        };
+      } else {
+        const graficos = [];
+        const paneles = estadosXEnfermedad.slice().sort(function (a, b) {
+          return (Number(a.indice) || 0) - (Number(b.indice) || 0);
+        });
+        paneles.forEach(function (estado) {
+          if (!estado || !estado.datos) return;
+          const imagen = crearImagenGraficoXEnfermedad(estado);
+          if (!imagen) return;
+          const letra = LETRAS_PANEL_XENFERMEDAD[estado.indice] || String((estado.indice || 0) + 1);
+          graficos.push({
+            titulo: 'Gráfico ' + letra,
+            filtros: filtrosReportePanelXEnfermedad(estado),
+            imagen: imagen.imagen,
+            ancho: imagen.ancho,
+            alto: imagen.alto
+          });
+        });
+        payload = {
+          vista: 'serologias-x-enfermedad',
+          titulo: 'SEROLOGIAS X ENFERMEDAD',
+          filtros: ['Vista: Serologías x Enfermedad', 'Gráficos activos: ' + graficos.length],
+          metricas: [],
+          graficos: graficos
+        };
+      }
+      const url = pagina.dataset.urlExportarVista || '/api/serologias/exportar-vista-pdf';
+      const respuesta = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!respuesta.ok) {
+        let data = {};
+        try { data = await respuesta.json(); } catch (error) { data = {}; }
+        throw new Error(data.msg || 'No se pudo generar el PDF de la vista.');
+      }
+      const blob = await respuesta.blob();
+      const urlObjeto = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = urlObjeto;
+      enlace.download = 'Serologias_' +
+        (vista === 'analisis' ? 'PRODUCCION' : 'X_ENFERMEDAD') +
+        '_' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '.pdf';
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(urlObjeto); }, 1500);
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'success',
+          title: 'PDF generado correctamente.',
+          showConfirmButton: false,
+          timer: 1800
+        });
+      }
+    } catch (error) {
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          icon: 'error',
+          title: 'No se pudo exportar el PDF',
+          text: error && error.message ? error.message : 'Intenta de nuevo.',
+          confirmButtonColor: '#8a5a00'
+        });
+      }
+    } finally {
+      exportandoPdfVista = false;
+      if (boton) {
+        boton.disabled = false;
+        boton.innerHTML = contenidoOriginal;
+      }
+    }
+  }
+
+  function iniciarExportacion() {
+    ['serExportarExcel', 'serExportarPdf'].forEach(function (id) {
+      const enlace = document.getElementById(id);
+      if (!enlace) return;
+      enlace.addEventListener('click', function (evento) {
+        evento.preventDefault();
+        const url = construirUrlExportacion(enlace);
+        enlace.setAttribute('href', url);
+        window.location.href = url;
+      });
+    });
+    const botonVista = document.getElementById('serBtnExportarPdfVista');
+    if (botonVista) {
+      botonVista.addEventListener('click', function (evento) {
+        evento.preventDefault();
+        exportarVistaPdf();
+      });
+    }
   }
 
   function iniciarControlesTabla() {
@@ -4830,7 +6938,19 @@
       wrapTabla.classList.toggle('ser-wrap-scroll', necesita);
     }
 
+    let frameTabla = 0;
+    function programarAjusteTabla() {
+      if (frameTabla) return;
+      frameTabla = window.requestAnimationFrame(function () {
+        frameTabla = 0;
+        actualizarOffsetSticky();
+        actualizarScrollTabla();
+      });
+    }
+
     function aplicarEstado() {
+      // Solo alterna clases CSS en la tabla: no recorre td/th ni recalcula
+      // estilos por celda. Las lecturas de layout se agrupan en un rAF.
       grupos.forEach(function (item) {
         const activo = !!estado[item.grupo];
         tabla.classList.toggle(item.clase, activo);
@@ -4839,13 +6959,8 @@
           item.boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
         }
       });
-      actualizarOffsetSticky();
-      actualizarScrollTabla();
-      window.requestAnimationFrame(function () {
-        actualizarOffsetSticky();
-        actualizarScrollTabla();
-        programarAjusteLaterales();
-      });
+      programarAjusteTabla();
+      programarAjusteLaterales();
     }
 
     function guardarEstado() {
@@ -4862,36 +6977,200 @@
         guardarEstado();
       });
     });
-    window.addEventListener('resize', function () {
-      actualizarOffsetSticky();
-      actualizarScrollTabla();
-    });
+    window.addEventListener('resize', programarAjusteTabla);
     if (typeof ResizeObserver !== 'undefined') {
       const observadorToolbar = new ResizeObserver(function () {
-        actualizarOffsetSticky();
+        programarAjusteTabla();
       });
       observadorToolbar.observe(toolbar);
     }
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
-      document.fonts.ready.then(function () {
-        actualizarOffsetSticky();
-        actualizarScrollTabla();
-      }).catch(function () {});
+      document.fonts.ready.then(programarAjusteTabla).catch(function () {});
     }
     aplicarEstado();
   }
 
+  let pantallaCompletaActiva = false;
+  let deseaPantallaCompleta = false;
+  let scrollPrevioPantallaCompleta = 0;
+
+  function redimensionarGraficosPantallaCompleta() {
+    if (typeof Chart === 'undefined') return;
+    document.querySelectorAll('canvas').forEach(function (canvas) {
+      if (canvas.getClientRects().length === 0) return;
+      const chart = typeof Chart.getChart === 'function' ? Chart.getChart(canvas) : null;
+      if (!chart || chart.canvas !== canvas || !chart.ctx) return;
+      try { chart.resize(); } catch (error) { /* canvas oculto o ya destruido */ }
+    });
+  }
+
+  function recalcularLayoutPantallaCompleta() {
+    window.dispatchEvent(new Event('resize'));
+    redimensionarGraficosPantallaCompleta();
+  }
+
+  function actualizarBotonPantallaCompleta() {
+    const boton = document.getElementById('serBtnPantallaCompleta');
+    if (!boton) return;
+    boton.setAttribute('aria-pressed', pantallaCompletaActiva ? 'true' : 'false');
+    boton.title = pantallaCompletaActiva ? 'Salir de pantalla completa' : 'Ver en pantalla completa';
+    const span = boton.querySelector('span');
+    if (span) {
+      span.textContent = pantallaCompletaActiva
+        ? 'Salir de pantalla completa'
+        : 'Pantalla completa';
+    }
+    const botonSalir = document.getElementById('serBtnSalirPantallaCompleta');
+    if (botonSalir) botonSalir.hidden = !pantallaCompletaActiva;
+  }
+
+  function elementoFullscreenNativo() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function esDocumentoFullscreenNativo() {
+    return elementoFullscreenNativo() === document.documentElement;
+  }
+
+  function solicitarFullscreenNativo() {
+    const raiz = document.documentElement;
+    const solicitar = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+    if (typeof solicitar !== 'function') return;
+    try {
+      const resultado = solicitar.call(raiz);
+      if (resultado && typeof resultado.catch === 'function') {
+        resultado.catch(function () { /* Se mantiene el overlay CSS como respaldo */ });
+      }
+    } catch (error) { /* Se mantiene el overlay CSS como respaldo */ }
+  }
+
+  function salirFullscreenNativo() {
+    const salir = document.exitFullscreen || document.webkitExitFullscreen;
+    if (typeof salir !== 'function' || !elementoFullscreenNativo()) return;
+    try {
+      const resultado = salir.call(document);
+      if (resultado && typeof resultado.catch === 'function') {
+        resultado.catch(function () { /* sin fullscreen nativo activo */ });
+      }
+    } catch (error) { /* sin fullscreen nativo activo */ }
+  }
+
+  function aplicarEstadoPantallaCompleta(activar) {
+    const contenedor = document.getElementById('serFsContenido');
+    if (!contenedor) return;
+    if (activar === pantallaCompletaActiva) {
+      actualizarBotonPantallaCompleta();
+      return;
+    }
+    if (activar) {
+      scrollPrevioPantallaCompleta = window.scrollY || window.pageYOffset || 0;
+    }
+    pantallaCompletaActiva = activar;
+    contenedor.classList.toggle('ser-pantalla-completa', activar);
+    document.body.classList.toggle('ser-pantalla-completa-abierta', activar);
+    actualizarBotonPantallaCompleta();
+    if (activar) contenedor.scrollTop = 0;
+    window.requestAnimationFrame(recalcularLayoutPantallaCompleta);
+    window.setTimeout(recalcularLayoutPantallaCompleta, 120);
+    window.setTimeout(function () {
+      recalcularLayoutPantallaCompleta();
+      if (!activar) {
+        window.scrollTo(0, scrollPrevioPantallaCompleta);
+      }
+    }, 260);
+  }
+
+  function alternarPantallaCompleta(forzar) {
+    const contenedor = document.getElementById('serFsContenido');
+    if (!contenedor) return;
+    const activar = typeof forzar === 'boolean' ? forzar : !pantallaCompletaActiva;
+    if (activar === pantallaCompletaActiva) {
+      if (activar && !esDocumentoFullscreenNativo()) solicitarFullscreenNativo();
+      return;
+    }
+    deseaPantallaCompleta = activar;
+    if (activar) {
+      aplicarEstadoPantallaCompleta(true);
+      solicitarFullscreenNativo();
+    } else {
+      aplicarEstadoPantallaCompleta(false);
+      salirFullscreenNativo();
+    }
+  }
+
+  function sincronizarEstadoFullscreenNativo() {
+    const activoNativo = esDocumentoFullscreenNativo();
+    if (activoNativo) {
+      if (deseaPantallaCompleta) {
+        if (!pantallaCompletaActiva) aplicarEstadoPantallaCompleta(true);
+        window.requestAnimationFrame(recalcularLayoutPantallaCompleta);
+      } else {
+        salirFullscreenNativo();
+      }
+      return;
+    }
+    if (pantallaCompletaActiva) {
+      aplicarEstadoPantallaCompleta(false);
+    }
+  }
+
+  function iniciarPantallaCompleta() {
+    const boton = document.getElementById('serBtnPantallaCompleta');
+    const botonSalir = document.getElementById('serBtnSalirPantallaCompleta');
+    if (!boton) return;
+    actualizarBotonPantallaCompleta();
+    boton.addEventListener('click', function () { alternarPantallaCompleta(); });
+    if (botonSalir) {
+      botonSalir.addEventListener('click', function () { alternarPantallaCompleta(false); });
+    }
+    document.addEventListener('fullscreenchange', sincronizarEstadoFullscreenNativo);
+    document.addEventListener('webkitfullscreenchange', sincronizarEstadoFullscreenNativo);
+    document.addEventListener('fullscreenerror', function () {
+      if (pantallaCompletaActiva) actualizarBotonPantallaCompleta();
+    });
+    document.addEventListener('webkitfullscreenerror', function () {
+      if (pantallaCompletaActiva) actualizarBotonPantallaCompleta();
+    });
+    window.addEventListener('keydown', function (evento) {
+      if (!pantallaCompletaActiva || evento.key !== 'Escape') return;
+      if (document.querySelector('.modal.show')) return;
+      if (document.querySelector('#serModalPersonas:not([hidden]), #serModalCatalogos:not([hidden])')) return;
+      if (document.querySelector('.swal2-container')) return;
+      if (document.querySelector('.lp-popover:not([hidden]), .ser-pg-popover, .dropdown-menu.show')) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      alternarPantallaCompleta(false);
+    }, true);
+  }
+
   function iniciar() {
+    if (window.Chart) {
+      try {
+        window.Chart.defaults.animation = false;
+        window.Chart.defaults.responsiveAnimationDuration = 0;
+        window.Chart.defaults.resizeDelay = 200;
+      } catch (error) { /* sin Chart */ }
+    }
+    const tabAnalisis = document.querySelector('#serTabVistaAnalisis span');
+    if (tabAnalisis) tabAnalisis.textContent = 'SEROLOGIAS-PRODUCCION';
+    const tituloXEnfermedad = document.querySelector('#serVistaXEnfermedad .ser-xenf-titulo h2');
+    if (tituloXEnfermedad) {
+      tituloXEnfermedad.textContent = 'Analisis Serologias varias enfermedades entre lotes.';
+    }
     iniciarAccionesPagina();
     iniciarFiltros();
     iniciarControlesTabla();
-    renderizarResumen();
-    crearGraficosLaterales();
+    iniciarExportacion();
+    iniciarPantallaCompleta();
     iniciarTema();
+    iniciarSerologiasXEnfermedad();
     iniciarAnalisis();
     window.addEventListener('resize', programarAjusteLaterales);
-    window.addEventListener('resize', ocultarTooltipsResumen);
-    window.addEventListener('scroll', ocultarTooltipsResumen, true);
+    window.addEventListener('resize', programarOcultarTooltipsResumen);
+    window.addEventListener('scroll', programarOcultarTooltipsResumen, {
+      capture: true,
+      passive: true
+    });
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
       document.fonts.ready.then(programarAjusteLaterales).catch(function () {});
     }

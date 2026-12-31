@@ -1,12 +1,12 @@
-{% set vista_actual = vista_inicial|default('listado') %}
+﻿{% set vista_actual = vista_inicial|default('listado') %}
 {% if tab_activa == 'formulario' %}
 {# La pantalla del formulario no muestra pestañas ni accesos a Lecturas / Parámetros. #}
 {% else %}
 <nav class="ser-tabs ser-tabs-vista" aria-label="Vistas del módulo de Serologías" role="tablist">
   <button type="button"
-          class="ser-tab ser-tab-vista{{ ' is-active' if vista_actual != 'analisis' else '' }}"
+          class="ser-tab ser-tab-vista{{ ' is-active' if vista_actual == 'listado' else '' }}"
           id="serTabVistaListado" data-vista="listado" role="tab"
-          aria-selected="{{ 'true' if vista_actual != 'analisis' else 'false' }}"
+          aria-selected="{{ 'true' if vista_actual == 'listado' else 'false' }}"
           aria-controls="serVistaListado">
     <i class='bx bx-list-ul'></i><span>Listado General</span>
   </button>
@@ -15,7 +15,14 @@
           id="serTabVistaAnalisis" data-vista="analisis" role="tab"
           aria-selected="{{ 'true' if vista_actual == 'analisis' else 'false' }}"
           aria-controls="serVistaAnalisis">
-    <i class='bx bx-line-chart'></i><span>Analisis Enfermedad-Lote</span>
+    <i class='bx bx-line-chart'></i><span>SEROLOGIAS-PRODUCCION</span>
+  </button>
+  <button type="button"
+          class="ser-tab ser-tab-vista{{ ' is-active' if vista_actual == 'serologias-x-enfermedad' else '' }}"
+          id="serTabVistaXEnfermedad" data-vista="serologias-x-enfermedad" role="tab"
+          aria-selected="{{ 'true' if vista_actual == 'serologias-x-enfermedad' else 'false' }}"
+          aria-controls="serVistaXEnfermedad">
+    <i class='bx bx-scatter-chart'></i><span>Serologias x Enfermedad</span>
   </button>
   <button type="button" class="ser-tab ser-tab-lecturas"
           data-bs-toggle="modal" data-bs-target="#serModalLecturas"
@@ -26,3 +33,4 @@
   </button>
 </nav>
 {% endif %}
+

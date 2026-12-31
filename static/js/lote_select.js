@@ -5,6 +5,8 @@ document.addEventListener('DOMContentLoaded', function () {
     crearPicker(select);
   });
 
+  window.inicializarLotePicker = crearPicker;
+
   function crearPicker(select) {
     if (select.dataset.lpListo === '1') return;
     select.dataset.lpListo = '1';
@@ -15,6 +17,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const mostrarIndicador = select.dataset.loteIndicador === '1';
     const placeholderMultiple = select.dataset.lotePlaceholder || 'Todos los lotes';
     const mostrarOpcionTodos = select.dataset.loteOpcionTodos !== '0';
+    const accionesSerologias = select.dataset.loteAcciones === 'serologias';
 
     // Modo múltiple: clic en un lote lo marca/desmarca sin cerrar el panel.
     const multiple = select.multiple || select.dataset.loteMultiple === '1';
@@ -123,6 +126,30 @@ document.addEventListener('DOMContentLoaded', function () {
       return opciones.filter(function (o) { return o.opcion.selected; });
     }
 
+    function actualizarAccionesGlobales() {
+      if (!accionesSerologias) return;
+      const checkTodos = lista.querySelector('[data-lp-todos-global]');
+      if (!checkTodos) return;
+      const seleccionables = opciones.filter(function (o) {
+        return !o.opcion.disabled;
+      });
+      const total = seleccionables.length;
+      const marcados = seleccionables.filter(function (o) {
+        return o.opcion.selected;
+      }).length;
+      const todos = total > 0 && marcados === total;
+      const algunos = marcados > 0 && !todos;
+      checkTodos.checked = todos;
+      checkTodos.indeterminate = algunos;
+      const fila = checkTodos.closest('.lp-sel-fila');
+      if (fila) fila.classList.toggle('seleccionada', todos);
+      checkTodos.title = todos
+        ? 'Deseleccionar todos los lotes'
+        : (algunos
+          ? 'Selección parcial: clic para marcar todos los lotes'
+          : 'Seleccionar todos los lotes');
+    }
+
     function actualizarValor() {
       if (multiple) {
         const elegidas = opcionesElegidas();
@@ -220,6 +247,15 @@ document.addEventListener('DOMContentLoaded', function () {
       const expandido = Boolean(termino);
       let html = '';
 
+      // Serologias: casilla unica "Todos los lotes" al inicio de la lista.
+      if (accionesSerologias) {
+        html += '<label class="lp-opcion lp-sel-fila" data-lp-global="1">' +
+          '<input type="checkbox" class="lp-sel-check" data-lp-todos-global="1" ' +
+          'aria-label="Todos los lotes">' +
+          '<span class="lp-opcion-nombre lp-sel-texto">Todos los lotes</span>' +
+          '</label>';
+      }
+
       // En modo múltiple: opción para limpiar y no filtrar por lote.
       if (multiple && mostrarOpcionTodos && !termino) {
         const sinLote = !opciones.some(function (o) { return o.opcion.selected; });
@@ -273,6 +309,24 @@ document.addEventListener('DOMContentLoaded', function () {
       lista.innerHTML = html;
       vacio.hidden = items.length > 0;
 
+      const checkTodos = lista.querySelector('[data-lp-todos-global]');
+      if (checkTodos) {
+        checkTodos.addEventListener('change', function (evento) {
+          evento.stopPropagation();
+          const seleccionables = opciones.filter(function (o) {
+            return !o.opcion.disabled;
+          });
+          if (!seleccionables.length) return;
+          const marcar = Boolean(checkTodos.checked);
+          seleccionables.forEach(function (o) {
+            o.opcion.selected = marcar;
+          });
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          actualizarValor();
+          pintar();
+        });
+      }
+
       lista.querySelectorAll('.lp-grupo-toggle').forEach(function (boton) {
         boton.addEventListener('click', function () {
           const estaba = boton.getAttribute('aria-expanded') === 'true';
@@ -293,7 +347,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
       }
 
-      lista.querySelectorAll('.lp-opcion').forEach(function (opcion) {
+      lista.querySelectorAll('.lp-opcion[data-valor]').forEach(function (opcion) {
         opcion.addEventListener('click', function (evento) {
           evento.stopPropagation();
           if (multiple) {
@@ -313,6 +367,7 @@ document.addEventListener('DOMContentLoaded', function () {
           cerrar(true);
         });
       });
+      actualizarAccionesGlobales();
     }
 
     function posicionar() {

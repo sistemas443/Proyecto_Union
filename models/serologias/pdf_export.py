@@ -1,50 +1,61 @@
 # -*- coding: utf-8 -*-
-"""Generador PDF nativo del listado de Serologías (sin dependencias externas).
+"""Generador PDF nativo del Listado General de Serolog\u00edas.
 
-Produce un PDF 1.4 en orientación horizontal (A4 landscape) con tabla compacta
-tipo Excel, encabezado de generación/filtros, colores por kit y resaltados
-manuales PG/MIN/MAX. Usa las fuentes base Helvetica con codificación WinAnsi.
+Produce un PDF 1.4 horizontal (A4 landscape) con las columnas visibles del
+listado, filas agrupadas por lote, filas consolidadas amarillas, sombra salm\u00f3n
+en g0..g18, colores de kit, resaltados PG/MIN/MAX, FECHA en negrita y
+mini-gr\u00e1ficos vectoriales de PG/HISTOGRAMAS. Usa siempre paleta clara.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import zlib
 from datetime import datetime
 from typing import Any, Iterable, Mapping
 
-from models.serologias.schemas import G_FIELDS, KIT_TONOS_PALETA
+from models.serologias.schemas import ErrorValidacion, G_FIELDS, KIT_TONOS_PALETA
 
 PAGE_W = 842.0
 PAGE_H = 595.0
-MARGIN_X = 18.0
-TABLE_TOP_MIN = 44.0
-TABLE_BOTTOM = 556.0
-ROW_H = 12.0
-HEADER_H = 16.0
+MARGIN_X = 16.0
+TABLE_BOTTOM = 566.0
+ROW_H = 14.0
+HEADER_H = 20.0
 
-COLOR_GRID = (0.75, 0.75, 0.75)
 COLOR_BLACK = (0.05, 0.05, 0.05)
 COLOR_WHITE = (1.0, 1.0, 1.0)
-COLOR_VERDE_BG = (0.776, 0.937, 0.808)  # #C6EFCE
-COLOR_VERDE_TX = (0.0, 0.380, 0.0)      # #006100
-COLOR_ROJO_BG = (1.0, 0.780, 0.808)     # #FFC7CE
-COLOR_ROJO_TX = (0.612, 0.0, 0.024)     # #9C0006
+COLOR_GRID = (0.72, 0.75, 0.78)
+COLOR_MUTED = (0.38, 0.40, 0.43)
+COLOR_BLUE = (37 / 255.0, 99 / 255.0, 235 / 255.0)      # #2563EB
+COLOR_YELLOW = (1.0, 1.0, 0.0)                          # #FFFF00
+COLOR_SALMON = (244 / 255.0, 182 / 255.0, 160 / 255.0)  # #F4B6A0
+COLOR_VERDE_BG = (198 / 255.0, 239 / 255.0, 206 / 255.0)  # #C6EFCE
+COLOR_VERDE_TX = (0.0, 97 / 255.0, 0.0)                # #006100
+COLOR_ROJO_BG = (1.0, 199 / 255.0, 206 / 255.0)        # #FFC7CE
+COLOR_ROJO_TX = (156 / 255.0, 0.0, 6 / 255.0)          # #9C0006
+COLOR_PDF_RED = (176 / 255.0, 42 / 255.0, 55 / 255.0)  # #B02A37
+BASE_TOTAL_KEYS = ('fecha', 'codigo', 'lote', 'enf', 'edad')
 
-COLUMNAS: tuple[dict[str, Any], ...] = (
-    {'key': 'fecha', 'label': 'FECHA', 'width': 56.0, 'align': 'center', 'size': 5.7},
-    {'key': 'lote', 'label': 'LOTE', 'width': 44.0, 'align': 'center', 'size': 5.7},
-    {'key': 'codigo', 'label': 'CÓDIGO', 'width': 54.0, 'align': 'center', 'size': 5.7},
-    {'key': 'edad', 'label': 'EDAD', 'width': 28.0, 'align': 'center', 'size': 5.7},
-    {'key': 'enf', 'label': 'ENF', 'width': 30.0, 'align': 'center', 'size': 5.7},
-    {'key': 'kit', 'label': 'KIT ELISA', 'width': 66.0, 'align': 'left', 'size': 5.5},
-    {'key': 'lab', 'label': 'LABORATORIO', 'width': 64.0, 'align': 'left', 'size': 5.5},
+COLUMNAS_EXPORTACION_PDF = (
+    {'key': 'fecha', 'label': 'FECHA', 'width': 58.0, 'align': 'center'},
+    {'key': 'codigo', 'label': 'C\u00d3DIGO', 'width': 58.0, 'align': 'center'},
+    {'key': 'lote', 'label': 'LOTE', 'width': 42.0, 'align': 'center'},
+    {'key': 'enf', 'label': 'ENF', 'width': 26.0, 'align': 'center'},
+    {'key': 'edad', 'label': 'EDAD', 'width': 28.0, 'align': 'center'},
+    {'key': 'lab', 'label': 'LABORATORIO', 'width': 58.0, 'align': 'left'},
+    {'key': 'kit', 'label': 'KIT ELISA', 'width': 62.0, 'align': 'left'},
     *(
-        {'key': f'g{i}', 'label': str(i), 'width': 14.5, 'align': 'center', 'size': 5.5}
-        for i in range(19)
+        {'key': f'g{i}', 'label': str(i), 'width': 13.5, 'align': 'center'}
+        for i in range(len(G_FIELDS))
     ),
-    {'key': 'pg', 'label': 'PG', 'width': 44.0, 'align': 'right', 'size': 5.7},
-    {'key': 'cv', 'label': 'CV', 'width': 34.0, 'align': 'right', 'size': 5.7},
-    {'key': 'min', 'label': 'MIN', 'width': 46.0, 'align': 'right', 'size': 5.7},
-    {'key': 'max', 'label': 'MAX', 'width': 46.0, 'align': 'right', 'size': 5.7},
+    {'key': 'hist', 'label': 'HISTOGRAMAS', 'width': 60.0, 'align': 'center'},
+    {'key': 'pg', 'label': 'PG', 'width': 38.0, 'align': 'right'},
+    {'key': 'cv', 'label': 'CV', 'width': 28.0, 'align': 'right'},
+    {'key': 'min', 'label': 'MIN', 'width': 36.0, 'align': 'right'},
+    {'key': 'max', 'label': 'MAX', 'width': 36.0, 'align': 'right'},
+    {'key': 'pdf', 'label': 'PDF', 'width': 28.0, 'align': 'center'},
+    {'key': 'grafico', 'label': 'GR\u00c1FICO PG', 'width': 96.0, 'align': 'center'},
 )
 
 
@@ -66,18 +77,22 @@ def _pdf_texto(texto: Any) -> str:
     return limpio.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
 
 
+def _ancho_aprox(texto: str, tam: float) -> float:
+    return len(str(texto or '')) * max(1.0, tam) * 0.52
+
+
 def _recortar_texto(texto: str, ancho: float, tam: float) -> str:
     if not texto:
         return ''
-    limite = max(1, int(ancho / max(2.0, tam * 0.54)))
+    limite = max(1, int(ancho / max(1.8, tam * 0.54)))
     if len(texto) <= limite:
         return texto
     if limite <= 1:
         return texto[:1]
-    return texto[:limite - 1] + '…'
+    return texto[:limite - 1] + '\u2026'
 
 
-def _envolver_texto(texto: str, max_caracteres: int = 175) -> list[str]:
+def _envolver_texto(texto: str, max_caracteres: int = 185) -> list[str]:
     palabras = str(texto or '').split()
     if not palabras:
         return ['']
@@ -100,6 +115,7 @@ class _EscritorPDF:
     def __init__(self) -> None:
         self.paginas: list[list[str]] = []
         self.actual: list[str] = []
+        self.imagenes: list[dict[str, Any]] = []
 
     def nueva_pagina(self) -> None:
         if self.actual:
@@ -108,6 +124,25 @@ class _EscritorPDF:
 
     def _op(self, linea: str) -> None:
         self.actual.append(linea)
+
+    def imagen_jpeg(
+        self, x: float, y_top: float, ancho: float, alto: float,
+        datos: bytes, width: int, height: int,
+    ) -> None:
+        if not datos or width <= 0 or height <= 0 or ancho <= 0 or alto <= 0:
+            return
+        indice = len(self.imagenes)
+        nombre = f'Im{indice}'
+        self.imagenes.append({
+            'nombre': nombre,
+            'datos': datos,
+            'width': int(width),
+            'height': int(height),
+        })
+        y = PAGE_H - y_top - alto
+        self._op(
+            f'q {ancho:.2f} 0 0 {alto:.2f} {x:.2f} {y:.2f} cm /{nombre} Do Q'
+        )
 
     def texto(
         self, x: float, baseline_top: float, texto: Any, *,
@@ -160,6 +195,10 @@ class _EscritorPDF:
             page_ids.append(siguiente)
             content_ids.append(siguiente + 1)
             siguiente += 2
+        imagen_ids: list[int] = []
+        for _imagen in self.imagenes:
+            imagen_ids.append(siguiente)
+            siguiente += 1
         objetos.append((1, b'<< /Type /Catalog /Pages 2 0 R >>'))
         kids = ' '.join(f'{pid} 0 R' for pid in page_ids)
         objetos.append((
@@ -177,9 +216,16 @@ class _EscritorPDF:
         for indice, operaciones in enumerate(self.paginas):
             pid = page_ids[indice]
             cid = content_ids[indice]
+            xobject = ''
+            if self.imagenes:
+                refs = ' '.join(
+                    f'/{img["nombre"]} {oid} 0 R'
+                    for img, oid in zip(self.imagenes, imagen_ids)
+                )
+                xobject = f'/XObject << {refs} >> '
             page_dict = (
                 f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W:.0f} {PAGE_H:.0f}] '
-                f'/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> '
+                f'/Resources << /Font << /F1 3 0 R /F2 4 0 R >> {xobject}>> '
                 f'/Contents {cid} 0 R >>'
             )
             crudo = '\n'.join(operaciones).encode('cp1252', 'replace')
@@ -191,6 +237,14 @@ class _EscritorPDF:
             )
             objetos.append((pid, page_dict.encode('ascii')))
             objetos.append((cid, contenido))
+        for imagen, oid in zip(self.imagenes, imagen_ids):
+            cabecera = (
+                f'<< /Type /XObject /Subtype /Image /Width {int(imagen["width"])} '
+                f'/Height {int(imagen["height"])} /ColorSpace /DeviceRGB '
+                f'/BitsPerComponent 8 /Filter /DCTDecode '
+                f'/Length {len(imagen["datos"])} >>\nstream\n'
+            ).encode('ascii')
+            objetos.append((oid, cabecera + imagen['datos'] + b'\nendstream'))
 
         salida = bytearray(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
         offsets = [0] * siguiente
@@ -209,57 +263,604 @@ class _EscritorPDF:
         return bytes(salida)
 
 
-def _texto_celda(fila: Mapping[str, Any], columna: str) -> str:
-    if columna == 'fecha':
+def _es_clave_g(clave: str) -> bool:
+    return clave.startswith('g') and clave[1:].isdigit()
+
+
+def _texto_celda(fila: Mapping[str, Any], clave: str) -> str:
+    if clave == 'fecha':
         return str(fila.get('fecha_display') or '')
-    if columna == 'lote':
-        return str(fila.get('lote') or '')
-    if columna == 'codigo':
+    if clave == 'codigo':
         return str(fila.get('codigo_historia') or '')
-    if columna == 'edad':
-        return str(int(fila.get('semana') or 0))
-    if columna == 'enf':
+    if clave == 'lote':
+        return str(fila.get('lote') or '')
+    if clave == 'enf':
         return str(fila.get('enfermedad_codigo') or '')
-    if columna == 'kit':
-        return str(fila.get('kit_nombre') or '')
-    if columna == 'lab':
-        return str(fila.get('laboratorio_nombre') or '')
-    if columna == 'pg':
+    if clave == 'edad':
+        return str(int(fila.get('semana') or 0))
+    if clave == 'lab':
+        return str(fila.get('laboratorio_nombre') or 'Sin especificar')
+    if clave == 'kit':
+        return str(fila.get('kit_nombre') or 'Sin especificar')
+    if clave == 'pg':
         return str(fila.get('media_g_fmt') or '')
-    if columna == 'cv':
+    if clave == 'cv':
         return str(fila.get('cv_pct_fmt') or '')
-    if columna == 'min':
+    if clave == 'min':
         return str(fila.get('minimo_fmt') or '')
-    if columna == 'max':
+    if clave == 'max':
         return str(fila.get('maximo_fmt') or '')
-    if columna.startswith('g') and columna[1:].isdigit():
-        indice = int(columna[1:])
-        valores = fila.get('g_valores') or []
+    if clave == 'pdf':
+        return 'PDF' if fila.get('id_adjunto') else '\u2014'
+    if _es_clave_g(clave):
+        indice = int(clave[1:])
+        valores = fila.get('g_valores') or fila.get('histograma') or []
         valor = int(valores[indice]) if indice < len(valores) else 0
-        return str(valor) if valor > 0 else ''
+        return f'{valor:,}' if valor > 0 else ''
     return ''
 
 
-def _estilo_celda(fila: Mapping[str, Any], columna: str) -> tuple[
+def _estilo_celda(fila: Mapping[str, Any], clave: str) -> tuple[
     tuple[float, float, float], tuple[float, float, float], str
 ]:
-    """Devuelve (relleno, color_texto, fuente) para una celda de datos."""
-    if columna == 'kit':
+    if clave == 'kit':
         tono = int(fila.get('kit_tono') or 0) % len(KIT_TONOS_PALETA)
         paleta = KIT_TONOS_PALETA[tono]
         return _hex_rgb(paleta['bg']), _hex_rgb(paleta['text']), 'F2'
+    if _es_clave_g(clave):
+        indice = int(clave[1:])
+        inicio = fila.get('ref_inicio')
+        fin = fila.get('ref_fin')
+        if inicio is not None and fin is not None and int(inicio) <= indice <= int(fin):
+            return COLOR_SALMON, COLOR_BLACK, 'F1'
+        return COLOR_WHITE, COLOR_BLACK, 'F1'
     resaltado = ''
-    if columna == 'pg':
-        resaltado = str(fila.get('pg_resaltado') or '')
-    elif columna == 'min':
-        resaltado = str(fila.get('min_resaltado') or '')
-    elif columna == 'max':
-        resaltado = str(fila.get('max_resaltado') or '')
+    if clave == 'pg':
+        resaltado = str(fila.get('pg_resaltado') or '').lower()
+    elif clave == 'min':
+        resaltado = str(fila.get('min_resaltado') or '').lower()
+    elif clave == 'max':
+        resaltado = str(fila.get('max_resaltado') or '').lower()
     if resaltado == 'verde':
         return COLOR_VERDE_BG, COLOR_VERDE_TX, 'F2'
     if resaltado == 'rojo':
         return COLOR_ROJO_BG, COLOR_ROJO_TX, 'F2'
+    if clave == 'pdf' and fila.get('id_adjunto'):
+        return COLOR_WHITE, COLOR_PDF_RED, 'F2'
     return COLOR_WHITE, COLOR_BLACK, 'F1'
+
+
+def _dibujar_celda(
+    escritor: _EscritorPDF, x: float, y: float, ancho: float, alto: float,
+    texto: str, *, relleno=COLOR_WHITE, color=COLOR_BLACK, fuente='F1',
+    tam_base: float = 5.1, alineacion: str = 'center',
+) -> None:
+    escritor.rect(x, y, ancho, alto, relleno=relleno, borde=COLOR_GRID, grosor=0.22)
+    if not texto:
+        return
+    tam = min(tam_base, max(3.2, (ancho - 1.1) / max(1.0, len(texto) * 0.52)))
+    ajustado = _recortar_texto(str(texto), ancho - 1.1, tam)
+    if not ajustado:
+        return
+    ancho_texto = _ancho_aprox(ajustado, tam)
+    if alineacion == 'right':
+        tx = x + max(0.8, ancho - 1.1 - ancho_texto)
+    elif alineacion == 'left':
+        tx = x + 1.0
+    else:
+        tx = x + max(0.6, (ancho - ancho_texto) / 2.0)
+    baseline = y + alto / 2.0 + tam * 0.34
+    escritor.texto(tx, baseline, ajustado, fuente=fuente, tam=tam, color=color)
+
+
+def _dibujar_mini_hist(
+    escritor: _EscritorPDF, x: float, y: float, ancho: float, alto: float,
+    valores, color_barra, color_base,
+) -> None:
+    lista: list[int] = []
+    for valor in (valores or []):
+        try:
+            lista.append(max(0, int(valor or 0)))
+        except (TypeError, ValueError):
+            lista.append(0)
+    if not lista:
+        return
+    maximo = max(lista) if lista else 0
+    base_y = y + alto - 0.6
+    escritor.linea(x, base_y, x + ancho, base_y, color=color_base, grosor=0.35)
+    if maximo <= 0:
+        return
+    slot = ancho / max(1, len(lista))
+    bar_w = max(0.45, slot * 0.72)
+    for indice, valor in enumerate(lista):
+        if valor <= 0:
+            continue
+        bar_h = max(0.6, (float(valor) / float(maximo)) * (alto - 1.2))
+        bx = x + indice * slot + (slot - bar_w) / 2.0
+        escritor.rect(bx, base_y - bar_h, bar_w, bar_h, relleno=color_barra)
+
+
+def _dibujar_mini_grafico_pg(
+    escritor: _EscritorPDF, x: float, y: float, ancho: float, alto: float,
+    filas: Iterable[Mapping[str, Any]],
+) -> None:
+    puntos: list[float] = []
+    for fila in sorted(
+        list(filas or []),
+        key=lambda f: (
+            int(f.get('semana') or 0),
+            str(f.get('fecha_iso') or ''),
+            int(f.get('id') or 0),
+        ),
+    ):
+        valor = fila.get('media_g')
+        if valor is None or str(valor).strip() == '':
+            continue
+        try:
+            puntos.append(float(valor))
+        except (TypeError, ValueError):
+            continue
+    base_y = y + alto - 0.8
+    escritor.linea(x, base_y, x + ancho, base_y, color=COLOR_GRID, grosor=0.35)
+    if not puntos:
+        _dibujar_celda(
+            escritor, x, y + alto / 2 - 4, ancho, 8, 'Sin PG',
+            relleno=COLOR_WHITE, color=COLOR_MUTED, tam_base=4.6,
+        )
+        return
+    maximo = max(puntos) if puntos else 0
+    if maximo <= 0:
+        return
+    slot = ancho / len(puntos)
+    bar_w = max(0.8, min(5.0, slot * 0.62))
+    for indice, valor in enumerate(puntos):
+        bar_h = max(0.7, (valor / maximo) * (alto - 1.5))
+        bx = x + indice * slot + (slot - bar_w) / 2.0
+        escritor.rect(bx, base_y - bar_h, bar_w, bar_h, relleno=COLOR_BLUE)
+
+
+def _paginar_unidades(lotes: list[Mapping[str, Any]], max_rows: int):
+    unidades: list[dict[str, Any]] = []
+    for lote in lotes:
+        grupos = list(lote.get('grupos') or [])
+        for indice_grupo, grupo in enumerate(grupos):
+            filas = list(grupo.get('filas') or [])
+            es_fin_lote = indice_grupo == len(grupos) - 1
+            base = {'lote': lote, 'grupo': grupo, 'es_fin_lote': es_fin_lote}
+            if len(filas) + 1 <= max_rows:
+                unidades.append({**base, 'filas': filas, 'incluye_total': True})
+            else:
+                pendientes = list(filas)
+                while pendientes:
+                    if len(pendientes) + 1 <= max_rows:
+                        unidades.append({
+                            **base, 'filas': pendientes, 'incluye_total': True,
+                        })
+                        pendientes = []
+                    else:
+                        take = max(1, max_rows - 1)
+                        unidades.append({
+                            **base, 'filas': pendientes[:take], 'incluye_total': False,
+                        })
+                        pendientes = pendientes[take:]
+    paginas: list[list[dict[str, Any]]] = []
+    actual: list[dict[str, Any]] = []
+    usadas = 0
+    for unidad in unidades:
+        alto = len(unidad['filas']) + (1 if unidad['incluye_total'] else 0)
+        if actual and usadas + alto > max_rows:
+            paginas.append(actual)
+            actual = []
+            usadas = 0
+        actual.append(unidad)
+        usadas += alto
+    if actual or not paginas:
+        paginas.append(actual)
+    return paginas
+
+
+def construir_pdf_listado_general(
+    lotes: list[Mapping[str, Any]],
+    columnas: list[Mapping[str, Any]],
+    *,
+    resumen_filtros: str,
+    generado_en: datetime | None = None,
+) -> bytes:
+    """Construye el PDF horizontal fiel al Listado General visible."""
+    lotes_lista = list(lotes or [])
+    specs = [dict(c) for c in (columnas or COLUMNAS_EXPORTACION_PDF)]
+    momento = generado_en or datetime.now()
+    filas_total = sum(
+        len(grupo.get('filas') or [])
+        for lote in lotes_lista
+        for grupo in (lote.get('grupos') or [])
+    )
+    lineas_filtros = _envolver_texto(
+        'Filtros activos: ' + (resumen_filtros or 'Sin filtros'),
+        max_caracteres=195,
+    )
+    ancho_disponible = PAGE_W - MARGIN_X * 2.0
+    suma_pesos = sum(max(4.0, float(c.get('width') or 40.0)) for c in specs)
+    escala = ancho_disponible / suma_pesos if suma_pesos > 0 else 1.0
+    cols: list[dict[str, Any]] = []
+    x_actual = MARGIN_X
+    for spec in specs:
+        ancho = max(4.0, float(spec.get('width') or 40.0)) * escala
+        cols.append({
+            **spec,
+            'x': x_actual,
+            'w': ancho,
+        })
+        x_actual += ancho
+    ancho_tabla = sum(c['w'] for c in cols)
+    cols_mapa = {c['key']: c for c in cols}
+    claves = [c['key'] for c in cols]
+
+    y_titulo = 18.0
+    y_generado = 27.5
+    y_filtros_base = 36.0
+    table_top = y_filtros_base + (len(lineas_filtros) - 1) * 7.5 + 8.0
+    max_rows = max(1, int((TABLE_BOTTOM - (table_top + HEADER_H)) // ROW_H))
+    paginas = _paginar_unidades(lotes_lista, max_rows)
+    total_paginas = len(paginas)
+
+    escritor = _EscritorPDF()
+
+    def dibujar_encabezado(numero_pagina: int) -> None:
+        escritor.texto(MARGIN_X, y_titulo, 'Serolog\u00edas \u00b7 Listado general', fuente='F2', tam=11.0)
+        escritor.texto(
+            MARGIN_X, y_generado,
+            f'Generado: {momento:%d/%m/%Y %H:%M} \u00b7 {filas_total} mediciones \u00b7 '
+            f'{len(lotes_lista)} lotes',
+            fuente='F1', tam=6.6, color=COLOR_MUTED,
+        )
+        for indice, linea in enumerate(lineas_filtros):
+            escritor.texto(
+                MARGIN_X, y_filtros_base + indice * 7.5, linea,
+                fuente='F1', tam=6.0, color=COLOR_MUTED,
+            )
+        escritor.linea(MARGIN_X, table_top - 3.0, MARGIN_X + ancho_tabla, table_top - 3.0,
+                       color=COLOR_BLACK, grosor=0.8)
+        escritor.linea(MARGIN_X, PAGE_H - 18.0, MARGIN_X + ancho_tabla, PAGE_H - 18.0,
+                       color=COLOR_GRID, grosor=0.4)
+        escritor.texto(
+            MARGIN_X, PAGE_H - 8.0,
+            'Sistema Av\u00edcola San Mart\u00edn \u00b7 M\u00f3dulo Serolog\u00edas \u00b7 data_vargas',
+            tam=5.8, color=COLOR_MUTED,
+        )
+        escritor.texto(
+            PAGE_W - MARGIN_X - 95.0, PAGE_H - 8.0,
+            f'P\u00e1gina {numero_pagina} de {total_paginas}',
+            tam=5.8, color=COLOR_MUTED,
+        )
+
+    def dibujar_cabecera_tabla() -> None:
+        for col in cols:
+            x = col['x']
+            w = col['w']
+            escritor.rect(x, table_top, w, HEADER_H, relleno=COLOR_WHITE,
+                          borde=COLOR_GRID, grosor=0.3)
+            etiqueta = str(col.get('label') or '')
+            tam = min(5.5, max(3.2, (w - 1.0) / max(1.0, len(etiqueta) * 0.52)))
+            texto = _recortar_texto(etiqueta, w - 0.8, tam)
+            tx = x + max(0.5, (w - _ancho_aprox(texto, tam)) / 2.0)
+            escritor.texto(
+                tx, table_top + HEADER_H / 2.0 + tam * 0.34, texto,
+                fuente='F2', tam=tam, color=COLOR_BLACK,
+            )
+
+    def dibujar_fila_medicion(y: float, fila: Mapping[str, Any]) -> None:
+        for col in cols:
+            clave = col['key']
+            if clave == 'grafico':
+                continue
+            if clave == 'hist':
+                x, w = col['x'], col['w']
+                escritor.rect(x, y, w, ROW_H, relleno=COLOR_WHITE,
+                              borde=COLOR_GRID, grosor=0.22)
+                _dibujar_mini_hist(
+                    escritor, x + 1.3, y + 2.0, w - 2.6, ROW_H - 4.0,
+                    fila.get('g_valores') or fila.get('histograma') or [],
+                    COLOR_BLUE, COLOR_BLACK,
+                )
+                continue
+            relleno, color, fuente = _estilo_celda(fila, clave)
+            if clave == 'fecha':
+                fuente = 'F2'
+            _dibujar_celda(
+                escritor, col['x'], y, col['w'], ROW_H,
+                _texto_celda(fila, clave),
+                relleno=relleno, color=color, fuente=fuente,
+                tam_base=5.1, alineacion=str(col.get('align') or 'center'),
+            )
+
+    def dibujar_fila_total(y: float, lote: Mapping[str, Any], grupo: Mapping[str, Any]) -> None:
+        grupos_lote = list(lote.get('grupos') or [])
+        etiqueta = f"Total {lote.get('lote') or ''}"
+        if len(grupos_lote) > 1 and grupo.get('enfermedad_codigo'):
+            etiqueta += ' \u00b7 ' + str(grupo.get('enfermedad_codigo'))
+        indices_base = [i for i, c in enumerate(cols) if c['key'] in BASE_TOTAL_KEYS]
+        if indices_base:
+            x_base = cols[indices_base[0]]['x']
+            x_fin_base = cols[indices_base[-1]]['x'] + cols[indices_base[-1]]['w']
+            ancho_base = x_fin_base - x_base
+            escritor.rect(x_base, y, ancho_base, ROW_H,
+                          relleno=COLOR_YELLOW, borde=COLOR_GRID, grosor=0.22)
+            _dibujar_texto_simple(
+                escritor, x_base + 2.4, y, ancho_base - 4.0, ROW_H,
+                etiqueta, fuente='F2', tam_base=5.4, color=COLOR_BLACK,
+            )
+        for col in cols:
+            clave = col['key']
+            if clave in BASE_TOTAL_KEYS or clave == 'grafico':
+                continue
+            x, w = col['x'], col['w']
+            if clave == 'hist':
+                escritor.rect(x, y, w, ROW_H, relleno=COLOR_YELLOW,
+                              borde=COLOR_GRID, grosor=0.22)
+                _dibujar_mini_hist(
+                    escritor, x + 1.3, y + 2.0, w - 2.6, ROW_H - 4.0,
+                    grupo.get('sumas_g') or [], COLOR_BLACK, COLOR_BLACK,
+                )
+                continue
+            if clave == 'kit':
+                escritor.rect(x, y, w, ROW_H, relleno=COLOR_YELLOW,
+                              borde=COLOR_GRID, grosor=0.22)
+                kits = list(grupo.get('kits') or [])
+                if len(kits) > 1:
+                    lado = 3.2
+                    total_ancho = len(kits) * lado + (len(kits) - 1) * 1.2
+                    cursor = x + max(1.0, (w - total_ancho) / 2.0)
+                    for kit in kits:
+                        tono = int(kit.get('tono') or 0) % len(KIT_TONOS_PALETA)
+                        color = _hex_rgb(KIT_TONOS_PALETA[tono]['border'])
+                        escritor.rect(cursor, y + (ROW_H - lado) / 2.0, lado, lado,
+                                      relleno=color, borde=COLOR_BLACK, grosor=0.15)
+                        cursor += lado + 1.2
+                continue
+            texto = ''
+            if _es_clave_g(clave):
+                indice = int(clave[1:])
+                sumas = grupo.get('sumas_g') or []
+                if indice < len(sumas):
+                    texto = f'{int(sumas[indice]):,}'
+            _dibujar_celda(
+                escritor, x, y, w, ROW_H, texto,
+                relleno=COLOR_YELLOW, color=COLOR_BLACK, fuente='F2',
+                tam_base=5.1, alineacion=str(col.get('align') or 'center'),
+            )
+
+    def _dibujar_texto_simple(
+        escritor_obj: _EscritorPDF, x: float, y: float, ancho: float, alto: float,
+        texto: str, *, fuente='F1', tam_base=5.4, color=COLOR_BLACK,
+    ) -> None:
+        tam = min(tam_base, max(3.2, (ancho - 1.0) / max(1.0, len(texto) * 0.52)))
+        ajustado = _recortar_texto(str(texto), ancho - 0.8, tam)
+        if ajustado:
+            escritor_obj.texto(
+                x, y + alto / 2.0 + tam * 0.34, ajustado,
+                fuente=fuente, tam=tam, color=color,
+            )
+
+    for numero_pagina, pagina in enumerate(paginas, start=1):
+        escritor.nueva_pagina()
+        dibujar_encabezado(numero_pagina)
+        dibujar_cabecera_tabla()
+        y = table_top + HEADER_H
+        lineas_lotes: list[float] = []
+        for unidad in pagina:
+            y_inicio = y
+            for fila in unidad['filas']:
+                dibujar_fila_medicion(y, fila)
+                y += ROW_H
+            if unidad['incluye_total']:
+                dibujar_fila_total(y, unidad['lote'], unidad['grupo'])
+                y += ROW_H
+            if 'grafico' in cols_mapa:
+                col_graf = cols_mapa['grafico']
+                alto_graf = y - y_inicio
+                escritor.rect(col_graf['x'], y_inicio, col_graf['w'], alto_graf,
+                              relleno=COLOR_WHITE, borde=COLOR_GRID, grosor=0.25)
+                _dibujar_mini_grafico_pg(
+                    escritor, col_graf['x'] + 2.0, y_inicio + 2.0,
+                    col_graf['w'] - 4.0, alto_graf - 4.0,
+                    unidad['grupo'].get('filas') or [],
+                )
+            if unidad['incluye_total'] and unidad['es_fin_lote']:
+                lineas_lotes.append(y)
+        if not pagina:
+            _dibujar_celda(
+                escritor, MARGIN_X, y + 4.0, ancho_tabla, 16.0,
+                'Sin mediciones para los filtros seleccionados.',
+                relleno=COLOR_WHITE, color=COLOR_MUTED, tam_base=7.0,
+            )
+            y += 22.0
+        escritor.rect(MARGIN_X, table_top, ancho_tabla, max(HEADER_H, y - table_top),
+                      borde=COLOR_BLACK, grosor=0.8)
+        for y_linea in lineas_lotes:
+            escritor.linea(MARGIN_X, y_linea, MARGIN_X + ancho_tabla, y_linea,
+                           color=COLOR_BLACK, grosor=1.4)
+
+    return escritor.construir()
+
+
+def _decodificar_imagen_jpeg(data_url: Any) -> tuple[bytes, int, int]:
+    """Decodifica una imagen JPEG data URL enviada por el navegador."""
+    texto = str(data_url or '').strip()
+    if not texto or ',' not in texto or ';base64' not in texto[:80]:
+        raise ErrorValidacion('La imagen del gráfico no es válida.')
+    cabecera, contenido_b64 = texto.split(',', 1)
+    if 'image/jpeg' not in cabecera.lower() and 'image/jpg' not in cabecera.lower():
+        raise ErrorValidacion('El gráfico debe exportarse en formato JPEG.')
+    try:
+        datos = base64.b64decode(contenido_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ErrorValidacion('No se pudo decodificar la imagen del gráfico.') from exc
+    if len(datos) < 4 or datos[:2] != b'\xff\xd8' or len(datos) > 8 * 1024 * 1024:
+        raise ErrorValidacion('La imagen del gráfico JPEG no es válida o supera el límite.')
+    # Obtiene dimensiones reales del JPEG (SOF0/SOF2).
+    width = height = 0
+    i = 2
+    while i + 9 < len(datos):
+        if datos[i] != 0xFF:
+            i += 1
+            continue
+        marcador = datos[i + 1]
+        if marcador in (0xD8, 0xD9):
+            i += 2
+            continue
+        if i + 4 > len(datos):
+            break
+        longitud = int.from_bytes(datos[i + 2:i + 4], 'big')
+        if marcador in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if i + 9 <= len(datos):
+                height = int.from_bytes(datos[i + 5:i + 7], 'big')
+                width = int.from_bytes(datos[i + 7:i + 9], 'big')
+            break
+        if longitud <= 0:
+            break
+        i += 2 + longitud
+    if width <= 0 or height <= 0:
+        raise ErrorValidacion('No se pudieron leer las dimensiones del gráfico.')
+    return datos, width, height
+
+
+def construir_pdf_graficos(
+    reporte: Mapping[str, Any],
+    *,
+    generado_en: datetime | None = None,
+) -> bytes:
+    """Construye un PDF horizontal y claro para los reportes de gráficos."""
+    datos = dict(reporte or {})
+    momento = generado_en or datetime.now()
+    vista = str(datos.get('vista') or '').strip().lower()
+    if vista not in ('analisis', 'serologias-x-enfermedad', 'x-enfermedad', 'x_enfermedad'):
+        raise ErrorValidacion('Vista de exportación no válida.')
+    titulo = str(datos.get('titulo') or (
+        'SEROLOGIAS-PRODUCCION' if vista == 'analisis' else 'SEROLOGIAS X ENFERMEDAD'
+    )).strip()[:120]
+    filtros = [
+        str(item).strip() for item in (datos.get('filtros') or [])
+        if str(item or '').strip()
+    ][:12]
+    metricas = []
+    for item in (datos.get('metricas') or []):
+        if isinstance(item, Mapping):
+            etiqueta = str(item.get('etiqueta') or '').strip()
+            valor = str(item.get('valor') or '').strip()
+            if etiqueta or valor:
+                metricas.append((etiqueta, valor))
+        else:
+            texto = str(item or '').strip()
+            if texto:
+                metricas.append(('', texto))
+    metricas = metricas[:10]
+
+    graficos = []
+    for indice, bruto in enumerate((datos.get('graficos') or [])[:4]):
+        if not isinstance(bruto, Mapping):
+            continue
+        imagen = bruto.get('imagen')
+        if not imagen:
+            continue
+        datos_img, ancho_img, alto_img = _decodificar_imagen_jpeg(imagen)
+        titulo_grafico = str(bruto.get('titulo') or f'Gráfico {indice + 1}').strip()[:100]
+        filtros_grafico = [
+            str(item).strip() for item in (bruto.get('filtros') or [])
+            if str(item or '').strip()
+        ][:8]
+        graficos.append({
+            'titulo': titulo_grafico,
+            'filtros': filtros_grafico,
+            'datos': datos_img,
+            'width': ancho_img,
+            'height': alto_img,
+        })
+    if not graficos:
+        graficos = [{
+            'titulo': 'Sin gráfico activo',
+            'filtros': [],
+            'datos': b'',
+            'width': 0,
+            'height': 0,
+        }]
+
+    escritor = _EscritorPDF()
+    lineas_filtros = []
+    for filtro in filtros:
+        lineas_filtros.extend(_envolver_texto(filtro, max_caracteres=170))
+    lineas_metricas = []
+    if metricas:
+        texto_metricas = ' · '.join(
+            f'{etiqueta}: {valor}' if etiqueta else valor
+            for etiqueta, valor in metricas
+        )
+        lineas_metricas = _envolver_texto(texto_metricas, max_caracteres=170)
+    total_paginas = len(graficos)
+    for numero, grafico in enumerate(graficos, start=1):
+        escritor.nueva_pagina()
+        escritor.rect(0, 0, PAGE_W, PAGE_H, relleno=COLOR_WHITE)
+        escritor.texto(MARGIN_X, 18.0, titulo, fuente='F2', tam=12.0, color=COLOR_BLACK)
+        escritor.texto(
+            MARGIN_X, 27.5,
+            f'Generado: {momento:%d/%m/%Y %H:%M} · Reporte horizontal · '
+            f'Página {numero} de {total_paginas}',
+            tam=6.4, color=COLOR_MUTED,
+        )
+        y = 38.0
+        for linea in lineas_filtros:
+            escritor.texto(MARGIN_X, y, linea, tam=6.2, color=COLOR_MUTED)
+            y += 7.5
+        for linea in lineas_metricas:
+            escritor.texto(MARGIN_X, y, linea, fuente='F2', tam=6.5, color=COLOR_BLACK)
+            y += 8.0
+        escritor.linea(MARGIN_X, y - 2.0, PAGE_W - MARGIN_X, y - 2.0,
+                       color=COLOR_BLACK, grosor=0.7)
+        y += 8.0
+        escritor.texto(MARGIN_X, y, grafico['titulo'], fuente='F2', tam=9.0)
+        y += 9.0
+        for linea in grafico['filtros']:
+            for envuelta in _envolver_texto(linea, max_caracteres=175):
+                escritor.texto(MARGIN_X, y, envuelta, tam=6.0, color=COLOR_MUTED)
+                y += 7.0
+        y += 4.0
+        pie_y = PAGE_H - 14.0
+        disponible_alto = max(60.0, pie_y - 12.0 - y)
+        disponible_ancho = PAGE_W - MARGIN_X * 2.0
+        if grafico['datos']:
+            ancho = disponible_ancho
+            alto = ancho * grafico['height'] / grafico['width']
+            if alto > disponible_alto:
+                alto = disponible_alto
+                ancho = alto * grafico['width'] / grafico['height']
+            x = MARGIN_X + (disponible_ancho - ancho) / 2.0
+            escritor.rect(x - 1.5, y - 1.5, ancho + 3.0, alto + 3.0,
+                          relleno=COLOR_WHITE, borde=COLOR_GRID, grosor=0.4)
+            escritor.imagen_jpeg(
+                x, y, ancho, alto, grafico['datos'],
+                grafico['width'], grafico['height'],
+            )
+        else:
+            escritor.rect(MARGIN_X, y, disponible_ancho, min(120.0, disponible_alto),
+                          relleno=COLOR_WHITE, borde=COLOR_GRID, grosor=0.4)
+            escritor.texto(
+                MARGIN_X + 10.0, y + 24.0,
+                'No hay un gráfico activo para los filtros seleccionados.',
+                tam=9.0, color=COLOR_MUTED,
+            )
+        escritor.linea(MARGIN_X, PAGE_H - 20.0, PAGE_W - MARGIN_X, PAGE_H - 20.0,
+                       color=COLOR_GRID, grosor=0.4)
+        escritor.texto(
+            MARGIN_X, PAGE_H - 11.0,
+            'Sistema Avícola San Martín · Módulo Serologías · data_vargas',
+            tam=5.8, color=COLOR_MUTED,
+        )
+        escritor.texto(
+            PAGE_W - MARGIN_X - 70.0, PAGE_H - 11.0,
+            f'Página {numero} de {total_paginas}',
+            tam=5.8, color=COLOR_MUTED,
+        )
+    return escritor.construir()
 
 
 def construir_pdf_serologias(
@@ -268,146 +869,31 @@ def construir_pdf_serologias(
     resumen_filtros: str,
     generado_en: datetime | None = None,
 ) -> bytes:
-    """Construye el PDF horizontal compacto del listado filtrado."""
-    filas_lista = list(filas)
-    momento = generado_en or datetime.now()
-    total_mediciones = len(filas_lista)
-    total_sueros = sum(int(f.get('total_sueros') or 0) for f in filas_lista)
-    lineas_filtros = _envolver_texto(
-        'Filtros activos: ' + (resumen_filtros or 'Sin filtros'),
-        max_caracteres=175,
+    """Compatibilidad: PDF a partir de una lista plana de mediciones."""
+    filas_lista = list(filas or [])
+    lotes_map: dict[str, dict[str, Any]] = {}
+    for fila in filas_lista:
+        clave_lote = str(fila.get('lote') or '')
+        lote = lotes_map.get(clave_lote)
+        if lote is None:
+            lote = {
+                'lote': clave_lote,
+                'grupos': [{
+                    'enfermedad_codigo': str(fila.get('enfermedad_codigo') or ''),
+                    'kits': [],
+                    'sumas_g': [0] * len(G_FIELDS),
+                    'filas': [],
+                }],
+            }
+            lotes_map[clave_lote] = lote
+        grupo = lote['grupos'][0]
+        grupo['filas'].append(fila)
+        valores = fila.get('g_valores') or []
+        for i in range(min(len(valores), len(G_FIELDS))):
+            grupo['sumas_g'][i] += int(valores[i] or 0)
+    return construir_pdf_listado_general(
+        list(lotes_map.values()),
+        list(COLUMNAS_EXPORTACION_PDF),
+        resumen_filtros=resumen_filtros,
+        generado_en=generado_en,
     )
-
-    escritor = _EscritorPDF()
-    ancho_tabla = sum(float(c['width']) for c in COLUMNAS)
-    x_inicio = MARGIN_X + max(0.0, (PAGE_W - MARGIN_X * 2 - ancho_tabla) / 2.0)
-
-    # Bloque de encabezado (se repite en todas las páginas).
-    y_titulo = 20.0
-    y_generado = 30.0
-    y_filtros_base = 39.5
-    table_top = y_filtros_base + (len(lineas_filtros) - 1) * 8.0 + 7.0
-
-    def dibujar_encabezado(numero_pagina: int, total_paginas: int) -> None:
-        escritor.texto(MARGIN_X, y_titulo, 'Serologías · Listado general', fuente='F2', tam=11.0)
-        escritor.texto(
-            MARGIN_X, y_generado,
-            f'Generado: {momento:%d/%m/%Y %H:%M} · {total_mediciones} mediciones · '
-            f'{total_sueros:,} sueros',
-            fuente='F1', tam=6.8, color=(0.25, 0.25, 0.25),
-        )
-        for indice, linea in enumerate(lineas_filtros):
-            escritor.texto(
-                MARGIN_X, y_filtros_base + indice * 8.0, linea,
-                fuente='F1', tam=6.2, color=(0.30, 0.30, 0.30),
-            )
-        ancho_linea = ancho_tabla
-        escritor.linea(
-            x_inicio, table_top - 3.0, x_inicio + ancho_linea, table_top - 3.0,
-            color=COLOR_BLACK, grosor=0.8,
-        )
-        # Pie de página
-        escritor.linea(
-            x_inicio, PAGE_H - 18.0, x_inicio + ancho_linea, PAGE_H - 18.0,
-            color=COLOR_GRID, grosor=0.4,
-        )
-        escritor.texto(
-            MARGIN_X, PAGE_H - 8.0,
-            'Sistema Avícola San Martín · Módulo Serologías · data_vargas',
-            tam=5.8, color=(0.40, 0.40, 0.40),
-        )
-        escritor.texto(
-            PAGE_W - MARGIN_X - 95.0, PAGE_H - 8.0,
-            f'Página {numero_pagina} de {total_paginas}',
-            tam=5.8, color=(0.40, 0.40, 0.40),
-        )
-
-    filas_por_pagina = max(
-        1, int((TABLE_BOTTOM - (table_top + HEADER_H)) // ROW_H),
-    )
-    bloques_paginas = [
-        filas_lista[i:i + filas_por_pagina]
-        for i in range(0, len(filas_lista), filas_por_pagina)
-    ] or [[]]
-    total_paginas = len(bloques_paginas)
-
-    for numero_pagina, filas_pagina in enumerate(bloques_paginas, start=1):
-        escritor.nueva_pagina()
-        dibujar_encabezado(numero_pagina, total_paginas)
-
-        # Cabecera de tabla
-        x = x_inicio
-        for col in COLUMNAS:
-            ancho = float(col['width'])
-            escritor.rect(
-                x, table_top, ancho, HEADER_H,
-                relleno=(0.18, 0.18, 0.20), borde=(0.08, 0.08, 0.08), grosor=0.35,
-            )
-            texto = _recortar_texto(str(col['label']), ancho - 3.0, 5.2)
-            escritor.texto(
-                x + ancho / 2.0 - len(texto) * 5.2 * 0.27,
-                table_top + HEADER_H / 2.0 + 1.8,
-                texto, fuente='F2', tam=5.2, color=COLOR_WHITE,
-            )
-            x += ancho
-
-        # Filas de datos
-        y = table_top + HEADER_H
-        lote_anterior = None
-        for fila in filas_pagina:
-            lote_actual = str(fila.get('lote') or '')
-            nuevo_lote = lote_anterior is not None and lote_actual != lote_anterior
-            if nuevo_lote:
-                escritor.linea(
-                    x_inicio, y, x_inicio + ancho_tabla, y,
-                    color=COLOR_BLACK, grosor=0.9,
-                )
-            x = x_inicio
-            for col in COLUMNAS:
-                clave = str(col['key'])
-                ancho = float(col['width'])
-                tam = float(col.get('size') or 5.7)
-                relleno, color_texto, fuente = _estilo_celda(fila, clave)
-                texto_bruto = _texto_celda(fila, clave)
-                alineacion = str(col.get('align') or 'center')
-                if relleno != COLOR_WHITE:
-                    escritor.rect(x, y, ancho, ROW_H, relleno=relleno)
-                escritor.rect(
-                    x, y, ancho, ROW_H,
-                    borde=COLOR_GRID, grosor=0.22,
-                )
-                texto = _recortar_texto(texto_bruto, ancho - 2.4, tam)
-                if texto:
-                    ancho_texto = len(texto) * tam * 0.52
-                    if alineacion == 'right':
-                        tx = x + ancho - 1.4 - ancho_texto
-                    elif alineacion == 'left':
-                        tx = x + 1.4
-                    else:
-                        tx = x + max(0.8, (ancho - ancho_texto) / 2.0)
-                    baseline = y + ROW_H / 2.0 + tam * 0.34
-                    escritor.texto(tx, baseline, texto, fuente=fuente, tam=tam, color=color_texto)
-                x += ancho
-            y += ROW_H
-            lote_anterior = lote_actual
-
-        if not filas_pagina:
-            escritor.texto(
-                x_inicio, table_top + HEADER_H + 16.0,
-                'Sin mediciones para los filtros seleccionados.',
-                fuente='F2', tam=8.0, color=(0.35, 0.35, 0.35),
-            )
-
-        # Marco exterior de la tabla
-        alto_tabla = HEADER_H + max(1, len(filas_pagina)) * ROW_H if filas_pagina else HEADER_H + 26.0
-        escritor.rect(
-            x_inicio, table_top, ancho_tabla, alto_tabla,
-            borde=COLOR_BLACK, grosor=0.8,
-        )
-        escritor.texto(
-            x_inicio, table_top + alto_tabla + 12.0,
-            'PG / MIN / MAX: verde o rojo según resaltado manual. Los ceros g0–g18 se muestran vacíos.',
-            tam=5.8, color=(0.42, 0.42, 0.42),
-        )
-
-    return escritor.construir()

@@ -30,7 +30,9 @@
   const obsInput = document.getElementById('serObservaciones');
   const obsContador = document.getElementById('serObsContador');
   const pdfInput = document.getElementById('serPdf');
-  const loteInfo = document.getElementById('serLoteInfo');
+  const pdfEliminarBtn = document.getElementById('serPdfEliminar');
+  const pdfFeedback = document.getElementById('serPdfAutocompletado');
+  const fechaRegistroInput = document.getElementById('serFechaRegistro');
   const semanaAyuda = document.getElementById('serSemanaAyuda');
   const btnGuardar = document.getElementById('btnGuardar');
   const btnGuardarOtra = document.getElementById('btnGuardarOtra');
@@ -42,8 +44,10 @@
   const urlCrear = form.dataset.urlCrear || '/api/serologias/mediciones';
   let urlEditar = form.dataset.urlEditar || '';
   const urlNueva = form.dataset.urlNueva || '/proceso-seguimiento-lotes/serologias/nueva';
+  const urlExtraerPdf = form.dataset.urlExtraerPdf || '/api/serologias/extraer-pdf';
   const fechaMax = form.dataset.fechaMax || '';
   const fechaHoy = form.dataset.fechaHoy || fechaMax;
+  const fechaRegistroHoy = form.dataset.fechaRegistroHoy || '';
   let modo = form.dataset.modo || 'nuevo';
   let idActual = form.dataset.idMedicion || '';
 
@@ -56,6 +60,8 @@
 
   let semanaAuto = modo === 'nuevo';
   let enviando = false;
+  let tokenExtraccionPdf = 0;
+  const MENSAJE_PDF_SIN_CAMPOS = 'No se detectaron campos automáticos en el PDF; diligencia los datos manualmente';
 
   function escaparHtml(texto) {
     return String(texto == null ? '' : texto)
@@ -223,16 +229,16 @@
   function validarFormulario() {
     const errores = {};
 
-    // Fecha de ingreso (día de hoy por defecto en creación)
+    // Fecha de toma de muestras (día de hoy por defecto en creación)
     const fechaValor = (fechaInput.value || '').trim();
     if (!fechaValor) {
-      errores.fecha = 'La fecha de ingreso es obligatoria.';
+      errores.fecha = 'La fecha de toma de muestras es obligatoria.';
     } else if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaValor)) {
-      errores.fecha = 'La fecha de ingreso debe tener el formato YYYY-MM-DD.';
+      errores.fecha = 'La fecha de toma de muestras debe tener el formato YYYY-MM-DD.';
     } else if (fechaValor > fechaMax) {
-      errores.fecha = 'La fecha de ingreso no puede ser futura.';
+      errores.fecha = 'La fecha de toma de muestras no puede ser futura.';
     } else if (fechaValor < '2020-01-01') {
-      errores.fecha = 'La fecha de ingreso no puede ser anterior al 01/01/2020.';
+      errores.fecha = 'La fecha de toma de muestras no puede ser anterior al 01/01/2020.';
     }
 
     // Código / Historia
@@ -272,8 +278,16 @@
 
     // Catálogos
     if (!enfermedadSelect.value) errores.id_enfermedad = 'Selecciona una enfermedad.';
-    if (!laboratorioSelect.value) errores.id_laboratorio = 'Selecciona un laboratorio.';
-    if (!kitSelect.value) errores.id_kit = 'Selecciona un kit ELISA.';
+    const permiteLabVacio = modo === 'editar' &&
+      String(laboratorioSelect.dataset.valorInicial || '').trim() === '';
+    const permiteKitVacio = modo === 'editar' &&
+      String(kitSelect.dataset.valorInicial || '').trim() === '';
+    if (!laboratorioSelect.value && !permiteLabVacio) {
+      errores.id_laboratorio = 'Selecciona un laboratorio.';
+    }
+    if (!kitSelect.value && !permiteKitVacio) {
+      errores.id_kit = 'Selecciona un kit ELISA.';
+    }
 
     // Resultados numéricos obligatorios
     const definiciones = [
@@ -448,35 +462,9 @@
     return opt || null;
   }
 
-  function valorData(opt, clave) {
-    if (!opt || !opt.dataset) return '';
-    const valor = opt.dataset[clave];
-    return valor && String(valor).trim() ? String(valor).trim() : '—';
-  }
-
-  function actualizarInfoLote() {
-    const opt = opcionLoteSeleccionada();
-    if (!opt) {
-      if (loteInfo) loteInfo.hidden = true;
-      actualizarSugerenciaSemana(true);
-      return;
-    }
-    if (loteInfo) {
-      loteInfo.hidden = false;
-      const loteTxt = opt.dataset.etiqueta || opt.textContent.replace(/^LOTE\s+/i, '').trim();
-      const campos = {
-        lote: loteTxt ? 'LOTE ' + loteTxt : '—',
-        empresa: valorData(opt, 'empresa'),
-        variedad: valorData(opt, 'variedad'),
-        granja: valorData(opt, 'granja'),
-        galpon: valorData(opt, 'galpon'),
-        fecha_base: formatearFecha(opt.dataset.fecha || '')
-      };
-      Object.keys(campos).forEach(function (clave) {
-        const el = loteInfo.querySelector('[data-info="' + clave + '"]');
-        if (el) el.textContent = campos[clave];
-      });
-    }
+  function actualizarSugerenciaSemanaLote() {
+    // La franja informativa del lote fue retirada; solo se conserva el
+    // cálculo automático de semana con los metadatos en memoria del lote.
     actualizarSugerenciaSemana(true);
   }
 
@@ -520,6 +508,159 @@
     }
   }
 
+  function mostrarFeedbackPdf(texto, tipo) {
+    if (!pdfFeedback) return;
+    pdfFeedback.hidden = false;
+    pdfFeedback.className = 'ser-pdf-feedback' + (tipo ? ' is-' + tipo : '');
+    pdfFeedback.textContent = texto;
+  }
+
+  function ocultarFeedbackPdf() {
+    if (!pdfFeedback) return;
+    pdfFeedback.hidden = true;
+    pdfFeedback.className = 'ser-pdf-feedback';
+    pdfFeedback.textContent = '';
+  }
+
+  function limpiarCamposParaAutocompletadoPdf() {
+    const nombresSimples = [
+      'fecha', 'fecha_ingreso_lab', 'fecha_analisis_lab', 'fecha_emision_lab',
+      'codigo_historia', 'granja_sede', 'semana', 'media_g', 'cv_pct',
+      'minimo', 'maximo', 'muestras_negativas', 'muestras_positivas'
+    ];
+    nombresSimples.forEach(function (nombre) {
+      const el = form.querySelector('[name="' + nombre + '"]');
+      if (el) el.value = '';
+    });
+    ['id_lote', 'id_enfermedad', 'id_laboratorio', 'id_kit'].forEach(function (nombre) {
+      const el = form.querySelector('[name="' + nombre + '"]');
+      if (el) el.value = '';
+    });
+    gInputs.forEach(function (input) { input.value = ''; });
+    semanaAuto = false;
+    limpiarTodosLosErrores();
+  }
+
+  function asignarValorAutomatico(campo, valor) {
+    if (campo === 'histograma') {
+      let aplicado = false;
+      for (let i = 0; i < 19; i += 1) {
+        const clave = 'g' + i;
+        if (valor && valor[clave] != null && valor[clave] !== '') {
+          const input = document.getElementById('serG' + i);
+          if (input) {
+            input.value = String(valor[clave]);
+            limpiarErrorCampo(clave);
+            aplicado = true;
+          }
+        }
+      }
+      return aplicado;
+    }
+    const texto = valor == null ? '' : String(valor).trim();
+    if (!texto) return false;
+    const control = form.querySelector('[name="' + campo + '"]');
+    if (!control) return false;
+    if (control.tagName === 'SELECT') {
+      const existe = Array.from(control.options).some(function (opt) {
+        return String(opt.value) === texto;
+      });
+      if (!existe) return false;
+      control.value = texto;
+    } else {
+      control.value = texto;
+    }
+    limpiarErrorCampo(campo);
+    return true;
+  }
+
+  function aplicarCamposPdf(data) {
+    const campos = (data && data.campos) || {};
+    const detectados = (data && Array.isArray(data.detectados)) ? data.detectados : [];
+    if (!detectados.length) {
+      mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty');
+      return;
+    }
+    if (modo === 'nuevo') {
+      limpiarCamposParaAutocompletadoPdf();
+    }
+    const applied = [];
+    let cambioLote = false;
+    const histogramaCampos = {};
+    for (let i = 0; i < 19; i += 1) {
+      if (campos['g' + i] != null) histogramaCampos['g' + i] = campos['g' + i];
+    }
+    detectados.forEach(function (item) {
+      const campo = String(item && item.campo ? item.campo : '');
+      const etiqueta = String(item && item.etiqueta ? item.etiqueta : campo);
+      if (!campo) return;
+      let ok = false;
+      if (campo === 'histograma') {
+        ok = asignarValorAutomatico('histograma', histogramaCampos);
+      } else if (campos[campo] != null) {
+        ok = asignarValorAutomatico(campo, campos[campo]);
+        if (ok && campo === 'id_lote') cambioLote = true;
+        if (ok && campo === 'semana') semanaAuto = false;
+      }
+      if (ok) applied.push(etiqueta);
+    });
+    if (cambioLote || modo === 'nuevo') {
+      loteSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const granjaSelect = document.getElementById('serGranjaSede');
+    if (granjaSelect && applied.indexOf('Sede') !== -1) {
+      granjaSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    actualizarTotalSueros();
+    actualizarContadorObservaciones();
+    if (!applied.length) {
+      mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty');
+      return;
+    }
+    mostrarFeedbackPdf(
+      'Se autocompletaron ' + applied.length + ' campo' +
+      (applied.length === 1 ? '' : 's') + ': ' + applied.join(', ') + '.',
+      'ok'
+    );
+    if (pdfFeedback) pdfFeedback.title = applied.join(', ');
+  }
+
+  async function extraerPdfSeleccionado() {
+    const archivo = pdfInput && pdfInput.files && pdfInput.files[0];
+    if (!archivo) {
+      ocultarFeedbackPdf();
+      return;
+    }
+    if (!/\.pdf$/i.test(archivo.name || '') || archivo.size <= 0 ||
+        archivo.size > PDF_MAX_BYTES) {
+      return;
+    }
+    const token = ++tokenExtraccionPdf;
+    mostrarFeedbackPdf('Analizando PDF para detectar campos…', 'loading');
+    try {
+      const datos = new FormData();
+      datos.append('pdf', archivo);
+      const respuesta = await fetch(urlExtraerPdf, {
+        method: 'POST',
+        body: datos,
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      let data = {};
+      try { data = await respuesta.json(); } catch (e) { data = {}; }
+      if (token !== tokenExtraccionPdf) return;
+      if (!respuesta.ok || data.status !== 'ok') {
+        mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty');
+        return;
+      }
+      aplicarCamposPdf(data);
+    } catch (error) {
+      if (token === tokenExtraccionPdf) {
+        mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty');
+      }
+    }
+  }
+
   function ocultarPdfActual() {
     const bloque = document.getElementById('serPdfActual');
     const nombre = document.getElementById('serPdfNombre');
@@ -541,6 +682,7 @@
     form.dataset.posExistente = '0';
     form.action = urlCrear;
     if (idHidden) idHidden.value = '';
+    if (fechaRegistroInput) fechaRegistroInput.value = fechaRegistroHoy;
     ocultarPdfActual();
     try {
       if (window.history && window.history.pushState) {
@@ -591,6 +733,7 @@
     });
     gInputs.forEach(function (input) { input.value = ''; });
     if (pdfInput) pdfInput.value = '';
+    ocultarFeedbackPdf();
     limpiarTodosLosErrores();
 
     if (conservado) {
@@ -613,13 +756,14 @@
       asignarSelectPersona(tecnicoSelect, '');
     }
 
+    if (fechaRegistroInput) fechaRegistroInput.value = fechaRegistroHoy;
+
     // Refresca el selector de lote y la información heredada.
     loteSelect.dispatchEvent(new Event('change', { bubbles: true }));
 
     actualizarTotalSueros();
     actualizarContadorObservaciones();
     if (!conservado) {
-      if (loteInfo) loteInfo.hidden = true;
       if (semanaAyuda) semanaAyuda.textContent = MENSAJE_AYUDA_BASE;
     }
   }
@@ -755,6 +899,593 @@
     abrirModalCatalogoRapido(boton.dataset.tipoCatalogo || '', boton);
   });
 
+  // Gestión completa (editar, activar/inactivar y eliminar) de los catálogos del formulario.
+  const modalCatalogos = document.getElementById('serModalCatalogos');
+  const valoresInicialesCatalogo = {
+    enfermedad: enfermedadSelect ? String(enfermedadSelect.value || '') : '',
+    laboratorio: laboratorioSelect ? String(laboratorioSelect.value || '') : '',
+    kit: kitSelect ? String(kitSelect.value || '') : ''
+  };
+  const CONFIG_CATALOGO_GESTION = {
+    enfermedad: {
+      etiqueta: 'Enfermedad', singular: 'enfermedad', plural: 'Enfermedades',
+      titulo: 'Gestionar enfermedades', selectId: 'serEnfermedad',
+      maxCodigo: 10, maxNombre: 100,
+      placeholderCodigo: 'Ej: NDV', placeholderNombre: 'Ej: Newcastle'
+    },
+    laboratorio: {
+      etiqueta: 'Laboratorio', singular: 'laboratorio', plural: 'Laboratorios',
+      titulo: 'Gestionar laboratorios', selectId: 'serLaboratorio',
+      maxCodigo: 30, maxNombre: 100,
+      placeholderCodigo: 'Ej: SERVET', placeholderNombre: 'Ej: SERVET'
+    },
+    kit: {
+      etiqueta: 'Kit ELISA', singular: 'kit ELISA', plural: 'Kits ELISA',
+      titulo: 'Gestionar kits ELISA', selectId: 'serKit',
+      maxCodigo: 30, maxNombre: 100,
+      placeholderCodigo: 'Ej: IDEXX', placeholderNombre: 'Ej: IDEXX'
+    }
+  };
+
+  if (modalCatalogos) {
+    const catalogosPuedeEliminar = modalCatalogos.dataset.puedeEliminar === '1';
+    const catalogosTitulo = document.getElementById('serCatalogosTitulo');
+    const catalogosNuevoForm = document.getElementById('serCatalogosNuevoForm');
+    const catalogosNuevoLabel = document.getElementById('serCatalogosNuevoLabel');
+    const catalogosNuevoCodigo = document.getElementById('serCatalogoNuevoCodigo');
+    const catalogosNuevoNombre = document.getElementById('serCatalogoNuevoNombre');
+    const catalogosNuevoBtn = document.getElementById('serCatalogoNuevoBtn');
+    const catalogosListado = document.getElementById('serCatalogosListado');
+    const catalogosMensaje = document.getElementById('serCatalogosMensaje');
+    const catalogosResumen = document.getElementById('serCatalogosResumen');
+    const estadoCatalogos = {
+      tipo: '',
+      selectId: '',
+      items: [],
+      editando: null,
+      abierto: false,
+      cargando: false,
+      guardando: false,
+      opener: null
+    };
+
+    function urlCatalogoBase(tipo) {
+      return URLS_CATALOGO_RAPIDO[tipo] || ('/api/serologias/catalogos/' + encodeURIComponent(tipo));
+    }
+
+    function mostrarMensajeCatalogos(texto, tipo) {
+      if (!catalogosMensaje) return;
+      catalogosMensaje.textContent = texto || '';
+      catalogosMensaje.className = 'ser-catalogos-msg' + (tipo ? ' is-' + tipo : '');
+      if (!texto) catalogosMensaje.classList.remove('is-ok', 'is-error');
+    }
+
+    function limpiarMensajeCatalogos() {
+      mostrarMensajeCatalogos('');
+    }
+
+    async function peticionCatalogoJson(url, opciones) {
+      const respuesta = await fetch(url, Object.assign({
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      }, opciones || {}));
+      let data = {};
+      try { data = await respuesta.json(); } catch (error) { data = {}; }
+      if (!respuesta.ok || data.status !== 'ok') {
+        let detalle = data.msg || 'No se pudo completar la operación en el catálogo.';
+        if (data.errores && typeof data.errores === 'object') {
+          const extras = Object.values(data.errores).filter(Boolean);
+          if (extras.length && extras[0] !== detalle) detalle = extras.join(' ');
+        }
+        const error = new Error(detalle);
+        error.status = respuesta.status;
+        error.data = data;
+        throw error;
+      }
+      return data;
+    }
+
+    function normalizarItemCatalogo(item) {
+      return {
+        id: Number(item && item.id),
+        codigo: String(item && item.codigo != null ? item.codigo : ''),
+        nombre: String(item && item.nombre != null ? item.nombre : ''),
+        activo: Boolean(item && item.activo),
+        orden: Number(item && item.orden ? item.orden : 0),
+        total_mediciones: Number(item && item.total_mediciones ? item.total_mediciones : 0)
+      };
+    }
+
+    function renderCatalogoLista() {
+      if (!catalogosListado) return;
+      const items = estadoCatalogos.items || [];
+      if (catalogosResumen) {
+        const activos = items.filter(function (item) { return item.activo; }).length;
+        const inactivos = items.length - activos;
+        catalogosResumen.textContent = items.length
+          ? items.length + ' registro(s) · ' + activos + ' activo(s)' +
+            (inactivos ? ' · ' + inactivos + ' inactivo(s)' : '')
+          : 'Sin registros en este catálogo.';
+      }
+      if (estadoCatalogos.cargando) {
+        catalogosListado.innerHTML = '<tr><td colspan="5" class="ser-catalogos-vacio">Cargando catálogo…</td></tr>';
+        return;
+      }
+      if (!items.length) {
+        catalogosListado.innerHTML = '<tr><td colspan="5" class="ser-catalogos-vacio">No hay registros en este catálogo.</td></tr>';
+        return;
+      }
+      const cfg = CONFIG_CATALOGO_GESTION[estadoCatalogos.tipo] || CONFIG_CATALOGO_GESTION.enfermedad;
+      catalogosListado.innerHTML = items.map(function (item) {
+        const id = String(item.id);
+        const editando = estadoCatalogos.editando != null && String(estadoCatalogos.editando) === id;
+        const total = Math.max(0, Number(item.total_mediciones || 0));
+        let tituloEliminar = 'Eliminar registro';
+        let deshabilitarEliminar = false;
+        if (total > 0) {
+          deshabilitarEliminar = true;
+          tituloEliminar = 'No se puede eliminar porque tiene ' + total + ' mediciones asociadas; usa Inactivar';
+        }
+        const acciones = editando
+          ? '<button type="button" class="ser-btn ser-btn-primary ser-btn-xs js-catalogo-guardar-edicion" data-id="' + escaparHtml(id) + '">' +
+              '<i class="bx bx-check" aria-hidden="true"></i> Guardar</button>' +
+            '<button type="button" class="ser-btn ser-btn-ghost ser-btn-xs js-catalogo-cancelar-edicion" data-id="' + escaparHtml(id) + '">Cancelar</button>'
+          : '<button type="button" class="ser-btn ser-btn-ghost ser-btn-xs js-catalogo-editar" data-id="' + escaparHtml(id) + '" title="Editar código y nombre" aria-label="Editar ' + escaparHtml(item.codigo) + '">' +
+              '<i class="bx bx-pencil" aria-hidden="true"></i> Editar</button>' +
+            '<button type="button" class="ser-btn ' + (item.activo ? 'ser-btn-danger-ghost' : 'ser-btn-ghost') + ' ser-btn-xs js-catalogo-estado" ' +
+              'data-id="' + escaparHtml(id) + '" data-activo="' + (item.activo ? '1' : '0') + '" ' +
+              'title="' + (item.activo ? 'Inactivar registro' : 'Activar registro') + '" aria-label="' + (item.activo ? 'Inactivar ' : 'Activar ') + escaparHtml(item.codigo) + '">' +
+              '<i class="bx ' + (item.activo ? 'bx-block' : 'bx-check-circle') + '" aria-hidden="true"></i> ' + (item.activo ? 'Inactivar' : 'Activar') + '</button>';
+        let eliminar = '';
+        if (catalogosPuedeEliminar) {
+          const botonEliminar = '<button type="button" class="ser-btn ser-btn-danger-ghost ser-btn-xs js-catalogo-eliminar" ' +
+            'data-id="' + escaparHtml(id) + '" title="' + escaparHtml(tituloEliminar) + '" aria-label="' + escaparHtml(tituloEliminar) + '" ' +
+            (deshabilitarEliminar ? 'disabled ' : '') + '>' +
+            '<i class="bx bx-trash" aria-hidden="true"></i> Eliminar</button>';
+          eliminar = deshabilitarEliminar
+            ? '<span class="ser-catalogo-eliminar-wrap" title="' + escaparHtml(tituloEliminar) + '">' + botonEliminar + '</span>'
+            : botonEliminar;
+        }
+        const codigoCelda = editando
+          ? '<input type="text" class="form-control form-control-sm ser-input ser-catalogo-edit-input ser-catalogo-edit-codigo" ' +
+              'data-campo="codigo" maxlength="' + cfg.maxCodigo + '" value="' + escaparHtml(item.codigo) + '" ' +
+              'aria-label="Editar código de ' + escaparHtml(item.codigo) + '">'
+          : '<span class="ser-catalogo-codigo">' + escaparHtml(item.codigo) + '</span>';
+        const nombreCelda = editando
+          ? '<input type="text" class="form-control form-control-sm ser-input ser-catalogo-edit-input ser-catalogo-edit-nombre" ' +
+              'data-campo="nombre" maxlength="' + cfg.maxNombre + '" value="' + escaparHtml(item.nombre) + '" ' +
+              'aria-label="Editar nombre de ' + escaparHtml(item.codigo) + '">'
+          : '<span class="ser-catalogo-nombre">' + escaparHtml(item.nombre) + '</span>';
+        return '<tr class="ser-catalogo-row' + (item.activo ? '' : ' is-inactivo') + (editando ? ' is-editing' : '') + '" data-id="' + escaparHtml(id) + '">' +
+          '<td class="ser-catalogo-col-codigo">' + codigoCelda + '</td>' +
+          '<td class="ser-catalogo-col-nombre">' + nombreCelda + '</td>' +
+          '<td><span class="ser-catalogo-badge ' + (item.activo ? 'is-activo' : 'is-inactivo') + '">' +
+            (item.activo ? 'Activo' : 'Inactivo') + '</span></td>' +
+          '<td class="num ser-catalogo-col-mediciones">' + total + '</td>' +
+          '<td class="ser-catalogo-col-acciones"><div class="ser-catalogo-acciones">' + acciones + eliminar + '</div></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    async function cargarCatalogo(tipo) {
+      estadoCatalogos.cargando = true;
+      renderCatalogoLista();
+      try {
+        const data = await peticionCatalogoJson(urlCatalogoBase(tipo), { method: 'GET' });
+        estadoCatalogos.items = Array.isArray(data.items)
+          ? data.items.map(normalizarItemCatalogo)
+          : [];
+      } catch (error) {
+        estadoCatalogos.items = [];
+        mostrarMensajeCatalogos(error.message || 'No se pudo cargar el catálogo.', 'error');
+      } finally {
+        estadoCatalogos.cargando = false;
+        renderCatalogoLista();
+      }
+    }
+
+    function sincronizarSelectCatalogo(tipo, opciones) {
+      opciones = opciones || {};
+      const cfg = CONFIG_CATALOGO_GESTION[tipo];
+      if (!cfg) return;
+      const select = document.getElementById(estadoCatalogos.selectId || cfg.selectId);
+      if (!select) return;
+      let valor = opciones.seleccionarId != null
+        ? String(opciones.seleccionarId)
+        : String(select.value || '');
+      let limpiar = false;
+      if (opciones.limpiarSiId != null && String(opciones.limpiarSiId) === valor) {
+        valor = '';
+        limpiar = true;
+      }
+      const valorInicialEdicion = String(valoresInicialesCatalogo[tipo] || '');
+      select.innerHTML = '';
+      select.add(new Option('-- Seleccione --', ''));
+      (estadoCatalogos.items || []).forEach(function (item) {
+        const id = String(item.id);
+        const esActual = id === valor;
+        const conservarInactivoEdicion = modo === 'editar' && id === valorInicialEdicion;
+        if (!item.activo && !esActual && !conservarInactivoEdicion) return;
+        const texto = etiquetaOpcionCatalogo(tipo, item) + (!item.activo ? ' (inactivo)' : '');
+        const option = new Option(texto, id, false, esActual);
+        if (tipo === 'enfermedad') option.dataset.codigo = item.codigo || '';
+        select.add(option);
+      });
+      const existe = Array.from(select.options).some(function (option) {
+        return option.value === valor;
+      });
+      select.value = existe ? valor : '';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      if (existe) limpiarErrorCampo(select.name);
+      if (limpiar) {
+        const aviso = 'La opción seleccionada fue ' + (opciones.motivo || 'inactivada o eliminada') +
+          '. Selecciona otra opción.';
+        const cont = form.querySelector('[data-error-for="' + select.name + '"]');
+        if (cont) cont.textContent = aviso;
+        toast('warning', aviso);
+      }
+    }
+
+    async function crearCatalogoDesdeModal() {
+      if (estadoCatalogos.guardando) return;
+      const tipo = estadoCatalogos.tipo;
+      const cfg = CONFIG_CATALOGO_GESTION[tipo];
+      if (!cfg) return;
+      const codigo = String(catalogosNuevoCodigo ? catalogosNuevoCodigo.value : '').trim();
+      const nombre = String(catalogosNuevoNombre ? catalogosNuevoNombre.value : '').trim();
+      if (!codigo) {
+        mostrarMensajeCatalogos('Completa el código del nuevo registro.', 'error');
+        if (catalogosNuevoCodigo) catalogosNuevoCodigo.focus();
+        return;
+      }
+      if (!nombre) {
+        mostrarMensajeCatalogos('Completa el nombre del nuevo registro.', 'error');
+        if (catalogosNuevoNombre) catalogosNuevoNombre.focus();
+        return;
+      }
+      if (codigo.length > cfg.maxCodigo) {
+        mostrarMensajeCatalogos('El código no puede superar ' + cfg.maxCodigo + ' caracteres.', 'error');
+        return;
+      }
+      if (nombre.length > cfg.maxNombre) {
+        mostrarMensajeCatalogos('El nombre no puede superar ' + cfg.maxNombre + ' caracteres.', 'error');
+        return;
+      }
+      estadoCatalogos.guardando = true;
+      if (catalogosNuevoBtn) catalogosNuevoBtn.disabled = true;
+      limpiarMensajeCatalogos();
+      try {
+        const data = await peticionCatalogoJson(urlCatalogoBase(tipo), {
+          method: 'POST',
+          body: JSON.stringify({ codigo: codigo, nombre: nombre })
+        });
+        if (catalogosNuevoCodigo) catalogosNuevoCodigo.value = '';
+        if (catalogosNuevoNombre) catalogosNuevoNombre.value = '';
+        estadoCatalogos.editando = null;
+        await cargarCatalogo(tipo);
+        const nuevoId = data.data && data.data.id != null ? data.data.id : null;
+        sincronizarSelectCatalogo(tipo, { seleccionarId: nuevoId });
+        mostrarMensajeCatalogos('“' + nombre + '” se agregó correctamente y quedó disponible en el formulario.', 'ok');
+        toast('success', cfg.etiqueta + ' agregada y seleccionada');
+      } catch (error) {
+        mostrarMensajeCatalogos(error.message || 'No se pudo agregar el registro.', 'error');
+      } finally {
+        estadoCatalogos.guardando = false;
+        if (catalogosNuevoBtn) catalogosNuevoBtn.disabled = false;
+      }
+    }
+
+    async function guardarEdicionCatalogo(id) {
+      if (estadoCatalogos.guardando) return;
+      const fila = catalogosListado
+        ? catalogosListado.querySelector('tr[data-id="' + String(id) + '"]')
+        : null;
+      if (!fila) return;
+      const inputCodigo = fila.querySelector('.ser-catalogo-edit-codigo');
+      const inputNombre = fila.querySelector('.ser-catalogo-edit-nombre');
+      const codigo = inputCodigo ? String(inputCodigo.value || '').trim() : '';
+      const nombre = inputNombre ? String(inputNombre.value || '').trim() : '';
+      const cfg = CONFIG_CATALOGO_GESTION[estadoCatalogos.tipo] || CONFIG_CATALOGO_GESTION.enfermedad;
+      if (!codigo) {
+        mostrarMensajeCatalogos('El código es obligatorio.', 'error');
+        if (inputCodigo) inputCodigo.focus();
+        return;
+      }
+      if (!nombre) {
+        mostrarMensajeCatalogos('El nombre es obligatorio.', 'error');
+        if (inputNombre) inputNombre.focus();
+        return;
+      }
+      if (codigo.length > cfg.maxCodigo) {
+        mostrarMensajeCatalogos('El código no puede superar ' + cfg.maxCodigo + ' caracteres.', 'error');
+        return;
+      }
+      if (nombre.length > cfg.maxNombre) {
+        mostrarMensajeCatalogos('El nombre no puede superar ' + cfg.maxNombre + ' caracteres.', 'error');
+        return;
+      }
+      estadoCatalogos.guardando = true;
+      limpiarMensajeCatalogos();
+      try {
+        await peticionCatalogoJson(urlCatalogoBase(estadoCatalogos.tipo) + '/' + encodeURIComponent(String(id)), {
+          method: 'PATCH',
+          body: JSON.stringify({ codigo: codigo, nombre: nombre })
+        });
+        estadoCatalogos.editando = null;
+        await cargarCatalogo(estadoCatalogos.tipo);
+        sincronizarSelectCatalogo(estadoCatalogos.tipo, {});
+        mostrarMensajeCatalogos('Registro actualizado correctamente en el catálogo y en los selectores.', 'ok');
+      } catch (error) {
+        mostrarMensajeCatalogos(error.message || 'No se pudo actualizar el registro.', 'error');
+      } finally {
+        estadoCatalogos.guardando = false;
+      }
+    }
+
+    async function cambiarEstadoCatalogo(id, activoActual) {
+      if (estadoCatalogos.guardando) return;
+      estadoCatalogos.guardando = true;
+      limpiarMensajeCatalogos();
+      try {
+        const data = await peticionCatalogoJson(
+          urlCatalogoBase(estadoCatalogos.tipo) + '/' + encodeURIComponent(String(id)),
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ activo: !activoActual })
+          }
+        );
+        await cargarCatalogo(estadoCatalogos.tipo);
+        const seInactivo = activoActual === true;
+        sincronizarSelectCatalogo(estadoCatalogos.tipo, seInactivo
+          ? { limpiarSiId: String(id), motivo: 'inactivada' }
+          : {});
+        const activo = data.data ? Boolean(data.data.activo) : !activoActual;
+        mostrarMensajeCatalogos(
+          activo
+            ? 'Registro activado correctamente y disponible en el selector.'
+            : 'Registro inactivado; se conserva en el historial y se actualizaron los selectores.',
+          'ok'
+        );
+      } catch (error) {
+        mostrarMensajeCatalogos(error.message || 'No se pudo cambiar el estado.', 'error');
+      } finally {
+        estadoCatalogos.guardando = false;
+      }
+    }
+
+    function confirmarEliminacionCatalogo(item, cfg) {
+      const texto = '¿Eliminar ' + cfg.etiqueta.toLowerCase() + ' ' + item.codigo + ' · ' + item.nombre +
+        '? Esta acción no se puede deshacer.';
+      if (typeof Swal === 'undefined') {
+        return Promise.resolve(window.confirm(texto));
+      }
+      return Swal.fire({
+        icon: 'warning',
+        title: 'Eliminar ' + cfg.etiqueta.toLowerCase(),
+        html: '<div style="text-align:left;font-size:.88rem;line-height:1.45">' +
+          '¿Eliminar <strong>' + escaparHtml(item.codigo) + ' · ' + escaparHtml(item.nombre) + '</strong>? ' +
+          'Esta acción no se puede deshacer.</div>',
+        showCancelButton: true,
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#b02a37',
+        didOpen: function () {
+          const contenedor = document.querySelector('.swal2-container');
+          if (contenedor) contenedor.style.zIndex = '3000';
+        }
+      }).then(function (resultado) {
+        return Boolean(resultado && resultado.isConfirmed);
+      });
+    }
+
+    async function eliminarCatalogo(id) {
+      if (estadoCatalogos.guardando) return;
+      const item = (estadoCatalogos.items || []).find(function (actual) {
+        return String(actual.id) === String(id);
+      });
+      if (!item) return;
+      const cfg = CONFIG_CATALOGO_GESTION[estadoCatalogos.tipo] || CONFIG_CATALOGO_GESTION.enfermedad;
+      if (!catalogosPuedeEliminar) {
+        mostrarMensajeCatalogos('Solo Superadmin puede eliminar registros del catálogo.', 'error');
+        return;
+      }
+      const total = Math.max(0, Number(item.total_mediciones || 0));
+      if (total > 0) {
+        mostrarMensajeCatalogos(
+          'No se puede eliminar porque tiene ' + total + ' mediciones asociadas; usa Inactivar.',
+          'error'
+        );
+        return;
+      }
+      const confirmado = await confirmarEliminacionCatalogo(item, cfg);
+      if (!confirmado) return;
+      estadoCatalogos.guardando = true;
+      limpiarMensajeCatalogos();
+      try {
+        await peticionCatalogoJson(
+          urlCatalogoBase(estadoCatalogos.tipo) + '/' + encodeURIComponent(String(id)),
+          { method: 'DELETE' }
+        );
+        estadoCatalogos.editando = null;
+        await cargarCatalogo(estadoCatalogos.tipo);
+        sincronizarSelectCatalogo(estadoCatalogos.tipo, {
+          limpiarSiId: String(id),
+          motivo: 'eliminada'
+        });
+        mostrarMensajeCatalogos('Registro eliminado correctamente del catálogo.', 'ok');
+      } catch (error) {
+        if (error.status === 409) {
+          await cargarCatalogo(estadoCatalogos.tipo);
+        }
+        mostrarMensajeCatalogos(error.message || 'No se pudo eliminar el registro.', 'error');
+      } finally {
+        estadoCatalogos.guardando = false;
+      }
+    }
+
+    function enfocarEdicionCatalogo() {
+      if (!catalogosListado) return;
+      const input = catalogosListado.querySelector('.ser-catalogo-edit-input');
+      if (input) {
+        input.focus();
+        try { input.select(); } catch (error) { /* sin selección */ }
+      }
+    }
+
+    function abrirModalCatalogos(tipo, boton) {
+      const cfg = CONFIG_CATALOGO_GESTION[tipo];
+      if (!cfg) return;
+      estadoCatalogos.tipo = tipo;
+      estadoCatalogos.selectId = (boton && boton.dataset.selectDestino) || cfg.selectId;
+      estadoCatalogos.opener = boton || document.activeElement;
+      estadoCatalogos.editando = null;
+      estadoCatalogos.abierto = true;
+      estadoCatalogos.items = [];
+      limpiarMensajeCatalogos();
+      if (catalogosTitulo) catalogosTitulo.textContent = cfg.titulo;
+      if (catalogosNuevoLabel) catalogosNuevoLabel.textContent = 'Agregar ' + cfg.singular;
+      if (catalogosNuevoCodigo) {
+        catalogosNuevoCodigo.maxLength = cfg.maxCodigo;
+        catalogosNuevoCodigo.placeholder = cfg.placeholderCodigo;
+        catalogosNuevoCodigo.value = '';
+      }
+      if (catalogosNuevoNombre) {
+        catalogosNuevoNombre.maxLength = cfg.maxNombre;
+        catalogosNuevoNombre.placeholder = cfg.placeholderNombre;
+        catalogosNuevoNombre.value = '';
+      }
+      modalCatalogos.hidden = false;
+      document.body.classList.add('ser-catalogos-abierto');
+      const dialogo = modalCatalogos.querySelector('.ser-catalogos-dialog');
+      if (dialogo) {
+        try { dialogo.focus({ preventScroll: true }); } catch (error) { dialogo.focus(); }
+      }
+      renderCatalogoLista();
+      cargarCatalogo(tipo);
+    }
+
+    function cerrarModalCatalogos() {
+      if (!estadoCatalogos.abierto) return;
+      estadoCatalogos.abierto = false;
+      estadoCatalogos.editando = null;
+      estadoCatalogos.guardando = false;
+      modalCatalogos.hidden = true;
+      document.body.classList.remove('ser-catalogos-abierto');
+      limpiarMensajeCatalogos();
+      const opener = estadoCatalogos.opener;
+      estadoCatalogos.opener = null;
+      if (opener && typeof opener.focus === 'function' && document.body.contains(opener)) {
+        try { opener.focus({ preventScroll: true }); } catch (error) { opener.focus(); }
+      }
+    }
+
+    function enfocablesCatalogos() {
+      return Array.from(modalCatalogos.querySelectorAll('button,input,select,textarea,[tabindex]:not([tabindex="-1"])'))
+        .filter(function (el) {
+          return !el.disabled && !el.hidden && el.offsetParent !== null;
+        });
+    }
+
+    document.addEventListener('click', function (evento) {
+      const boton = evento.target.closest ? evento.target.closest('.js-ser-catalogo-gestion') : null;
+      if (!boton) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      abrirModalCatalogos(boton.dataset.tipoCatalogo || '', boton);
+    }, true);
+
+    modalCatalogos.addEventListener('click', function (evento) {
+      evento.stopPropagation();
+      if (evento.target === modalCatalogos) {
+        cerrarModalCatalogos();
+        return;
+      }
+      const cerrarBtn = evento.target.closest('.js-catalogos-cerrar');
+      if (cerrarBtn) {
+        cerrarModalCatalogos();
+        return;
+      }
+      const editarBtn = evento.target.closest('.js-catalogo-editar');
+      if (editarBtn) {
+        estadoCatalogos.editando = String(editarBtn.dataset.id || '');
+        limpiarMensajeCatalogos();
+        renderCatalogoLista();
+        enfocarEdicionCatalogo();
+        return;
+      }
+      const guardarBtn = evento.target.closest('.js-catalogo-guardar-edicion');
+      if (guardarBtn) {
+        guardarEdicionCatalogo(guardarBtn.dataset.id);
+        return;
+      }
+      const cancelarBtn = evento.target.closest('.js-catalogo-cancelar-edicion');
+      if (cancelarBtn) {
+        estadoCatalogos.editando = null;
+        limpiarMensajeCatalogos();
+        renderCatalogoLista();
+        return;
+      }
+      const estadoBtn = evento.target.closest('.js-catalogo-estado');
+      if (estadoBtn) {
+        cambiarEstadoCatalogo(estadoBtn.dataset.id, estadoBtn.dataset.activo === '1');
+        return;
+      }
+      const eliminarBtn = evento.target.closest('.js-catalogo-eliminar');
+      if (eliminarBtn && !eliminarBtn.disabled) {
+        eliminarCatalogo(eliminarBtn.dataset.id);
+      }
+    });
+
+    modalCatalogos.addEventListener('keydown', function (evento) {
+      evento.stopPropagation();
+      const inputEdit = evento.target.closest ? evento.target.closest('.ser-catalogo-edit-input') : null;
+      if (inputEdit && evento.key === 'Enter') {
+        evento.preventDefault();
+        const fila = inputEdit.closest('tr.ser-catalogo-row');
+        if (fila) guardarEdicionCatalogo(fila.dataset.id);
+        return;
+      }
+      if (evento.key === 'Escape') {
+        evento.preventDefault();
+        if (estadoCatalogos.editando != null) {
+          estadoCatalogos.editando = null;
+          renderCatalogoLista();
+        } else {
+          cerrarModalCatalogos();
+        }
+        return;
+      }
+      if (evento.key === 'Tab') {
+        const lista = enfocablesCatalogos();
+        if (!lista.length) return;
+        const primero = lista[0];
+        const ultimo = lista[lista.length - 1];
+        if (evento.shiftKey && document.activeElement === primero) {
+          evento.preventDefault();
+          ultimo.focus();
+        } else if (!evento.shiftKey && document.activeElement === ultimo) {
+          evento.preventDefault();
+          primero.focus();
+        }
+      }
+    });
+
+    if (catalogosNuevoForm) {
+      catalogosNuevoForm.addEventListener('submit', function (evento) {
+        evento.preventDefault();
+        evento.stopPropagation();
+        crearCatalogoDesdeModal();
+      });
+    }
+    [catalogosNuevoCodigo, catalogosNuevoNombre].forEach(function (input) {
+      if (!input) return;
+      input.addEventListener('input', function () { limpiarMensajeCatalogos(); });
+    });
+  }
+
   // Eventos de campos
   fechaInput.setAttribute('max', fechaMax);
   fechaInput.addEventListener('change', function () {
@@ -765,7 +1496,7 @@
   granjaInput.addEventListener('change', function () { limpiarErrorCampo('granja_sede'); });
   loteSelect.addEventListener('change', function () {
     limpiarErrorCampo('id_lote');
-    actualizarInfoLote();
+    actualizarSugerenciaSemanaLote();
   });
   semanaInput.addEventListener('input', function () {
     semanaAuto = false;
@@ -812,7 +1543,69 @@
     actualizarContadorObservaciones();
     limpiarErrorCampo('observaciones');
   });
-  pdfInput.addEventListener('change', function () { limpiarErrorCampo('pdf'); });
+  pdfInput.addEventListener('change', function () {
+    limpiarErrorCampo('pdf');
+    extraerPdfSeleccionado();
+  });
+
+  if (pdfEliminarBtn) {
+    let eliminandoPdf = false;
+    const ejecutarEliminacionPdf = async function () {
+      if (eliminandoPdf) return;
+      const url = pdfEliminarBtn.dataset.url || '';
+      if (!url) return;
+      eliminandoPdf = true;
+      pdfEliminarBtn.disabled = true;
+      try {
+        const respuesta = await fetch(url, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          }
+        });
+        let data = {};
+        try { data = await respuesta.json(); } catch (e) { data = {}; }
+        if (!respuesta.ok || data.status !== 'ok') {
+          throw new Error(data.msg || 'No se pudo eliminar el PDF adjunto.');
+        }
+        ocultarPdfActual();
+        if (pdfInput) pdfInput.value = '';
+        limpiarErrorCampo('pdf');
+        toast('success', data.msg || 'PDF adjunto eliminado correctamente.');
+      } catch (error) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'error',
+            title: 'No se pudo eliminar el PDF',
+            text: error && error.message ? error.message : 'Intenta de nuevo.',
+            confirmButtonColor: '#8a5a00'
+          });
+        }
+      } finally {
+        eliminandoPdf = false;
+        pdfEliminarBtn.disabled = false;
+      }
+    };
+    pdfEliminarBtn.addEventListener('click', function () {
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Eliminar PDF adjunto',
+          text: '¿Eliminar el PDF adjunto de esta medición? Esta acción no se puede deshacer.',
+          showCancelButton: true,
+          confirmButtonText: 'Sí, eliminar',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: '#b02a37'
+        }).then(function (resultado) {
+          if (resultado && resultado.isConfirmed) ejecutarEliminacionPdf();
+        });
+      } else if (window.confirm('¿Eliminar el PDF adjunto de esta medición?')) {
+        ejecutarEliminacionPdf();
+      }
+    });
+  }
 
   // Envío
   form.addEventListener('submit', async function (evento) {
@@ -904,5 +1697,5 @@
   // Estado inicial
   actualizarTotalSueros();
   actualizarContadorObservaciones();
-  actualizarInfoLote();
+  actualizarSugerenciaSemanaLote();
 })();

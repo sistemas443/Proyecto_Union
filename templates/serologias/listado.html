@@ -1,9 +1,9 @@
-{% extends 'generales/layout.html' %}
+﻿{% extends 'generales/layout.html' %}
 
-{% block title %}Serologías · Listado histórico — Avícola San Martín{% endblock %}
+{% block title %}{% if vista_inicial|default('listado') == 'analisis' %}SEROLOGIAS-PRODUCCION{% else %}Serologías · Listado histórico{% endif %} — Avícola San Martín{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=27">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=46">
 {% endblock %}
 
 {% block content %}
@@ -17,14 +17,24 @@
      data-url-adjunto-tpl="{{ url_for('serologias.adjunto', id_adjunto=0) }}"
      data-url-pg-resaltado-tpl="{{ url_for('serologias.api_pg_resaltado', id_medicion=0) }}"
      data-url-resaltado-tpl="{{ url_for('serologias.api_resaltado', id_medicion=0) }}"
+     data-url-eliminar-pdf-tpl="{{ url_for('serologias.api_eliminar_adjunto_medicion', id_medicion=0) }}"
      data-url-filtros-disponibles="{{ url_for('serologias.api_filtros_disponibles') }}"
      data-url-analisis="{{ url_for('serologias.api_analisis_enfermedad_lote') }}"
+     data-url-x-enfermedad="{{ url_for('serologias.api_serologias_x_enfermedad') }}"
      data-url-vista-general="{{ url_for('serologias.api_vista_general') }}"
+     data-url-exportar-vista="{{ url_for('serologias.exportar_vista_pdf') }}"
      data-vista-inicial="{{ vista_inicial|default('listado') }}"
+     data-listado-diferido="{{ '1' if listado_diferido else '0' }}"
      data-puede-editar="{{ '1' if puede_editar else '0' }}"
      data-puede-eliminar="{{ '1' if puede_eliminar else '0' }}"
      data-puede-anular="{{ '1' if puede_eliminar else '0' }}">
 
+  <div class="ser-fs-contenido" id="serFsContenido">
+  <button type="button" class="ser-fs-salir" id="serBtnSalirPantallaCompleta" hidden
+          title="Salir de pantalla completa (Esc)">
+    <i class='bx bx-exit-fullscreen' aria-hidden="true"></i>
+    <span>Salir de pantalla completa</span>
+  </button>
   <nav class="ser-miga" aria-label="Ruta de navegación">
     <a href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">Procedimientos Lotes</a>
     <i class='bx bx-chevron-right' aria-hidden="true"></i>
@@ -40,7 +50,11 @@
       <a class="ser-btn ser-btn-ghost ser-btn-xs" href="{{ url_for('necropsias.proceso_seguimiento_lotes') }}">
         <i class='bx bx-arrow-back'></i> Procedimientos Lotes
       </a>
-      <div class="dropdown ser-export-dropdown">
+      <button type="button" class="ser-btn ser-btn-ghost ser-btn-xs" id="serBtnPantallaCompleta"
+              aria-pressed="false" title="Ver en pantalla completa">
+        <i class='bx bx-expand-alt' aria-hidden="true"></i><span>Pantalla completa</span>
+      </button>
+      <div class="dropdown ser-export-dropdown" id="serExportarDropdown">
         <button type="button" class="ser-btn ser-btn-ghost ser-btn-xs ser-export-btn" id="serBtnExportar"
                 data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
           <i class='bx bxs-file-export'></i> Exportar <i class='bx bx-chevron-down'></i>
@@ -60,9 +74,15 @@
           </li>
         </ul>
       </div>
+      <button type="button" class="ser-btn ser-btn-ghost ser-btn-xs" id="serBtnExportarPdfVista"
+              title="Exportar la vista actual a PDF horizontal"
+              {% if vista_inicial|default('listado') == 'listado' %}hidden{% endif %}>
+        <i class='bx bxs-file-pdf'></i> Exportar PDF
+      </button>
       {% if puede_editar %}
-      <a class="ser-btn ser-btn-primary ser-btn-xs" href="{{ url_for('serologias.nueva') }}"
-         aria-label="+ Nueva medición">
+      <a class="ser-btn ser-btn-primary ser-btn-xs" id="serBtnNuevaMedicion" href="{{ url_for('serologias.nueva') }}"
+         aria-label="+ Nueva medición"
+         {% if vista_inicial|default('listado') != 'listado' %}hidden{% endif %}>
         <i class='bx bx-plus'></i> Nueva medición
       </a>
       {% endif %}
@@ -72,13 +92,13 @@
   {% include 'serologias/_nav.html' %}
 
   <div id="serVistaListado" class="ser-vista-panel" role="tabpanel"
-       aria-labelledby="serTabVistaListado"{% if vista_inicial|default('listado') == 'analisis' %} hidden{% endif %}>
+       aria-labelledby="serTabVistaListado"{% if vista_inicial|default('listado') != 'listado' %} hidden{% endif %}>
 
   <!-- Filtros combinables -->
   <section class="ser-card ser-filter-card" aria-labelledby="serTituloFiltros">
     <div class="ser-filter-head">
       <span class="ser-filter-title" id="serTituloFiltros">Filtros combinables</span>
-      <span class="ser-count-pill">{{ total }} registro{{ '' if total == 1 else 's' }} · {{ '{:,}'.format(total_sueros) }} sueros</span>
+      <span class="ser-count-pill">{{ total }} registro{{ '' if total == 1 else 's' }}</span>
     </div>
 
     <form method="get" action="{{ url_for('serologias.listado') }}" id="serFormFiltros" data-form-propio>
@@ -106,19 +126,6 @@
           </div>
         </div>
 
-        <div class="ser-field ser-field-fecha">
-          <label class="ser-label" for="serFiltroFecha">Fecha</label>
-          <select class="form-select form-select-sm ser-input" id="serFiltroFecha" name="fecha"
-                  title="Fechas con mediciones activas">
-            <option value="">Todas</option>
-            {% for f in fechas %}
-            <option value="{{ f.fecha }}" {% if filtros.fecha == f.fecha %}selected{% endif %}>
-              {{ f.fecha_display or f.fecha }}
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-
         <div class="ser-field ser-field-lotes">
           <label class="ser-label" for="serFiltroLotes">Lote</label>
           <div class="lote-picker">
@@ -135,6 +142,37 @@
               {% endfor %}
             </select>
           </div>
+        </div>
+
+        <div class="ser-field ser-field-kit">
+          <label class="ser-label" for="serFiltroKit">Kit ELISA</label>
+          <select class="form-select form-select-sm ser-input" id="serFiltroKit" name="id_kit"
+                  {% if not filtros.id_enfermedad %}disabled aria-disabled="true" title="Selecciona primero una enfermedad"{% else %}title="Kits disponibles para la enfermedad seleccionada"{% endif %}>
+            {% if not filtros.id_enfermedad %}
+            <option value="">Selecciona primero una enfermedad</option>
+            {% else %}
+            <option value="">Todos</option>
+            <option value="sin_especificar" {% if filtros.id_kit == 'sin_especificar' %}selected{% endif %}>Sin especificar</option>
+            {% for kit in opciones_filtros.kits %}
+            <option value="{{ kit.id }}" {% if filtros.id_kit == kit.id %}selected{% endif %}>
+              {{ kit.nombre }}{% if kit.activo is defined and not kit.activo %} (inactivo){% endif %}
+            </option>
+            {% endfor %}
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="ser-field ser-field-fecha">
+          <label class="ser-label" for="serFiltroFecha">Fecha</label>
+          <select class="form-select form-select-sm ser-input" id="serFiltroFecha" name="fecha"
+                  title="Fechas con mediciones activas">
+            <option value="">Todas</option>
+            {% for f in fechas %}
+            <option value="{{ f.fecha }}" {% if filtros.fecha == f.fecha %}selected{% endif %}>
+              {{ f.fecha_display or f.fecha }}
+            </option>
+            {% endfor %}
+          </select>
         </div>
 
         <div class="ser-field ser-field-semana">
@@ -159,28 +197,12 @@
           <label class="ser-label" for="serFiltroLaboratorio">Laboratorio</label>
           <select class="form-select form-select-sm ser-input" id="serFiltroLaboratorio" name="id_laboratorio">
             <option value="">Todos</option>
+            <option value="sin_especificar" {% if filtros.id_laboratorio == 'sin_especificar' %}selected{% endif %}>Sin especificar</option>
             {% for lab in opciones_filtros.laboratorios %}
             <option value="{{ lab.id }}" {% if filtros.id_laboratorio == lab.id %}selected{% endif %}>
               {{ lab.nombre }}{% if lab.activo is defined and not lab.activo %} (inactivo){% endif %}
             </option>
             {% endfor %}
-          </select>
-        </div>
-
-        <div class="ser-field ser-field-kit">
-          <label class="ser-label" for="serFiltroKit">Kit ELISA</label>
-          <select class="form-select form-select-sm ser-input" id="serFiltroKit" name="id_kit"
-                  {% if not filtros.id_enfermedad %}disabled aria-disabled="true" title="Selecciona primero una enfermedad"{% else %}title="Kits disponibles para la enfermedad seleccionada"{% endif %}>
-            {% if not filtros.id_enfermedad %}
-            <option value="">Selecciona primero una enfermedad</option>
-            {% else %}
-            <option value="">Todos</option>
-            {% for kit in opciones_filtros.kits %}
-            <option value="{{ kit.id }}" {% if filtros.id_kit == kit.id %}selected{% endif %}>
-              {{ kit.nombre }}{% if kit.activo is defined and not kit.activo %} (inactivo){% endif %}
-            </option>
-            {% endfor %}
-            {% endif %}
           </select>
         </div>
 
@@ -215,7 +237,7 @@
         <button type="button" class="ser-col-toggle" id="serToggleMetricas" data-col-grupo="metricas"
                 aria-pressed="false" title="Mostrar u ocultar PG / CV / MIN / MAX">PG / CV / MIN / MAX</button>
         <button type="button" class="ser-col-toggle" id="serTogglePdf" data-col-grupo="pdf"
-                aria-pressed="false" title="Mostrar u ocultar Detalle / PDF">PDF / Detalle</button>
+                aria-pressed="false" title="Mostrar u ocultar PDF">PDF</button>
         <button type="button" class="ser-col-toggle{% if hay_kits_mezclados_lote %} tiene-alerta{% endif %}" id="serToggleKit" data-col-grupo="kit"
                 aria-pressed="false" title="{% if hay_kits_mezclados_lote %}Hay lotes con más de un kit ELISA en la vista filtrada{% else %}Mostrar u ocultar Kit ELISA{% endif %}">
           Kit{% if hay_kits_mezclados_lote %}<span class="ser-col-alerta" aria-label="Kits mezclados en un mismo lote"></span>{% endif %}
@@ -224,12 +246,6 @@
                 aria-pressed="false" title="Mostrar u ocultar Laboratorio">Laboratorio</button>
       </div>
       <div class="ser-tabla-toolbar-meta">
-        {% if filtros.lotes|length == 1 %}
-        <button type="button" class="ser-btn ser-btn-ghost ser-btn-xs ser-ver-lote-btn js-ampliar-lote"
-                data-lote-id="{{ filtros.lotes[0] }}" title="Ver resumen del lote">
-          <i class='bx bx-expand-alt'></i> Resumen del lote
-        </button>
-        {% endif %}
         <div class="ser-modo-selector" role="group" aria-label="Modo de visualización del listado">
           <a class="ser-modo-btn{% if modo_listado != 'continuo' %} is-active{% endif %}" id="serModoPaginas"
              href="{{ url_for('serologias.listado') }}{% if query_filtros %}?{{ query_filtros }}{% endif %}"
@@ -259,7 +275,7 @@
     <div class="ser-charts-head">
       <div>
         <h2 id="serTituloGraficos">Resumen gráfico de los filtros activos</h2>
-        <p>{{ total }} medici{{ '' if total == 1 else 'ones' }} · {{ '{:,}'.format(total_sueros) }} sueros procesados en {{ total_lotes }} lote{{ '' if total_lotes == 1 else 's' }} de seguimiento.</p>
+        <p>{{ total }} medici{{ '' if total == 1 else 'ones' }} en {{ total_lotes }} lote{{ '' if total_lotes == 1 else 's' }} de seguimiento.</p>
       </div>
     </div>
 
@@ -331,47 +347,54 @@
 
   <div id="serVistaAnalisis" class="ser-vista-panel ser-analisis" role="tabpanel"
        aria-labelledby="serTabVistaAnalisis"{% if vista_inicial|default('listado') != 'analisis' %} hidden{% endif %}>
-    <section class="ser-analisis-banner" aria-label="Analisis Serologias Enfermedad-Lote">
-      <div class="ser-analisis-banner-title">
-        <h2>Analisis Serologias Enfermedad-Lote</h2>
-        <p id="serAnalisisSubtitulo">Selecciona enfermedad, kit y lote para visualizar la evolucion.</p>
+    <section class="ser-card ser-analisis-filtros" aria-label="SEROLOGIAS-PRODUCCION">
+      <div class="ser-analisis-filtros-head">
+        <div class="ser-analisis-banner-title">
+          <h2>SEROLOGIAS-PRODUCCION</h2>
+          <p id="serAnalisisSubtitulo">Selecciona enfermedad, kit y lote para visualizar la evolucion.</p>
+        </div>
       </div>
-      <div class="ser-analisis-controles">
-        <label class="ser-analisis-control" for="serAnalisisKit">
-          <span>Kit ELISA</span>
+      <div class="ser-analisis-fila-enfermedad">
+        <span class="ser-label" id="serAnalisisEnfTitulo">ENFERMEDAD</span>
+        <div class="ser-enf-botones ser-analisis-enf-botones" id="serAnalisisEnfermedades" role="group"
+             aria-labelledby="serAnalisisEnfTitulo" aria-label="Seleccionar enfermedad"></div>
+      </div>
+      <div class="ser-analisis-fila-controles">
+        <div class="ser-field ser-field-lotes ser-analisis-field-lotes">
+          <span class="ser-label" id="serAnalisisLotesLabel">LOTE</span>
+          <div class="lote-picker ser-analisis-lote-picker">
+            <select id="serAnalisisLotes" class="form-select form-select-sm ser-input" multiple
+                    data-lote-picker data-lote-placeholder="Selecciona un lote"
+                    data-lote-opcion-todos="0" data-lote-acciones="serologias"
+                    aria-labelledby="serAnalisisLotesLabel"
+                    title="Puedes elegir varios lotes"></select>
+          </div>
+        </div>
+        <label class="ser-field ser-field-kit ser-analisis-field-kit" for="serAnalisisKit">
+          <span class="ser-label">KIT ELISA</span>
           <select id="serAnalisisKit" class="form-select form-select-sm ser-input" aria-label="Kit ELISA">
             <option value="">Cargando...</option>
           </select>
         </label>
-        <div class="ser-analisis-control ser-analisis-control-lotes">
-          <span id="serAnalisisLotesLabel">Lotes</span>
-          <div class="lote-picker ser-analisis-lote-picker">
-            <select id="serAnalisisLotes" class="form-select form-select-sm ser-input" multiple
-                    data-lote-picker data-lote-placeholder="Selecciona un lote"
-                    data-lote-opcion-todos="0" aria-labelledby="serAnalisisLotesLabel"
-                    title="Puedes elegir varios lotes"></select>
+        <div class="ser-field ser-analisis-field-semana" role="group" aria-label="Rango de semanas">
+          <span class="ser-label">SEMANA</span>
+          <div class="ser-analisis-semana-range">
+            <input type="number" class="form-control ser-input" id="serAnalisisSemanaDesde"
+                   min="1" max="120" step="1" inputmode="numeric"
+                   placeholder="Desde" aria-label="Semana desde">
+            <span aria-hidden="true">a</span>
+            <input type="number" class="form-control ser-input" id="serAnalisisSemanaHasta"
+                   min="1" max="120" step="1" inputmode="numeric"
+                   placeholder="Hasta" aria-label="Semana hasta">
           </div>
-        </div>
-        <div class="ser-analisis-escala" role="group" aria-label="Escala del eje X">
-          <button type="button" class="ser-analisis-escala-btn is-active"
-                  data-escala="1-100" aria-pressed="true">Semanas 1-100</button>
-          <button type="button" class="ser-analisis-escala-btn"
-                  data-escala="lote" aria-pressed="false">Solo rango del lote</button>
         </div>
       </div>
       <div class="ser-analisis-lotes-barra">
         <span class="ser-analisis-lotes-count" id="serAnalisisLotesCount">0 lotes</span>
         <div class="ser-analisis-lotes-chips" id="serAnalisisLotesChips"
              aria-live="polite" aria-label="Lotes seleccionados"></div>
-        <button type="button" class="ser-analisis-limpiar" id="serAnalisisLimpiarLotes"
-                title="Dejar solo el lote mas reciente" disabled>Limpiar</button>
       </div>
-    </section>
 
-    <section class="ser-analisis-enfermedades" aria-labelledby="serAnalisisEnfTitulo">
-      <div class="ser-analisis-seccion-head" id="serAnalisisEnfTitulo">Enfermedad</div>
-      <div class="ser-analisis-enf-grid" id="serAnalisisEnfermedades" role="group"
-           aria-label="Seleccionar enfermedad"></div>
     </section>
 
     <section class="ser-analisis-chart-card" aria-label="Grafico de evolucion por semana">
@@ -388,7 +411,7 @@
         </div>
       </div>
       <div class="ser-analisis-leyenda" id="serAnalisisLeyenda" role="group"
-           aria-label="Leyenda del grafico" hidden>
+           aria-label="Indicadores del grafico">
         <button type="button" class="ser-analisis-leyenda-item is-active"
                 data-dataset-index="0" aria-pressed="true">
           <span class="ser-analisis-leyenda-muestra ser-analisis-leyenda-barra" aria-hidden="true"></span>
@@ -411,15 +434,97 @@
         </button>
       </div>
       <div class="ser-analisis-chart-wrap" id="serAnalisisChartWrap">
+        <div class="ser-analisis-y-fijo" id="serAnalisisYFijo" hidden aria-hidden="true"></div>
         <div class="ser-analisis-chart-scroll" id="serAnalisisChartScroll">
           <div class="ser-analisis-chart-inner" id="serAnalisisChartInner">
             <canvas id="serGraficoAnalisisEnfermedadLote" role="img"
-                    aria-label="Grafico de MediaG por semana con lotes consecutivos y referencias historicas Min, Promedio MediaG y Max"></canvas>
+                    aria-label="Grafico de MediaG por semana o edad con los lotes seleccionados y referencias historicas Min, Promedio MediaG y Max"></canvas>
           </div>
         </div>
+        <div class="ser-analisis-ref-fijas" id="serAnalisisRefFijas" hidden aria-hidden="true"></div>
         <div class="ser-analisis-empty" id="serAnalisisVacio" hidden>No hay mediciones activas para la seleccion actual.</div>
       </div>
     </section>
+  </div>
+
+  <div id="serVistaXEnfermedad" class="ser-vista-panel ser-xenf" role="tabpanel"
+       aria-labelledby="serTabVistaXEnfermedad"{% if vista_inicial|default('listado') != 'serologias-x-enfermedad' %} hidden{% endif %}>
+    <section class="ser-xenf-barra ser-xenf-barra-1" aria-label="Filtros de Serologias x Enfermedad">
+      <div class="ser-xenf-fila-enfermedades ser-xenf-barra-2" aria-label="Enfermedad">
+        <span class="ser-xenf-seccion-label">Enfermedad</span>
+        <div class="ser-enf-botones ser-xenf-enf-botones" id="serXEnfEnfermedades"
+             role="group" aria-label="Seleccionar enfermedad"></div>
+      </div>
+      <div class="ser-xenf-controles">
+        <div class="ser-xenf-control ser-xenf-control-lotes">
+          <span id="serXEnfLotesLabel">Lote</span>
+          <div class="lote-picker ser-xenf-lote-picker">
+            <select id="serXEnfLotes" class="form-select form-select-sm ser-input" multiple
+                    data-lote-picker data-lote-placeholder="Selecciona lotes"
+                    data-lote-opcion-todos="0" data-lote-acciones="serologias"
+                    aria-labelledby="serXEnfLotesLabel" title="Puedes elegir varios lotes"></select>
+          </div>
+        </div>
+        <label class="ser-xenf-control" for="serXEnfKit">
+          <span>Kit ELISA</span>
+          <select id="serXEnfKit" class="form-select form-select-sm ser-input" aria-label="Kit ELISA">
+            <option value="">Todos los kits</option>
+          </select>
+        </label>
+        <label class="ser-xenf-switch" for="serXEnfConectar">
+          <input type="checkbox" id="serXEnfConectar" checked>
+          <span class="ser-xenf-switch-track" aria-hidden="true"></span>
+          <span>Conectar puntos</span>
+        </label>
+        <div class="ser-xenf-modo" role="group" aria-label="Modo de enlace de puntos">
+          <button type="button" class="ser-xenf-modo-btn is-active" data-modo="lote"
+                  aria-pressed="true">Por lote</button>
+          <button type="button" class="ser-xenf-modo-btn" data-modo="continuo"
+                  aria-pressed="false">Continuo</button>
+        </div>
+      </div>
+      <div class="ser-xenf-lotes-barra">
+        <span class="ser-xenf-lotes-count" id="serXEnfLotesCount">0 lotes</span>
+        <div class="ser-xenf-lotes-chips" id="serXEnfLotesChips"
+             aria-live="polite" aria-label="Lotes seleccionados"></div>
+      </div>
+      <div class="ser-xenf-paneles-acciones ser-xenf-acciones-inferiores">
+        <button type="button" class="ser-xenf-mini-btn" id="serXEnfAgregarPanel"
+                title="Dividir gráfico">Dividir gráfico</button>
+        <span class="ser-xenf-paneles-count" id="serXEnfPanelesCount">1 gráfico</span>
+        <div class="ser-xenf-grafico-activo" id="serXEnfGraficosSelector" hidden>
+          <span class="ser-xenf-seccion-label" id="serXEnfEditandoLabel">Editando filtros de:</span>
+          <div class="ser-xenf-grafico-tabs" id="serXEnfGraficoTabs" role="group" aria-label="Gráfico activo"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="ser-xenf-paneles ser-xenf-paneles-1" id="serXEnfPaneles" data-paneles="1">
+      <article class="ser-xenf-panel" data-panel="0" data-grafico="0" style="--panel-color: #97271C">
+        <header class="ser-xenf-panel-head">
+          <span class="ser-xenf-panel-letra" data-role="panel-letra">A</span>
+          <span class="ser-xenf-panel-nombre" data-role="panel-nombre">Gráfico A</span>
+          <span class="ser-xenf-panel-meta" data-role="panel-meta"></span>
+          <span class="ser-xenf-panel-editando" data-role="panel-editando" hidden></span>
+          <button type="button" class="ser-xenf-panel-cerrar" data-role="cerrar-panel"
+                  title="Cerrar gráfico A" aria-label="Cerrar gráfico A" hidden>&times;</button>
+        </header>
+        <section class="ser-xenf-chart-card" data-role="chart-card" aria-label="Grafico de puntos conectados por enfermedad y lote">
+          <div class="ser-xenf-leyenda" data-role="leyenda" role="group"
+               aria-label="Leyenda de enfermedades"></div>
+          <div class="ser-xenf-chart-wrap" data-role="chart-wrap">
+            <div class="ser-xenf-chart-scroll" data-role="chart-scroll">
+              <div class="ser-xenf-chart-inner" data-role="chart-inner">
+                <canvas data-role="canvas" role="img"
+                        aria-label="Grafico de puntos conectados de serologias por enfermedad y lote"></canvas>
+              </div>
+            </div>
+            <div class="ser-xenf-vacio" data-role="vacio" hidden>No hay mediciones activas para la seleccion actual.</div>
+          </div>
+        </section>
+      </article>
+    </div>
+  </div>
   </div>
 
   <!-- Modal de detalle de una evaluación -->
@@ -484,5 +589,5 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="{{ url_for('static', filename='js/serologias/personas_admin.js') }}?v=2"></script>
-<script src="{{ url_for('static', filename='js/serologias/listado.js') }}?v=26"></script>
+<script src="{{ url_for('static', filename='js/serologias/listado.js') }}?v=47"></script>
 {% endblock %}

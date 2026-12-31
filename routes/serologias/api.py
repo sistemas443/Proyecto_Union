@@ -13,6 +13,7 @@ from models.serologias import services
 from models.serologias.schemas import (
     DuplicadoError, ErrorValidacion, PDF_MAX_BYTES,
 )
+from models.serologias.services import MENSAJE_PDF_SIN_CAMPOS
 from routes.routes import login_requerido
 from routes.serologias import (
     edicion_requerida, eliminacion_requerida, serologias_bp,
@@ -86,6 +87,48 @@ def _solicitud_demasiado_grande():
             'errores': {'pdf': 'El PDF supera los 10 MB permitidos.'},
         }), 413
     return None
+
+
+@serologias_bp.route('/api/serologias/extraer-pdf', methods=['POST'])
+@serologias_bp.route('/proceso-seguimiento-lotes/serologias/api/extraer-pdf', methods=['POST'])
+@login_requerido
+@edicion_requerida
+@manejar_errores
+def api_extraer_pdf():
+    """Lee un PDF en memoria y devuelve solo los campos detectados claros.
+
+    No guarda archivos ni modifica la base de datos.
+    """
+    archivo = (
+        request.files.get('pdf')
+        or request.files.get('archivo')
+        or request.files.get('file')
+    )
+    if archivo is None:
+        archivos = list(request.files.values())
+        archivo = archivos[0] if archivos else None
+    if archivo is None or not getattr(archivo, 'filename', ''):
+        raise ErrorValidacion(
+            'Selecciona un archivo PDF para analizar.',
+            {'pdf': 'No se recibió ningún archivo PDF.'},
+        )
+    nombre = str(archivo.filename or '')
+    if not nombre.lower().strip().endswith('.pdf'):
+        raise ErrorValidacion(
+            MENSAJE_PDF_SIN_CAMPOS,
+            {'pdf': 'El archivo no es un PDF válido.'},
+        )
+    datos = archivo.stream.read(PDF_MAX_BYTES + 1)
+    archivo.stream.seek(0)
+    if not datos or len(datos) > PDF_MAX_BYTES or not datos.startswith(b'%PDF-'):
+        return jsonify({
+            'status': 'ok',
+            'campos': {},
+            'detectados': [],
+            'mensaje': services.MENSAJE_PDF_SIN_CAMPOS,
+        })
+    resultado = services.extraer_campos_pdf_medicion(datos)
+    return jsonify({'status': 'ok', **resultado})
 
 
 @serologias_bp.route('/api/serologias/semanas')
@@ -230,7 +273,7 @@ def api_vista_general():
             f"Página {pagina_actual} de {paginas} · {n_lotes} lote{'' if n_lotes == 1 else 's'}"
             f" · {totales_pagina.get('n_mediciones') or 0} mediciones"
         )
-    pill = f"{total} registro{'' if total == 1 else 's'} · {total_sueros:,} sueros"
+    pill = f"{total} registro{'' if total == 1 else 's'}"
     return jsonify({
         'status': 'ok',
         'tabla_html': tabla_html,
@@ -248,6 +291,22 @@ def api_vista_general():
         'pagina': pagina_actual,
         'paginas': paginas,
     })
+
+
+@serologias_bp.route('/api/serologias/mediciones/<int:id_medicion>/detalle')
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/mediciones/<int:id_medicion>/detalle',
+)
+@login_requerido
+@manejar_errores
+def api_detalle_medicion(id_medicion: int):
+    """Ficha completa de una medición para el modal de detalle (solo lectura)."""
+    medicion = services.obtener_medicion_detalle_json(
+        id_medicion, incluir_anulada=True,
+    )
+    if not medicion:
+        raise ErrorValidacion('La medición no existe.', codigo=404)
+    return jsonify({'status': 'ok', 'medicion': medicion})
 
 
 @serologias_bp.route('/api/serologias/mediciones/<int:id_medicion>/edicion')
@@ -293,6 +352,30 @@ def api_actualizar_medicion(id_medicion: int):
         'status': 'ok',
         'msg': 'Medición de serología actualizada correctamente.',
         'id': id_medicion,
+    })
+
+
+@serologias_bp.route(
+    '/api/serologias/mediciones/<int:id_medicion>/adjunto', methods=['DELETE'],
+)
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/mediciones/<int:id_medicion>/adjunto',
+    methods=['DELETE'],
+)
+@login_requerido
+@eliminacion_requerida
+@manejar_errores
+def api_eliminar_adjunto_medicion(id_medicion: int):
+    """Elimina el PDF adjunto de una medición activa (solo Superadmin)."""
+    usuario_id, usuario_nombre = _usuario()
+    resultado = services.eliminar_adjunto_medicion(
+        id_medicion, usuario_id, usuario_nombre,
+    )
+    return jsonify({
+        'status': 'ok',
+        'msg': 'El PDF adjunto fue eliminado y quedó registrado en auditoría.',
+        'id': id_medicion,
+        'id_adjunto': resultado.get('id_adjunto'),
     })
 
 
@@ -413,7 +496,37 @@ def api_persona_estado(tipo: str, id_registro: int):
     })
 
 
-@serologias_bp.route('/api/serologias/catalogos/<tipo>', methods=['POST'])
+@serologias_bp.route(
+    '/api/serologias/catalogos/<tipo>',
+    methods=['GET'],
+)
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/catalogos/<tipo>',
+    methods=['GET'],
+)
+@login_requerido
+@manejar_errores
+def api_listar_catalogo(tipo: str):
+    """Listado completo del catálogo con conteo real de mediciones asociadas."""
+    from models.serologias.schemas import CATALOGOS_RAPIDOS
+    clave_tipo = str(tipo or '').strip().lower()
+    definicion = CATALOGOS_RAPIDOS.get(clave_tipo)
+    return jsonify({
+        'status': 'ok',
+        'tipo': clave_tipo,
+        'etiqueta': definicion[1] if definicion else '',
+        'items': services.listar_catalogos_rapidos(clave_tipo),
+    })
+
+
+@serologias_bp.route(
+    '/api/serologias/catalogos/<tipo>',
+    methods=['POST'],
+)
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/catalogos/<tipo>',
+    methods=['POST'],
+)
 @login_requerido
 @edicion_requerida
 @manejar_errores
@@ -429,6 +542,57 @@ def api_crear_catalogo(tipo: str):
         'msg': 'Registro agregado correctamente al catálogo.',
         'data': creado,
     }), 201
+
+
+@serologias_bp.route(
+    '/api/serologias/catalogos/<tipo>/<int:id_registro>',
+    methods=['PUT', 'PATCH'],
+)
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/catalogos/<tipo>/<int:id_registro>',
+    methods=['PUT', 'PATCH'],
+)
+@login_requerido
+@edicion_requerida
+@manejar_errores
+def api_actualizar_catalogo(tipo: str, id_registro: int):
+    """Edita código/nombre y/o activa-inactiva un registro del catálogo."""
+    datos = request.get_json(silent=True)
+    if datos is None:
+        datos = request.form
+    usuario_id, usuario_nombre = _usuario()
+    actualizado = services.actualizar_catalogo_rapido(
+        tipo, id_registro, datos, usuario_id, usuario_nombre,
+    )
+    return jsonify({
+        'status': 'ok',
+        'msg': 'Registro del catálogo actualizado correctamente.',
+        'data': actualizado,
+    })
+
+
+@serologias_bp.route(
+    '/api/serologias/catalogos/<tipo>/<int:id_registro>',
+    methods=['DELETE'],
+)
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/catalogos/<tipo>/<int:id_registro>',
+    methods=['DELETE'],
+)
+@login_requerido
+@eliminacion_requerida
+@manejar_errores
+def api_eliminar_catalogo(tipo: str, id_registro: int):
+    """Elimina físicamente un registro del catálogo solo si no tiene mediciones."""
+    usuario_id, usuario_nombre = _usuario()
+    eliminado = services.eliminar_catalogo_rapido(
+        tipo, id_registro, usuario_id, usuario_nombre,
+    )
+    return jsonify({
+        'status': 'ok',
+        'msg': 'Registro eliminado correctamente del catálogo.',
+        'data': eliminado,
+    })
 
 
 @serologias_bp.route(
@@ -480,12 +644,36 @@ def api_resaltado(id_medicion: int):
 
 
 @serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/serologias-x-enfermedad',
+)
+@serologias_bp.route('/api/serologias/serologias-x-enfermedad')
+@login_requerido
+@manejar_errores
+def api_serologias_x_enfermedad():
+    """Datos en vivo de la pestaña Serologías x Enfermedad."""
+    def _param_lista(nombre):
+        clave_array = nombre + '[]'
+        presente = (nombre in request.args) or (clave_array in request.args)
+        if not presente:
+            return None
+        return request.args.getlist(nombre) + request.args.getlist(clave_array)
+
+    datos = services.obtener_serologias_x_enfermedad(
+        enfermedad_ids=_param_lista('enfermedad_ids'),
+        lote_ids=_param_lista('lote_ids'),
+        kit_id=request.args.get('kit_id'),
+    )
+    return jsonify({'status': 'ok', **datos})
+
+
+@serologias_bp.route(
     '/proceso-seguimiento-lotes/serologias/api/analisis-enfermedad-lote',
 )
 @login_requerido
 @manejar_errores
 def api_analisis_enfermedad_lote():
-    """Datos del análisis Enfermedad-Lote (solo mediciones activas)."""
+    """Datos del SEROLOGIAS-PRODUCCION (solo mediciones activas)."""
+    lote_ids_presente = ('lote_ids' in request.args) or ('lote_ids[]' in request.args)
     lote_ids = (
         request.args.getlist('lote_ids')
         + request.args.getlist('lote_ids[]')
@@ -493,7 +681,10 @@ def api_analisis_enfermedad_lote():
     datos = services.obtener_analisis_enfermedad_lote(
         enfermedad_id=request.args.get('enfermedad_id', type=int),
         lote_id=request.args.get('lote_id', type=int),
-        kit_id=request.args.get('kit_id', type=int),
+        kit_id=request.args.get('kit_id'),
         lote_ids=lote_ids,
+        lote_ids_explicitos=lote_ids_presente,
+        semana_desde=request.args.get('semana_desde'),
+        semana_hasta=request.args.get('semana_hasta'),
     )
     return jsonify({'status': 'ok', **datos})
