@@ -6,14 +6,15 @@ import psycopg2
 import psycopg2.extras
 
 from models.base import get_db_connection, parse_empty, to_float_safe
+from models.talento_humano.texto import normalizar_opcion
 
 
 class Experiencia:
     """CRUD para experiencia laboral anterior de colaboradores"""
 
     MOTIVOS_RETIRO = (
-        'Renuncia', 'Despido', 'Fin Contrato', 'Jubilación',
-        'Mutuo Acuerdo', 'Salud', 'Estudio', 'Otro'
+        'RENUNCIA', 'DESPIDO', 'FIN CONTRATO', 'JUBILACION',
+        'MUTUO ACUERDO', 'SALUD', 'ESTUDIO', 'OTRO'
     )
 
     @staticmethod
@@ -51,6 +52,7 @@ class Experiencia:
     @staticmethod
     def create(data: dict, usuario_id: int) -> int:
         """Crea nueva experiencia laboral. Retorna ID creado."""
+        data['motivo_retiro'] = normalizar_opcion(parse_empty(data.get('motivo_retiro')))
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
@@ -88,6 +90,7 @@ class Experiencia:
     @staticmethod
     def update(experiencia_id: int, data: dict, usuario_id: int) -> bool:
         """Actualiza experiencia laboral. Retorna True si éxito."""
+        data['motivo_retiro'] = normalizar_opcion(parse_empty(data.get('motivo_retiro')))
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:

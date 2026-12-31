@@ -6,13 +6,14 @@ import psycopg2
 import psycopg2.extras
 
 from models.base import get_db_connection, parse_empty, to_float_safe
+from models.talento_humano.texto import normalizar_opcion
 
 
 class Familiar:
     """CRUD para familiares/dependientes de colaboradores"""
 
     TIPOS_FAMILIAR = (
-        'Cónyuge', 'Compañero(a)', 'Hijo(a)', 'Padre', 'Madre', 'Hermano(a)', 'Otro'
+        'CONYUGE', 'COMPANERO(A)', 'HIJO(A)', 'PADRE', 'MADRE', 'HERMANO(A)', 'OTRO'
     )
     TIPOS_DOC = ('CC', 'CE', 'PAS', 'TI', 'NIT', 'RC')
 
@@ -58,6 +59,8 @@ class Familiar:
     @staticmethod
     def create(data: dict, usuario_id: int) -> int:
         """Crea nuevo familiar. Retorna ID creado."""
+        data['tipo_familiar'] = normalizar_opcion(data.get('tipo_familiar'))
+        data['tipo_documento'] = normalizar_opcion(parse_empty(data.get('tipo_documento')))
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
@@ -107,6 +110,8 @@ class Familiar:
     @staticmethod
     def update(familiar_id: int, data: dict, usuario_id: int) -> bool:
         """Actualiza familiar. Retorna True si éxito."""
+        data['tipo_familiar'] = normalizar_opcion(data.get('tipo_familiar'))
+        data['tipo_documento'] = normalizar_opcion(parse_empty(data.get('tipo_documento')))
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:

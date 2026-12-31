@@ -11,6 +11,7 @@ from PIL import Image, ImageOps
 
 from models import archivos
 from models.base import get_db_connection, parse_empty, to_float_safe
+from models.talento_humano.texto import normalizar_opcion, normalizar_lista_opciones
 import psycopg2
 import psycopg2.extras
 
@@ -24,49 +25,62 @@ class Colaborador:
     FOTO_QUALITY = 85
 
     # Tipos de documento válidos
-    TIPOS_DOC = ('CC', 'CE', 'PAS', 'TI', 'NIT')
+    TIPOS_DOC = ('CC', 'CE', 'PAS', 'TI', 'NIT', 'PPT')
     GENEROS = ('M', 'F', 'O')
-    ESTADOS_CIVILES = ('Soltero', 'Casado', 'Union Libre', 'Separado', 'Divorciado', 'Viudo')
+    ESTADOS_CIVILES = ('SOLTERO', 'CASADO', 'UNION LIBRE', 'SEPARADO', 'DIVORCIADO', 'VIUDO')
     RHS = ('O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-')
-    TIPOS_CONTRATO = ('Indefinido', 'Fijo', 'Obra', 'Aprendizaje', 'Prestacion Servicios', 'Temporal')
-    ESTADOS = ('Activo', 'Inactivo', 'Licencia', 'Suspendido', 'Retirado', 'Fallecido')
-    TIPOS_CUENTA = ('Ahorros', 'Corriente')
-    NIVELES_EDUCATIVOS = ('Ninguno', 'Primaria', 'Secundaria', 'Tecnico', 'Tecnologo', 'Profesional',
-                          'Especializacion', 'Maestria', 'Doctorado')
-    ETNIAS = ('Ninguna', 'Indigena', 'Raizal', 'Palenquero', 'Negro/Afro', 'ROM', 'Otro')
-    PAISES = ('Colombia', 'Venezuela', 'Ecuador', 'Peru', 'Panama', 'Otro')
+    TIPOS_CONTRATO = ('INDEFINIDO', 'FIJO', 'OBRA', 'APRENDIZAJE', 'PRESTACION SERVICIOS', 'TEMPORAL')
+    ESTADOS = ('ACTIVO', 'RETIRADO')
+    TIPOS_CUENTA = ('AHORROS', 'CORRIENTE')
+    NIVELES_EDUCATIVOS = ('NINGUNO', 'PRIMARIA', 'SECUNDARIA', 'TECNICO', 'TECNOLOGO', 'PROFESIONAL',
+                          'ESPECIALIZACION', 'MAESTRIA', 'DOCTORADO')
+    ETNIAS = ('NINGUNA', 'INDIGENA', 'RAIZAL', 'PALENQUERO', 'NEGRO/AFRO', 'ROM', 'OTRO')
+    PAISES = ('COLOMBIA', 'VENEZUELA', 'ECUADOR', 'PERU', 'PANAMA', 'OTRO')
 
     # --- NUEVAS LISTAS PARA CAMPOS ADICIONALES ---
-    TIPOS_VINCULACION = ('Empleado', 'Contratista', 'Aprendiz', 'Practicante', 'Temporal', 'Misionero')
+    TIPOS_VINCULACION = ('EMPLEADO', 'CONTRATISTA', 'APRENDIZ', 'PRACTICANTE', 'TEMPORAL', 'MISIONERO')
     CLASES_RIESGO_ARL = ('1', '2', '3', '4', '5')
-    TIPOS_VINCULACION_CONTRATO = ('Empleado', 'Contratista', 'Aprendiz', 'Practicante', 'Temporal', 'Misionero')
-    TIPOS_EXAMEN = ('Ingreso', 'Periódico', 'Retiro', 'Cambio Cargo', 'Post Incapacidad', 'Post Licencia')
-    RESULTADOS_EXAMEN = ('Apto', 'Apto con Restricciones', 'No Apto')
-    RIESGOS_CARDIOVASCULAR = ('Bajo', 'Moderado', 'Alto', 'Muy Alto')
-    TIPOS_DISCAPACIDAD = ('Física', 'Sensorial', 'Mental', 'Múltiple', 'Otra')
-    TIPOS_VIVIENDA = ('Propia', 'Arriendo', 'Familiar', 'Empresa', 'Otra')
-    TIPOS_INMUEBLE = ('Casa', 'Apartamento', 'Finca', 'Habitación', 'Otro')
-    TRANSPORTES = ('Propio', 'Público', 'Empresa', 'Mixto', 'Bicicleta', 'Caminando')
-    TIPOS_VACUNA = ('COVID', 'Influenza', 'Hepatitis B', 'Tétanos', 'Fiebre Amarilla')
-    RESULTADOS_VISUAL = ('Normal', 'Con Corrección', 'Anormal')
-    RESULTADOS_AUDITIVO = ('Normal', 'Hipoacusia Leve', 'Hipoacusia Moderada', 'Hipoacusia Severa', 'Anormal')
-    RESULTADOS_ESPIROMETRIA = ('Normal', 'Obstructivo Leve', 'Obstructivo Moderado', 'Obstructivo Severo', 'Restrictivo', 'Anormal')
-    RESULTADOS_RX = ('Normal', 'Anormal')
-    RESULTADOS_COVID = ('Positivo', 'Negativo', 'No Realizada')
-    TIPOS_CAPACITACION = ('Altura', 'Espacios Confinados', 'Manipulación Alimentos', 'Bioseguridad',
-                          'HACCP', 'BPM', 'Primeros Auxilios', 'Brigadas Emergencia',
-                          'Manejo Extintores', 'Evacuación', 'Trabajo Seguro', 'Uso EPP',
-                          'Manejo Residuos', 'Control Plagas', 'Bienestar Animal', 'Otro')
-    MOTIVOS_RETIRO = ('Renuncia', 'Despido', 'Fin Contrato', 'Jubilación', 'Mutuo Acuerdo', 'Salud', 'Estudio', 'Otro')
-    TIPOS_FAMILIAR = ('Cónyuge', 'Compañero(a)', 'Hijo(a)', 'Padre', 'Madre', 'Hermano(a)', 'Otro')
+    TIPOS_VINCULACION_CONTRATO = ('EMPLEADO', 'CONTRATISTA', 'APRENDIZ', 'PRACTICANTE', 'TEMPORAL', 'MISIONERO')
+    TIPOS_EXAMEN = ('INGRESO', 'PERIODICO', 'RETIRO', 'CAMBIO CARGO', 'POST INCAPACIDAD', 'POST LICENCIA')
+    RESULTADOS_EXAMEN = ('APTO', 'APTO CON RESTRICCIONES', 'NO APTO')
+    RIESGOS_CARDIOVASCULAR = ('BAJO', 'MODERADO', 'ALTO', 'MUY ALTO')
+    TIPOS_DISCAPACIDAD = ('FISICA', 'SENSORIAL', 'MENTAL', 'MULTIPLE', 'OTRA')
+    TIPOS_VIVIENDA = ('PROPIA', 'ARRIENDO', 'FAMILIAR', 'EMPRESA', 'OTRA')
+    TIPOS_INMUEBLE = ('CASA', 'APARTAMENTO', 'FINCA', 'HABITACION', 'OTRO')
+    TRANSPORTES = ('PROPIO', 'PUBLICO', 'EMPRESA', 'MIXTO', 'BICICLETA', 'CAMINANDO')
+    TIPOS_VACUNA = ('COVID', 'INFLUENZA', 'HEPATITIS B', 'TETANOS', 'FIEBRE AMARILLA')
+    RESULTADOS_VISUAL = ('NORMAL', 'CON CORRECCION', 'ANORMAL')
+    RESULTADOS_AUDITIVO = ('NORMAL', 'HIPOACUSIA LEVE', 'HIPOACUSIA MODERADA', 'HIPOACUSIA SEVERA', 'ANORMAL')
+    RESULTADOS_ESPIROMETRIA = ('NORMAL', 'OBSTRUCTIVO LEVE', 'OBSTRUCTIVO MODERADO', 'OBSTRUCTIVO SEVERO', 'RESTRICTIVO', 'ANORMAL')
+    RESULTADOS_RX = ('NORMAL', 'ANORMAL')
+    RESULTADOS_COVID = ('POSITIVO', 'NEGATIVO', 'NO REALIZADA')
+    TIPOS_CAPACITACION = ('ALTURA', 'ESPACIOS CONFINADOS', 'MANIPULACION ALIMENTOS', 'BIOSEGURIDAD',
+                          'HACCP', 'BPM', 'PRIMEROS AUXILIOS', 'BRIGADAS EMERGENCIA',
+                          'MANEJO EXTINTORES', 'EVACUACION', 'TRABAJO SEGURO', 'USO EPP',
+                          'MANEJO RESIDUOS', 'CONTROL PLAGAS', 'BIENESTAR ANIMAL', 'OTRO')
+    MOTIVOS_RETIRO = ('RENUNCIA', 'DESPIDO', 'FIN CONTRATO', 'JUBILACION', 'MUTUO ACUERDO', 'SALUD', 'ESTUDIO', 'OTRO')
+    TIPOS_FAMILIAR = ('CONYUGE', 'COMPANERO(A)', 'HIJO(A)', 'PADRE', 'MADRE', 'HERMANO(A)', 'OTRO')
     TIPOS_DOC_FAMILIAR = ('CC', 'CE', 'PAS', 'TI', 'NIT', 'RC')
+
+    # Columnas que almacenan opciones de lista: se normalizan (MAYÚSCULAS, sin tilde)
+    CAMPOS_OPCION = (
+        'tipo_doc', 'genero', 'estado_civil', 'zona', 'sede_planta', 'tipo_contrato',
+        'tipo_vinculacion', 'estado', 'tipo_cuenta', 'nivel_educativo', 'pais_origen',
+        'etnia', 'tipo_vivienda', 'tipo_vivienda_detalle', 'transporte_tipo',
+        'ciudad', 'departamento', 'area', 'lugar_expedicion_doc',
+        'lugar_nacimiento_ciudad', 'lugar_nacimiento_departamento', 'lugar_nacimiento_pais',
+        'nacionalidad', 'eps', 'arl', 'fondo_pension', 'fondo_cesantias',
+        'caja_compensacion', 'banco', 'talla_camisa', 'talla_pantalon', 'talla_botas',
+        'talla_casco',
+    )
+    CAMPOS_OPCION_LISTA = ('tipo_discapacidad', 'servicios_publicos')
 
     @staticmethod
     def _mapear_campos_adicionales(data: dict) -> dict:
         """Mapea campos adicionales con parse_empty y tipos correctos"""
         mapped = {}
         campos_fecha = (
-            'fecha_expedicion_doc', 'fecha_vencimiento_doc', 'fecha_nacimiento', 'fecha_ingreso',
+            'fecha_expedicion_doc', 'fecha_nacimiento', 'fecha_ingreso',
             'fecha_ultimo_examen_medico',
             'examen_visual_fecha', 'examen_auditivo_fecha',
             'espirometria_fecha',
@@ -90,6 +104,10 @@ class Colaborador:
                 mapped[campo] = parse_empty(valor, cast_int=True)
             elif campo in campos_bool:
                 mapped[campo] = bool(valor) if valor not in (None, '', '0', 0) else False
+            elif campo in Colaborador.CAMPOS_OPCION_LISTA:
+                mapped[campo] = normalizar_lista_opciones(parse_empty(valor))
+            elif campo in Colaborador.CAMPOS_OPCION:
+                mapped[campo] = normalizar_opcion(parse_empty(valor))
             else:
                 mapped[campo] = parse_empty(valor)
         return mapped
@@ -196,9 +214,11 @@ class Colaborador:
                 offset = (pagina - 1) * por_pagina
                 cur.execute(f"""
                     SELECT 
-                        c.id, c.tipo_doc, c.num_doc, c.nombre_completo, c.cargo, c.area,
-                        c.eps, c.arl,
-                        c.estado, c.fecha_ingreso, c.foto_perfil,
+                        c.*,
+                        EXTRACT(YEAR FROM AGE(CURRENT_DATE, c.fecha_nacimiento))::int AS edad,
+                        EXTRACT(YEAR FROM AGE(CURRENT_DATE, c.fecha_ingreso))::int AS antiguedad_anios,
+                        (EXTRACT(YEAR FROM AGE(CURRENT_DATE, c.fecha_ingreso)) * 12
+                         + EXTRACT(MONTH FROM AGE(CURRENT_DATE, c.fecha_ingreso)))::int AS antiguedad_meses,
                         COUNT(DISTINCT d.id) FILTER (WHERE d.eliminado_en IS NULL) AS total_documentos,
                         COUNT(DISTINCT d.id) FILTER (WHERE d.eliminado_en IS NULL AND d.fecha_vencimiento < CURRENT_DATE) AS docs_vencidos,
                         COUNT(DISTINCT e.id) AS total_estudios,
@@ -257,66 +277,62 @@ class Colaborador:
         columna_usuario = 'actualizado_por' if es_actualizacion else 'creado_por'
         return [
             # --- Datos base ---
-            ('tipo_doc', data['tipo_doc']),
+            ('tipo_doc', normalizar_opcion(data['tipo_doc'])),
             ('num_doc', data['num_doc']),
             ('primer_nombre', data['primer_nombre']),
             ('segundo_nombre', parse_empty(data.get('segundo_nombre'))),
             ('primer_apellido', data['primer_apellido']),
             ('segundo_apellido', parse_empty(data.get('segundo_apellido'))),
             ('fecha_nacimiento', parse_empty(data.get('fecha_nacimiento'))),
-            ('genero', parse_empty(data.get('genero'))),
-            ('estado_civil', parse_empty(data.get('estado_civil'))),
+            ('genero', normalizar_opcion(parse_empty(data.get('genero')))),
+            ('estado_civil', normalizar_opcion(parse_empty(data.get('estado_civil')))),
             ('rh', parse_empty(data.get('rh'))),
             ('correo_personal', parse_empty(data.get('correo_personal'))),
             ('celular', parse_empty(data.get('celular'))),
             ('telefono', parse_empty(data.get('telefono'))),
             ('direccion', parse_empty(data.get('direccion'))),
-            ('ciudad', parse_empty(data.get('ciudad'))),
-            ('departamento', parse_empty(data.get('departamento'))),
-            ('zona', parse_empty(data.get('zona'))),
+            ('ciudad', normalizar_opcion(parse_empty(data.get('ciudad')))),
+            ('departamento', normalizar_opcion(parse_empty(data.get('departamento')))),
+            ('zona', normalizar_opcion(parse_empty(data.get('zona')))),
             ('contacto_emergencia_nombre', parse_empty(data.get('contacto_emergencia_nombre'))),
             ('contacto_emergencia_telefono', parse_empty(data.get('contacto_emergencia_telefono'))),
             ('contacto_emergencia_parentesco', parse_empty(data.get('contacto_emergencia_parentesco'))),
             ('cargo', parse_empty(data.get('cargo'))),
-            ('area', parse_empty(data.get('area'))),
+            ('area', normalizar_opcion(parse_empty(data.get('area')))),
             ('centro_costo', parse_empty(data.get('centro_costo'))),
             ('jefe_inmediato_id', parse_empty(data.get('jefe_inmediato_id'), cast_int=True)),
-            ('tipo_contrato', parse_empty(data.get('tipo_contrato'))),
+            ('tipo_contrato', normalizar_opcion(parse_empty(data.get('tipo_contrato')))),
             ('fecha_ingreso', parse_empty(data.get('fecha_ingreso'))),
-            ('estado', data.get('estado', 'Activo')),
-            ('eps', parse_empty(data.get('eps'))),
-            ('arl', parse_empty(data.get('arl'))),
-            ('fondo_pension', parse_empty(data.get('fondo_pension'))),
-            ('fondo_cesantias', parse_empty(data.get('fondo_cesantias'))),
-            ('caja_compensacion', parse_empty(data.get('caja_compensacion'))),
-            ('banco', parse_empty(data.get('banco'))),
-            ('tipo_cuenta', parse_empty(data.get('tipo_cuenta'))),
+            ('estado', normalizar_opcion(parse_empty(data.get('estado', 'ACTIVO'))) or 'ACTIVO'),
+            ('eps', normalizar_opcion(parse_empty(data.get('eps')))),
+            ('arl', normalizar_opcion(parse_empty(data.get('arl')))),
+            ('fondo_pension', normalizar_opcion(parse_empty(data.get('fondo_pension')))),
+            ('fondo_cesantias', normalizar_opcion(parse_empty(data.get('fondo_cesantias')))),
+            ('caja_compensacion', normalizar_opcion(parse_empty(data.get('caja_compensacion')))),
+            ('banco', normalizar_opcion(parse_empty(data.get('banco')))),
+            ('tipo_cuenta', normalizar_opcion(parse_empty(data.get('tipo_cuenta')))),
             ('numero_cuenta', parse_empty(data.get('numero_cuenta'))),
-            ('nivel_educativo', parse_empty(data.get('nivel_educativo'))),
+            ('nivel_educativo', normalizar_opcion(parse_empty(data.get('nivel_educativo')))),
             ('profesion_oficio', parse_empty(data.get('profesion_oficio'))),
             ('estrato', parse_empty(data.get('estrato'), cast_int=True)),
             ('sisben', parse_empty(data.get('sisben'))),
             ('discapacidad', data.get('discapacidad', False)),
             ('victima_conflicto', data.get('victima_conflicto', False)),
-            ('pais_origen', parse_empty(data.get('pais_origen', 'Colombia'))),
-            ('etnia', parse_empty(data.get('etnia'))),
+            ('pais_origen', normalizar_opcion(parse_empty(data.get('pais_origen', 'COLOMBIA')))),
+            ('etnia', normalizar_opcion(parse_empty(data.get('etnia')))),
             ('comunidad_lgtbi', data.get('comunidad_lgtbi', False)),
             ('foto_perfil', foto_rel),
             (columna_usuario, usuario_id),
 
             # --- Identificación ---
-            ('lugar_expedicion_doc', ce.get('lugar_expedicion_doc')),
+            ('lugar_expedicion_doc', normalizar_opcion(ce.get('lugar_expedicion_doc'))),
             ('fecha_expedicion_doc', ce.get('fecha_expedicion_doc')),
-            ('fecha_vencimiento_doc', ce.get('fecha_vencimiento_doc')),
 
             # --- Datos personales ---
-            ('lugar_nacimiento_ciudad', ce.get('lugar_nacimiento_ciudad')),
-            ('lugar_nacimiento_departamento', ce.get('lugar_nacimiento_departamento')),
-            ('lugar_nacimiento_pais', ce.get('lugar_nacimiento_pais')),
-            ('nacionalidad', ce.get('nacionalidad')),
-            ('grupo_sanguineo', ce.get('grupo_sanguineo')),
-            ('factor_rh', ce.get('factor_rh')),
-            ('religion', ce.get('religion')),
+            ('lugar_nacimiento_ciudad', normalizar_opcion(ce.get('lugar_nacimiento_ciudad'))),
+            ('lugar_nacimiento_departamento', normalizar_opcion(ce.get('lugar_nacimiento_departamento'))),
+            ('lugar_nacimiento_pais', normalizar_opcion(ce.get('lugar_nacimiento_pais'))),
+            ('nacionalidad', normalizar_opcion(ce.get('nacionalidad'))),
             ('nombre_conyuge', ce.get('nombre_conyuge')),
             ('documento_conyuge', ce.get('documento_conyuge')),
             ('telefono_conyuge', ce.get('telefono_conyuge')),
@@ -333,19 +349,19 @@ class Colaborador:
             ('contacto_emergencia2_correo', ce.get('contacto_emergencia2_correo')),
 
             # --- Laboral ---
-            ('sede_planta', ce.get('sede_planta')),
-            ('tipo_vinculacion', ce.get('tipo_vinculacion')),
+            ('sede_planta', normalizar_opcion(ce.get('sede_planta'))),
+            ('tipo_vinculacion', normalizar_opcion(ce.get('tipo_vinculacion'))),
             ('clase_riesgo_arl', ce.get('clase_riesgo_arl')),
 
             # --- Sociodemográfico ---
             ('num_hijos', ce.get('num_hijos')),
             ('num_dependientes_economicos', ce.get('num_dependientes_economicos')),
-            ('tipo_vivienda', ce.get('tipo_vivienda')),
-            ('tipo_vivienda_detalle', ce.get('tipo_vivienda_detalle')),
-            ('servicios_publicos', ce.get('servicios_publicos')),
+            ('tipo_vivienda', normalizar_opcion(ce.get('tipo_vivienda'))),
+            ('tipo_vivienda_detalle', normalizar_opcion(ce.get('tipo_vivienda_detalle'))),
+            ('servicios_publicos', normalizar_lista_opciones(ce.get('servicios_publicos'))),
             ('tiene_servicios_publicos', ce.get('tiene_servicios_publicos', False)),
             ('tiene_internet', ce.get('tiene_internet', False)),
-            ('transporte_tipo', ce.get('transporte_tipo')),
+            ('transporte_tipo', normalizar_opcion(ce.get('transporte_tipo'))),
             ('tiempo_traslado_minutos', ce.get('tiempo_traslado_minutos')),
             ('desplazado', ce.get('desplazado')),
             ('registro_unico_victimas', ce.get('registro_unico_victimas')),
@@ -353,29 +369,18 @@ class Colaborador:
             ('certificado_discapacidad_porcentaje', ce.get('certificado_discapacidad_porcentaje')),
             ('certificado_discapacidad_entidad', ce.get('certificado_discapacidad_entidad')),
             ('certificado_discapacidad_vencimiento', ce.get('certificado_discapacidad_vencimiento')),
-            ('tipo_discapacidad', ce.get('tipo_discapacidad')),
+            ('tipo_discapacidad', normalizar_lista_opciones(ce.get('tipo_discapacidad'))),
 
             # --- Salud ocupacional ---
-            ('fecha_ultimo_examen_medico', ce.get('fecha_ultimo_examen_medico')),
-            ('tipo_ultimo_examen', ce.get('tipo_ultimo_examen')),
-            ('resultado_examen', ce.get('resultado_examen')),
-            ('restricciones_medicas', ce.get('restricciones_medicas')),
-            ('alergias_conocidas', ce.get('alergias_conocidas')),
-            ('medicamentos_uso_continuo', ce.get('medicamentos_uso_continuo')),
-            ('enfermedades_cronicas', ce.get('enfermedades_cronicas')),
-            ('factor_riesgo_cardiovascular', ce.get('factor_riesgo_cardiovascular')),
-            ('examen_visual_fecha', ce.get('examen_visual_fecha')),
-            ('examen_visual_resultado', ce.get('examen_visual_resultado')),
-            ('examen_auditivo_fecha', ce.get('examen_auditivo_fecha')),
-            ('examen_auditivo_resultado', ce.get('examen_auditivo_resultado')),
-            ('espirometria_fecha', ce.get('espirometria_fecha')),
-            ('espirometria_resultado', ce.get('espirometria_resultado')),
+            # Los exámenes médicos viven en `colaborador_examenes_medicos` (pestaña
+            # Salud Ocupacional). Las columnas históricas de `colaboradores` se
+            # mantienen como espejo del último examen desde `ExamenMedico`.
 
             # --- Tallas ---
-            ('talla_camisa', ce.get('talla_camisa')),
-            ('talla_pantalon', ce.get('talla_pantalon')),
-            ('talla_botas', ce.get('talla_botas')),
-            ('talla_casco', ce.get('talla_casco')),
+            ('talla_camisa', normalizar_opcion(ce.get('talla_camisa'))),
+            ('talla_pantalon', normalizar_opcion(ce.get('talla_pantalon'))),
+            ('talla_botas', normalizar_opcion(ce.get('talla_botas'))),
+            ('talla_casco', normalizar_opcion(ce.get('talla_casco'))),
         ]
 
     @staticmethod
@@ -519,13 +524,13 @@ class Colaborador:
 
     @staticmethod
     def toggle_estado(colaborador_id: int) -> tuple[bool, str | None]:
-        """Alterna estado Activo <-> Inactivo. Retorna (ok, nuevo_estado)"""
+        """Alterna estado Activo <-> Retirado. Retorna (ok, nuevo_estado)"""
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
                 cur.execute("""
                     UPDATE colaboradores 
-                    SET estado = CASE WHEN estado = 'Activo' THEN 'Inactivo' ELSE 'Activo' END,
+                    SET estado = CASE WHEN estado = 'ACTIVO' THEN 'RETIRADO' ELSE 'ACTIVO' END,
                         actualizado_en = CURRENT_TIMESTAMP
                     WHERE id = %s AND eliminado_en IS NULL
                     RETURNING estado
@@ -548,7 +553,7 @@ class Colaborador:
                     SELECT id, nombre_completo, cargo, area, num_doc
                     FROM colaboradores
                     WHERE eliminado_en IS NULL
-                      AND estado = 'Activo'
+                      AND estado = 'ACTIVO'
                       AND (nombre_completo ILIKE %s OR num_doc ILIKE %s)
                 """
                 params = [f"%{termino}%", f"%{termino}%"]

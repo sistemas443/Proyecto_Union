@@ -181,7 +181,7 @@ class Desempeno:
                 sql = """
                     SELECT id, nombre_completo, cargo, area, num_doc
                     FROM colaboradores
-                    WHERE eliminado_en IS NULL AND estado = 'Activo'
+                    WHERE eliminado_en IS NULL AND estado = 'ACTIVO'
                 """
                 params = []
                 if area:

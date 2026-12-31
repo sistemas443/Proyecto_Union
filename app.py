@@ -500,6 +500,13 @@ def create_app():
     except Exception as error:
         print(f'[CLASIFICACION ETAPA 1] No se pudo verificar el esquema: {error}')
 
+    # Talento Humano: historial de exámenes médicos ocupacionales (idempotente)
+    try:
+        from models.talento_humano.salud_ocupacional import asegurar_esquema as asegurar_esquema_salud_oc
+        asegurar_esquema_salud_oc()
+    except Exception as error:
+        print(f'[SALUD OCUPACIONAL] No se pudo verificar el esquema: {error}')
+
     return app
 
 # Instancia global (usada por run.py y servidores WSGI)

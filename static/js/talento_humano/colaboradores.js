@@ -11,10 +11,12 @@ let tomSelectLugarExpedicion = null;
 let modalCapacitacionUI = null;
 let modalExperienciaUI = null;
 let modalFamiliarUI = null;
+let modalExamenMedicoUI = null;
 let colaboradorActualId = null;
 let cacheCapacitaciones = [];
 let cacheExperiencia = [];
 let cacheFamiliares = [];
+let cacheExamenes = [];
 
 // ============================================================
 // INICIALIZACIÓN
@@ -40,11 +42,20 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // FILTROS DROPDOWN (cambio -> recargar con query params)
-    ['filtroEstado', 'filtroArea', 'filtroCargo'].forEach(id => {
+    // FILTROS (cambio -> recargar con query params)
+    ['filtroArea', 'filtroCargo'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', aplicarFiltrosUrl);
     });
+    const chkEstado = document.getElementById('filtroEstado');
+    if (chkEstado) {
+        chkEstado.addEventListener('change', function () {
+            const lbl = document.getElementById('filtroEstadoLabel');
+            // switch encendido (verde) = ACTIVO; apagado = RETIRADO
+            if (lbl) lbl.textContent = this.checked ? 'ACTIVO' : 'RETIRADO';
+            aplicarFiltrosUrl();
+        });
+    }
 
     // BOTONES ACCIÓN TABLA (delegación de eventos)
     document.addEventListener('click', function (e) {
@@ -52,6 +63,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (btnEditar) {
             const id = btnEditar.getAttribute('data-id');
             abrirModalEditar(id);
+            return;
+        }
+        // Clic en cualquier parte de la fila -> abrir modal de edición
+        // (salvo que se haya hecho clic en un botón, switch o enlace de la fila)
+        const fila = e.target.closest('tr[data-id]');
+        if (fila && !e.target.closest('button, a, input, label, .switch-comp, .acciones-group')) {
+            abrirModalEditar(fila.getAttribute('data-id'));
         }
     });
 
@@ -156,11 +174,14 @@ function filtrarTabla() {
 
 function aplicarFiltrosUrl() {
     const params = new URLSearchParams(window.location.search);
-    ['filtroEstado', 'filtroArea', 'filtroCargo'].forEach(id => {
-        const val = document.getElementById(id).value;
+    ['filtroArea', 'filtroCargo'].forEach(id => {
+        const el = document.getElementById(id);
+        const val = el ? el.value : '';
         if (val) params.set(id.replace('filtro', '').toLowerCase(), val);
         else params.delete(id.replace('filtro', '').toLowerCase());
     });
+    const chkEstado = document.getElementById('filtroEstado');
+    params.set('estado', chkEstado && chkEstado.checked ? 'activo' : 'retirado');
     params.set('pagina', '1');
     window.location.href = `${window.location.pathname}?${params.toString()}`;
 }
@@ -616,13 +637,14 @@ function abrirBuscarJefe() {
 }
 
 // ============================================================
-// TOGGLE ESTADO (ACTIVO/INACTIVO)
+// TOGGLE ESTADO (ACTIVO / RETIRADO) - switch
 // ============================================================
-function toggleEstado(id) {
-    const fila = document.querySelector(`[data-id="${id}"]`);
-    const estadoActual = fila?.querySelector('.badge-estado')?.textContent?.trim() || 'Activo';
-    const nuevoEstado = estadoActual === 'Activo' ? 'Inactivo' : 'Activo';
-    const accion = nuevoEstado === 'Activo' ? 'activar' : 'desactivar';
+function toggleEstado(id, chk) {
+    // switch encendido = ACTIVO, apagado = RETIRADO
+    const nuevoEstado = chk && chk.checked ? 'ACTIVO' : 'RETIRADO';
+    const accion = nuevoEstado === 'ACTIVO' ? 'activar' : 'retirar';
+
+    const revertir = () => { if (chk) chk.checked = !chk.checked; };
 
     Swal.fire({
         title: `¿${accion.charAt(0).toUpperCase() + accion.slice(1)} colaborador?`,
@@ -634,17 +656,21 @@ function toggleEstado(id) {
         confirmButtonText: `Sí, ${accion}`,
         cancelButtonText: 'Cancelar'
     }).then(result => {
-        if (result.isConfirmed) {
-            fetch(`/talento_humano/api/colaboradores/toggle/${id}`, { method: 'POST' })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.status === 'ok') {
-                        window.location.reload();
-                    } else {
-                        Swal.fire('Error', data.msg || 'No se pudo cambiar el estado', 'error');
-                    }
-                });
-        }
+        if (!result.isConfirmed) { revertir(); return; }
+        fetch(`/talento_humano/api/colaboradores/toggle/${id}`, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'ok') {
+                    window.location.reload();
+                } else {
+                    revertir();
+                    Swal.fire('Error', data.msg || 'No se pudo cambiar el estado', 'error');
+                }
+            })
+            .catch(() => {
+                revertir();
+                Swal.fire('Error', 'Error de conexión', 'error');
+            });
     });
 }
 
@@ -1056,7 +1082,7 @@ function guardarNuevaTalla(boton) {
 
 // ============================================================
 // CATÁLOGOS DE TEXTO LIBRE
-// (departamento, ciudad, nacimiento, nacionalidad, religión,
+// (departamento, ciudad, nacimiento, nacionalidad,
 //  área, fondos, caja de compensación y banco)
 // Cada campo tiene su propia tabla y su propio endpoint.
 // ============================================================
@@ -1068,7 +1094,6 @@ const CATALOGOS_TH = {
     departamento_nacimiento: { select: 'form_lugar_nac_depto',   etiqueta: 'Departamento de nacimiento', campo: 'lugar_nacimiento_departamento', nombre_label: 'Nombre del departamento' },
     pais_nacimiento:         { select: 'form_lugar_nac_pais',    etiqueta: 'País de nacimiento',         campo: 'lugar_nacimiento_pais',         nombre_label: 'Nombre del país' },
     nacionalidad:            { select: 'form_nacionalidad',      etiqueta: 'Nacionalidad',              nombre_label: 'Nombre de la nacionalidad' },
-    religion:                { select: 'form_religion',          etiqueta: 'Religión',                  nombre_label: 'Nombre de la religión' },
     area:                    { select: 'form_area',              etiqueta: 'Área',                      nombre_label: 'Nombre del área' },
     lugar_expedicion:        { select: 'form_lugar_expedicion_doc', campo: 'lugar_expedicion_doc', etiqueta: 'Lugar de expedición', nombre_label: 'Nombre del lugar' },
     fondo_pension:           { select: 'form_fondo_pension',     etiqueta: 'Fondo de pensión',          nombre_label: 'Nombre del fondo' },
@@ -1422,7 +1447,7 @@ function activarTabColaborador(tabId) {
 }
 
 function actualizarAvisosPestanas() {
-    ['tabCapacitaciones', 'tabExperiencia', 'tabFamiliares', 'tabDocumentos'].forEach(id => {
+    ['tabCapacitaciones', 'tabExperiencia', 'tabFamiliares', 'tabSaludOcupacional', 'tabDocumentos'].forEach(id => {
         const aviso = document.getElementById('aviso_' + id);
         if (aviso) aviso.classList.toggle('d-none', !!colaboradorActualId);
     });
@@ -1432,10 +1457,12 @@ function reiniciarPestanasAuxiliares() {
     cacheCapacitaciones = [];
     cacheExperiencia = [];
     cacheFamiliares = [];
+    cacheExamenes = [];
     cacheDocumentos = [];
     renderCapacitaciones();
     renderExperiencia();
     renderFamiliares();
+    renderExamenes();
     renderDocumentos();
     renderChecklistDocumentos({});
     cerrarFormDocumento();
@@ -1448,6 +1475,7 @@ function cargarPestanasAuxiliares() {
     cargarCapacitaciones();
     cargarExperiencia();
     cargarFamiliares();
+    cargarExamenes();
     cargarDocumentos();
 }
 
@@ -1632,6 +1660,204 @@ function eliminarCapacitacion(id) {
                 if (data.status === 'ok') {
                     cargarCapacitaciones();
                     Swal.fire('Eliminada', 'La capacitación fue eliminada', 'success');
+                } else {
+                    Swal.fire('Error', data.msg || 'No se pudo eliminar', 'error');
+                }
+            })
+            .catch(() => Swal.fire('Error', 'Error de conexión', 'error'));
+    });
+}
+
+// ============================================================
+// SALUD OCUPACIONAL - EXÁMENES MÉDICOS OCUPACIONALES
+// ============================================================
+function cargarExamenes() {
+    const id = colaboradorActualId;
+    if (!id) { cacheExamenes = []; renderExamenes(); return; }
+    fetch(`/talento_humano/api/colaboradores/${id}/examenes-medicos`)
+        .then(r => r.json())
+        .then(data => {
+            if (Number(id) !== Number(colaboradorActualId)) return;
+            cacheExamenes = data.examenes || [];
+            renderExamenes();
+        })
+        .catch(() => { cacheExamenes = []; renderExamenes(); });
+}
+
+function renderExamenes() {
+    const tb = document.getElementById('tbodyExamenes');
+    if (!tb) return;
+    if (!cacheExamenes.length) { filaVacia('tbodyExamenes', 7); return; }
+
+    const badgeResultado = (r) => {
+        if (!r) return '—';
+        let cls = 'bg-secondary-subtle text-dark';
+        if (r === 'APTO') cls = 'bg-success-subtle text-dark';
+        else if (r === 'APTO CON RESTRICCIONES') cls = 'bg-warning-subtle text-dark';
+        else if (r === 'NO APTO') cls = 'bg-danger-subtle text-dark';
+        return `<span class="badge ${cls}">${esc(r)}</span>`;
+    };
+    const recortar = (txt, n) => {
+        const t = txt || '';
+        return t.length > n ? `<span title="${esc(t)}">${esc(t.substring(0, n))}…</span>` : (esc(t) || '—');
+    };
+    const complementarios = (e) => {
+        const partes = [];
+        if (e.examen_visual_resultado || e.examen_visual_fecha) {
+            partes.push('Visual: ' + (e.examen_visual_resultado || fmtFecha(e.examen_visual_fecha)));
+        }
+        if (e.examen_auditivo_resultado || e.examen_auditivo_fecha) {
+            partes.push('Auditivo: ' + (e.examen_auditivo_resultado || fmtFecha(e.examen_auditivo_fecha)));
+        }
+        if (e.espirometria_resultado || e.espirometria_fecha) {
+            partes.push('Espirometría: ' + (e.espirometria_resultado || fmtFecha(e.espirometria_fecha)));
+        }
+        return partes.length ? recortar(partes.join(' · '), 45) : '—';
+    };
+
+    tb.innerHTML = cacheExamenes.map(e => `<tr>
+            <td class="fw-semibold text-nowrap">${fmtFecha(e.fecha_examen)}</td>
+            <td><span class="badge bg-secondary-subtle text-dark">${esc(e.tipo_examen)}</span></td>
+            <td>${badgeResultado(e.resultado)}</td>
+            <td>${esc(e.factor_riesgo_cardiovascular) || '—'}</td>
+            <td>${recortar(e.restricciones_medicas, 30)}</td>
+            <td>${complementarios(e)}</td>
+            <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1 me-1" title="Editar"
+                    onclick="editarExamenMedico(${e.id})"><i class='bx bx-edit'></i></button>
+                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" title="Eliminar"
+                    onclick="eliminarExamenMedico(${e.id})"><i class='bx bx-trash'></i></button>
+            </td>
+        </tr>`).join('');
+}
+
+const CAMPOS_MODAL_EXAMEN = [
+    'ex_id', 'ex_fecha', 'ex_tipo', 'ex_resultado', 'ex_riesgo',
+    'ex_restricciones', 'ex_alergias', 'ex_medicamentos', 'ex_cronicas', 'ex_observaciones',
+    'ex_visual_fecha', 'ex_visual_res', 'ex_auditivo_fecha', 'ex_auditivo_res',
+    'ex_espiro_fecha', 'ex_espiro_res'
+];
+
+function abrirModalExamenMedico() {
+    if (!colaboradorActualId) {
+        Swal.fire('Atención', 'Guarde primero el colaborador para registrar exámenes médicos.', 'info');
+        return;
+    }
+    const el = document.getElementById('modalExamenMedico');
+    if (!modalExamenMedicoUI) modalExamenMedicoUI = new bootstrap.Modal(el);
+
+    CAMPOS_MODAL_EXAMEN.forEach(i => {
+        const f = document.getElementById(i);
+        if (f) f.value = '';
+    });
+
+    if (modalColaboradorUI) modalColaboradorUI.hide();
+    setTimeout(() => modalExamenMedicoUI.show(), 250);
+}
+
+function editarExamenMedico(id) {
+    const e = cacheExamenes.find(x => Number(x.id) === Number(id));
+    if (!e) return;
+    abrirModalExamenMedico();
+    document.getElementById('ex_id').value = e.id;
+    document.getElementById('ex_fecha').value = (e.fecha_examen || '').substring(0, 10);
+    document.getElementById('ex_tipo').value = e.tipo_examen || '';
+    document.getElementById('ex_resultado').value = e.resultado || '';
+    document.getElementById('ex_riesgo').value = e.factor_riesgo_cardiovascular || '';
+    document.getElementById('ex_restricciones').value = e.restricciones_medicas || '';
+    document.getElementById('ex_alergias').value = e.alergias_conocidas || '';
+    document.getElementById('ex_medicamentos').value = e.medicamentos_uso_continuo || '';
+    document.getElementById('ex_cronicas').value = e.enfermedades_cronicas || '';
+    document.getElementById('ex_observaciones').value = e.observaciones || '';
+    document.getElementById('ex_visual_fecha').value = (e.examen_visual_fecha || '').substring(0, 10);
+    document.getElementById('ex_visual_res').value = e.examen_visual_resultado || '';
+    document.getElementById('ex_auditivo_fecha').value = (e.examen_auditivo_fecha || '').substring(0, 10);
+    document.getElementById('ex_auditivo_res').value = e.examen_auditivo_resultado || '';
+    document.getElementById('ex_espiro_fecha').value = (e.espirometria_fecha || '').substring(0, 10);
+    document.getElementById('ex_espiro_res').value = e.espirometria_resultado || '';
+}
+
+function guardarExamenMedico() {
+    const id = document.getElementById('ex_id').value;
+    const val = (i) => {
+        const f = document.getElementById(i);
+        return f ? f.value.trim() : '';
+    };
+    const payload = {
+        fecha_examen: val('ex_fecha') || null,
+        tipo_examen: val('ex_tipo'),
+        resultado: val('ex_resultado') || null,
+        factor_riesgo_cardiovascular: val('ex_riesgo') || null,
+        restricciones_medicas: val('ex_restricciones') || null,
+        alergias_conocidas: val('ex_alergias') || null,
+        medicamentos_uso_continuo: val('ex_medicamentos') || null,
+        enfermedades_cronicas: val('ex_cronicas') || null,
+        observaciones: val('ex_observaciones') || null,
+        examen_visual_fecha: val('ex_visual_fecha') || null,
+        examen_visual_resultado: val('ex_visual_res') || null,
+        examen_auditivo_fecha: val('ex_auditivo_fecha') || null,
+        examen_auditivo_resultado: val('ex_auditivo_res') || null,
+        espirometria_fecha: val('ex_espiro_fecha') || null,
+        espirometria_resultado: val('ex_espiro_res') || null
+    };
+
+    if (!payload.fecha_examen || !payload.tipo_examen) {
+        Swal.fire('Campos requeridos', 'Indique la fecha y el tipo de examen.', 'warning');
+        return;
+    }
+
+    const btn = document.getElementById('btnGuardarExamenMedico');
+    const html = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
+
+    const url = id
+        ? `/talento_humano/api/examenes-medicos/${id}`
+        : `/talento_humano/api/colaboradores/${colaboradorActualId}/examenes-medicos`;
+
+    fetch(url, {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = html;
+            if (data.status === 'ok') {
+                if (modalExamenMedicoUI) modalExamenMedicoUI.hide();
+                cargarExamenes();
+                volverAlColaborador('tabSaludOcupacional');
+            } else {
+                Swal.fire('Error', data.msg || 'No se pudo guardar el examen médico', 'error');
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = html;
+            Swal.fire('Error', 'Error de conexión', 'error');
+        });
+}
+
+function eliminarExamenMedico(id) {
+    const e = cacheExamenes.find(x => Number(x.id) === Number(id));
+    Swal.fire({
+        title: '¿Eliminar examen médico?',
+        text: e ? `${fmtFecha(e.fecha_examen)} · ${e.tipo_examen}` : '',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#97271C',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, eliminar',
+        cancelButtonText: 'Cancelar'
+    }).then(res => {
+        if (!res.isConfirmed) return;
+        fetch(`/talento_humano/api/examenes-medicos/${id}`, { method: 'DELETE' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'ok') {
+                    cargarExamenes();
+                    Swal.fire('Eliminado', 'El examen médico fue eliminado', 'success');
                 } else {
                     Swal.fire('Error', data.msg || 'No se pudo eliminar', 'error');
                 }
@@ -1962,10 +2188,10 @@ function eliminarFamiliar(id) {
 // DOCUMENTOS DEL COLABORADOR
 // ============================================================
 const DOCS_OBLIGATORIOS = [
-    'Contrato', 'Hoja de Vida', 'Examenes Medicos', 'Certificado Laboral',
-    'Curso Capacitacion', 'Carne Vacunacion', 'ARL', 'EPS', 'Fondo Pension',
-    'Fondo Cesantias', 'Cuenta Bancaria', 'Licencia Conduccion', 'Pasaporte',
-    'Antecedentes Penales'
+    'CONTRATO', 'HOJA DE VIDA', 'EXAMENES MEDICOS', 'CERTIFICADO LABORAL',
+    'CURSO CAPACITACION', 'CARNE VACUNACION', 'ARL', 'EPS', 'FONDO PENSION',
+    'FONDO CESANTIAS', 'CUENTA BANCARIA', 'LICENCIA CONDUCCION', 'PASAPORTE',
+    'ANTECEDENTES PENALES'
 ];
 
 let cacheDocumentos = [];

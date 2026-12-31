@@ -153,7 +153,7 @@ class EvaluacionesProgramadas:
                 sql = """
                     SELECT id, nombre_completo, num_doc, cargo, area, fecha_ingreso
                     FROM colaboradores
-                    WHERE eliminado_en IS NULL AND estado = 'Activo'
+                    WHERE eliminado_en IS NULL AND estado = 'ACTIVO'
                 """
                 params = []
                 if area:
