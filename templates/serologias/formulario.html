@@ -3,7 +3,7 @@
 {% block title %}{{ 'Editar medición' if modo == 'editar' else 'Nueva medición' }} · Serologías — Avícola San Martín{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=46">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=52">
 {% endblock %}
 
 {% block content %}
@@ -36,10 +36,13 @@
         data-url-crear="{{ url_for('serologias.api_crear_medicion') }}"
         data-url-editar="{{ url_for('serologias.api_actualizar_medicion', id_medicion=existente.id) if existente else '' }}"
         data-url-nueva="{{ url_for('serologias.nueva') }}"
+        data-url-listado="{{ url_for('serologias.listado') }}"
         data-url-catalogo-enfermedad="{{ url_for('serologias.api_crear_catalogo', tipo='enfermedad') }}"
         data-url-catalogo-laboratorio="{{ url_for('serologias.api_crear_catalogo', tipo='laboratorio') }}"
         data-url-catalogo-kit="{{ url_for('serologias.api_crear_catalogo', tipo='kit') }}"
         data-url-extraer-pdf="{{ url_for('serologias.api_extraer_pdf') }}"
+        data-url-lote-historico="{{ url_for('serologias.api_lote_historico_reciente', id_lote=0) }}"
+        data-url-verificar-duplicado="{{ url_for('serologias.api_verificar_duplicado') }}"
         data-fecha-max="{{ fecha_max }}"
         data-fecha-hoy="{{ fecha_max }}"
         data-fecha-registro-hoy="{{ fecha_registro_hoy }}"
@@ -50,6 +53,54 @@
 
     <input type="hidden" name="id_medicion" id="serIdMedicion" value="{{ existente.id if existente else '' }}">
 
+    <!-- BLOQUE SUPERIOR: LOTE + HISTÓRICOS | ADJUNTAR PDF -->
+    <section class="ser-top-grid" aria-label="Lote, historial reciente y adjunto PDF">
+      <div class="ser-top-left">
+        <section class="ser-card ser-lote-card" aria-labelledby="serTituloLotePrincipal">
+          <div class="ser-card-head ser-lote-card-head">
+            <span class="ser-step" aria-hidden="true"><i class='bx bx-package'></i></span>
+            <div>
+              <h2 id="serTituloLotePrincipal">Lote</h2>
+              <p>Selecciona el lote de la medición. La semana se sugiere automáticamente con la fecha base del lote.</p>
+            </div>
+          </div>
+        <div class="ser-field">
+          <label class="ser-label" for="serLote">Lote <span class="ser-req" aria-hidden="true">*</span></label>
+          <div class="lote-picker">
+            <select id="serLote" name="id_lote" class="form-select ser-input" data-lote-picker required>
+              <option value="">-- Seleccione un lote --</option>
+              {% for l in lotes %}
+              <option value="{{ l.id }}"
+                      data-etiqueta="{{ l.lote }}"
+                      data-estado="{{ l.estado or 'ACTIVO' }}"
+                      data-prefijo="{{ l.prefijo or 'Otros' }}"
+                      data-fecha="{{ l.fecha_base or '' }}"
+                      data-variedad="{{ l.variedad or '' }}"
+                      data-empresa="{{ l.empresa or '' }}"
+                      data-granja="{{ l.granja or '' }}"
+                      data-galpon="{{ l.galpon or '' }}"
+                      {% if valores.id_lote == (l.id|string) %}selected{% endif %}>LOTE {{ l.lote }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="ser-error" data-error-for="id_lote" aria-live="polite"></div>
+        </div>
+
+        </section>
+        <section class="ser-card ser-historico-card" id="serLoteHistorico" aria-labelledby="serTituloHistorico">
+          <div class="ser-card-head ser-historico-head">
+            <span class="ser-step" aria-hidden="true"><i class='bx bx-history'></i></span>
+            <div>
+              <h2 id="serTituloHistorico">Últimas mediciones del lote</h2>
+              <p id="serHistoricoSubtitulo">Selecciona un lote para ver sus últimas mediciones.</p>
+            </div>
+          </div>
+          <div class="ser-historico-body" id="serLoteHistoricoBody" aria-live="polite">
+            <div class="ser-historico-empty" id="serHistoricoVacio">Selecciona un lote para ver sus últimas mediciones</div>
+          </div>
+        </section>
+      </div>
+      <div class="ser-top-right">
     <!-- PASO INICIAL: PDF COMO PRIMER CAMPO DEL FORMULARIO -->
     <section class="ser-card ser-pdf-first" aria-labelledby="serTituloPdf">
       <div class="ser-card-head ser-pdf-first-head">
@@ -67,6 +118,7 @@
           <div class="ser-help">Se valida extensión .pdf, MIME application/pdf y cabecera %PDF-. En edición, si seleccionas otro archivo reemplaza el actual.</div>
           <div class="ser-error" data-error-for="pdf" aria-live="polite"></div>
           <div class="ser-pdf-feedback" id="serPdfAutocompletado" role="status" aria-live="polite" hidden></div>
+          <div class="ser-dup-alert" id="serDuplicadoAviso" role="alert" hidden></div>
         </div>
 
         <div class="ser-field ser-contexto-pdf">
@@ -93,6 +145,9 @@
             {% endif %}
           </div>
         </div>
+      </div>
+    </section>
+
       </div>
     </section>
 
@@ -165,28 +220,6 @@
           </select>
           <div class="ser-help">Sede donde se tomó la muestra (catálogo compartido Lourdes / Vargas).</div>
           <div class="ser-error" data-error-for="granja_sede" aria-live="polite"></div>
-        </div>
-
-        <div class="ser-field">
-          <label class="ser-label" for="serLote">Lote <span class="ser-req" aria-hidden="true">*</span></label>
-          <div class="lote-picker">
-            <select id="serLote" name="id_lote" class="form-select ser-input" data-lote-picker required>
-              <option value="">-- Seleccione un lote --</option>
-              {% for l in lotes %}
-              <option value="{{ l.id }}"
-                      data-etiqueta="{{ l.lote }}"
-                      data-estado="{{ l.estado or 'ACTIVO' }}"
-                      data-prefijo="{{ l.prefijo or 'Otros' }}"
-                      data-fecha="{{ l.fecha_base or '' }}"
-                      data-variedad="{{ l.variedad or '' }}"
-                      data-empresa="{{ l.empresa or '' }}"
-                      data-granja="{{ l.granja or '' }}"
-                      data-galpon="{{ l.galpon or '' }}"
-                      {% if valores.id_lote == (l.id|string) %}selected{% endif %}>LOTE {{ l.lote }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="ser-error" data-error-for="id_lote" aria-live="polite"></div>
         </div>
 
         <div class="ser-field">
@@ -326,14 +359,6 @@
           <div class="ser-error" data-error-for="id_tecnico" aria-live="polite"></div>
         </div>
 
-        <div class="ser-field ser-obs-compact">
-          <label class="ser-label" for="serObservaciones">Observaciones</label>
-          <textarea class="form-control ser-input ser-textarea" id="serObservaciones" name="observaciones"
-                    maxlength="500" rows="2"
-                    placeholder="Notas opcionales de la medición…">{{ valores.observaciones }}</textarea>
-          <div class="ser-counter"><span id="serObsContador">{{ valores.observaciones|length }}</span>/500</div>
-          <div class="ser-error" data-error-for="observaciones" aria-live="polite"></div>
-        </div>
       </div>
 
       <div class="ser-form-subhead">
@@ -343,7 +368,7 @@
         </div>
       </div>
 
-      <div class="ser-grid ser-grid-compact">
+      <div class="ser-grid ser-metricas-row" role="group" aria-label="Resultados numéricos y observaciones">
         <div class="ser-field">
           <label class="ser-label" for="serMediaG">MediaG / PG <span class="ser-req" aria-hidden="true">*</span></label>
           <input type="number" class="form-control ser-input" id="serMediaG" name="media_g"
@@ -374,6 +399,15 @@
                  value="{{ valores.maximo }}" min="0" step="0.01" inputmode="decimal" required
                  placeholder="0.00">
           <div class="ser-error" data-error-for="maximo" aria-live="polite"></div>
+        </div>
+
+        <div class="ser-field ser-obs-compact">
+          <label class="ser-label" for="serObservaciones">Observaciones</label>
+          <textarea class="form-control ser-input ser-textarea" id="serObservaciones" name="observaciones"
+                    maxlength="500" rows="1"
+                    placeholder="Notas opcionales de la medición…">{{ valores.observaciones }}</textarea>
+          <div class="ser-counter"><span id="serObsContador">{{ valores.observaciones|length }}</span>/500</div>
+          <div class="ser-error" data-error-for="observaciones" aria-live="polite"></div>
         </div>
       </div>
 
@@ -416,6 +450,9 @@
           <p>Negativas + positivas debe coincidir con el total de sueros del histograma. La media aritmética y la desviación estándar son opcionales.</p>
         </div>
       </div>
+
+      <input type="hidden" id="serMuestrasDudosas" name="muestras_dudosas"
+             value="{{ valores.muestras_dudosas }}">
 
       <div class="ser-grid ser-grid-compact">
         <div class="ser-field">
@@ -460,12 +497,7 @@
         <i class='bx bx-x'></i> Cancelar
       </a>
       <div class="ser-form-actions-right">
-        <button type="submit" class="ser-btn ser-btn-secondary" id="btnGuardarOtra"
-                name="modo_guardado" value="mismo_lote">
-          <i class='bx bx-repeat'></i> Guardar y cargar otra del mismo lote
-        </button>
-        <button type="submit" class="ser-btn ser-btn-primary" id="btnGuardar"
-                name="modo_guardado" value="limpiar">
+        <button type="submit" class="ser-btn ser-btn-primary" id="btnGuardar">
           <i class='bx bx-save'></i> Guardar
         </button>
       </div>
@@ -527,5 +559,5 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/necropsias/catalogo_select.js') }}"></script>
 <script src="{{ url_for('static', filename='js/serologias/personas_admin.js') }}?v=2"></script>
-<script src="{{ url_for('static', filename='js/serologias/formulario.js') }}?v=16"></script>
+<script src="{{ url_for('static', filename='js/serologias/formulario.js') }}?v=22"></script>
 {% endblock %}

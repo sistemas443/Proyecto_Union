@@ -21,6 +21,7 @@ from routes.serologias import (
 LOTES_POR_PAGINA = 10
 MIMETYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 MIMETYPE_PDF = 'application/pdf'
+LIMITE_SOLICITUD_EXPORTACION_PDF = 96 * 1024 * 1024
 
 
 def _respuesta_validacion_400(mensaje: str):
@@ -226,43 +227,6 @@ def nueva():
     )
 
 
-@serologias_bp.route('/proceso-seguimiento-lotes/serologias/<int:id_medicion>/editar')
-@login_requerido
-def editar(id_medicion: int):
-    """Formulario manual en modo edición de una medición activa."""
-    redireccion = _redirigir_si_sin_edicion()
-    if redireccion:
-        return redireccion
-
-    existente = services.obtener_medicion_edicion(id_medicion)
-    if not existente:
-        flash('La medición solicitada no existe.', 'warning')
-        return redirect(url_for('serologias.listado'))
-    if existente.get('anulado_en'):
-        flash('No se puede editar una medición anulada.', 'warning')
-        return redirect(url_for('serologias.listado'))
-
-    lotes = services.listar_lotes_selector()
-    catalogos = services.listar_catalogos_formulario(existente)
-    valores = services.valores_formulario(existente)
-    hoy_obj = _hoy_colombia()
-    return render_template(
-        'serologias/formulario.html',
-        modo='editar',
-        existente=existente,
-        valores=valores,
-        lotes=lotes,
-        catalogos=catalogos,
-        fecha_max=hoy_obj.isoformat(),
-        fecha_registro=_fecha_registro_display(existente),
-        fecha_registro_hoy=hoy_obj.strftime('%d/%m/%Y'),
-        puede_editar=True,
-        puede_eliminar=puede_eliminar(),
-        puede_anular=puede_eliminar(),
-        tab_activa='formulario',
-    )
-
-
 @serologias_bp.route('/proceso-seguimiento-lotes/serologias/adjunto/<int:id_adjunto>')
 @login_requerido
 def adjunto(id_adjunto: int):
@@ -347,6 +311,11 @@ def exportar_pdf():
 @login_requerido
 def exportar_vista_pdf():
     """Genera el PDF horizontal de SEROLOGIAS-PRODUCCION o X ENFERMEDAD."""
+    if (request.content_length or 0) > LIMITE_SOLICITUD_EXPORTACION_PDF:
+        return jsonify({
+            'status': 'error',
+            'msg': 'La solicitud de exportación supera el tamaño permitido.',
+        }), 413
     payload = request.get_json(silent=True) or {}
     try:
         contenido = services.exportar_reporte_grafico_pdf(payload)

@@ -43,7 +43,7 @@ COMMENT ON COLUMN public.serologia_medicion.max_resaltado IS
 
 -- ----------------------------------------------------------------------------
 -- 2. Vista de lectura actualizada con pg_resaltado, min_resaltado y max_resaltado.
---    Mantiene fuera muestras_dudosas, cutoff_sp y estado.
+--    Conserva muestras_dudosas y cutoff_sp que inline_edicion ya agrego a la vista.
 -- ----------------------------------------------------------------------------
 DROP VIEW IF EXISTS public.vw_serologia_medicion;
 
@@ -111,7 +111,9 @@ SELECT
     qd.nombre AS quien_diligencia_nombre,
     tec.nombre AS tecnico_nombre,
     adj.id AS id_adjunto,
-    adj.nombre_original AS adjunto_nombre
+    adj.nombre_original AS adjunto_nombre,
+    m.muestras_dudosas,
+    m.cutoff_sp
 FROM public.serologia_medicion m
 JOIN public.cabecera_lotes l ON l.id = m.id_lote
 LEFT JOIN public.empresas e ON e.id = l.empresa_id
@@ -123,6 +125,6 @@ LEFT JOIN public.catalogo_responsables tec ON tec.id = m.id_tecnico
 LEFT JOIN public.serologia_adjunto adj ON adj.id_medicion = m.id;
 
 COMMENT ON VIEW public.vw_serologia_medicion IS
-    'Vista de mediciones con lote, empresa, catálogos, personas y resaltados PG/MIN/MAX; excluye columnas retiradas de la captura.';
+    'Vista de mediciones con lote, empresa, catálogos, personas, resaltados PG/MIN/MAX, dudosas y cut-off; excluye columnas retiradas de la captura.';
 
 COMMIT;

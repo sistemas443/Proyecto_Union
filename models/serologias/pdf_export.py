@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import io
 import zlib
 from datetime import datetime
 from typing import Any, Iterable, Mapping
@@ -22,6 +23,10 @@ MARGIN_X = 16.0
 TABLE_BOTTOM = 566.0
 ROW_H = 14.0
 HEADER_H = 20.0
+MAX_GRAFICOS_PDF = 24
+MAX_IMAGEN_PDF_BYTES = 8 * 1024 * 1024
+MAX_TOTAL_IMAGENES_PDF_BYTES = 64 * 1024 * 1024
+MAX_IMAGEN_DIMENSION = 12000
 
 COLOR_BLACK = (0.05, 0.05, 0.05)
 COLOR_WHITE = (1.0, 1.0, 1.0)
@@ -684,45 +689,77 @@ def construir_pdf_listado_general(
     return escritor.construir()
 
 
-def _decodificar_imagen_jpeg(data_url: Any) -> tuple[bytes, int, int]:
-    """Decodifica una imagen JPEG data URL enviada por el navegador."""
+def _decodificar_imagen(data_url: Any) -> tuple[bytes, int, int]:
+    """Decodifica una imagen JPEG o PNG enviada por el navegador."""
     texto = str(data_url or '').strip()
     if not texto or ',' not in texto or ';base64' not in texto[:80]:
         raise ErrorValidacion('La imagen del gráfico no es válida.')
     cabecera, contenido_b64 = texto.split(',', 1)
-    if 'image/jpeg' not in cabecera.lower() and 'image/jpg' not in cabecera.lower():
-        raise ErrorValidacion('El gráfico debe exportarse en formato JPEG.')
+    cabecera_inf = cabecera.lower()
+    es_jpeg = 'image/jpeg' in cabecera_inf or 'image/jpg' in cabecera_inf
+    es_png = 'image/png' in cabecera_inf
+    if not (es_jpeg or es_png):
+        raise ErrorValidacion('El gráfico debe exportarse en formato JPEG o PNG.')
     try:
         datos = base64.b64decode(contenido_b64, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise ErrorValidacion('No se pudo decodificar la imagen del gráfico.') from exc
-    if len(datos) < 4 or datos[:2] != b'\xff\xd8' or len(datos) > 8 * 1024 * 1024:
-        raise ErrorValidacion('La imagen del gráfico JPEG no es válida o supera el límite.')
-    # Obtiene dimensiones reales del JPEG (SOF0/SOF2).
-    width = height = 0
-    i = 2
-    while i + 9 < len(datos):
-        if datos[i] != 0xFF:
-            i += 1
-            continue
-        marcador = datos[i + 1]
-        if marcador in (0xD8, 0xD9):
-            i += 2
-            continue
-        if i + 4 > len(datos):
-            break
-        longitud = int.from_bytes(datos[i + 2:i + 4], 'big')
-        if marcador in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
-            if i + 9 <= len(datos):
-                height = int.from_bytes(datos[i + 5:i + 7], 'big')
-                width = int.from_bytes(datos[i + 7:i + 9], 'big')
-            break
-        if longitud <= 0:
-            break
-        i += 2 + longitud
-    if width <= 0 or height <= 0:
-        raise ErrorValidacion('No se pudieron leer las dimensiones del gráfico.')
-    return datos, width, height
+    if len(datos) < 8 or len(datos) > MAX_IMAGEN_PDF_BYTES:
+        raise ErrorValidacion('La imagen del gráfico no es válida o supera el límite de 8 MB.')
+
+    if es_jpeg:
+        if datos[:2] != b'\xff\xd8':
+            raise ErrorValidacion('La imagen del gráfico JPEG no es válida.')
+        width = height = 0
+        i = 2
+        while i + 9 < len(datos):
+            if datos[i] != 0xFF:
+                i += 1
+                continue
+            marcador = datos[i + 1]
+            if marcador in (0xD8, 0xD9):
+                i += 2
+                continue
+            if i + 4 > len(datos):
+                break
+            longitud = int.from_bytes(datos[i + 2:i + 4], 'big')
+            if marcador in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                if i + 9 <= len(datos):
+                    height = int.from_bytes(datos[i + 5:i + 7], 'big')
+                    width = int.from_bytes(datos[i + 7:i + 9], 'big')
+                break
+            if longitud <= 0:
+                break
+            i += 2 + longitud
+        if width <= 0 or height <= 0 or width > MAX_IMAGEN_DIMENSION or height > MAX_IMAGEN_DIMENSION:
+            raise ErrorValidacion('No se pudieron leer las dimensiones del gráfico.')
+        return datos, width, height
+
+    if datos[:8] != b'\x89PNG\r\n\x1a\n':
+        raise ErrorValidacion('La imagen del gráfico PNG no es válida.')
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise ErrorValidacion('El soporte de imágenes PNG no est? disponible en el servidor.') from exc
+    try:
+        with Image.open(io.BytesIO(datos)) as imagen:
+            if str(imagen.format or '').upper() != 'PNG':
+                raise ErrorValidacion('La imagen del gráfico PNG no es válida.')
+            ancho, alto = imagen.size
+            if ancho <= 0 or alto <= 0 or ancho > MAX_IMAGEN_DIMENSION or alto > MAX_IMAGEN_DIMENSION:
+                raise ErrorValidacion('Las dimensiones de la imagen del gráfico no son válidas.')
+            if imagen.mode != 'RGB':
+                imagen = imagen.convert('RGB')
+            salida = io.BytesIO()
+            imagen.save(salida, format='JPEG', quality=92, optimize=True)
+            convertido = salida.getvalue()
+    except ErrorValidacion:
+        raise
+    except Exception as exc:
+        raise ErrorValidacion('No se pudo procesar la imagen PNG del gráfico.') from exc
+    if not convertido or len(convertido) > MAX_IMAGEN_PDF_BYTES:
+        raise ErrorValidacion('La imagen PNG convertida supera el límite permitido.')
+    return convertido, int(ancho), int(alto)
 
 
 def construir_pdf_graficos(
@@ -730,7 +767,12 @@ def construir_pdf_graficos(
     *,
     generado_en: datetime | None = None,
 ) -> bytes:
-    """Construye un PDF horizontal y claro para los reportes de gráficos."""
+    """Construye un PDF horizontal claro para los reportes de gráficos.
+
+    Soporta hasta 24 bloques/páginas por exportación. La primera página lleva
+    la cabecera completa; las continuaciones usan una cabecera compacta para
+    aprovechar el alto de la hoja A4 horizontal.
+    """
     datos = dict(reporte or {})
     momento = generado_en or datetime.now()
     vista = str(datos.get('vista') or '').strip().lower()
@@ -757,20 +799,26 @@ def construir_pdf_graficos(
     metricas = metricas[:10]
 
     graficos = []
-    for indice, bruto in enumerate((datos.get('graficos') or [])[:4]):
+    total_imagenes_bytes = 0
+    for indice, bruto in enumerate((datos.get('graficos') or [])[:MAX_GRAFICOS_PDF]):
         if not isinstance(bruto, Mapping):
             continue
         imagen = bruto.get('imagen')
         if not imagen:
             continue
-        datos_img, ancho_img, alto_img = _decodificar_imagen_jpeg(imagen)
+        datos_img, ancho_img, alto_img = _decodificar_imagen(imagen)
+        total_imagenes_bytes += len(datos_img)
+        if total_imagenes_bytes > MAX_TOTAL_IMAGENES_PDF_BYTES:
+            raise ErrorValidacion('El tamaño total de las imágenes del PDF supera el máximo permitido.')
         titulo_grafico = str(bruto.get('titulo') or f'Gráfico {indice + 1}').strip()[:100]
+        subtitulo = str(bruto.get('subtitulo') or '').strip()[:160]
         filtros_grafico = [
             str(item).strip() for item in (bruto.get('filtros') or [])
             if str(item or '').strip()
         ][:8]
         graficos.append({
             'titulo': titulo_grafico,
+            'subtitulo': subtitulo,
             'filtros': filtros_grafico,
             'datos': datos_img,
             'width': ancho_img,
@@ -779,6 +827,7 @@ def construir_pdf_graficos(
     if not graficos:
         graficos = [{
             'titulo': 'Sin gráfico activo',
+            'subtitulo': '',
             'filtros': [],
             'datos': b'',
             'width': 0,
@@ -786,79 +835,111 @@ def construir_pdf_graficos(
         }]
 
     escritor = _EscritorPDF()
+    margen_x = 12.0
     lineas_filtros = []
     for filtro in filtros:
-        lineas_filtros.extend(_envolver_texto(filtro, max_caracteres=170))
+        lineas_filtros.extend(_envolver_texto(filtro, max_caracteres=182))
     lineas_metricas = []
     if metricas:
         texto_metricas = ' · '.join(
             f'{etiqueta}: {valor}' if etiqueta else valor
             for etiqueta, valor in metricas
         )
-        lineas_metricas = _envolver_texto(texto_metricas, max_caracteres=170)
+        lineas_metricas = _envolver_texto(texto_metricas, max_caracteres=182)
     total_paginas = len(graficos)
     for numero, grafico in enumerate(graficos, start=1):
         escritor.nueva_pagina()
         escritor.rect(0, 0, PAGE_W, PAGE_H, relleno=COLOR_WHITE)
-        escritor.texto(MARGIN_X, 18.0, titulo, fuente='F2', tam=12.0, color=COLOR_BLACK)
-        escritor.texto(
-            MARGIN_X, 27.5,
-            f'Generado: {momento:%d/%m/%Y %H:%M} · Reporte horizontal · '
-            f'Página {numero} de {total_paginas}',
-            tam=6.4, color=COLOR_MUTED,
-        )
-        y = 38.0
-        for linea in lineas_filtros:
-            escritor.texto(MARGIN_X, y, linea, tam=6.2, color=COLOR_MUTED)
-            y += 7.5
-        for linea in lineas_metricas:
-            escritor.texto(MARGIN_X, y, linea, fuente='F2', tam=6.5, color=COLOR_BLACK)
+        es_primera = numero == 1
+        escritor.texto(margen_x, 17.0, titulo, fuente='F2', tam=11.5, color=COLOR_BLACK)
+        if es_primera:
+            escritor.texto(
+                margen_x, 25.5,
+                f'Generado: {momento:%d/%m/%Y %H:%M} · Reporte horizontal · '
+                f'Página {numero} de {total_paginas}',
+                tam=6.2, color=COLOR_MUTED,
+            )
+            y = 34.5
+            for linea in lineas_filtros:
+                escritor.texto(margen_x, y, linea, tam=6.0, color=COLOR_MUTED)
+                y += 6.8
+            for linea in lineas_metricas:
+                escritor.texto(margen_x, y, linea, fuente='F2', tam=6.3, color=COLOR_BLACK)
+                y += 7.2
+            escritor.linea(margen_x, y - 1.5, PAGE_W - margen_x, y - 1.5,
+                           color=COLOR_BLACK, grosor=0.7)
+            y += 6.5
+            escritor.texto(margen_x, y, grafico['titulo'], fuente='F2', tam=8.8)
+            y += 8.5
+            if grafico['subtitulo']:
+                escritor.texto(margen_x, y, grafico['subtitulo'], fuente='F2', tam=7.8,
+                               color=COLOR_BLACK)
+                y += 8.0
+            for linea in grafico['filtros']:
+                for envuelta in _envolver_texto(linea, max_caracteres=188):
+                    escritor.texto(margen_x, y, envuelta, tam=5.8, color=COLOR_MUTED)
+                    y += 6.5
+            y += 2.5
+        else:
+            # Continuación compacta: título, filtros resumidos y subtítulo.
+            resumen = []
+            if filtros:
+                resumen.extend(filtros)
+            if grafico['filtros']:
+                resumen.extend(
+                    filtro for filtro in grafico['filtros']
+                    if filtro not in filtros
+                )
+            y = 25.0
+            if resumen:
+                for linea in _envolver_texto(' · '.join(resumen), max_caracteres=245):
+                    escritor.texto(margen_x, y, linea, tam=5.6, color=COLOR_MUTED)
+                    y += 6.2
+            escritor.linea(margen_x, y - 1.0, PAGE_W - margen_x, y - 1.0,
+                           color=COLOR_BLACK, grosor=0.6)
+            y += 5.0
+            escritor.texto(margen_x, y, grafico['titulo'], fuente='F2', tam=8.5)
             y += 8.0
-        escritor.linea(MARGIN_X, y - 2.0, PAGE_W - MARGIN_X, y - 2.0,
-                       color=COLOR_BLACK, grosor=0.7)
-        y += 8.0
-        escritor.texto(MARGIN_X, y, grafico['titulo'], fuente='F2', tam=9.0)
-        y += 9.0
-        for linea in grafico['filtros']:
-            for envuelta in _envolver_texto(linea, max_caracteres=175):
-                escritor.texto(MARGIN_X, y, envuelta, tam=6.0, color=COLOR_MUTED)
-                y += 7.0
-        y += 4.0
-        pie_y = PAGE_H - 14.0
-        disponible_alto = max(60.0, pie_y - 12.0 - y)
-        disponible_ancho = PAGE_W - MARGIN_X * 2.0
+            if grafico['subtitulo']:
+                escritor.texto(margen_x, y, grafico['subtitulo'], fuente='F2', tam=7.8,
+                               color=COLOR_BLACK)
+                y += 7.8
+            y += 2.0
+        pie_y = PAGE_H - 12.0
+        disponible_alto = max(60.0, pie_y - 6.0 - y)
+        disponible_ancho = PAGE_W - margen_x * 2.0
         if grafico['datos']:
             ancho = disponible_ancho
             alto = ancho * grafico['height'] / grafico['width']
             if alto > disponible_alto:
                 alto = disponible_alto
                 ancho = alto * grafico['width'] / grafico['height']
-            x = MARGIN_X + (disponible_ancho - ancho) / 2.0
-            escritor.rect(x - 1.5, y - 1.5, ancho + 3.0, alto + 3.0,
+            x = margen_x + (disponible_ancho - ancho) / 2.0
+            escritor.rect(x - 1.2, y - 1.2, ancho + 2.4, alto + 2.4,
                           relleno=COLOR_WHITE, borde=COLOR_GRID, grosor=0.4)
             escritor.imagen_jpeg(
                 x, y, ancho, alto, grafico['datos'],
                 grafico['width'], grafico['height'],
             )
         else:
-            escritor.rect(MARGIN_X, y, disponible_ancho, min(120.0, disponible_alto),
+            escritor.rect(margen_x, y, disponible_ancho, min(120.0, disponible_alto),
                           relleno=COLOR_WHITE, borde=COLOR_GRID, grosor=0.4)
             escritor.texto(
-                MARGIN_X + 10.0, y + 24.0,
+                margen_x + 10.0, y + 24.0,
                 'No hay un gráfico activo para los filtros seleccionados.',
                 tam=9.0, color=COLOR_MUTED,
             )
-        escritor.linea(MARGIN_X, PAGE_H - 20.0, PAGE_W - MARGIN_X, PAGE_H - 20.0,
+        escritor.linea(margen_x, PAGE_H - 17.0, PAGE_W - margen_x, PAGE_H - 17.0,
                        color=COLOR_GRID, grosor=0.4)
         escritor.texto(
-            MARGIN_X, PAGE_H - 11.0,
+            margen_x, PAGE_H - 9.0,
             'Sistema Avícola San Martín · Módulo Serologías · data_vargas',
-            tam=5.8, color=COLOR_MUTED,
+            tam=5.6, color=COLOR_MUTED,
         )
         escritor.texto(
-            PAGE_W - MARGIN_X - 70.0, PAGE_H - 11.0,
+            PAGE_W - margen_x - 70.0, PAGE_H - 9.0,
             f'Página {numero} de {total_paginas}',
-            tam=5.8, color=COLOR_MUTED,
+            tam=5.6, color=COLOR_MUTED,
         )
     return escritor.construir()
 

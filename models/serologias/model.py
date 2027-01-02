@@ -426,39 +426,93 @@ def obtener_lote(id_lote: int, cur) -> dict | None:
 
 
 def buscar_duplicado(cur, datos: dict, excluir_id: int | None = None) -> dict | None:
-    """Busca una medición activa que choque con la llave lógica."""
+    """Busca una medición activa que choque con la llave lógica.
+
+    La llave de unicidad es (id_lote, semana, id_enfermedad,
+    código/historia normalizado). No incluye sububicación ni kit ELISA.
+    """
     sql = """
-        SELECT m.id, m.fecha, m.semana, m.codigo_historia, m.id_lote,
-               m.id_enfermedad, m.id_kit, m.id_laboratorio,
-               l.lote, enf.nombre AS enfermedad_nombre, kit.nombre AS kit_nombre
+        SELECT m.id, m.fecha, m.creado_en, m.semana, m.codigo_historia,
+               m.id_lote, m.id_enfermedad, m.id_kit, m.id_laboratorio,
+               l.lote, enf.codigo AS enfermedad_codigo,
+               enf.nombre AS enfermedad_nombre, kit.nombre AS kit_nombre
         FROM public.serologia_medicion m
         JOIN public.cabecera_lotes l ON l.id = m.id_lote
         JOIN public.serologia_enfermedad enf ON enf.id = m.id_enfermedad
         LEFT JOIN public.serologia_kit kit ON kit.id = m.id_kit
         WHERE m.anulado_en IS NULL
-          AND upper(btrim(m.codigo_historia)) = upper(btrim(%s))
           AND m.id_lote = %s
-          AND coalesce(upper(btrim(m.sububicacion_galpon)), '') =
-              coalesce(upper(btrim(%s)), '')
           AND m.semana = %s
           AND m.id_enfermedad = %s
-          AND m.id_kit IS NOT DISTINCT FROM %s
+          AND upper(btrim(coalesce(m.codigo_historia, ''))) =
+              upper(btrim(coalesce(%s, '')))
     """
     params: list[Any] = [
-        datos['codigo_historia'], datos['id_lote'], datos.get('sububicacion_galpon') or '',
-        datos['semana'], datos['id_enfermedad'], datos['id_kit'],
+        datos['id_lote'], datos['semana'], datos['id_enfermedad'],
+        datos.get('codigo_historia') or '',
     ]
     if excluir_id is not None:
         sql += ' AND m.id <> %s'
         params.append(excluir_id)
-    sql += ' LIMIT 1'
+    sql += ' ORDER BY m.fecha DESC NULLS LAST, m.creado_en DESC, m.id DESC LIMIT 1'
     cur.execute(sql, tuple(params))
     fila = cur.fetchone()
     if not fila:
         return None
     d = dict(fila)
     d['fecha'] = _fecha_iso(d.get('fecha'))
+    d['codigo_historia'] = str(d.get('codigo_historia') or '')
     return d
+
+
+def listar_historico_reciente_lote(
+    id_lote: int,
+    limite: int = 10,
+    cur=None,
+) -> dict:
+    """Últimas mediciones activas de un lote y total de mediciones activas.
+
+    Devuelve las últimas ``limite`` filas ordenadas por fecha descendente
+    (NULL al final), creación descendente e id descendente. El total cuenta
+    todas las mediciones activas del lote, no solo las mostradas.
+    """
+    propio = cur is None
+    conn = None
+    if propio:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        try:
+            id_lote_int = int(id_lote)
+        except (TypeError, ValueError):
+            return {'total': 0, 'mediciones': []}
+        limite_int = max(1, min(100, int(limite or 10)))
+        cur.execute("""
+            WITH base AS (
+                SELECT m.id AS id_medicion, m.fecha, m.semana, m.id_lote,
+                       m.id_enfermedad, l.lote AS lote_codigo,
+                       enf.codigo AS enfermedad_codigo,
+                       enf.nombre AS enfermedad_nombre,
+                       COALESCE(m.codigo_historia, '') AS codigo_historia,
+                       m.media_g, m.creado_en,
+                       COUNT(*) OVER()::integer AS total_activas
+                FROM public.serologia_medicion m
+                JOIN public.cabecera_lotes l ON l.id = m.id_lote
+                JOIN public.serologia_enfermedad enf ON enf.id = m.id_enfermedad
+                WHERE m.anulado_en IS NULL
+                  AND m.id_lote = %s
+            )
+            SELECT * FROM base
+            ORDER BY fecha DESC NULLS LAST, creado_en DESC, id_medicion DESC
+            LIMIT %s
+        """, (id_lote_int, limite_int))
+        filas = [dict(r) for r in cur.fetchall()]
+        total = int(filas[0].get('total_activas') or 0) if filas else 0
+        return {'total': total, 'mediciones': filas}
+    finally:
+        if propio:
+            cur.close()
+            conn.close()
 
 
 def insertar_medicion(cur, datos: dict, usuario_id: int | None) -> int:

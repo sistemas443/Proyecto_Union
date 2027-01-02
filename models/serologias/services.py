@@ -820,29 +820,188 @@ def normalizar_medicion(
 # ---------------------------------------------------------------------------
 # Duplicados y auditoría
 # ---------------------------------------------------------------------------
-def _error_duplicado(existente: Mapping) -> DuplicadoError:
+def _clave_duplicado_medicion(datos: Mapping) -> tuple | None:
+    """Clave normalizada de unicidad de mediciones activas."""
+    try:
+        id_lote = int(datos.get('id_lote') or 0)
+        semana = int(datos.get('semana') or 0)
+        id_enfermedad = int(datos.get('id_enfermedad') or 0)
+    except (TypeError, ValueError):
+        return None
+    if not id_lote or not semana or not id_enfermedad:
+        return None
+    codigo = str(datos.get('codigo_historia') or '').strip().upper()
+    return (id_lote, semana, id_enfermedad, codigo)
+
+
+def _mensaje_duplicado(existente: Mapping) -> str:
+    lote = (
+        existente.get('lote')
+        or existente.get('lote_codigo')
+        or existente.get('id_lote')
+        or ''
+    )
+    enfermedad = (
+        existente.get('enfermedad_codigo')
+        or existente.get('enfermedad_nombre')
+        or existente.get('id_enfermedad')
+        or ''
+    )
+    historia = str(existente.get('codigo_historia') or '').strip()
+    historia_txt = f'Historia {historia}' if historia else 'Historia: (sin historia)'
     fecha_txt = _fecha_display(existente.get('fecha'))
+    return (
+        f'Ya existe una medición registrada para el Lote {lote}, '
+        f'Semana {existente.get("semana")}, Enfermedad {enfermedad} '
+        f'e {historia_txt} (Fecha: {fecha_txt}).'
+    )
+
+
+def _serializar_existente_duplicado(existente: Mapping) -> dict:
+    fecha_iso = _fecha_iso(existente.get('fecha'))
+    lote = str(
+        existente.get('lote') or existente.get('lote_codigo')
+        or existente.get('id_lote') or ''
+    )
+    enfermedad = str(
+        existente.get('enfermedad_codigo')
+        or existente.get('enfermedad_nombre')
+        or existente.get('id_enfermedad') or ''
+    )
+    historia = str(existente.get('codigo_historia') or '').strip()
+    fecha_display = _fecha_display(fecha_iso) if fecha_iso else '—'
     resumen = (
-        f"Lote {existente.get('lote') or existente.get('id_lote')} · "
-        f"Semana {existente.get('semana')} · "
-        f"{existente.get('enfermedad_nombre') or ''} · "
-        f"{existente.get('kit_nombre') or ''} · {fecha_txt}"
+        f'Lote {lote} · Semana {existente.get("semana")} · '
+        f'{enfermedad} · '
+        f'Historia {historia if historia else "(sin historia)"} · '
+        f'{fecha_display}'
     )
-    mensaje = (
-        'Ya existe una medición activa con ese Código/Historia, lote, '
-        'sububicación/galpón, semana, enfermedad y kit ELISA '
-        f"(ID {existente.get('id')})."
-    )
-    return DuplicadoError(mensaje, existente={
+    return {
         'id': existente.get('id'),
-        'fecha': existente.get('fecha'),
+        'fecha': fecha_iso,
+        'fecha_display': fecha_display,
         'semana': existente.get('semana'),
-        'lote': existente.get('lote'),
-        'enfermedad_nombre': existente.get('enfermedad_nombre'),
-        'kit_nombre': existente.get('kit_nombre'),
+        'lote': lote,
+        'lote_codigo': lote,
+        'enfermedad_codigo': str(existente.get('enfermedad_codigo') or ''),
+        'enfermedad_nombre': str(existente.get('enfermedad_nombre') or ''),
+        'codigo_historia': historia,
+        'kit_nombre': str(existente.get('kit_nombre') or ''),
         'resumen': resumen,
-        'url_editar': f"/proceso-seguimiento-lotes/serologias/{existente.get('id')}/editar",
-    })
+    }
+
+
+def _error_duplicado(existente: Mapping) -> DuplicadoError:
+    return DuplicadoError(
+        _mensaje_duplicado(existente),
+        existente=_serializar_existente_duplicado(existente),
+    )
+
+
+def _serializar_medicion_historico(fila: Mapping) -> dict:
+    fecha_iso = _fecha_iso(fila.get('fecha'))
+    return {
+        'id_medicion': int(fila.get('id_medicion') or 0),
+        'id': int(fila.get('id_medicion') or 0),
+        'fecha': fecha_iso or '',
+        'fecha_display': _fecha_display(fecha_iso) if fecha_iso else '',
+        'semana': int(fila.get('semana') or 0),
+        'id_lote': int(fila.get('id_lote') or 0),
+        'lote_codigo': str(fila.get('lote_codigo') or ''),
+        'id_enfermedad': int(fila.get('id_enfermedad') or 0),
+        'enfermedad_codigo': str(fila.get('enfermedad_codigo') or ''),
+        'enfermedad_nombre': str(fila.get('enfermedad_nombre') or ''),
+        'codigo_historia': str(fila.get('codigo_historia') or ''),
+        'media_g': _numero_json(fila.get('media_g')),
+    }
+
+
+def listar_historico_reciente_lote(id_lote) -> dict[str, Any]:
+    """Últimas 10 mediciones activas de un lote y resumen de la más reciente."""
+    try:
+        id_lote_int = int(id_lote)
+    except (TypeError, ValueError) as exc:
+        raise ErrorValidacion('El lote indicado no es válido.') from exc
+    if id_lote_int <= 0:
+        raise ErrorValidacion('El lote indicado no es válido.')
+    resultado = model.listar_historico_reciente_lote(id_lote_int, limite=10)
+    mediciones = [
+        _serializar_medicion_historico(fila)
+        for fila in (resultado.get('mediciones') or [])
+    ]
+    return {
+        'id_lote': id_lote_int,
+        'total': int(resultado.get('total') or 0),
+        'ultima_medicion': mediciones[0] if mediciones else None,
+        'mediciones': mediciones,
+    }
+
+
+def verificar_duplicado_medicion(
+    id_lote,
+    semana,
+    id_enfermedad,
+    codigo_historia,
+    excluir_id=None,
+) -> dict[str, Any]:
+    """Verifica duplicado activo por lote/semana/enfermedad/historia."""
+    def _entero_positivo(valor):
+        if valor is None or str(valor).strip() == '':
+            return None
+        try:
+            numero = int(str(valor).strip())
+        except (TypeError, ValueError):
+            return None
+        return numero if numero > 0 else None
+
+    id_lote_int = _entero_positivo(id_lote)
+    semana_int = _entero_positivo(semana)
+    id_enfermedad_int = _entero_positivo(id_enfermedad)
+    excluir_int = _entero_positivo(excluir_id)
+    vacio = {
+        'duplicado': False,
+        'permitido_por_historico': False,
+        'mensaje': '',
+        'existente': None,
+    }
+    if not id_lote_int or not semana_int or not id_enfermedad_int:
+        return vacio
+    datos = {
+        'id_lote': id_lote_int,
+        'semana': semana_int,
+        'id_enfermedad': id_enfermedad_int,
+        'codigo_historia': str(codigo_historia or '').strip(),
+    }
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        actual = None
+        if excluir_int:
+            actual = model.obtener_medicion(cur, excluir_int, incluir_anulada=False)
+        duplicado = model.buscar_duplicado(cur, datos, excluir_id=excluir_int)
+        if not duplicado:
+            return vacio
+        permitido = bool(
+            actual is not None
+            and _clave_duplicado_medicion(datos) == _clave_duplicado_medicion(actual)
+        )
+        if permitido:
+            mensaje = (
+                'Existe otra medición activa con la misma combinación de Lote, '
+                'Semana, Enfermedad e Historia, pero se permite guardar este '
+                'registro porque esos cuatro campos no cambiaron.'
+            )
+        else:
+            mensaje = _mensaje_duplicado(duplicado)
+        return {
+            'duplicado': True,
+            'permitido_por_historico': permitido,
+            'mensaje': mensaje,
+            'existente': _serializar_existente_duplicado(duplicado),
+        }
+    finally:
+        cur.close()
+        conn.close()
 
 
 def _nombre_catalogo(cur, tipo: str, item_id) -> str:
@@ -1087,7 +1246,9 @@ def actualizar_medicion(
 
         norm = normalizar_medicion(datos, cur, existente=existente)
         duplicado = model.buscar_duplicado(cur, norm, excluir_id=id_medicion)
-        if duplicado:
+        if duplicado and (
+            _clave_duplicado_medicion(norm) != _clave_duplicado_medicion(existente)
+        ):
             raise _error_duplicado(duplicado)
 
         if _archivo_presente(archivo_pdf):
@@ -1745,6 +1906,56 @@ def _pdf_normalizar(texto) -> str:
     return ' '.join(valor.upper().split())
 
 
+def _pdf_clave(texto) -> str:
+    """Clave para comparar códigos/nombres ignorando tildes y puntuación."""
+    return re.sub(r'[^A-Z0-9]+', '', _pdf_normalizar(texto))
+
+
+_PDF_ALIAS_CATALOGO = {
+    'enfermedad': {
+        'ELAPV': 'AMPV', 'APV': 'AMPV', 'AMPV': 'AMPV',
+        'PNEUMOVIRUS': 'AMPV', 'PNEUMOVIRUS AVIAR': 'AMPV',
+        'METANEUMOVIRUS': 'AMPV', 'METANEUMOVIRUS AVIAR': 'AMPV',
+        'NEWCASTLE': 'NDV', 'ENFERMEDAD DE NEWCASTLE': 'NDV', 'NDV': 'NDV',
+        'BRONQUITIS': 'IBV', 'BRONQUITIS INFECCIOSA AVIAR': 'IBV', 'IBV': 'IBV',
+        'LARINGOTRAQUEITIS': 'ILT', 'LARINGOTRAQUEITIS AVIAR': 'ILT', 'ILT': 'ILT',
+        'GUMBORO': 'IBD', 'IBD': 'IBD',
+        'MICOPLASMA GALLISEPTICUM': 'MG', 'MYCOPLASMA GALLISEPTICUM': 'MG', 'MG': 'MG',
+        'MICOPLASMA SYNOVIAE': 'MS', 'MYCOPLASMA SYNOVIAE': 'MS', 'MS': 'MS',
+    },
+    'kit': {
+        'BIOCHEK': 'BIOCHEK', 'BIOCHECK': 'BIOCHEK',
+        'IDEXX': 'IDEXX',
+        'ID.VET': 'IDVET', 'ID VET': 'IDVET', 'IDVET': 'IDVET',
+        'ID.VET (HOM. IDEXX)': 'IDVET',
+    },
+    'laboratorio': {
+        'ATP': 'ATP', 'ATP LABORATORIO': 'ATP',
+        'ATP LABORATORIO CLINICO VETERINARIO': 'ATP',
+        'ANIMED': 'ANIMED', 'ANIMED LTDA': 'ANIMED',
+        'SERVET': 'SERVET',
+    },
+    'sede': {
+        'VARGAS': 'VARGAS',
+        'LOURDES': 'LOURDES',
+    },
+}
+
+
+def _pdf_alias(tipo: str, texto) -> str | None:
+    normal = _pdf_normalizar(texto)
+    if not normal:
+        return None
+    alias = _PDF_ALIAS_CATALOGO.get(tipo) or {}
+    if normal in alias:
+        return alias[normal]
+    clave = _pdf_clave(normal)
+    for origen, destino in alias.items():
+        if _pdf_clave(origen) == clave:
+            return destino
+    return None
+
+
 def _pdf_numero_texto(valor):
     if valor is None:
         return None
@@ -1759,49 +1970,140 @@ def _pdf_numero_texto(valor):
     return str(numero).rstrip('0').rstrip('.')
 
 
-def _pdf_resolver_catalogo(items, texto, campos_busqueda=('codigo', 'nombre')):
-    """Devuelve el ID de un catálogo solo si hay coincidencia clara y única."""
+def _pdf_resolver_catalogo(
+    items,
+    texto,
+    campos_busqueda=('codigo', 'nombre'),
+    tipo: str | None = None,
+):
+    """Devuelve el ID de un catálogo solo si hay coincidencia clara y única.
+
+    Acepta alias explícitos (ELAPV/APV → AMPV, ID.VET → IDVET...), normaliza
+    sin tildes y permite contención segura (p. ej. "Vargas Municipio..." →
+    VARGAS) únicamente cuando todos los ítems coincidentes apuntan al mismo ID.
+    """
     limpio = _pdf_normalizar(texto)
     if not limpio:
         return None
-    coincidencias = []
+    limpio_clave = _pdf_clave(limpio)
+    alias = _pdf_alias(tipo or '', limpio) if tipo else None
+    alias_norm = _pdf_normalizar(alias) if alias else None
+    alias_clave = _pdf_clave(alias_norm) if alias_norm else None
+
+    exactos: list = []
+    por_contencion: list = []
     for item in items or []:
+        item_id = item.get('id')
+        coincide_exacto = False
+        coincide_contencion = False
         for campo in campos_busqueda:
-            valor = _pdf_normalizar(item.get(campo))
-            if valor and valor == limpio:
-                coincidencias.append(item.get('id'))
-                break
-    unicos = []
-    for item_id in coincidencias:
-        if item_id is not None and item_id not in unicos:
-            unicos.append(item_id)
-    return unicos[0] if len(unicos) == 1 else None
+            valor_norm = _pdf_normalizar(item.get(campo))
+            if not valor_norm:
+                continue
+            valor_clave = _pdf_clave(valor_norm)
+            if valor_norm == limpio or (valor_clave and valor_clave == limpio_clave):
+                coincide_exacto = True
+            if alias_norm and (
+                valor_norm == alias_norm
+                or (alias_clave and valor_clave == alias_clave)
+            ):
+                coincide_exacto = True
+            if not coincide_exacto and len(valor_norm) >= 3:
+                patron = r'(?<![A-Z0-9])' + re.escape(valor_norm) + r'(?![A-Z0-9])'
+                if re.search(patron, limpio):
+                    coincide_contencion = True
+                elif len(limpio) >= 3:
+                    patron_inv = r'(?<![A-Z0-9])' + re.escape(limpio) + r'(?![A-Z0-9])'
+                    if re.search(patron_inv, valor_norm):
+                        coincide_contencion = True
+        if item_id is None:
+            continue
+        if coincide_exacto and item_id not in exactos:
+            exactos.append(item_id)
+        elif coincide_contencion and item_id not in por_contencion:
+            por_contencion.append(item_id)
+    if len(exactos) == 1:
+        return exactos[0]
+    if not exactos and len(por_contencion) == 1:
+        return por_contencion[0]
+    return None
 
 
 def _pdf_resolver_lote(lotes, texto_lote):
+    """Resuelve un lote tolerando ruido de separadores/etiquetas en el PDF.
+
+    Orden: coincidencia exacta normalizada del código; luego tupla numérica
+    normalizada con preferencia de sufijo alfabético; finalmente prefijo único
+    cuando el PDF solo trae un número. Si hay ambigüedad se abstiene.
+    """
     limpio = str(texto_lote or '').strip()
     if not limpio:
         return None
-    candidatos: list[str] = []
-    m = re.match(
-        r'^\s*(?:LOTE\s*)?([A-Za-z0-9]+)\s*(?:-\s*)?(?:G\s*#\s*(\d+))?',
-        limpio, re.I,
-    )
-    if m:
-        prefijo = m.group(1).strip()
-        galpon = m.group(2)
-        if galpon:
-            candidatos.extend([f'{prefijo}-{galpon}', f'{prefijo}{galpon}', f'{prefijo} {galpon}'])
-        candidatos.append(prefijo)
-    candidatos.append(limpio)
-    normalizados = [_pdf_normalizar(c) for c in candidatos if c]
-    for lote in lotes or []:
-        nombre = _pdf_normalizar(lote.get('lote'))
-        if nombre and nombre in normalizados:
-            return lote.get('id')
-        alt = _pdf_normalizar(str(lote.get('lote') or '').replace('-', ' '))
-        if alt and alt in normalizados:
-            return lote.get('id')
+    normalizado = _pdf_normalizar(limpio)
+    lista_lotes = [l for l in (lotes or []) if l and l.get('id') is not None]
+
+    def _unico(ids):
+        unicos = []
+        for item_id in ids:
+            if item_id not in unicos:
+                unicos.append(item_id)
+        return unicos[0] if len(unicos) == 1 else None
+
+    # 1) Coincidencia exacta normalizada por código/nombre del catálogo.
+    exactos = []
+    for lote in lista_lotes:
+        for campo in ('lote', 'nombre'):
+            nombre = _pdf_normalizar(lote.get(campo))
+            if nombre and nombre == normalizado:
+                exactos.append(lote.get('id'))
+                break
+        else:
+            alt = _pdf_normalizar(str(lote.get('lote') or '').replace('-', ' '))
+            if alt and alt == normalizado:
+                exactos.append(lote.get('id'))
+    resultado_exacto = _unico(exactos)
+    if resultado_exacto is not None:
+        return resultado_exacto
+
+    # 2) Comparación por tupla numérica normalizada.
+    tupla_pdf = pdf_lectura.normalizar_lote_numerico(limpio)
+    if not tupla_pdf:
+        return None
+    sufijo_pdf = pdf_lectura.sufijo_lote_numerico(limpio)
+    entradas = []
+    for lote in lista_lotes:
+        nombre = str(lote.get('lote') or lote.get('nombre') or '')
+        tupla = pdf_lectura.normalizar_lote_numerico(nombre)
+        if not tupla:
+            continue
+        entradas.append({
+            'id': lote.get('id'),
+            'tupla': tupla,
+            'sufijo': pdf_lectura.sufijo_lote_numerico(nombre),
+        })
+    coincidencias = [e for e in entradas if e['tupla'] == tupla_pdf]
+    if coincidencias:
+        misma_letra = [e for e in coincidencias if e['sufijo'] == sufijo_pdf]
+        resultado = _unico([e['id'] for e in misma_letra])
+        if resultado is not None:
+            return resultado
+        if sufijo_pdf:
+            # Si el PDF trae sufijo A/B y el catálogo no, se ignora la letra
+            # solo si la tupla numérica apunta a un único lote.
+            resultado = _unico([e['id'] for e in coincidencias])
+            if resultado is not None:
+                return resultado
+        return None
+
+    # 3) Un solo número en el PDF (p. ej. "58"): solo si el prefijo identifica
+    # un único lote del catálogo; con varios lotes 58-* se abstiene.
+    if len(tupla_pdf) == 1:
+        prefijo = [
+            e for e in entradas
+            if len(e['tupla']) > 1 and e['tupla'][0] == tupla_pdf[0]
+        ]
+        if len(prefijo) == 1:
+            return prefijo[0]['id']
     return None
 
 
@@ -1812,23 +2114,32 @@ def extraer_campos_pdf_medicion(contenido: bytes) -> dict[str, Any]:
     catálogos existentes) y ``detectados`` con las etiquetas lógicas aplicadas.
     Si el PDF es escaneado o no hay coincidencias devuelve el aviso oficial.
     """
+    advertencias: list[str] = []
     try:
         crudos = pdf_lectura.extraer_campos_pdf(contenido)
     except Exception:
         crudos = {}
     if not crudos:
-        return {'campos': {}, 'detectados': [], 'mensaje': MENSAJE_PDF_SIN_CAMPOS}
+        return {
+            'campos': {}, 'detectados': [],
+            'mensaje': MENSAJE_PDF_SIN_CAMPOS, 'advertencias': [],
+        }
+    advertencias = [
+        str(a).strip() for a in (crudos.pop('_advertencias', None) or [])
+        if str(a).strip()
+    ]
 
     catalogos = listar_catalogos_formulario(None)
     lotes = listar_lotes_selector()
     campos: dict[str, Any] = {}
     detectados: list[dict[str, str]] = []
 
-    def agregar(campo: str, etiqueta: str, valor):
+    def agregar(campo: str, etiqueta: str, valor, a_formulario: bool = True):
         if valor is None or (isinstance(valor, str) and not valor.strip()):
             return
         campos[campo] = valor
-        detectados.append({'campo': campo, 'etiqueta': etiqueta})
+        if a_formulario:
+            detectados.append({'campo': campo, 'etiqueta': etiqueta})
 
     agregar('fecha', 'Fecha de toma de muestras', crudos.get('fecha'))
     agregar('fecha_ingreso_lab', 'Fecha ingreso laboratorio', crudos.get('fecha_ingreso_lab'))
@@ -1839,6 +2150,7 @@ def extraer_campos_pdf_medicion(contenido: bytes) -> dict[str, Any]:
 
     sede_id = _pdf_resolver_catalogo(
         catalogos.get('sede'), crudos.get('granja_sede_texto'), ('codigo', 'nombre'),
+        tipo='sede',
     )
     if sede_id:
         # El formulario usa el código de la sede (LOURDES / VARGAS).
@@ -1853,18 +2165,21 @@ def extraer_campos_pdf_medicion(contenido: bytes) -> dict[str, Any]:
 
     enf_id = _pdf_resolver_catalogo(
         catalogos.get('enfermedad'), crudos.get('enfermedad_texto'), ('codigo',),
+        tipo='enfermedad',
     )
     if enf_id:
         agregar('id_enfermedad', 'Enfermedad', str(enf_id))
 
     lab_id = _pdf_resolver_catalogo(
         catalogos.get('laboratorio'), crudos.get('laboratorio_texto'), ('codigo', 'nombre'),
+        tipo='laboratorio',
     )
     if lab_id:
         agregar('id_laboratorio', 'Laboratorio', str(lab_id))
 
     kit_id = _pdf_resolver_catalogo(
         catalogos.get('kit'), crudos.get('kit_texto'), ('codigo', 'nombre'),
+        tipo='kit',
     )
     if kit_id:
         agregar('id_kit', 'Kit ELISA', str(kit_id))
@@ -1874,13 +2189,27 @@ def extraer_campos_pdf_medicion(contenido: bytes) -> dict[str, Any]:
         ('cv_pct', '% CV'),
         ('minimo', 'Mínimo'),
         ('maximo', 'Máximo'),
+        ('media_aritmetica', 'Media aritmética'),
+        ('desviacion_estandar', 'Desviación estándar / SD'),
     ):
         valor = _pdf_numero_texto(crudos.get(campo))
         if valor is not None:
             agregar(campo, etiqueta, valor)
 
+    # Campos extraídos para trazabilidad; se muestran en la respuesta y solo se
+    # enlazan al formulario los que tengan control existente en la plantilla.
+    for campo, etiqueta in (
+        ('id_reporte_laboratorio', 'Reporte de laboratorio'),
+        ('lote_kit', 'Lote del kit'),
+        ('cutoff_sp', 'Cut-off S/P'),
+    ):
+        valor = crudos.get(campo)
+        if valor is not None:
+            agregar(campo, etiqueta, str(valor).strip(), a_formulario=False)
+
     for campo, etiqueta in (
         ('muestras_negativas', 'Muestras negativas'),
+        ('muestras_dudosas', 'Muestras dudosas'),
         ('muestras_positivas', 'Muestras positivas'),
     ):
         valor = crudos.get(campo)
@@ -1895,11 +2224,15 @@ def extraer_campos_pdf_medicion(contenido: bytes) -> dict[str, Any]:
         detectados.append({'campo': 'histograma', 'etiqueta': 'Histograma (g0–g18)'})
 
     if not detectados:
-        return {'campos': {}, 'detectados': [], 'mensaje': MENSAJE_PDF_SIN_CAMPOS}
+        return {
+            'campos': campos, 'detectados': [],
+            'mensaje': MENSAJE_PDF_SIN_CAMPOS, 'advertencias': advertencias,
+        }
     return {
         'campos': campos,
         'detectados': detectados,
         'mensaje': f'Se detectaron {len(detectados)} campos en el PDF.',
+        'advertencias': advertencias,
     }
 
 

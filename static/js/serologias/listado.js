@@ -22,6 +22,12 @@
     '/proceso-seguimiento-lotes/serologias/api/serologias-x-enfermedad';
   const urlVistaGeneral = pagina.dataset.urlVistaGeneral ||
     '/proceso-seguimiento-lotes/serologias/api/vista-general';
+  const urlExtraerPdf = pagina.dataset.urlExtraerPdf ||
+    '/api/serologias/extraer-pdf';
+  const urlLoteHistorico = pagina.dataset.urlLoteHistorico ||
+    '/api/serologias/lotes/0/historico-reciente';
+  const urlVerificarDuplicado = pagina.dataset.urlVerificarDuplicado ||
+    '/api/serologias/mediciones/verificar-duplicado';
 
   let datosVista = { filas: [], bloques: [], grupos: [], pares_enfermedad_kit: 0 };
   const datosEl = document.getElementById('serDatosVista');
@@ -114,6 +120,14 @@
   let datosEdicionDetalle = null;
   let detalleFilaExterna = null;
   let tokenEdicionDetalle = 0;
+  let inlineGuardando = false;
+  let inlineSemanaAuto = false;
+  let inlineExtraccionToken = 0;
+  let inlineHistorico = { token: 0, abort: null, idLote: '', datos: null, cargando: false, error: false };
+  let inlineDuplicado = {
+    token: 0, abort: null, timer: 0,
+    bloqueante: false, permitido: false, mensaje: '', existente: null
+  };
   let observadorResizeBloques = null;
   let temporizadorAjusteLaterales = null;
   let temporizadorResizeAnalisis = null;
@@ -1826,32 +1840,119 @@
   }
 
   function etiquetaPersonaInline(item) {
-    const nombre = String(item.nombre || '');
-    return nombre + (item.cargo ? ' · ' + item.cargo : '');
+    const nombre = String(item && item.nombre ? item.nombre : '');
+    return nombre + (item && item.cargo ? ' · ' + item.cargo : '');
   }
 
-  function opcionesInline(items, valorActual, claveValor, etiqueta, placeholder) {
-    const actual = String(valorActual == null ? '' : valorActual);
-    let html = '<option value="">' + escaparHtml(placeholder || '-- Seleccione --') + '</option>';
+  function inlineForm() {
+    return modalMedicionBody ? modalMedicionBody.querySelector('#serInlineEditForm') : null;
+  }
+
+  function inlineCampo(form, nombre) {
+    return form ? form.querySelector('[name="' + nombre + '"]') : null;
+  }
+
+  function inlinePorId(form, id) {
+    return form ? form.querySelector('#' + id) : null;
+  }
+
+  function formatearFechaInline(iso) {
+    if (!iso) return '—';
+    const partes = String(iso).slice(0, 10).split('-');
+    if (partes.length !== 3) return iso;
+    return partes[2] + '/' + partes[1] + '/' + partes[0];
+  }
+
+  function limpiarInlinePeticiones() {
+    if (inlineHistorico && inlineHistorico.abort) {
+      try { inlineHistorico.abort.abort(); } catch (error) { /* sin petición previa */ }
+    }
+    if (inlineDuplicado && inlineDuplicado.abort) {
+      try { inlineDuplicado.abort.abort(); } catch (error) { /* sin petición previa */ }
+    }
+    if (inlineDuplicado && inlineDuplicado.timer) {
+      window.clearTimeout(inlineDuplicado.timer);
+    }
+    inlineExtraccionToken += 1;
+    inlineHistorico = { token: 0, abort: null, idLote: '', datos: null, cargando: false, error: false };
+    inlineDuplicado = {
+      token: 0, abort: null, timer: 0,
+      bloqueante: false, permitido: false, mensaje: '', existente: null
+    };
+    inlineGuardando = false;
+    inlineSemanaAuto = true;
+  }
+
+  function opcionesSedeInline(items, actual) {
+    const actualNorm = String(actual == null ? '' : actual).trim().toUpperCase();
+    let html = '<option value="">-- Seleccione sede --</option>';
     (items || []).forEach(function (item) {
-      const valor = String(claveValor === 'codigo'
-        ? (item.codigo == null ? '' : item.codigo)
-        : (item.id == null ? '' : item.id));
-      if (!valor) return;
-      const texto = etiqueta(item) + (!item.activo ? ' (inactivo)' : '');
-      html += '<option value="' + escaparHtml(valor) + '"' +
-        (valor === actual ? ' selected' : '') + '>' + escaparHtml(texto) + '</option>';
+      const codigo = String(item && item.codigo != null ? item.codigo : '');
+      if (!codigo) return;
+      const activo = item.activo !== false;
+      const texto = String(item.nombre || codigo) + (!activo ? ' (inactivo)' : '');
+      const sel = actualNorm && codigo.toUpperCase() === actualNorm ? ' selected' : '';
+      html += '<option value="' + escaparHtml(codigo) + '"' + sel + '>' + escaparHtml(texto) + '</option>';
     });
     return html;
   }
 
-  function campoInline(etiqueta, controlHtml, campo, claseExtra, idControl) {
-    return '<div class="ser-inline-field' + (claseExtra ? ' ' + claseExtra : '') + '">' +
-      '<label for="' + escaparHtml(idControl || ('serInline_' + (campo || ''))) + '">' +
-        escaparHtml(etiqueta) + '</label>' +
-      controlHtml +
-      '<div class="ser-inline-error" data-inline-error="' + escaparHtml(campo || '') + '"></div>' +
-    '</div>';
+  function opcionesCatalogoInline(items, actual, etiquetaFn, placeholder, conCodigo) {
+    const actualNorm = String(actual == null ? '' : actual);
+    let html = '<option value="">' + escaparHtml(placeholder || '-- Seleccione --') + '</option>';
+    (items || []).forEach(function (item) {
+      const id = String(item && item.id != null ? item.id : '');
+      if (!id) return;
+      const activo = item.activo !== false;
+      const texto = etiquetaFn(item) + (!activo ? ' (inactivo)' : '');
+      const sel = id === actualNorm ? ' selected' : '';
+      const extra = conCodigo
+        ? ' data-codigo="' + escaparHtml(String(item.codigo || '')) + '"'
+        : '';
+      html += '<option value="' + escaparHtml(id) + '"' + extra + sel + '>' +
+        escaparHtml(texto) + '</option>';
+    });
+    return html;
+  }
+
+  function opcionesLoteInline(lotes, actual) {
+    const actualNorm = String(actual == null ? '' : actual);
+    let html = '<option value="">-- Seleccione un lote --</option>';
+    (lotes || []).forEach(function (lote) {
+      const id = String(lote && lote.id != null ? lote.id : '');
+      if (!id) return;
+      const sel = id === actualNorm ? ' selected' : '';
+      html += '<option value="' + escaparHtml(id) + '"' +
+        ' data-etiqueta="' + escaparHtml(String(lote.lote || '')) + '"' +
+        ' data-estado="' + escaparHtml(String(lote.estado || 'ACTIVO')) + '"' +
+        ' data-prefijo="' + escaparHtml(String(lote.prefijo || 'Otros')) + '"' +
+        ' data-fecha="' + escaparHtml(String(lote.fecha_base || '')) + '"' +
+        ' data-variedad="' + escaparHtml(String(lote.variedad || '')) + '"' +
+        ' data-empresa="' + escaparHtml(String(lote.empresa || '')) + '"' +
+        ' data-granja="' + escaparHtml(String(lote.granja || '')) + '"' +
+        ' data-galpon="' + escaparHtml(String(lote.galpon || '')) + '"' + sel + '>' +
+        escaparHtml('LOTE ' + String(lote.lote || id)) + '</option>';
+    });
+    return html;
+  }
+
+  function opcionesPersonaInline(items, actual, conCargo) {
+    const actualNorm = String(actual == null ? '' : actual);
+    let html = '<option value="">Sin asignar</option>';
+    (items || []).forEach(function (item) {
+      const id = String(item && item.id != null ? item.id : '');
+      if (!id) return;
+      const nombre = String(item.nombre || '');
+      const cargo = conCargo ? String(item.cargo || '') : '';
+      const activo = item.activo !== false;
+      const texto = nombre + (cargo ? ' · ' + cargo : '') + (!activo ? ' (inactivo)' : '');
+      const sel = id === actualNorm ? ' selected' : '';
+      html += '<option value="' + escaparHtml(id) + '"' +
+        ' data-nombre="' + escaparHtml(nombre) + '"' +
+        ' data-detalle="' + escaparHtml(cargo) + '"' + sel + '>' +
+        escaparHtml(texto) + '</option>';
+    });
+    return html;
   }
 
   function construirFormularioInline(data) {
@@ -1861,34 +1962,31 @@
     const fechaMax = (data && data.fecha_max) || '';
     const fechaRegistro = med.creado_en_display || '—';
     const valor = function (clave) { return v[clave] == null ? '' : String(v[clave]); };
-    const idLote = String(valor('id_lote'));
-    const opcionesLotes = (data && data.lotes || []).map(function (lote) {
-      return {
-        id: lote.id,
-        lote: lote.lote,
-        estado: lote.estado,
-        activo: String(lote.estado || 'ACTIVO').toUpperCase() === 'ACTIVO'
-      };
-    });
-    const selSede = opcionesInline(cat.sede, valor('granja_sede'), 'codigo',
-      function (s) { return s.nombre || s.codigo; }, '-- Seleccione sede --');
-    const selLote = '<option value="">-- Seleccione un lote --</option>' + opcionesLotes.map(function (l) {
-      const id = String(l.id);
-      const etiqueta = 'LOTE ' + (l.lote || id) +
-        (!l.activo ? ' (' + (l.estado || 'INACTIVO') + ')' : '');
-      return '<option value="' + escaparHtml(id) + '"' + (id === idLote ? ' selected' : '') + '>' +
-        escaparHtml(etiqueta) + '</option>';
-    }).join('');
-    const selEnfermedad = opcionesInline(cat.enfermedad, valor('id_enfermedad'), 'id',
-      function (e) { return (e.codigo || '') + ' · ' + (e.nombre || ''); }, '-- Seleccione --');
-    const selLaboratorio = opcionesInline(cat.laboratorio, valor('id_laboratorio'), 'id',
-      function (l) { return l.nombre || l.codigo || ''; }, '-- Seleccione --');
-    const selKit = opcionesInline(cat.kit, valor('id_kit'), 'id',
-      function (k) { return k.nombre || k.codigo || ''; }, '-- Seleccione --');
-    const selQuien = opcionesInline(cat.quienes_diligencia, valor('id_quien_diligencia'), 'id',
-      etiquetaPersonaInline, 'Sin asignar');
-    const selTecnico = opcionesInline(cat.responsables, valor('id_tecnico'), 'id',
-      etiquetaPersonaInline, 'Sin asignar');
+    const idLote = valor('id_lote');
+    const idEnfermedad = valor('id_enfermedad');
+    const idLaboratorio = valor('id_laboratorio');
+    const idKit = valor('id_kit');
+    const idQuien = valor('id_quien_diligencia');
+    const idTecnico = valor('id_tecnico');
+    const selLote = opcionesLoteInline(data && data.lotes, idLote);
+    const selSede = opcionesSedeInline(cat.sede, valor('granja_sede'));
+    const selEnfermedad = opcionesCatalogoInline(
+      cat.enfermedad, idEnfermedad,
+      function (e) { return (e.codigo || '') + ' · ' + (e.nombre || ''); },
+      '-- Seleccione --', true
+    );
+    const selLaboratorio = opcionesCatalogoInline(
+      cat.laboratorio, idLaboratorio,
+      function (l) { return l.nombre || l.codigo || ''; },
+      'Seleccionar...', false
+    );
+    const selKit = opcionesCatalogoInline(
+      cat.kit, idKit,
+      function (k) { return k.nombre || k.codigo || ''; },
+      'Seleccionar...', false
+    );
+    const selQuien = opcionesPersonaInline(cat.quienes_diligencia, idQuien, false);
+    const selTecnico = opcionesPersonaInline(cat.responsables, idTecnico, true);
 
     let gCamposHtml = '';
     let totalInicial = 0;
@@ -1897,294 +1995,1334 @@
       const gNum = Math.max(0, Math.trunc(Number(gVal) || 0));
       totalInicial += gNum;
       gCamposHtml +=
-        '<div class="ser-inline-g-cell">' +
-          '<label for="serInlineG' + i + '">g' + i + '</label>' +
-          '<input type="number" class="form-control ser-input ser-inline-g-input" id="serInlineG' + i +
-            '" name="g' + i + '" value="' + escaparHtml(gVal === '' ? '0' : gVal) +
-            '" min="0" max="32767" step="1" inputmode="numeric" autocomplete="off">' +
+        '<div class="ser-hist-cell">' +
+          '<label for="serG' + i + '">g' + i + '</label>' +
+          '<input type="number" class="ser-g-input" id="serG' + i + '" name="g' + i + '"' +
+            ' value="' + escaparHtml(gVal === '' ? '0' : gVal) + '"' +
+            ' min="0" max="32767" step="1" inputmode="numeric" autocomplete="off"' +
+            ' aria-label="g' + i + '">' +
         '</div>';
     }
-    const negInicial = Number(valor('muestras_negativas'));
-    const posInicial = Number(valor('muestras_positivas'));
-    const pctInicial = (totalInicial > 0 && isFinite(posInicial))
-      ? ((Math.max(0, posInicial) / totalInicial) * 100).toFixed(1) + ' %'
-      : '—';
-    const pdfActual = med.id_adjunto
-      ? '<div class="ser-inline-pdf-actual">' +
-          '<i class="bx bxs-file-pdf" aria-hidden="true"></i>' +
-          '<strong>' + escaparHtml(med.adjunto_nombre || 'documento.pdf') + '</strong>' +
-          '<a class="ser-btn ser-btn-ghost ser-btn-xs" href="' +
-            escaparHtml(urlAdjunto(med.id_adjunto)) + '" target="_blank" rel="noopener">Ver PDF</a>' +
-          (puedeEliminar
-            ? '<button type="button" class="ser-btn ser-btn-danger-ghost ser-btn-xs js-eliminar-pdf-inline" data-id="' +
-                escaparHtml(med.id || '') + '" title="Eliminar PDF adjunto (solo Superadmin)">' +
-                '<i class="bx bx-trash" aria-hidden="true"></i> Eliminar PDF</button>'
-            : '') +
-        '</div>'
-      : '<span class="ser-detalle-nota">Sin PDF adjunto.</span>';
 
-    return '<form id="serInlineEditForm" class="ser-inline-edit" novalidate enctype="multipart/form-data" data-form-propio>' +
-      '<div class="ser-inline-banner"><i class="bx bx-edit" aria-hidden="true"></i>' +
-        '<span>Edición inline de la evaluación ' + escaparHtml(med.codigo_historia || '') +
-        ' · Lote ' + escaparHtml(med.lote || '') +
-        '. Los cambios se guardan con las mismas validaciones del módulo.</span></div>' +
-      '<div class="ser-inline-general-error" id="serInlineErrorGeneral" role="alert"></div>' +
-      '<section class="ser-inline-group">' +
-        '<h3 class="ser-inline-group-title"><i class="bx bx-detail"></i> Fechas, datos principales y catálogos</h3>' +
-        '<div class="ser-inline-grid">' +
-          campoInline('Fecha de toma de muestras *',
-            '<input type="date" class="form-control ser-input" id="serInlineFecha" name="fecha" max="' +
-              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha')) + '">',
-            'fecha', '', 'serInlineFecha') +
-          campoInline('Fecha ingreso laboratorio',
-            '<input type="date" class="form-control ser-input" id="serInlineFechaIngresoLab" name="fecha_ingreso_lab" max="' +
-              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_ingreso_lab')) + '">',
-            'fecha_ingreso_lab', '', 'serInlineFechaIngresoLab') +
-          campoInline('Fecha análisis laboratorio',
-            '<input type="date" class="form-control ser-input" id="serInlineFechaAnalisisLab" name="fecha_analisis_lab" max="' +
-              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_analisis_lab')) + '">',
-            'fecha_analisis_lab', '', 'serInlineFechaAnalisisLab') +
-          campoInline('Fecha de emisión resultado laboratorio',
-            '<input type="date" class="form-control ser-input" id="serInlineFechaEmisionLab" name="fecha_emision_lab" max="' +
-              escaparHtml(fechaMax) + '" value="' + escaparHtml(valor('fecha_emision_lab')) + '">',
-            'fecha_emision_lab', '', 'serInlineFechaEmisionLab') +
-          '<div class="ser-inline-field">' +
-            '<label for="serInlineFechaRegistro">Fecha de registro de datos</label>' +
-            '<input type="text" class="form-control ser-input" id="serInlineFechaRegistro" value="' +
+    const obsValor = valor('observaciones');
+    const tienePdf = Boolean(med.id_adjunto);
+    const nombrePdf = tienePdf ? (med.adjunto_nombre || 'documento.pdf') : '';
+    const urlPdf = tienePdf ? urlAdjunto(med.id_adjunto) : '#';
+    const urlPdfDescarga = tienePdf ? urlPdf + '?descargar=1' : '#';
+    const botonEliminarPdf = (tienePdf && puedeEliminar)
+      ? '<button type="button" class="ser-btn ser-btn-danger-ghost ser-btn-sm js-eliminar-pdf-inline" id="serPdfEliminar"' +
+          ' data-id="' + escaparHtml(String(med.id == null ? '' : med.id)) + '"' +
+          ' data-url="' + escaparHtml(String(med.id == null ? '' : urlEliminarPdf(med.id))) + '">' +
+          '<i class="bx bx-trash"></i> Eliminar PDF</button>'
+      : '';
+    const pdfActualHtml =
+      '<div class="ser-pdf-actual" id="serPdfActual"' + (tienePdf ? '' : ' hidden') + '>' +
+        '<i class="bx bxs-file-pdf" aria-hidden="true"></i>' +
+        '<div class="ser-pdf-meta">' +
+          '<span>Adjunto actual</span>' +
+          '<strong id="serPdfNombre">' + escaparHtml(nombrePdf) + '</strong>' +
+        '</div>' +
+        '<a class="ser-btn ser-btn-ghost ser-btn-sm" id="serPdfVer" target="_blank" rel="noopener"' +
+          ' href="' + escaparHtml(urlPdf) + '">' +
+          '<i class="bx bx-show"></i> Ver</a>' +
+        '<a class="ser-btn ser-btn-ghost ser-btn-sm" id="serPdfDescargar"' +
+          ' href="' + escaparHtml(urlPdfDescarga) + '">' +
+          '<i class="bx bx-download"></i> Descargar</a>' +
+        botonEliminarPdf +
+      '</div>';
+
+    const personaBtnHtml =
+      '<button type="button" class="ser-catalogo-btn js-ser-admin-personas" data-tipo="quien_diligencia"' +
+      ' title="Administrar quién diligencia" aria-label="Administrar quién diligencia">' +
+      '<i class="bx bx-cog"></i></button>';
+    const personaBtnTecnicoHtml =
+      '<button type="button" class="ser-catalogo-btn js-ser-admin-personas" data-tipo="responsable"' +
+      ' title="Administrar técnicos" aria-label="Administrar técnicos">' +
+      '<i class="bx bx-cog"></i></button>';
+
+    return '<form id="serInlineEditForm" class="ser-form ser-inline-form" method="post" enctype="multipart/form-data"' +
+      ' data-form-propio data-modo="editar" data-id-medicion="' +
+        escaparHtml(String(med.id == null ? '' : med.id)) + '"' +
+      ' data-fecha-max="' + escaparHtml(fechaMax) + '"' +
+      ' data-granja-existente="' + (valor('granja_sede') ? '1' : '0') + '"' +
+      ' data-pos-existente="' + ((valor('muestras_negativas') !== '' || valor('muestras_positivas') !== '') ? '1' : '0') + '"' +
+      ' novalidate autocomplete="off">' +
+      '<input type="hidden" name="id_medicion" id="serIdMedicion" value="' +
+        escaparHtml(String(med.id == null ? '' : med.id)) + '">' +
+
+      '<section class="ser-top-grid" aria-label="Lote, historial reciente y adjunto PDF">' +
+        '<div class="ser-top-left">' +
+          '<section class="ser-card ser-lote-card" aria-labelledby="serTituloLotePrincipal">' +
+            '<div class="ser-card-head ser-lote-card-head">' +
+              '<span class="ser-step" aria-hidden="true"><i class="bx bx-package"></i></span>' +
+              '<div>' +
+                '<h2 id="serTituloLotePrincipal">Lote</h2>' +
+                '<p>Selecciona el lote de la medición. La semana se sugiere automáticamente con la fecha base del lote.</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ser-field">' +
+              '<label class="ser-label" for="serLote">Lote <span class="ser-req" aria-hidden="true">*</span></label>' +
+              '<div class="lote-picker">' +
+                '<select id="serLote" name="id_lote" class="form-select ser-input" required>' + selLote + '</select>' +
+              '</div>' +
+              '<div class="ser-error" data-error-for="id_lote" aria-live="polite"></div>' +
+            '</div>' +
+          '</section>' +
+          '<section class="ser-card ser-historico-card" id="serLoteHistorico" aria-labelledby="serTituloHistorico">' +
+            '<div class="ser-card-head ser-historico-head">' +
+              '<span class="ser-step" aria-hidden="true"><i class="bx bx-history"></i></span>' +
+              '<div>' +
+                '<h2 id="serTituloHistorico">Últimas mediciones del lote</h2>' +
+                '<p id="serHistoricoSubtitulo">Selecciona un lote para ver sus últimas mediciones.</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ser-historico-body" id="serLoteHistoricoBody" aria-live="polite">' +
+              '<div class="ser-historico-empty" id="serHistoricoVacio">Selecciona un lote para ver sus últimas mediciones</div>' +
+            '</div>' +
+          '</section>' +
+        '</div>' +
+        '<div class="ser-top-right">' +
+          '<section class="ser-card ser-pdf-first" aria-labelledby="serTituloPdf">' +
+            '<div class="ser-card-head ser-pdf-first-head">' +
+              '<span class="ser-step" aria-hidden="true"><i class="bx bxs-file-pdf"></i></span>' +
+              '<div>' +
+                '<h2 id="serTituloPdf">Adjuntar PDF</h2>' +
+                '<p>Opcional. Si el PDF contiene texto, se intentarán detectar automáticamente los campos con coincidencia clara; siempre puedes corregirlos antes de guardar.</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ser-pdf-first-grid">' +
+              '<div class="ser-field ser-pdf-input-field">' +
+                '<label class="ser-label" for="serPdf">Adjuntar PDF <span class="ser-opt">(opcional, máximo 10 MB)</span></label>' +
+                '<input type="file" class="form-control ser-input" id="serPdf" name="pdf" accept=".pdf,application/pdf">' +
+                '<div class="ser-help">Se valida extensión .pdf, MIME application/pdf y cabecera %PDF-. En edición, si seleccionas otro archivo reemplaza el actual.</div>' +
+                '<div class="ser-error" data-error-for="pdf" aria-live="polite"></div>' +
+                '<div class="ser-pdf-feedback" id="serPdfAutocompletado" role="status" aria-live="polite" hidden></div>' +
+                '<div class="ser-dup-alert" id="serDuplicadoAviso" role="alert" hidden></div>' +
+              '</div>' +
+              '<div class="ser-field ser-contexto-pdf">' + pdfActualHtml + '</div>' +
+            '</div>' +
+          '</section>' +
+        '</div>' +
+      '</section>' +
+
+      '<section class="ser-card" aria-labelledby="serTituloSeccion1">' +
+        '<div class="ser-card-head">' +
+          '<span class="ser-step" aria-hidden="true">1</span>' +
+          '<div>' +
+            '<h2 id="serTituloSeccion1">Datos principales y resultados</h2>' +
+            '<p>Fechas de la medición, identificación, sede, lote, edad, enfermedad, laboratorio, kit, responsables, observaciones, PDF y resultados numéricos obligatorios.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ser-fechas-grid" role="group" aria-label="Fechas de la medición">' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serFecha">Fecha de toma de muestras <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="date" class="form-control ser-input" id="serFecha" name="fecha" value="' +
+              escaparHtml(valor('fecha')) + '" max="' + escaparHtml(fechaMax) + '" required>' +
+            '<div class="ser-error" data-error-for="fecha" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serFechaIngresoLab">Fecha ingreso laboratorio</label>' +
+            '<input type="date" class="form-control ser-input" id="serFechaIngresoLab" name="fecha_ingreso_lab" value="' +
+              escaparHtml(valor('fecha_ingreso_lab')) + '" max="' + escaparHtml(fechaMax) + '">' +
+            '<div class="ser-error" data-error-for="fecha_ingreso_lab" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serFechaAnalisisLab">Fecha análisis laboratorio</label>' +
+            '<input type="date" class="form-control ser-input" id="serFechaAnalisisLab" name="fecha_analisis_lab" value="' +
+              escaparHtml(valor('fecha_analisis_lab')) + '" max="' + escaparHtml(fechaMax) + '">' +
+            '<div class="ser-error" data-error-for="fecha_analisis_lab" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serFechaEmisionLab">Fecha de emisión resultado laboratorio</label>' +
+            '<input type="date" class="form-control ser-input" id="serFechaEmisionLab" name="fecha_emision_lab" value="' +
+              escaparHtml(valor('fecha_emision_lab')) + '" max="' + escaparHtml(fechaMax) + '">' +
+            '<div class="ser-error" data-error-for="fecha_emision_lab" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serFechaRegistro">Fecha de registro de datos</label>' +
+            '<input type="text" class="form-control ser-input ser-input-readonly" id="serFechaRegistro" value="' +
               escaparHtml(fechaRegistro) + '" readonly aria-readonly="true" tabindex="-1">' +
           '</div>' +
-          campoInline('Código / Historia *',
-            '<input type="text" class="form-control ser-input" id="serInlineCodigo" name="codigo_historia" maxlength="80" value="' +
-              escaparHtml(valor('codigo_historia')) + '">',
-            'codigo_historia', '', 'serInlineCodigo') +
-          campoInline('Granja / Sede',
-            '<select class="form-select ser-input" id="serInlineSede" name="granja_sede">' + selSede + '</select>',
-            'granja_sede', '', 'serInlineSede') +
-          campoInline('Lote *',
-            '<select class="form-select ser-input" id="serInlineLote" name="id_lote">' + selLote + '</select>',
-            'id_lote', '', 'serInlineLote') +
-          campoInline('Semana / Edad *',
-            '<input type="number" class="form-control ser-input" id="serInlineSemana" name="semana" min="1" max="120" step="1" inputmode="numeric" value="' +
-              escaparHtml(valor('semana')) + '">',
-            'semana', '', 'serInlineSemana') +
-          campoInline('Enfermedad *',
-            '<select class="form-select ser-input" id="serInlineEnfermedad" name="id_enfermedad">' + selEnfermedad + '</select>',
-            'id_enfermedad', '', 'serInlineEnfermedad') +
-          campoInline('Laboratorio *',
-            '<select class="form-select ser-input" id="serInlineLaboratorio" name="id_laboratorio">' + selLaboratorio + '</select>',
-            'id_laboratorio', '', 'serInlineLaboratorio') +
-          campoInline('Kit ELISA *',
-            '<select class="form-select ser-input" id="serInlineKit" name="id_kit">' + selKit + '</select>',
-            'id_kit', '', 'serInlineKit') +
         '</div>' +
-      '</section>' +
-      '<section class="ser-inline-group">' +
-        '<h3 class="ser-inline-group-title"><i class="bx bx-line-chart"></i> Resultados de laboratorio</h3>' +
-        '<div class="ser-inline-grid">' +
-          campoInline('PG / MediaG *',
-            '<input type="number" class="form-control ser-input" id="serInlineMediaG" name="media_g" min="0" step="0.01" inputmode="decimal" value="' +
-              escaparHtml(valor('media_g')) + '">',
-            'media_g', '', 'serInlineMediaG') +
-          campoInline('% CV *',
-            '<input type="number" class="form-control ser-input" id="serInlineCv" name="cv_pct" min="0" step="0.01" inputmode="decimal" value="' +
-              escaparHtml(valor('cv_pct')) + '">',
-            'cv_pct', '', 'serInlineCv') +
-          campoInline('MIN *',
-            '<input type="number" class="form-control ser-input" id="serInlineMin" name="minimo" min="0" step="0.01" inputmode="decimal" value="' +
-              escaparHtml(valor('minimo')) + '">',
-            'minimo', '', 'serInlineMin') +
-          campoInline('MAX *',
-            '<input type="number" class="form-control ser-input" id="serInlineMax" name="maximo" min="0" step="0.01" inputmode="decimal" value="' +
-              escaparHtml(valor('maximo')) + '">',
-            'maximo', '', 'serInlineMax') +
-          campoInline('Media aritmética',
-            '<input type="number" class="form-control ser-input" id="serInlineMediaArit" name="media_aritmetica" min="0" step="0.01" inputmode="decimal" value="' +
-              escaparHtml(valor('media_aritmetica')) + '">',
-            'media_aritmetica', '', 'serInlineMediaArit') +
-          campoInline('Desviación estándar / SD',
-            '<input type="number" class="form-control ser-input" id="serInlineSd" name="desviacion_estandar" min="0" step="0.01" inputmode="decimal" value="' +
-              escaparHtml(valor('desviacion_estandar')) + '">',
-            'desviacion_estandar', '', 'serInlineSd') +
-        '</div>' +
-      '</section>' +
-      '<section class="ser-inline-group">' +
-        '<h3 class="ser-inline-group-title"><i class="bx bx-bar-chart-alt-2"></i> Distribución de títulos 0–18</h3>' +
-        '<div class="ser-inline-g-wrap"><div class="ser-inline-g-grid">' + gCamposHtml + '</div></div>' +
-        '<div class="ser-inline-live">' +
-          '<span>Total de aves / sueros: <output id="serInlineTotalAves">' + formatMiles(totalInicial) + '</output></span>' +
-        '</div>' +
-        '<div class="ser-error" data-inline-error="histograma"></div>' +
-        '<div class="ser-inline-grid" style="margin-top:8px">' +
-          campoInline('NEG (negativas)',
-            '<input type="number" class="form-control ser-input" id="serInlineNeg" name="muestras_negativas" min="0" step="1" inputmode="numeric" value="' +
-              escaparHtml(valor('muestras_negativas')) + '">',
-            'muestras_negativas', '', 'serInlineNeg') +
-          campoInline('DUD (dudosas)',
-            '<input type="number" class="form-control ser-input" id="serInlineDud" name="muestras_dudosas" min="0" step="1" inputmode="numeric" value="' +
-              escaparHtml(valor('muestras_dudosas')) + '">',
-            'muestras_dudosas', '', 'serInlineDud') +
-          campoInline('POS (positivas)',
-            '<input type="number" class="form-control ser-input" id="serInlinePos" name="muestras_positivas" min="0" step="1" inputmode="numeric" value="' +
-              escaparHtml(valor('muestras_positivas')) + '">',
-            'muestras_positivas', '', 'serInlinePos') +
-        '</div>' +
-        '<div class="ser-inline-live">' +
-          '<span>% Positivos: <output id="serInlinePctPos">' + escaparHtml(pctInicial) + '</output></span>' +
-          '<span>NEG + DUD + POS debe ser igual al total 0–18.</span>' +
-        '</div>' +
-        '<div class="ser-inline-error" data-inline-error="positividad"></div>' +
-      '</section>' +
-      '<section class="ser-inline-group">' +
-        '<h3 class="ser-inline-group-title"><i class="bx bx-user-check"></i> Responsables, observaciones y PDF</h3>' +
-        '<div class="ser-inline-grid">' +
-          campoInline('Quién diligencia',
-            '<div class="ser-inline-personas-row">' +
-              '<select class="form-select ser-input" id="serInlineQuien" name="id_quien_diligencia" data-catalogo="quien_diligencia">' + selQuien + '</select>' +
-              '<button type="button" class="ser-catalogo-btn js-ser-admin-personas" data-tipo="quien_diligencia" title="Administrar quién diligencia" aria-label="Administrar quién diligencia"><i class="bx bx-cog"></i></button>' +
-            '</div>',
-            'id_quien_diligencia', '', 'serInlineQuien') +
-          campoInline('Técnico',
-            '<div class="ser-inline-personas-row">' +
-              '<select class="form-select ser-input" id="serInlineTecnico" name="id_tecnico" data-catalogo="responsable">' + selTecnico + '</select>' +
-              '<button type="button" class="ser-catalogo-btn js-ser-admin-personas" data-tipo="responsable" title="Administrar técnicos" aria-label="Administrar técnicos"><i class="bx bx-cog"></i></button>' +
-            '</div>',
-            'id_tecnico', '', 'serInlineTecnico') +
-          campoInline('Observaciones',
-            '<textarea class="form-control ser-input" id="serInlineObservaciones" name="observaciones" maxlength="500" rows="2">' +
-              escaparHtml(valor('observaciones')) + '</textarea>',
-            'observaciones', 'ser-inline-wide', 'serInlineObservaciones') +
-          '<div class="ser-inline-field ser-inline-wide">' +
-            '<label for="serInlinePdf">Adjunto PDF (ver / reemplazar)</label>' +
-            '<div class="ser-inline-pdf">' + pdfActual +
-              '<input type="file" class="form-control ser-input" id="serInlinePdf" name="pdf" accept=".pdf,application/pdf">' +
-              '<div class="ser-inline-error" data-inline-error="pdf"></div>' +
+        '<div class="ser-grid ser-grid-compact">' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serCodigo">Código / Historia <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="text" class="form-control ser-input" id="serCodigo" name="codigo_historia" value="' +
+              escaparHtml(valor('codigo_historia')) + '" maxlength="80" required placeholder="Ej: 265959">' +
+            '<div class="ser-error" data-error-for="codigo_historia" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serGranjaSede">Sede <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<select class="form-select ser-input" id="serGranjaSede" name="granja_sede"' +
+              (valor('granja_sede') ? ' required' : '') + '>' + selSede + '</select>' +
+            '<div class="ser-help">Sede donde se tomó la muestra (catálogo compartido Lourdes / Vargas).</div>' +
+            '<div class="ser-error" data-error-for="granja_sede" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serSemana">Semana / Edad <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serSemana" name="semana" value="' +
+              escaparHtml(valor('semana')) + '" min="1" max="120" step="1" inputmode="numeric" required placeholder="1–120">' +
+            '<div class="ser-help" id="serSemanaAyuda">Se sugiere según la fecha base del lote; siempre es editable (1–120).</div>' +
+            '<div class="ser-error" data-error-for="semana" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serEnfermedad">Enfermedad <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<div class="ser-select-acciones">' +
+              '<select class="form-select ser-input" id="serEnfermedad" name="id_enfermedad" required>' + selEnfermedad + '</select>' +
             '</div>' +
+            '<div class="ser-error" data-error-for="id_enfermedad" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serLaboratorio">Laboratorio <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<div class="ser-select-acciones">' +
+              '<select class="form-select ser-input" id="serLaboratorio" name="id_laboratorio" data-valor-inicial="' +
+                escaparHtml(idLaboratorio) + '" required>' + selLaboratorio + '</select>' +
+            '</div>' +
+            '<div class="ser-error" data-error-for="id_laboratorio" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serKit">Kit ELISA <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<div class="ser-select-acciones">' +
+              '<select class="form-select ser-input" id="serKit" name="id_kit" data-valor-inicial="' +
+                escaparHtml(idKit) + '" required>' + selKit + '</select>' +
+            '</div>' +
+            '<div class="ser-error" data-error-for="id_kit" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serQuienDiligencia">Quien diligencia</label>' +
+            '<div class="nec-select-acciones ser-persona-select">' +
+              '<select class="form-select ser-input" id="serQuienDiligencia" name="id_quien_diligencia" data-catalogo="quien_diligencia">' +
+                selQuien + '</select>' + personaBtnHtml +
+            '</div>' +
+            '<div class="ser-error" data-error-for="id_quien_diligencia" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serTecnico">Tecnico</label>' +
+            '<div class="nec-select-acciones ser-persona-select">' +
+              '<select class="form-select ser-input" id="serTecnico" name="id_tecnico" data-catalogo="responsable">' +
+                selTecnico + '</select>' + personaBtnTecnicoHtml +
+            '</div>' +
+            '<div class="ser-help">Responsable de la toma de muestras</div>' +
+            '<div class="ser-error" data-error-for="id_tecnico" aria-live="polite"></div>' +
           '</div>' +
         '</div>' +
+        '<div class="ser-form-subhead">' +
+          '<div>' +
+            '<h3>Resultados numéricos de serología</h3>' +
+            '<p>Todos los campos son obligatorios y deben ser ≥ 0. Se valida que Mínimo ≤ MediaG ≤ Máximo.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ser-grid ser-metricas-row" role="group" aria-label="Resultados numéricos y observaciones">' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serMediaG">MediaG / PG <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serMediaG" name="media_g" value="' +
+              escaparHtml(valor('media_g')) + '" min="0" step="0.01" inputmode="decimal" required placeholder="0.00">' +
+            '<div class="ser-error" data-error-for="media_g" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serCv">% CV <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serCv" name="cv_pct" value="' +
+              escaparHtml(valor('cv_pct')) + '" min="0" step="0.01" inputmode="decimal" required placeholder="0.00">' +
+            '<div class="ser-error" data-error-for="cv_pct" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serMinimo">Mínimo / Min <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serMinimo" name="minimo" value="' +
+              escaparHtml(valor('minimo')) + '" min="0" step="0.01" inputmode="decimal" required placeholder="0.00">' +
+            '<div class="ser-error" data-error-for="minimo" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serMaximo">Máximo / Max <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serMaximo" name="maximo" value="' +
+              escaparHtml(valor('maximo')) + '" min="0" step="0.01" inputmode="decimal" required placeholder="0.00">' +
+            '<div class="ser-error" data-error-for="maximo" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field ser-obs-compact">' +
+            '<label class="ser-label" for="serObservaciones">Observaciones</label>' +
+            '<textarea class="form-control ser-input ser-textarea" id="serObservaciones" name="observaciones" maxlength="500" rows="1" placeholder="Notas opcionales de la medición…">' +
+              escaparHtml(obsValor) + '</textarea>' +
+            '<div class="ser-counter"><span id="serObsContador">' + String(obsValor.length) + '</span>/500</div>' +
+            '<div class="ser-error" data-error-for="observaciones" aria-live="polite"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ser-form-subhead">' +
+          '<div>' +
+            '<h3>Histograma de títulos (g0–g18)</h3>' +
+            '<p>Casillas enteras ≥ 0. Las casillas vacías equivalen a 0; el total de sueros se calcula automáticamente.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ser-hist-toolbar">' +
+          '<p class="ser-help">Escribe la cantidad de sueros por título. Puedes desplazarte con Tab entre las 19 casillas.</p>' +
+          '<div class="ser-total" aria-live="polite">' +
+            '<span>Total sueros / muestras</span>' +
+            '<output id="serTotalSueros">' + String(totalInicial) + '</output>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ser-hist-scroll">' +
+          '<div class="ser-hist-row" role="group" aria-label="Histograma g0 a g18">' + gCamposHtml + '</div>' +
+        '</div>' +
+        '<div class="ser-error" id="serHistError" data-error-for="histograma" aria-live="polite"></div>' +
       '</section>' +
-      '<div class="ser-inline-actions">' +
-        '<button type="button" class="ser-btn ser-btn-ghost ser-btn-sm js-cancelar-edicion-inline">' +
+
+      '<section class="ser-card" aria-labelledby="serTituloSeccion2">' +
+        '<div class="ser-card-head">' +
+          '<span class="ser-step" aria-hidden="true">2</span>' +
+          '<div>' +
+            '<h2 id="serTituloSeccion2">Positividad y estadística complementaria</h2>' +
+            '<p>Negativas + positivas debe coincidir con el total de sueros del histograma. La media aritmética y la desviación estándar son opcionales.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ser-grid ser-grid-compact">' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serMuestrasDudosas">Muestras dudosas / DUD</label>' +
+            '<input type="number" class="form-control ser-input" id="serMuestrasDudosas" name="muestras_dudosas" value="' +
+              escaparHtml(valor('muestras_dudosas')) + '" min="0" step="1" inputmode="numeric" placeholder="0">' +
+            '<div class="ser-error" data-error-for="muestras_dudosas" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serMuestrasNegativas">Muestras negativas <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serMuestrasNegativas" name="muestras_negativas" value="' +
+              escaparHtml(valor('muestras_negativas')) + '" min="0" step="1" inputmode="numeric" placeholder="0">' +
+            '<div class="ser-error" data-error-for="muestras_negativas" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serMuestrasPositivas">Muestras positivas <span class="ser-req" aria-hidden="true">*</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serMuestrasPositivas" name="muestras_positivas" value="' +
+              escaparHtml(valor('muestras_positivas')) + '" min="0" step="1" inputmode="numeric" placeholder="0">' +
+            '<div class="ser-error" data-error-for="muestras_positivas" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serMediaAritmetica">Media aritmética <span class="ser-opt">(opcional)</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serMediaAritmetica" name="media_aritmetica" value="' +
+              escaparHtml(valor('media_aritmetica')) + '" min="0" step="0.01" inputmode="decimal" placeholder="Ej: 15230.50">' +
+            '<div class="ser-error" data-error-for="media_aritmetica" aria-live="polite"></div>' +
+          '</div>' +
+          '<div class="ser-field">' +
+            '<label class="ser-label" for="serDesviacion">Desviación estándar / SD <span class="ser-opt">(opcional)</span></label>' +
+            '<input type="number" class="form-control ser-input" id="serDesviacion" name="desviacion_estandar" value="' +
+              escaparHtml(valor('desviacion_estandar')) + '" min="0" step="0.01" inputmode="decimal" placeholder="Ej: 3200.00">' +
+            '<div class="ser-error" data-error-for="desviacion_estandar" aria-live="polite"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ser-error" data-error-for="positividad" aria-live="polite"></div>' +
+      '</section>' +
+
+      '<div class="ser-form-actions">' +
+        '<button type="button" class="ser-btn ser-btn-ghost js-cancelar-edicion-inline">' +
           '<i class="bx bx-x"></i> Cancelar</button>' +
-        '<button type="submit" class="ser-btn ser-btn-primary ser-btn-sm" id="serInlineGuardar">' +
-          '<i class="bx bx-save"></i> Guardar cambios</button>' +
+        '<div class="ser-form-actions-right">' +
+          '<button type="submit" class="ser-btn ser-btn-primary" id="serInlineGuardar">' +
+            '<i class="bx bx-save"></i> Guardar</button>' +
+        '</div>' +
       '</div>' +
     '</form>';
   }
 
-  function actualizarCalculosInline(form) {
-    if (!form) return;
-    let total = 0;
-    form.querySelectorAll('.ser-inline-g-input').forEach(function (input) {
-      const texto = String(input.value || '').trim();
-      if (/^\d+$/.test(texto)) total += Number(texto);
-    });
-    const outTotal = form.querySelector('#serInlineTotalAves');
-    if (outTotal) outTotal.textContent = formatMiles(total);
-    const posInput = form.querySelector('[name="muestras_positivas"]');
-    const posTexto = posInput ? String(posInput.value || '').trim() : '';
-    const outPct = form.querySelector('#serInlinePctPos');
-    if (outPct) {
-      if (total > 0 && /^\d+$/.test(posTexto)) {
-        outPct.textContent = ((Number(posTexto) / total) * 100).toFixed(1) + ' %';
-      } else {
-        outPct.textContent = '—';
-      }
+  function limpiarErrorInlineCampo(form, campo) {
+    if (!form || !campo) return;
+    const cont = form.querySelector('[data-error-for="' + campo + '"]');
+    if (cont) cont.textContent = '';
+    if (campo === 'rango') {
+      ['media_g', 'minimo', 'maximo'].forEach(function (nombre) {
+        const inp = inlineCampo(form, nombre);
+        if (inp) inp.classList.remove('is-invalid');
+      });
+      const contMedia = form.querySelector('[data-error-for="media_g"]');
+      if (contMedia) contMedia.textContent = '';
+      return;
+    }
+    if (campo === 'positividad') {
+      ['muestras_negativas', 'muestras_positivas', 'muestras_dudosas'].forEach(function (nombre) {
+        const inp = inlineCampo(form, nombre);
+        if (inp) inp.classList.remove('is-invalid');
+      });
+      return;
+    }
+    const input = inlineCampo(form, campo);
+    if (input) input.classList.remove('is-invalid');
+    if (campo === 'id_quien_diligencia' || campo === 'id_tecnico') {
+      const trigger = input && input.closest('.nec-select-acciones')
+        ? input.closest('.nec-select-acciones').querySelector('.cs-trigger') : null;
+      if (trigger) trigger.classList.remove('is-invalid');
+    }
+    if (campo === 'id_lote') {
+      const trigger = form.querySelector('.lote-picker .lp-trigger');
+      if (trigger) trigger.classList.remove('is-invalid');
+    }
+    if (/^g\d+$/.test(campo)) {
+      const gInput = inlinePorId(form, 'serG' + campo.slice(1));
+      if (gInput) gInput.classList.remove('is-invalid');
     }
   }
 
   function limpiarErroresInline(form) {
     if (!form) return;
-    form.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
-    form.querySelectorAll('[data-inline-error]').forEach(function (el) { el.textContent = ''; });
-    const general = form.querySelector('#serInlineErrorGeneral');
-    if (general) {
-      general.textContent = '';
-      general.classList.remove('is-visible');
+    form.querySelectorAll('.is-invalid').forEach(function (el) {
+      el.classList.remove('is-invalid');
+    });
+    form.querySelectorAll('[data-error-for]').forEach(function (el) {
+      el.textContent = '';
+    });
+  }
+
+  function leerNumeroDecimalInline(valor) {
+    const texto = String(valor == null ? '' : valor).trim().replace(',', '.');
+    if (!/^\d+(?:\.\d+)?$/.test(texto)) return null;
+    const numero = Number(texto);
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  function leerEnteroNoNegativoInline(valor) {
+    const texto = String(valor == null ? '' : valor).trim();
+    if (!/^\d+$/.test(texto)) return null;
+    const numero = Number(texto);
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  function validarFormularioInline(form) {
+    const errores = {};
+    const fechaMax = form.dataset.fechaMax || '';
+    const fechaInput = inlineCampo(form, 'fecha');
+    const codigoInput = inlineCampo(form, 'codigo_historia');
+    const granjaInput = inlineCampo(form, 'granja_sede');
+    const loteSelect = inlineCampo(form, 'id_lote');
+    const semanaInput = inlineCampo(form, 'semana');
+    const enfermedadSelect = inlineCampo(form, 'id_enfermedad');
+    const laboratorioSelect = inlineCampo(form, 'id_laboratorio');
+    const kitSelect = inlineCampo(form, 'id_kit');
+    const mediaInput = inlineCampo(form, 'media_g');
+    const cvInput = inlineCampo(form, 'cv_pct');
+    const minimoInput = inlineCampo(form, 'minimo');
+    const maximoInput = inlineCampo(form, 'maximo');
+    const obsInput = inlineCampo(form, 'observaciones');
+    const negInput = inlineCampo(form, 'muestras_negativas');
+    const posInput = inlineCampo(form, 'muestras_positivas');
+    const dudInput = inlineCampo(form, 'muestras_dudosas');
+    const mediaAritInput = inlineCampo(form, 'media_aritmetica');
+    const desviacionInput = inlineCampo(form, 'desviacion_estandar');
+    const fechaIngresoInput = inlineCampo(form, 'fecha_ingreso_lab');
+    const fechaAnalisisInput = inlineCampo(form, 'fecha_analisis_lab');
+    const fechaEmisionInput = inlineCampo(form, 'fecha_emision_lab');
+    const pdfInput = inlineCampo(form, 'pdf');
+    const NUMERO_MAX = 9999999999.99;
+    const CV_MAX = 9999.99;
+    const SMALLINT_MAX = 32767;
+    const PDF_MAX_BYTES = 10 * 1024 * 1024;
+    const GRANJA_MAX = 100;
+
+    const fechaValor = (fechaInput && fechaInput.value || '').trim();
+    if (!fechaValor) {
+      errores.fecha = 'La fecha de toma de muestras es obligatoria.';
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaValor)) {
+      errores.fecha = 'La fecha de toma de muestras debe tener el formato YYYY-MM-DD.';
+    } else if (fechaValor > fechaMax) {
+      errores.fecha = 'La fecha de toma de muestras no puede ser futura.';
+    } else if (fechaValor < '2020-01-01') {
+      errores.fecha = 'La fecha de toma de muestras no puede ser anterior al 01/01/2020.';
     }
+
+    const codigoValor = (codigoInput && codigoInput.value || '').trim();
+    if (!codigoValor) {
+      errores.codigo_historia = 'El Código / Historia es obligatorio.';
+    } else if (codigoValor.length > 80) {
+      errores.codigo_historia = 'El Código / Historia no puede superar 80 caracteres.';
+    }
+
+    const granjaValor = (granjaInput && granjaInput.value || '').trim();
+    const requiereGranja = form.dataset.granjaExistente === '1';
+    if (!granjaValor && requiereGranja) {
+      errores.granja_sede = 'La Sede es obligatoria.';
+    } else if (granjaValor.length > GRANJA_MAX) {
+      errores.granja_sede = 'La Sede no puede superar ' + GRANJA_MAX + ' caracteres.';
+    }
+
+    if (!loteSelect || !loteSelect.value) {
+      errores.id_lote = 'Selecciona un lote.';
+    }
+
+    const semanaValor = (semanaInput && semanaInput.value || '').trim();
+    if (!semanaValor) {
+      errores.semana = 'La Semana / Edad es obligatoria.';
+    } else if (!/^\d+$/.test(semanaValor)) {
+      errores.semana = 'La Semana / Edad debe ser un número entero entre 1 y 120.';
+    } else {
+      const semanaNum = Number(semanaValor);
+      if (semanaNum < 1 || semanaNum > 120) {
+        errores.semana = 'La Semana / Edad debe estar entre 1 y 120.';
+      }
+    }
+
+    if (!enfermedadSelect || !enfermedadSelect.value) {
+      errores.id_enfermedad = 'Selecciona una enfermedad.';
+    }
+    const permiteLabVacio = laboratorioSelect &&
+      String(laboratorioSelect.dataset.valorInicial || '').trim() === '';
+    const permiteKitVacio = kitSelect &&
+      String(kitSelect.dataset.valorInicial || '').trim() === '';
+    if (laboratorioSelect && !laboratorioSelect.value && !permiteLabVacio) {
+      errores.id_laboratorio = 'Selecciona un laboratorio.';
+    }
+    if (kitSelect && !kitSelect.value && !permiteKitVacio) {
+      errores.id_kit = 'Selecciona un kit ELISA.';
+    }
+
+    const definiciones = [
+      ['media_g', mediaInput, 'MediaG / PG', NUMERO_MAX],
+      ['cv_pct', cvInput, '% CV', CV_MAX],
+      ['minimo', minimoInput, 'Mínimo', NUMERO_MAX],
+      ['maximo', maximoInput, 'Máximo', NUMERO_MAX]
+    ];
+    const numeros = {};
+    definiciones.forEach(function (def) {
+      const campo = def[0];
+      const input = def[1];
+      const etiqueta = def[2];
+      const maximo = def[3];
+      const valor = leerNumeroDecimalInline(input ? input.value : '');
+      if (valor === null) {
+        errores[campo] = etiqueta + ' es obligatorio y debe ser un número mayor o igual a 0.';
+      } else if (valor > maximo) {
+        errores[campo] = etiqueta + ' supera el valor máximo permitido.';
+      } else {
+        numeros[campo] = valor;
+      }
+    });
+    if (numeros.media_g !== undefined && numeros.minimo !== undefined && numeros.maximo !== undefined) {
+      if (!(numeros.minimo <= numeros.media_g && numeros.media_g <= numeros.maximo)) {
+        errores.rango = 'Debe cumplirse Mínimo ≤ MediaG ≤ Máximo.';
+      }
+    }
+
+    let totalSueros = 0;
+    let gValido = true;
+    form.querySelectorAll('.ser-g-input').forEach(function (input) {
+      const nombre = input.name;
+      if (input.validity && input.validity.badInput) {
+        errores[nombre] = nombre + ': escribe un número entero ≥ 0.';
+        gValido = false;
+        return;
+      }
+      const valor = (input.value || '').trim();
+      if (!valor) return;
+      if (!/^\d+$/.test(valor)) {
+        errores[nombre] = nombre + ': debe ser un número entero ≥ 0.';
+        gValido = false;
+      } else if (Number(valor) > SMALLINT_MAX) {
+        errores[nombre] = nombre + ': el máximo permitido es ' + SMALLINT_MAX + '.';
+        gValido = false;
+      } else {
+        totalSueros += Number(valor);
+      }
+    });
+
+    const negRaw = (negInput && negInput.value || '').trim();
+    const posRaw = (posInput && posInput.value || '').trim();
+    const dudRaw = (dudInput && dudInput.value || '').trim();
+    const posExistente = form.dataset.posExistente === '1';
+    const requierePos = posExistente || negRaw !== '' || posRaw !== '' ||
+      (dudRaw !== '' && dudRaw !== '0');
+    if (requierePos) {
+      let neg = null;
+      let pos = null;
+      let dud = 0;
+      if (negRaw === '') {
+        errores.muestras_negativas = 'Las muestras negativas son obligatorias.';
+      } else {
+        neg = leerEnteroNoNegativoInline(negRaw);
+        if (neg === null) errores.muestras_negativas = 'Las muestras negativas deben ser un número entero ≥ 0.';
+      }
+      if (posRaw === '') {
+        errores.muestras_positivas = 'Las muestras positivas son obligatorias.';
+      } else {
+        pos = leerEnteroNoNegativoInline(posRaw);
+        if (pos === null) errores.muestras_positivas = 'Las muestras positivas deben ser un número entero ≥ 0.';
+      }
+      if (dudRaw !== '') {
+        dud = leerEnteroNoNegativoInline(dudRaw);
+        if (dud === null) {
+          errores.muestras_dudosas = 'Las muestras dudosas deben ser un número entero ≥ 0.';
+          dud = null;
+        }
+      }
+      if (neg !== null && pos !== null && dud !== null && gValido) {
+        const totalPositividad = neg + dud + pos;
+        if (totalPositividad !== totalSueros) {
+          const etiqueta = dud > 0
+            ? 'Negativas + dudosas + positivas'
+            : 'Negativas + positivas';
+          errores.positividad = etiqueta + ' (' + totalPositividad +
+            ') debe ser igual al total de sueros del histograma (' + totalSueros + ').';
+        }
+      }
+    }
+
+    const validarDecimalOpcional = function (input, campo, etiqueta, maximo) {
+      const raw = (input && input.value || '').trim();
+      if (!raw) return;
+      const valor = leerNumeroDecimalInline(raw);
+      if (valor === null) {
+        errores[campo] = etiqueta + ' debe ser un número mayor o igual a 0.';
+      } else if (valor > maximo) {
+        errores[campo] = etiqueta + ' supera el valor máximo permitido.';
+      }
+    };
+    validarDecimalOpcional(mediaAritInput, 'media_aritmetica', 'La media aritmética', NUMERO_MAX);
+    validarDecimalOpcional(desviacionInput, 'desviacion_estandar', 'La desviación estándar', NUMERO_MAX);
+
+    const validarFechaOpcional = function (input, campo, etiqueta) {
+      const valor = (input && input.value || '').trim();
+      if (!valor) return '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+        errores[campo] = etiqueta + ' debe tener el formato YYYY-MM-DD.';
+        return '';
+      }
+      if (valor > fechaMax) {
+        errores[campo] = etiqueta + ' no puede ser futura.';
+        return '';
+      }
+      if (valor < '2020-01-01') {
+        errores[campo] = etiqueta + ' no puede ser anterior al 01/01/2020.';
+        return '';
+      }
+      return valor;
+    };
+    const ingresoLab = validarFechaOpcional(fechaIngresoInput, 'fecha_ingreso_lab', 'La fecha de ingreso al laboratorio');
+    const analisisLab = validarFechaOpcional(fechaAnalisisInput, 'fecha_analisis_lab', 'La fecha de análisis del laboratorio');
+    const emisionLab = validarFechaOpcional(fechaEmisionInput, 'fecha_emision_lab', 'La fecha de emisión resultado laboratorio');
+    if (ingresoLab && analisisLab && analisisLab < ingresoLab) {
+      errores.fecha_analisis_lab = 'La fecha de análisis no puede ser anterior a la fecha de ingreso.';
+    }
+    if (analisisLab && emisionLab && emisionLab < analisisLab) {
+      errores.fecha_emision_lab = 'La fecha de emisión resultado laboratorio no puede ser anterior a la fecha de análisis.';
+    } else if (ingresoLab && emisionLab && emisionLab < ingresoLab && !errores.fecha_emision_lab) {
+      errores.fecha_emision_lab = 'La fecha de emisión resultado laboratorio no puede ser anterior a la fecha de ingreso.';
+    }
+
+    if ((obsInput && obsInput.value || '').length > 500) {
+      errores.observaciones = 'Las observaciones no pueden superar 500 caracteres.';
+    }
+
+    const archivo = pdfInput && pdfInput.files && pdfInput.files[0];
+    if (archivo) {
+      if (!/\.pdf$/i.test(archivo.name || '')) {
+        errores.pdf = 'El adjunto debe tener extensión .pdf.';
+      } else if (archivo.type && archivo.type.toLowerCase() !== 'application/pdf') {
+        errores.pdf = 'El adjunto debe tener MIME application/pdf.';
+      } else if (archivo.size <= 0) {
+        errores.pdf = 'El archivo está vacío.';
+      } else if (archivo.size > PDF_MAX_BYTES) {
+        errores.pdf = 'El PDF supera el límite de 10 MB.';
+      }
+    }
+    return errores;
   }
 
-  function limpiarErrorInlineCampo(form, nombre) {
-    if (!form || !nombre) return;
-    const input = form.querySelector('[name="' + nombre + '"]');
-    if (input) input.classList.remove('is-invalid');
-    const cont = form.querySelector('[data-inline-error="' + nombre + '"]');
-    if (cont) cont.textContent = '';
-  }
-
-  function mostrarErroresInline(form, data) {
-    limpiarErroresInline(form);
+  function mostrarErroresInline(form, errores, mensajeGeneral) {
     if (!form) return;
-    const errores = (data && data.errores && typeof data.errores === 'object') ? data.errores : {};
-    const llaves = Object.keys(errores);
+    limpiarErroresInline(form);
+    const mapa = errores && typeof errores === 'object' ? errores : {};
+    const histError = inlinePorId(form, 'serHistError');
     let primero = null;
+    let histMensaje = '';
     let mostrados = 0;
-    llaves.forEach(function (campo) {
-      const mensaje = String(errores[campo] == null ? '' : errores[campo]);
+
+    Object.keys(mapa).forEach(function (campo) {
+      const mensaje = String(mapa[campo] == null ? '' : mapa[campo]);
       if (!mensaje) return;
-      let clave = campo;
-      if (campo === 'rango') clave = 'media_g';
-      const cont = form.querySelector('[data-inline-error="' + clave + '"]') ||
-        form.querySelector('[data-inline-error="' + campo + '"]');
+      if (campo === 'rango') {
+        const cont = form.querySelector('[data-error-for="media_g"]');
+        if (cont) cont.textContent = mensaje;
+        ['media_g', 'minimo', 'maximo'].forEach(function (nombre) {
+          const inp = inlineCampo(form, nombre);
+          if (inp) inp.classList.add('is-invalid');
+          if (!primero && nombre === 'media_g') primero = inp;
+        });
+        mostrados += 1;
+        return;
+      }
+      if (/^g\d+$/.test(campo)) {
+        const gInput = inlinePorId(form, 'serG' + campo.slice(1));
+        if (gInput) {
+          gInput.classList.add('is-invalid');
+          mostrados += 1;
+          if (!primero) primero = gInput;
+        }
+        if (!histMensaje) histMensaje = mensaje;
+        return;
+      }
+      if (campo === 'positividad') {
+        const cont = form.querySelector('[data-error-for="positividad"]');
+        if (cont) cont.textContent = mensaje;
+        ['muestras_negativas', 'muestras_positivas', 'muestras_dudosas'].forEach(function (nombre) {
+          const inp = inlineCampo(form, nombre);
+          if (inp) inp.classList.add('is-invalid');
+          if (!primero && nombre === 'muestras_negativas') primero = inp;
+        });
+        mostrados += 1;
+        return;
+      }
+      const cont = form.querySelector('[data-error-for="' + campo + '"]');
       if (cont) {
         cont.textContent = mensaje;
         mostrados += 1;
       }
-      if (campo === 'rango') {
-        ['media_g', 'minimo', 'maximo'].forEach(function (n) {
-          const el = form.querySelector('[name="' + n + '"]');
-          if (el) el.classList.add('is-invalid');
-          if (!primero && el) primero = el;
-        });
-      } else if (campo === 'positividad') {
-        ['muestras_negativas', 'muestras_dudosas', 'muestras_positivas'].forEach(function (n) {
-          const el = form.querySelector('[name="' + n + '"]');
-          if (el) el.classList.add('is-invalid');
-          if (!primero && el) primero = el;
-        });
-      } else {
-        const el = form.querySelector('[name="' + campo + '"]');
-        if (el) {
-          el.classList.add('is-invalid');
-          if (!primero) primero = el;
+      const input = inlineCampo(form, campo);
+      if (input) {
+        input.classList.add('is-invalid');
+        if (campo === 'id_quien_diligencia' || campo === 'id_tecnico') {
+          const trigger = input.closest('.nec-select-acciones')
+            ? input.closest('.nec-select-acciones').querySelector('.cs-trigger') : null;
+          if (trigger) trigger.classList.add('is-invalid');
+        }
+        mostrados += 1;
+        if (!primero) {
+          if (campo === 'id_lote') {
+            const trigger = form.querySelector('.lote-picker .lp-trigger');
+            primero = trigger || input;
+            if (trigger) trigger.classList.add('is-invalid');
+          } else {
+            primero = input;
+          }
         }
       }
     });
-    const general = form.querySelector('#serInlineErrorGeneral');
-    if (general && data && data.msg && mostrados === 0) {
-      general.textContent = String(data.msg);
-      general.classList.add('is-visible');
-    }
+    if (histMensaje && histError) histError.textContent = histMensaje;
     if (primero) {
-      try { primero.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (error) { /* sin scroll */ }
-      try { primero.focus({ preventScroll: true }); } catch (error) { primero.focus(); }
+      try {
+        primero.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        primero.focus({ preventScroll: true });
+      } catch (error) {
+        try { primero.focus(); } catch (errorFoco) { /* sin foco */ }
+      }
+    }
+    if ((mensajeGeneral && Object.keys(mapa).length === 0) ||
+        (Object.keys(mapa).length > 0 && mostrados === 0)) {
+      const texto = mensajeGeneral || String(mapa[Object.keys(mapa)[0]] || 'Ocurrió un error.');
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          icon: 'error',
+          title: 'No se pudo guardar',
+          text: texto,
+          confirmButtonColor: '#8a5a00'
+        });
+      }
     }
   }
 
-  function inicializarFormularioInline() {
-    const form = modalMedicionBody ? modalMedicionBody.querySelector('#serInlineEditForm') : null;
+  function actualizarTotalInline(form) {
     if (!form) return;
+    let total = 0;
+    form.querySelectorAll('.ser-g-input').forEach(function (input) {
+      if (input.validity && input.validity.badInput) return;
+      const valor = (input.value || '').trim();
+      if (/^\d+$/.test(valor)) total += Number(valor);
+    });
+    const output = inlinePorId(form, 'serTotalSueros');
+    if (output) output.textContent = String(total);
+  }
+
+  function actualizarContadorObsInline(form) {
+    if (!form) return;
+    const obs = inlineCampo(form, 'observaciones');
+    const contador = inlinePorId(form, 'serObsContador');
+    if (obs && contador) contador.textContent = String((obs.value || '').length);
+  }
+
+  function opcionLoteInline(form) {
+    const select = inlineCampo(form, 'id_lote');
+    if (!select || !select.value) return null;
+    return Array.from(select.options).find(function (opt) {
+      return opt.value === select.value;
+    }) || null;
+  }
+
+  function calcularSugerenciaSemanaInline(form) {
+    const opt = opcionLoteInline(form);
+    const baseIso = opt && opt.dataset.fecha ? String(opt.dataset.fecha).slice(0, 10) : '';
+    const fechaInput = inlineCampo(form, 'fecha');
+    const fechaIso = fechaInput && fechaInput.value ? String(fechaInput.value).slice(0, 10) : '';
+    if (!baseIso || !fechaIso) return null;
+    const base = new Date(baseIso + 'T00:00:00');
+    const fecha = new Date(fechaIso + 'T00:00:00');
+    if (isNaN(base.getTime()) || isNaN(fecha.getTime())) return null;
+    const dias = Math.round((fecha.getTime() - base.getTime()) / 86400000);
+    if (dias < 0) {
+      return {
+        valor: null,
+        texto: 'La fecha es anterior a la fecha base del lote (' + formatearFechaInline(baseIso) +
+          '); verifica la semana manualmente.'
+      };
+    }
+    let semana = Math.floor(dias / 7);
+    if (semana < 1) semana = 1;
+    if (semana > 120) semana = 120;
+    return {
+      valor: semana,
+      texto: 'Sugerencia según fecha base del lote (' + formatearFechaInline(baseIso) +
+        '): semana ' + semana + '. Editable (1–120).'
+    };
+  }
+
+  function actualizarSugerenciaSemanaInline(form, permitirAutoRelleno) {
+    if (!form) return;
+    const ayuda = inlinePorId(form, 'serSemanaAyuda');
+    const semanaInput = inlineCampo(form, 'semana');
+    if (!ayuda) return;
+    const sugerencia = calcularSugerenciaSemanaInline(form);
+    if (!sugerencia) {
+      ayuda.textContent = 'Se sugiere según la fecha base del lote; siempre es editable (1-120).';
+      return;
+    }
+    ayuda.textContent = sugerencia.texto;
+    if (permitirAutoRelleno && sugerencia.valor != null && semanaInput &&
+        (inlineSemanaAuto || !(semanaInput.value || '').trim())) {
+      semanaInput.value = String(sugerencia.valor);
+      inlineSemanaAuto = true;
+      limpiarErrorInlineCampo(form, 'semana');
+      programarVerificacionDuplicadoInline(form);
+      actualizarCoincidenciasInline(form);
+    }
+  }
+
+  function mostrarFeedbackPdfInline(form, texto, tipo, advertencias) {
+    const feedback = inlinePorId(form, 'serPdfAutocompletado');
+    if (!feedback) return;
+    feedback.hidden = false;
+    feedback.className = 'ser-pdf-feedback' + (tipo ? ' is-' + tipo : '');
+    const avisos = (Array.isArray(advertencias) ? advertencias : [])
+      .map(function (a) { return String(a == null ? '' : a).trim(); })
+      .filter(Boolean);
+    let html = '<span>' + escaparHtml(texto) + '</span>';
+    if (avisos.length) {
+      html += '<ul class="ser-pdf-warnings">' +
+        avisos.map(function (a) { return '<li>' + escaparHtml(a) + '</li>'; }).join('') +
+        '</ul>';
+    }
+    feedback.innerHTML = html;
+  }
+
+  function ocultarFeedbackPdfInline(form) {
+    const feedback = inlinePorId(form, 'serPdfAutocompletado');
+    if (!feedback) return;
+    feedback.hidden = true;
+    feedback.className = 'ser-pdf-feedback';
+    feedback.innerHTML = '';
+  }
+
+  function asignarValorAutomaticoInline(form, campo, valor) {
+    const texto = valor == null ? '' : String(valor).trim();
+    if (!texto) return false;
+    const control = inlineCampo(form, campo);
+    if (!control) return false;
+    if (control.tagName === 'SELECT') {
+      const existe = Array.from(control.options).some(function (opt) {
+        return String(opt.value) === texto;
+      });
+      if (!existe) return false;
+      control.value = texto;
+    } else {
+      control.value = texto;
+    }
+    limpiarErrorInlineCampo(form, campo);
+    return true;
+  }
+
+  function aplicarCamposPdfInline(form, data) {
+    if (!form) return;
+    const campos = (data && data.campos) || {};
+    const detectados = (data && Array.isArray(data.detectados)) ? data.detectados : [];
+    const advertencias = (data && Array.isArray(data.advertencias)) ? data.advertencias : [];
+    if (!detectados.length) {
+      mostrarFeedbackPdfInline(form, 'No se detectaron campos automáticos en el PDF; diligencia los datos manualmente',
+        'empty', advertencias);
+      return;
+    }
+    const applied = [];
+    let cambioLote = false;
+    let cambioSemana = false;
+    const histogramaCampos = {};
+    for (let i = 0; i < 19; i += 1) {
+      if (campos['g' + i] != null) histogramaCampos['g' + i] = campos['g' + i];
+    }
+    detectados.forEach(function (item) {
+      const campo = String(item && item.campo ? item.campo : '');
+      const etiqueta = String(item && item.etiqueta ? item.etiqueta : campo);
+      if (!campo) return;
+      let ok = false;
+      if (campo === 'histograma') {
+        let aplicado = false;
+        for (let i = 0; i < 19; i += 1) {
+          const clave = 'g' + i;
+          if (histogramaCampos[clave] != null && histogramaCampos[clave] !== '') {
+            const input = inlinePorId(form, 'serG' + i);
+            if (input) {
+              input.value = String(histogramaCampos[clave]);
+              limpiarErrorInlineCampo(form, clave);
+              aplicado = true;
+            }
+          }
+        }
+        ok = aplicado;
+      } else if (campos[campo] != null) {
+        ok = asignarValorAutomaticoInline(form, campo, campos[campo]);
+        if (ok && campo === 'id_lote') cambioLote = true;
+        if (ok && campo === 'semana') {
+          cambioSemana = true;
+          inlineSemanaAuto = false;
+        }
+      }
+      if (ok) applied.push(etiqueta);
+    });
+    if (cambioLote) {
+      const loteSelect = inlineCampo(form, 'id_lote');
+      if (loteSelect) loteSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (cambioSemana) inlineSemanaAuto = false;
+    actualizarTotalInline(form);
+    actualizarContadorObsInline(form);
+    actualizarSugerenciaSemanaInline(form, !cambioSemana);
+    if (!applied.length) {
+      mostrarFeedbackPdfInline(form, 'No se detectaron campos automáticos en el PDF; diligencia los datos manualmente',
+        'empty', advertencias);
+      return;
+    }
+    const feedback = inlinePorId(form, 'serPdfAutocompletado');
+    mostrarFeedbackPdfInline(
+      form,
+      'Se autocompletaron ' + applied.length + ' campo' +
+        (applied.length === 1 ? '' : 's') + ': ' + applied.join(', ') + '.',
+      'ok',
+      advertencias
+    );
+    if (feedback) feedback.title = applied.join(', ');
+    if (!cambioLote) cargarHistoricoInline(form);
+    programarVerificacionDuplicadoInline(form);
+    actualizarCoincidenciasInline(form);
+  }
+
+  async function extraerPdfInline(form) {
+    if (!form) return;
+    const pdfInput = inlineCampo(form, 'pdf');
+    const archivo = pdfInput && pdfInput.files && pdfInput.files[0];
+    if (!archivo) {
+      ocultarFeedbackPdfInline(form);
+      return;
+    }
+    const PDF_MAX_BYTES = 10 * 1024 * 1024;
+    if (!/\.pdf$/i.test(archivo.name || '') || archivo.size <= 0 || archivo.size > PDF_MAX_BYTES) {
+      return;
+    }
+    const token = ++inlineExtraccionToken;
+    mostrarFeedbackPdfInline(form, 'Analizando PDF para detectar campos…', 'loading');
+    try {
+      const datos = new FormData();
+      datos.append('pdf', archivo);
+      const respuesta = await fetch(urlExtraerPdf, {
+        method: 'POST',
+        body: datos,
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      let data = {};
+      try { data = await respuesta.json(); } catch (error) { data = {}; }
+      if (token !== inlineExtraccionToken) return;
+      if (!respuesta.ok || data.status !== 'ok') {
+        mostrarFeedbackPdfInline(form, 'No se detectaron campos automáticos en el PDF; diligencia los datos manualmente', 'empty');
+        return;
+      }
+      aplicarCamposPdfInline(form, data);
+    } catch (error) {
+      if (token === inlineExtraccionToken) {
+        mostrarFeedbackPdfInline(form, 'No se detectaron campos automáticos en el PDF; diligencia los datos manualmente', 'empty');
+      }
+    }
+  }
+
+  function urlHistoricoInline(idLote) {
+    const base = String(urlLoteHistorico || '/api/serologias/lotes/0/historico-reciente');
+    return base.replace(/\/0\/historico-reciente(\?.*)?$/,
+      '/' + encodeURIComponent(String(idLote)) + '/historico-reciente');
+  }
+
+  function nombreLoteInline(form) {
+    const opt = opcionLoteInline(form);
+    if (!opt) return '';
+    return String(opt.dataset.etiqueta || opt.textContent || '').replace(/^LOTE\s+/i, '').trim();
+  }
+
+  function actualizarCoincidenciasInline(form) {
+    if (!form) return;
+    const body = inlinePorId(form, 'serLoteHistoricoBody');
+    if (!body) return;
+    const loteSelect = inlineCampo(form, 'id_lote');
+    const semanaInput = inlineCampo(form, 'semana');
+    const enfermedadSelect = inlineCampo(form, 'id_enfermedad');
+    const codigoInput = inlineCampo(form, 'codigo_historia');
+    const loteId = loteSelect ? String(loteSelect.value || '').trim() : '';
+    const semana = semanaInput ? String(semanaInput.value || '').trim() : '';
+    const enfId = enfermedadSelect ? String(enfermedadSelect.value || '').trim() : '';
+    const historia = codigoInput ? String(codigoInput.value || '').trim().toUpperCase() : '';
+    const idActualTxt = estadoDetalle && estadoDetalle.id != null ? String(estadoDetalle.id) : '';
+    body.querySelectorAll('[data-id-medicion]').forEach(function (el) {
+      const coincide = Boolean(
+        loteId && semana && enfId &&
+        String(el.dataset.semana || '') === semana &&
+        String(el.dataset.idEnfermedad || '') === enfId &&
+        String(el.dataset.historia || '').trim().toUpperCase() === historia
+      );
+      const esActual = Boolean(idActualTxt && String(el.dataset.idMedicion || '') === idActualTxt);
+      el.classList.toggle('is-coincide', coincide);
+      el.classList.toggle('is-permitido', coincide && Boolean(inlineDuplicado.permitido));
+      el.classList.toggle('is-actual', esActual);
+    });
+  }
+
+  function renderizarHistoricoInline(form) {
+    if (!form) return;
+    const body = inlinePorId(form, 'serLoteHistoricoBody');
+    const subtitulo = inlinePorId(form, 'serHistoricoSubtitulo');
+    if (!body) return;
+    const loteSelect = inlineCampo(form, 'id_lote');
+    const idLote = loteSelect ? String(loteSelect.value || '').trim() : '';
+    if (!idLote) {
+      if (subtitulo) subtitulo.textContent = 'Selecciona un lote para ver sus últimas mediciones.';
+      body.innerHTML = '<div class="ser-historico-empty">Selecciona un lote para ver sus últimas mediciones</div>';
+      return;
+    }
+    if (inlineHistorico.cargando && String(inlineHistorico.idLote) === idLote) {
+      if (subtitulo) subtitulo.textContent = 'Cargando mediciones del lote...';
+      body.innerHTML = '<div class="ser-historico-empty">Cargando historial del lote...</div>';
+      return;
+    }
+    const datos = inlineHistorico.datos;
+    if (!datos || String(datos.id_lote) !== idLote) {
+      if (inlineHistorico.error && String(inlineHistorico.idLote) === idLote) {
+        if (subtitulo) subtitulo.textContent = 'No se pudo cargar el historial del lote.';
+        body.innerHTML = '<div class="ser-historico-empty">No se pudo cargar el historial del lote.</div>';
+      } else {
+        if (subtitulo) subtitulo.textContent = 'Selecciona un lote para ver sus últimas mediciones.';
+        body.innerHTML = '<div class="ser-historico-empty">Selecciona un lote para ver sus últimas mediciones</div>';
+      }
+      return;
+    }
+    const mediciones = Array.isArray(datos.mediciones) ? datos.mediciones : [];
+    const total = Number(datos.total || mediciones.length || 0);
+    const nombreLote = nombreLoteInline(form) || (mediciones[0] && mediciones[0].lote_codigo) || '';
+    if (!mediciones.length) {
+      if (subtitulo) subtitulo.textContent = 'Este lote aún no tiene mediciones registradas.';
+      body.innerHTML = '<div class="ser-historico-empty">Este lote aún no tiene mediciones registradas</div>';
+      return;
+    }
+    if (subtitulo) {
+      subtitulo.textContent = 'Lote ' + nombreLote + ' · ' + total +
+        (total === 1 ? ' medición activa' : ' mediciones activas') +
+        ' · últimas ' + mediciones.length;
+    }
+    const filasHtml = mediciones.map(function (m) {
+      const historia = String(m.codigo_historia || '').trim();
+      const enfCodigo = String(m.enfermedad_codigo || '').trim();
+      const enfNombre = String(m.enfermedad_nombre || '').trim();
+      const enfTexto = enfCodigo || enfNombre || '—';
+      const enfTitle = [enfCodigo, enfNombre].filter(Boolean).join(' · ') || '—';
+      const idMed = String(m.id_medicion || m.id || '');
+      return '<tr data-id-medicion="' + escaparHtml(idMed) +
+        '" data-semana="' + escaparHtml(String(m.semana == null ? '' : m.semana)) +
+        '" data-id-enfermedad="' + escaparHtml(String(m.id_enfermedad == null ? '' : m.id_enfermedad)) +
+        '" data-historia="' + escaparHtml(historia) + '">' +
+        '<td>' + escaparHtml(m.fecha_display || m.fecha || '—') + '</td>' +
+        '<td>' + escaparHtml(m.semana == null ? '—' : String(m.semana)) + '</td>' +
+        '<td>' + escaparHtml(m.lote_codigo || nombreLote || '—') + '</td>' +
+        '<td title="' + escaparHtml(enfTitle) + '">' + escaparHtml(enfTexto) + '</td>' +
+        '<td class="ser-hist-col-historia" title="' + escaparHtml(historia || '(sin historia)') + '">' +
+        escaparHtml(historia || '—') + '</td></tr>';
+    }).join('');
+    body.innerHTML =
+      '<div class="ser-historico-tabla-wrap">' +
+      '<table class="ser-historico-table" aria-label="Últimas mediciones del lote">' +
+      '<thead><tr><th>Fecha</th><th>Semana</th><th>Lote</th><th>Enfermedad</th><th>Historia</th></tr></thead>' +
+      '<tbody>' + filasHtml + '</tbody></table></div>';
+    actualizarCoincidenciasInline(form);
+  }
+
+  function cargarHistoricoInline(form) {
+    if (!form) return;
+    const loteSelect = inlineCampo(form, 'id_lote');
+    const idLote = loteSelect ? String(loteSelect.value || '').trim() : '';
+    if (inlineHistorico.abort) {
+      try { inlineHistorico.abort.abort(); } catch (error) { /* sin petición previa */ }
+    }
+    inlineHistorico.abort = null;
+    const token = ++inlineHistorico.token;
+    if (!idLote) {
+      inlineHistorico = {
+        token: token, abort: null, idLote: '', datos: null, cargando: false, error: false
+      };
+      renderizarHistoricoInline(form);
+      return;
+    }
+    const datosPrevios = (inlineHistorico && String(inlineHistorico.idLote) === idLote)
+      ? inlineHistorico.datos : null;
+    inlineHistorico = {
+      token: token, abort: null, idLote: idLote, datos: datosPrevios, cargando: true, error: false
+    };
+    renderizarHistoricoInline(form);
+    const controlador = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    inlineHistorico.abort = controlador;
+    fetch(urlHistoricoInline(idLote), {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+      signal: controlador ? controlador.signal : undefined
+    })
+      .then(async function (respuesta) {
+        let data = {};
+        try { data = await respuesta.json(); } catch (error) { data = {}; }
+        if (!respuesta.ok || data.status !== 'ok') {
+          throw new Error(data.msg || 'No se pudo cargar el historial del lote.');
+        }
+        return data;
+      })
+      .then(function (data) {
+        if (token !== inlineHistorico.token) return;
+        inlineHistorico = {
+          token: token, abort: null, idLote: idLote, datos: data, cargando: false, error: false
+        };
+        const actual = inlineForm();
+        if (actual) renderizarHistoricoInline(actual);
+      })
+      .catch(function (error) {
+        if (error && error.name === 'AbortError') return;
+        if (token !== inlineHistorico.token) return;
+        inlineHistorico = {
+          token: token, abort: null, idLote: idLote, datos: null, cargando: false, error: true
+        };
+        const actual = inlineForm();
+        if (actual) renderizarHistoricoInline(actual);
+      });
+  }
+
+  function parametrosDuplicadoInline(form) {
+    const loteSelect = inlineCampo(form, 'id_lote');
+    const semanaInput = inlineCampo(form, 'semana');
+    const enfermedadSelect = inlineCampo(form, 'id_enfermedad');
+    const codigoInput = inlineCampo(form, 'codigo_historia');
+    const excluir = estadoDetalle && estadoDetalle.id != null ? String(estadoDetalle.id) : '';
+    return {
+      idLote: loteSelect ? String(loteSelect.value || '').trim() : '',
+      semana: semanaInput ? String(semanaInput.value || '').trim() : '',
+      idEnfermedad: enfermedadSelect ? String(enfermedadSelect.value || '').trim() : '',
+      codigo: codigoInput ? String(codigoInput.value || '').trim() : '',
+      excluir: excluir
+    };
+  }
+
+  function aplicarBloqueoBotonInline(form) {
+    const boton = inlinePorId(form, 'serInlineGuardar');
+    if (!boton) return;
+    boton.disabled = Boolean(inlineDuplicado.bloqueante) || inlineGuardando;
+  }
+
+  function renderizarAvisoDuplicadoInline(form) {
+    const aviso = inlinePorId(form, 'serDuplicadoAviso');
+    if (!aviso) return;
+    const activo = inlineDuplicado.bloqueante || inlineDuplicado.permitido;
+    if (!activo || !inlineDuplicado.mensaje) {
+      aviso.hidden = true;
+      aviso.innerHTML = '';
+      aviso.className = 'ser-dup-alert';
+      return;
+    }
+    const icono = inlineDuplicado.bloqueante ? 'bx-error-circle' : 'bx-info-circle';
+    const titulo = inlineDuplicado.bloqueante
+      ? 'Medición duplicada'
+      : 'Duplicado histórico permitido';
+    aviso.innerHTML = '<i class="bx ' + icono + '" aria-hidden="true"></i>' +
+      '<div class="ser-dup-alert-body"><strong>' + escaparHtml(titulo) + '</strong>' +
+      '<p>' + escaparHtml(inlineDuplicado.mensaje) + '</p></div>';
+    aviso.className = 'ser-dup-alert ' + (inlineDuplicado.bloqueante ? 'is-block' : 'is-info');
+    aviso.hidden = false;
+  }
+
+  function establecerEstadoDuplicadoInline(form, data) {
+    const activo = Boolean(data && data.duplicado);
+    inlineDuplicado = Object.assign({}, inlineDuplicado, {
+      bloqueante: Boolean(activo && !data.permitido_por_historico),
+      permitido: Boolean(activo && data.permitido_por_historico),
+      mensaje: activo && data.mensaje ? String(data.mensaje) : '',
+      existente: activo && data.existente ? data.existente : null
+    });
+    if (inlineDuplicado.abort) {
+      try { inlineDuplicado.abort.abort(); } catch (error) { /* sin petición previa */ }
+      inlineDuplicado.abort = null;
+    }
+    renderizarAvisoDuplicadoInline(form);
+    aplicarBloqueoBotonInline(form);
+    actualizarCoincidenciasInline(form);
+  }
+
+  async function consultarDuplicadoInline(form) {
+    if (!form) return null;
+    if (inlineDuplicado.timer) {
+      window.clearTimeout(inlineDuplicado.timer);
+      inlineDuplicado.timer = 0;
+    }
+    const token = ++inlineDuplicado.token;
+    if (inlineDuplicado.abort) {
+      try { inlineDuplicado.abort.abort(); } catch (error) { /* sin petición previa */ }
+    }
+    inlineDuplicado.abort = null;
+    const datos = parametrosDuplicadoInline(form);
+    if (!datos.idLote || !datos.semana || !datos.idEnfermedad) {
+      if (token === inlineDuplicado.token) establecerEstadoDuplicadoInline(form, null);
+      return null;
+    }
+    const controlador = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    inlineDuplicado.abort = controlador;
+    const params = new URLSearchParams();
+    params.set('id_lote', datos.idLote);
+    params.set('semana', datos.semana);
+    params.set('id_enfermedad', datos.idEnfermedad);
+    params.set('codigo_historia', datos.codigo);
+    if (datos.excluir) params.set('excluir_id', datos.excluir);
+    try {
+      const respuesta = await fetch(urlVerificarDuplicado + '?' + params.toString(), {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        signal: controlador ? controlador.signal : undefined
+      });
+      let data = {};
+      try { data = await respuesta.json(); } catch (error) { data = {}; }
+      if (token !== inlineDuplicado.token) return null;
+      if (!respuesta.ok || data.status !== 'ok') return null;
+      const actual = inlineForm() || form;
+      establecerEstadoDuplicadoInline(actual, data);
+      return inlineDuplicado;
+    } catch (error) {
+      if (error && error.name === 'AbortError') return null;
+      return null;
+    }
+  }
+
+  function programarVerificacionDuplicadoInline(form) {
+    if (!form) return;
+    if (inlineDuplicado.timer) window.clearTimeout(inlineDuplicado.timer);
+    inlineDuplicado.timer = window.setTimeout(function () {
+      inlineDuplicado.timer = 0;
+      const actual = inlineForm();
+      if (actual) consultarDuplicadoInline(actual);
+    }, 250);
+  }
+
+  function mostrarDuplicadoInline(mensaje, existente) {
+    if (typeof Swal === 'undefined') return;
+    const resumen = existente && existente.resumen ? String(existente.resumen) : '';
+    let html = '<div style="text-align:left;font-size:.88rem;line-height:1.45">' + escaparHtml(mensaje) + '</div>';
+    if (resumen) {
+      html += '<div style="margin-top:9px;font-size:.79rem;color:#6b7480;line-height:1.4">' + escaparHtml(resumen) + '</div>';
+    }
+    Swal.fire({
+      icon: 'warning',
+      title: 'Medición duplicada',
+      html: html,
+      confirmButtonText: 'Entendido',
+      confirmButtonColor: '#8a5a00'
+    });
+  }
+
+  function inicializarFormularioInline() {
+    const form = inlineForm();
+    if (!form) return;
+    inlineSemanaAuto = true;
+    form.querySelectorAll('input[type="date"][max]').forEach(function (input) {
+      if (!input.getAttribute('max')) input.setAttribute('max', form.dataset.fechaMax || '');
+    });
     form.addEventListener('submit', function (evento) {
       evento.preventDefault();
       evento.stopPropagation();
       guardarEdicionInline(form);
     });
     form.addEventListener('input', function (evento) {
-      const nombre = evento.target && evento.target.name ? evento.target.name : '';
-      if (evento.target && (evento.target.classList.contains('ser-inline-g-input') ||
-          nombre === 'muestras_negativas' || nombre === 'muestras_dudosas' ||
-          nombre === 'muestras_positivas')) {
-        actualizarCalculosInline(form);
+      const target = evento.target;
+      if (!target || !target.name) return;
+      const nombre = target.name;
+      if (target.classList.contains('ser-g-input')) {
+        target.classList.remove('is-invalid');
+        const histError = inlinePorId(form, 'serHistError');
+        if (histError) histError.textContent = '';
+        limpiarErrorInlineCampo(form, 'positividad');
+        actualizarTotalInline(form);
+        return;
+      }
+      if (nombre === 'muestras_negativas' || nombre === 'muestras_positivas' || nombre === 'muestras_dudosas') {
+        limpiarErrorInlineCampo(form, nombre);
+        limpiarErrorInlineCampo(form, 'positividad');
+        return;
+      }
+      if (nombre === 'media_g' || nombre === 'cv_pct' || nombre === 'minimo' || nombre === 'maximo') {
+        limpiarErrorInlineCampo(form, 'rango');
+        limpiarErrorInlineCampo(form, nombre);
+        return;
+      }
+      if (nombre === 'semana') {
+        inlineSemanaAuto = false;
+        limpiarErrorInlineCampo(form, 'semana');
+        programarVerificacionDuplicadoInline(form);
+        actualizarCoincidenciasInline(form);
+        return;
+      }
+      if (nombre === 'codigo_historia') {
+        limpiarErrorInlineCampo(form, 'codigo_historia');
+        programarVerificacionDuplicadoInline(form);
+        actualizarCoincidenciasInline(form);
+        return;
+      }
+      if (nombre === 'observaciones') {
+        actualizarContadorObsInline(form);
+        limpiarErrorInlineCampo(form, 'observaciones');
+        return;
       }
       limpiarErrorInlineCampo(form, nombre);
-      if (nombre === 'observaciones') {
-        const contador = form.querySelector('#serInlineObsContador');
-        if (contador) contador.textContent = String((evento.target.value || '').length);
-      }
     });
     form.addEventListener('change', function (evento) {
-      if (evento.target && evento.target.name) limpiarErrorInlineCampo(form, evento.target.name);
+      const target = evento.target;
+      if (!target || !target.name) return;
+      const nombre = target.name;
+      if (target.id === 'serPdf' || nombre === 'pdf') {
+        limpiarErrorInlineCampo(form, 'pdf');
+        extraerPdfInline(form);
+        return;
+      }
+      if (nombre === 'fecha') {
+        limpiarErrorInlineCampo(form, 'fecha');
+        actualizarSugerenciaSemanaInline(form, true);
+        return;
+      }
+      if (nombre === 'id_lote') {
+        limpiarErrorInlineCampo(form, 'id_lote');
+        actualizarSugerenciaSemanaInline(form, true);
+        cargarHistoricoInline(form);
+        programarVerificacionDuplicadoInline(form);
+        actualizarCoincidenciasInline(form);
+        return;
+      }
+      if (nombre === 'id_enfermedad') {
+        limpiarErrorInlineCampo(form, 'id_enfermedad');
+        programarVerificacionDuplicadoInline(form);
+        actualizarCoincidenciasInline(form);
+        return;
+      }
+      if (nombre === 'id_quien_diligencia' || nombre === 'id_tecnico') {
+        limpiarErrorInlineCampo(form, nombre);
+        return;
+      }
+      limpiarErrorInlineCampo(form, nombre);
     });
-    actualizarCalculosInline(form);
+    actualizarTotalInline(form);
+    actualizarContadorObsInline(form);
+    actualizarSugerenciaSemanaInline(form, false);
+    cargarHistoricoInline(form);
+    programarVerificacionDuplicadoInline(form);
   }
 
   async function iniciarEdicionInlineDetalle(id) {
@@ -2192,6 +3330,7 @@
     const filaBase = filasPorId.get(Number(id));
     if (!filaBase || !filaBase.activa) return;
     const token = ++tokenEdicionDetalle;
+    limpiarInlinePeticiones();
     estadoDetalleEditando = true;
     datosEdicionDetalle = null;
     renderizarAccionesDetalle(null, true);
@@ -2220,9 +3359,9 @@
       }
       modalMedicionBody.innerHTML = construirFormularioInline(data);
       inicializarFormularioInline();
-      const form = modalMedicionBody.querySelector('#serInlineEditForm');
+      const form = inlineForm();
       if (form) {
-        const primerCampo = form.querySelector('input:not([type="hidden"]),select,textarea');
+        const primerCampo = form.querySelector('input:not([type="hidden"]):not([type="file"]),select,textarea');
         if (primerCampo) {
           try { primerCampo.focus({ preventScroll: true }); } catch (error) { primerCampo.focus(); }
         }
@@ -2249,6 +3388,7 @@
   async function cancelarEdicionInline() {
     if (!estadoDetalle) return;
     const id = Number(estadoDetalle.id);
+    limpiarInlinePeticiones();
     estadoDetalleEditando = false;
     datosEdicionDetalle = null;
     let fila = detallesPorId.get(id) || null;
@@ -2354,66 +3494,121 @@
   }
 
   async function guardarEdicionInline(form) {
-    if (!form || !estadoDetalle || !estadoDetalle.id) return;
+    if (!form || !estadoDetalle || !estadoDetalle.id || inlineGuardando) return;
     const id = Number(estadoDetalle.id);
-    const boton = form.querySelector('#serInlineGuardar');
+    const boton = inlinePorId(form, 'serInlineGuardar');
     if (boton && boton.disabled) return;
+
+    const estadoDup = await consultarDuplicadoInline(form);
+    if (estadoDup && estadoDup.bloqueante) {
+      renderizarAvisoDuplicadoInline(inlineForm() || form);
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'warning',
+          title: 'Corrige el duplicado antes de guardar.',
+          showConfirmButton: false,
+          timer: 2600,
+          timerProgressBar: true
+        });
+      }
+      return;
+    }
+
+    const errores = validarFormularioInline(form);
+    if (Object.keys(errores).length > 0) {
+      mostrarErroresInline(form, errores);
+      if (typeof Swal !== 'undefined') {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'warning',
+          title: 'Revisa los campos marcados.',
+          showConfirmButton: false,
+          timer: 2600,
+          timerProgressBar: true
+        });
+      }
+      return;
+    }
+    limpiarErroresInline(form);
+
+    inlineGuardando = true;
+    const contenidoOriginal = boton ? boton.innerHTML : '';
     if (boton) {
       boton.disabled = true;
       boton.innerHTML = '<span class="ser-spinner" aria-hidden="true"></span> Guardando…';
     }
-    limpiarErroresInline(form);
     try {
       const datos = new FormData(form);
       const respuesta = await fetch(apiBase + '/' + encodeURIComponent(String(id)), {
         method: 'POST',
         body: datos,
+        credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
       let data = {};
       try { data = await respuesta.json(); } catch (error) { data = {}; }
       if (!respuesta.ok || data.status !== 'ok') {
-        if (data && (data.errores || data.msg)) {
-          mostrarErroresInline(form, data);
-        } else {
-          throw new Error(data.msg || 'No se pudo actualizar la medición.');
+        if (respuesta.status === 409) {
+          const existente = data.existente || null;
+          const mensaje = data.msg || 'Ya existe una medición activa con esos datos.';
+          establecerEstadoDuplicadoInline(inlineForm() || form, {
+            duplicado: true,
+            permitido_por_historico: false,
+            mensaje: mensaje,
+            existente: existente
+          });
+          mostrarDuplicadoInline(mensaje, existente || {});
+        } else if (data && data.errores && Object.keys(data.errores).length > 0) {
+          mostrarErroresInline(inlineForm() || form, data.errores, data.msg || 'Revisa los campos marcados.');
+          if (typeof Swal !== 'undefined') {
+            Swal.fire({
+              toast: true,
+              position: 'top-end',
+              icon: 'warning',
+              title: data.msg || 'Revisa los campos marcados.',
+              showConfirmButton: false,
+              timer: 2600,
+              timerProgressBar: true
+            });
+          }
+        } else if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'error',
+            title: 'No se pudo guardar',
+            text: data.msg || 'Ocurrió un error al guardar la medición.',
+            confirmButtonColor: '#8a5a00'
+          });
         }
         return;
       }
-      await actualizarVistaDesdeServidor();
-      let nuevaFila = null;
-      try {
-        nuevaFila = await cargarDetalleCompleto(id);
-      } catch (error) {
-        nuevaFila = filasPorId.get(id) || null;
-      }
+
+      try { await actualizarVistaDesdeServidor(); } catch (errorVista) { /* refresco no bloqueante */ }
+      limpiarInlinePeticiones();
       estadoDetalleEditando = false;
       datosEdicionDetalle = null;
-      if (nuevaFila && modalMedicionEl && modalMedicionEl.classList.contains('show')) {
-        renderizarDetalleLectura(nuevaFila, true);
-      } else if (modalMedicion) {
+      if (modalMedicion) {
         modalMedicion.hide();
+      } else if (modalMedicionEl && modalMedicionEl.classList.contains('show')) {
+        modalMedicionEl.classList.remove('show');
       }
+      mostrarToastGuardado();
+    } catch (error) {
       if (typeof Swal !== 'undefined') {
         Swal.fire({
-          toast: true,
-          position: 'top-end',
-          icon: 'success',
-          title: data.msg || 'Medición actualizada correctamente.',
-          showConfirmButton: false,
-          timer: 1800
+          icon: 'error',
+          title: 'Sin conexión con el servidor',
+          text: 'No se pudo guardar la medición. Verifica la conexión e intenta de nuevo.',
+          confirmButtonColor: '#8a5a00'
         });
       }
-    } catch (error) {
-      const general = form.querySelector('#serInlineErrorGeneral');
-      if (general) {
-        general.textContent = error && error.message ? error.message : 'No se pudo actualizar la medición.';
-        general.classList.add('is-visible');
-      }
     } finally {
+      inlineGuardando = false;
       if (boton && document.body.contains(boton)) {
-        boton.disabled = false;
-        boton.innerHTML = '<i class="bx bx-save"></i> Guardar cambios';
+        boton.innerHTML = contenidoOriginal || '<i class="bx bx-save"></i> Guardar';
+        aplicarBloqueoBotonInline(inlineForm() || form);
       }
     }
   }
@@ -3196,15 +4391,17 @@
         if (datosEdicionDetalle && datosEdicionDetalle.medicion) datosEdicionDetalle.medicion.id_adjunto = null;
         const filaMap = filasPorId.get(Number(id));
         if (filaMap) filaMap.id_adjunto = null;
-        const bloquePdf = modalMedicionBody ? modalMedicionBody.querySelector('.ser-inline-pdf') : null;
-        if (bloquePdf) {
-          bloquePdf.querySelectorAll('.ser-inline-pdf-actual').forEach(function (el) { el.remove(); });
-          if (!bloquePdf.querySelector('.ser-detalle-nota')) {
-            const nota = document.createElement('span');
-            nota.className = 'ser-detalle-nota';
-            nota.textContent = 'Sin PDF adjunto.';
-            bloquePdf.insertBefore(nota, bloquePdf.firstChild);
-          }
+        const pdfActual = modalMedicionBody ? modalMedicionBody.querySelector('#serPdfActual') : null;
+        if (pdfActual) {
+          pdfActual.hidden = true;
+          const nombrePdf = modalMedicionBody.querySelector('#serPdfNombre');
+          if (nombrePdf) nombrePdf.textContent = '';
+          const verPdf = modalMedicionBody.querySelector('#serPdfVer');
+          if (verPdf) verPdf.setAttribute('href', '#');
+          const descargarPdf = modalMedicionBody.querySelector('#serPdfDescargar');
+          if (descargarPdf) descargarPdf.setAttribute('href', '#');
+          const eliminarPdf = modalMedicionBody.querySelector('#serPdfEliminar');
+          if (eliminarPdf) eliminarPdf.remove();
         }
         if (estadoDetalle && Number(estadoDetalle.id) === Number(id) &&
             !estadoDetalleEditando && modalMedicionEl && modalMedicionEl.classList.contains('show')) {
@@ -4338,18 +5535,21 @@
     return resultado;
   }
 
-  function dibujarPildoraReferencia(ctx, x, y, item, esMovil) {
-    const fuente = esMovil ? 8 : 9.5;
-    const alto = esMovil ? 13 : 16;
+  function dibujarPildoraReferencia(ctx, x, y, item, esMovil, esExportacion) {
+    const fuente = esExportacion ? 11.5 : (esMovil ? 8 : 9.5);
+    const alto = esExportacion ? 19 : (esMovil ? 13 : 16);
     ctx.save();
     ctx.font = '800 ' + fuente + 'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
     const anchoTexto = ctx.measureText(item.texto).width;
-    const ancho = Math.min(110, Math.max(24, anchoTexto + 8));
+    const ancho = esExportacion
+      ? Math.max(30, anchoTexto + 12)
+      : Math.min(110, Math.max(24, anchoTexto + 8));
     const top = y - alto / 2;
+    const padTexto = esExportacion ? 6 : 4;
     ctx.fillStyle = item.color;
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(x, top, ancho, alto, 4);
+      ctx.roundRect(x, top, ancho, alto, esExportacion ? 5 : 4);
     } else {
       ctx.rect(x, top, ancho, alto);
     }
@@ -4357,7 +5557,7 @@
     ctx.fillStyle = item.textoColor;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(item.texto, x + 4, y + 0.5, ancho - 8);
+    ctx.fillText(item.texto, x + padTexto, y + 0.5, ancho - padTexto * 2);
     ctx.restore();
   }
 
@@ -4452,7 +5652,8 @@
             dibujarPildoraReferencia(
               ctx, xPill, item.y,
               item,
-              metaGrafico.esMovil
+              metaGrafico.esMovil,
+              Boolean(metaGrafico.exportacion)
             );
           });
         }
@@ -4491,7 +5692,9 @@
           ctx.setLineDash([]);
         }
         const yCentro = fondoEje + (altoCanvas - fondoEje) / 2 + 1;
-        const fuente1 = metaGrafico.esMovil ? 8.5 : 10;
+        const fuente1 = metaGrafico.exportacion
+          ? (metaGrafico.fuenteLotes || fuenteEncabezadoExport((metaGrafico.categorias || []).length))
+          : (metaGrafico.esMovil ? 8.5 : 10);
         const anchoCategoria = area.width / Math.max(1, (metaGrafico.categorias || []).length);
         metaGrafico.segmentos.forEach(function (segmento) {
           const pxInicio = x.getPixelForValue(segmento.inicioIdx);
@@ -4859,6 +6062,7 @@
         plugins: {
           legend: { display: false },
           tooltip: Object.assign(opcionesTooltipBase(color), {
+            enabled: false,
             filter: function (item) {
               const meta = metaPorDataset[item.datasetIndex];
               const info = meta ? meta[item.dataIndex] : null;
@@ -5569,7 +6773,9 @@
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = esExportacion ? '#1f2937' : '#F3F4F6';
-          ctx.font = '800 ' + (metaGrafico.esMovil ? 8.5 : 10) +
+          ctx.font = '800 ' + (esExportacion
+            ? (metaGrafico.fuenteLotes || fuenteEncabezadoExport(metaGrafico.totalCategorias || 0))
+            : (metaGrafico.esMovil ? 8.5 : 10)) +
             'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
           ctx.fillText(
             String(segmento.loteNombre || ''),
@@ -5578,7 +6784,9 @@
             maxAncho
           );
           if (metaTexto) {
-            ctx.font = '600 ' + (metaGrafico.esMovil ? 7.5 : 9) +
+            ctx.font = '600 ' + (esExportacion
+              ? (metaGrafico.fuenteMeta || 10.5)
+              : (metaGrafico.esMovil ? 7.5 : 9)) +
               'px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
             ctx.fillStyle = esExportacion ? '#4b5563' : '#CBD5E1';
             ctx.fillText(metaTexto, centro, yCentro + 6, maxAncho);
@@ -5753,6 +6961,7 @@
     const hayMetaLinea = segmentos.some(function (s) { return textoMetaCompacto(s.meta); });
     const metaGrafico = {
       segmentos: segmentos,
+      categorias: categorias,
       esMovil: esMovil,
       exportLight: false,
       anchoCategoria: 12,
@@ -5834,6 +7043,7 @@
         plugins: {
           legend: { display: false },
           tooltip: {
+            enabled: false,
             backgroundColor: '#111827',
             titleColor: '#FFFFFF',
             bodyColor: '#E5E7EB',
@@ -6493,29 +7703,326 @@
     return { contenedor: contenedor, canvas: canvas };
   }
 
-  function crearImagenGraficoAnalisis() {
-    const original = graficos.analisis;
-    const metaOriginal = estadoAnalisis.metaGrafico;
-    if (!original || !metaOriginal || typeof Chart === 'undefined') return null;
-    const lienzo = crearCanvasImpresion(1400, 640);
+  const EXPORT_ANCHO_LOGICO = 1680;
+  const EXPORT_ALTO_LOGICO = 660;
+  const EXPORT_DPR = 2;
+  const EXPORT_JPEG_CALIDAD = 0.91;
+  const EXPORT_MAX_CATEGORIAS = 68;
+  const EXPORT_MAX_LOTES_ANALISIS = 15;
+  const EXPORT_MAX_CATEGORIAS_XENF = 62;
+  const EXPORT_MAX_LOTES_XENF = 12;
+  const EXPORT_MAX_CATEGORIAS_CONTINUO = 78;
+
+  function fuenteEncabezadoExport(cantidadCategorias) {
+    const n = Number(cantidadCategorias) || 0;
+    if (n > 52) return 10.5;
+    if (n > 36) return 11.5;
+    return 12;
+  }
+
+  function fuenteTicksExport(cantidadCategorias) {
+    const n = Number(cantidadCategorias) || 0;
+    if (n > 55) return 10.5;
+    if (n > 38) return 11;
+    return 12;
+  }
+
+  function recortarDatasetsImpresion(original, desde, hasta, totalOriginal) {
+    return (original.data.datasets || []).map(function (dataset, indice) {
+      let visible = true;
+      try { visible = original.isDatasetVisible(indice); } catch (error) { visible = true; }
+      const copia = Object.assign({}, dataset, {
+        data: Array.isArray(dataset.data) ? dataset.data.slice(desde, hasta + 1) : [],
+        hidden: !visible
+      });
+      ['backgroundColor', 'borderColor', 'hoverBackgroundColor', 'hoverBorderColor',
+       'pointBackgroundColor', 'pointBorderColor'].forEach(function (campo) {
+        if (Array.isArray(dataset[campo]) && dataset[campo].length === totalOriginal) {
+          copia[campo] = dataset[campo].slice(desde, hasta + 1);
+        }
+      });
+      return copia;
+    });
+  }
+
+  function dividirRangoSecuencial(totalCats, maxCats) {
+    const bloques = [];
+    if (!totalCats) return bloques;
+    const cantidad = Math.max(1, Math.ceil(totalCats / Math.max(1, maxCats)));
+    const base = Math.floor(totalCats / cantidad);
+    const resto = totalCats % cantidad;
+    let desde = 0;
+    for (let indice = 0; indice < cantidad; indice += 1) {
+      const ancho = base + (indice < resto ? 1 : 0);
+      bloques.push({
+        desde: desde,
+        hasta: desde + ancho - 1,
+        lotes: [],
+        parcial: true
+      });
+      desde += ancho;
+    }
+    return bloques;
+  }
+
+  function construirBloquesPorLotes(totalCats, segmentos, maxCats, maxLotes) {
+    if (!totalCats) return [];
+    const listaRaw = (segmentos || []).map(function (seg) {
+      if (!seg || !isFinite(Number(seg.inicioIdx)) || !isFinite(Number(seg.finIdx))) return null;
+      const inicio = Math.max(0, Math.min(totalCats - 1, Number(seg.inicioIdx)));
+      const fin = Math.max(0, Math.min(totalCats - 1, Number(seg.finIdx)));
+      if (fin < inicio) return null;
+      return Object.assign({}, seg, { inicioIdx: inicio, finIdx: fin });
+    }).filter(Boolean);
+    if (!listaRaw.length) return dividirRangoSecuencial(totalCats, maxCats);
+
+    // Los lotes se mantienen completos salvo que un solo lote exceda el tope.
+    const listaSegs = [];
+    listaRaw.forEach(function (seg) {
+      const cats = seg.finIdx - seg.inicioIdx + 1;
+      if (cats <= maxCats) {
+        listaSegs.push(Object.assign({}, seg, { parcial: false }));
+        return;
+      }
+      const partes = Math.ceil(cats / maxCats);
+      const tamBase = Math.floor(cats / partes);
+      const resto = cats % partes;
+      let cursor = seg.inicioIdx;
+      for (let p = 0; p < partes; p += 1) {
+        const tam = tamBase + (p < resto ? 1 : 0);
+        listaSegs.push(Object.assign({}, seg, {
+          inicioIdx: cursor,
+          finIdx: cursor + tam - 1,
+          parcial: true
+        }));
+        cursor += tam;
+      }
+    });
+
+    const n = listaSegs.length;
+    const pref = [0];
+    listaSegs.forEach(function (seg) {
+      pref.push(pref[pref.length - 1] + (seg.finIdx - seg.inicioIdx + 1));
+    });
+    const totalSegCats = pref[n];
+    const totalReal = Math.max(totalCats, totalSegCats);
+    const cantidadBloques = Math.max(
+      1,
+      Math.ceil(totalReal / maxCats),
+      Math.ceil(n / maxLotes)
+    );
+    if (cantidadBloques === 1) {
+      return [{
+        desde: 0,
+        hasta: Math.min(totalCats - 1, totalSegCats - 1),
+        lotes: listaSegs.map(function (seg) { return Object.assign({}, seg); }),
+        parcial: listaSegs.some(function (seg) { return Boolean(seg.parcial); })
+      }];
+    }
+
+    const objetivoCats = totalReal / cantidadBloques;
+    const objetivoLotes = n / cantidadBloques;
+    const bloques = [];
+    let idx = 0;
+    for (let b = 0; b < cantidadBloques && idx < n; b += 1) {
+      const bloquesRestantes = cantidadBloques - b - 1;
+      let mejorFin = null;
+      let mejorPuntaje = Infinity;
+      const maxFin = Math.min(n, idx + maxLotes);
+      for (let fin = idx + 1; fin <= maxFin; fin += 1) {
+        const cats = pref[fin] - pref[idx];
+        if (cats > maxCats) break;
+        const lotesTomados = fin - idx;
+        const restLotes = n - fin;
+        const restCats = totalSegCats - pref[fin];
+        if (bloquesRestantes > 0) {
+          if (restLotes < bloquesRestantes) break;
+          if (restLotes > bloquesRestantes * maxLotes) continue;
+          if (restCats > bloquesRestantes * maxCats) continue;
+        } else if (fin !== n) {
+          continue;
+        }
+        const puntaje = Math.abs(cats - objetivoCats) +
+          Math.abs(lotesTomados - objetivoLotes) * 2;
+        if (puntaje < mejorPuntaje) {
+          mejorPuntaje = puntaje;
+          mejorFin = fin;
+        }
+      }
+      if (mejorFin === null) mejorFin = Math.min(n, idx + 1);
+      const lotes = listaSegs.slice(idx, mejorFin).map(function (seg) {
+        return Object.assign({}, seg);
+      });
+      const desde = lotes[0].inicioIdx;
+      const hasta = lotes[lotes.length - 1].finIdx;
+      bloques.push({
+        desde: Math.max(0, Math.min(totalCats - 1, desde)),
+        hasta: Math.max(0, Math.min(totalCats - 1, hasta)),
+        lotes: lotes,
+        parcial: lotes.some(function (seg) { return Boolean(seg.parcial); })
+      });
+      idx = mejorFin;
+    }
+    return bloques;
+  }
+
+  function construirBloquesContinuos(totalCats, segmentos, maxCats) {
+    if (!totalCats) return [];
+    return dividirRangoSecuencial(totalCats, maxCats).map(function (rango) {
+      const lotes = [];
+      (segmentos || []).forEach(function (seg) {
+        if (!seg || !isFinite(Number(seg.inicioIdx)) || !isFinite(Number(seg.finIdx))) return;
+        const inicio = Math.max(Number(seg.inicioIdx), rango.desde);
+        const fin = Math.min(Number(seg.finIdx), rango.hasta);
+        if (fin >= inicio) {
+          lotes.push(Object.assign({}, seg, { inicioIdx: inicio, finIdx: fin }));
+        }
+      });
+      return {
+        desde: rango.desde,
+        hasta: rango.hasta,
+        lotes: lotes,
+        parcial: true
+      };
+    });
+  }
+
+  function categoriasBaseExportacion(metaOriginal, labels) {
+    if (metaOriginal && Array.isArray(metaOriginal.categorias)) return metaOriginal.categorias;
+    const salida = [];
+    const segs = (metaOriginal && metaOriginal.segmentos) || [];
+    (labels || []).forEach(function (label, indice) {
+      const seg = segs.find(function (s) {
+        return Number(s.inicioIdx) <= indice && indice <= Number(s.finIdx);
+      }) || null;
+      salida.push({
+        semana: Number(label),
+        loteId: seg ? seg.loteId : null,
+        loteNombre: seg ? (seg.loteNombre || seg.nombre || '') : '',
+        meta: seg ? (seg.meta || {}) : {}
+      });
+    });
+    return salida;
+  }
+
+  function semanasBloque(bloque, categorias, labels) {
+    let minimo = null;
+    let maximo = null;
+    for (let indice = bloque.desde; indice <= bloque.hasta; indice += 1) {
+      let semana = NaN;
+      if (categorias && categorias[indice] && categorias[indice].semana != null) {
+        semana = Number(categorias[indice].semana);
+      }
+      if (!isFinite(semana) && labels && labels[indice] != null) {
+        semana = Number(labels[indice]);
+      }
+      if (!isFinite(semana)) continue;
+      if (minimo == null || semana < minimo) minimo = semana;
+      if (maximo == null || semana > maximo) maximo = semana;
+    }
+    return { min: minimo, max: maximo };
+  }
+
+  function lotesBloque(bloque, categorias) {
+    const nombres = [];
+    function agregar(nombre) {
+      const texto = String(nombre || '').trim();
+      if (texto && nombres.indexOf(texto) < 0) nombres.push(texto);
+    }
+    (bloque.lotes || []).forEach(function (seg) {
+      agregar(seg.loteNombre || seg.nombre);
+    });
+    if (!nombres.length && Array.isArray(categorias)) {
+      for (let indice = bloque.desde; indice <= bloque.hasta; indice += 1) {
+        const cat = categorias[indice];
+        if (cat) agregar(cat.loteNombre);
+      }
+    }
+    return nombres;
+  }
+
+  function construirSubtituloBloque(bloque, indice, total, categorias, labels, prefijoPanel, incluirSemanasMulti) {
+    const partes = [];
+    if (prefijoPanel) partes.push(prefijoPanel);
+    partes.push('Parte ' + (indice + 1) + '/' + total);
+    const nombres = lotesBloque(bloque, categorias);
+    const semanas = semanasBloque(bloque, categorias, labels);
+    if (nombres.length === 1) {
+      partes.push('Lote ' + nombres[0]);
+      if (semanas.min != null && semanas.max != null) {
+        partes.push(semanas.min === semanas.max
+          ? 'Semana ' + semanas.min
+          : 'Semanas ' + semanas.min + ' a ' + semanas.max);
+      }
+    } else if (nombres.length > 1) {
+      partes.push('Lotes ' + nombres[0] + ' a ' + nombres[nombres.length - 1]);
+      if (incluirSemanasMulti && semanas.min != null && semanas.max != null) {
+        partes.push(semanas.min === semanas.max
+          ? 'Semana ' + semanas.min
+          : 'Semanas ' + semanas.min + ' a ' + semanas.max);
+      }
+    } else if (semanas.min != null && semanas.max != null) {
+      partes.push(semanas.min === semanas.max
+        ? 'Semana ' + semanas.min
+        : 'Semanas ' + semanas.min + ' a ' + semanas.max);
+    }
+    return partes.join(' \u00b7 ');
+  }
+
+  function anchoMaxPildorasReferencia(metaOriginal) {
+    const medidor = document.createElement('canvas').getContext('2d');
+    if (!medidor) return 180;
+    medidor.font = '800 11.5px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+    let maximo = 0;
+    ((metaOriginal && metaOriginal.lineasReferencia) || []).forEach(function (linea) {
+      if (linea.valor == null) return;
+      const texto = linea.etiqueta + ': ' + numeroODash(linea.valor, 1);
+      maximo = Math.max(maximo, medidor.measureText(texto).width);
+    });
+    return Math.max(130, Math.ceil(maximo + 32));
+  }
+
+  function crearMetaExportacionAnalisis(metaOriginal, bloque) {
+    const categorias = Array.isArray(metaOriginal.categorias)
+      ? metaOriginal.categorias.slice(bloque.desde, bloque.hasta + 1)
+      : [];
+    const segmentos = (bloque.lotes || []).map(function (seg) {
+      return Object.assign({}, seg, {
+        inicioIdx: Math.max(0, Math.min(categorias.length - 1, Number(seg.inicioIdx) - bloque.desde)),
+        finIdx: Math.max(0, Math.min(categorias.length - 1, Number(seg.finIdx) - bloque.desde))
+      });
+    }).filter(function (seg) { return seg.finIdx >= seg.inicioIdx; });
+    return Object.assign({}, metaOriginal, {
+      oscuro: false,
+      colorTexto: COLORES_IMPRESION_GRAFICO.text,
+      colorSecundario: COLORES_IMPRESION_GRAFICO.muted,
+      scrollActivo: false,
+      esMovil: false,
+      exportacion: true,
+      categorias: categorias,
+      segmentos: segmentos,
+      fuenteLotes: fuenteEncabezadoExport(categorias.length),
+      lineasReferencia: (metaOriginal.lineasReferencia || []).slice()
+    });
+  }
+
+  function crearImagenAnalisisBloque(original, metaExport, bloque, maxEscalaY, rightPadding) {
+    const totalOriginal = Array.isArray(original.data.labels) ? original.data.labels.length : 0;
+    const labels = Array.isArray(original.data.labels)
+      ? original.data.labels.slice(bloque.desde, bloque.hasta + 1)
+      : [];
+    const totalCatsBloque = Math.max(1, labels.length);
+    const rotarX = totalCatsBloque > 30;
+    const tickFuente = fuenteTicksExport(totalCatsBloque);
+    const datasets = recortarDatasetsImpresion(original, bloque.desde, bloque.hasta, totalOriginal);
+    if (datasets[0]) {
+      datasets[0].maxBarThickness = Math.max(7, Math.min(30, Math.round(1480 / totalCatsBloque * 0.56)));
+      datasets[0].barPercentage = 0.82;
+      datasets[0].categoryPercentage = 0.88;
+    }
+    const lienzo = crearCanvasImpresion(EXPORT_ANCHO_LOGICO, EXPORT_ALTO_LOGICO);
     let chart = null;
     try {
-      const datasets = original.data.datasets.map(function (dataset, indice) {
-        let visible = true;
-        try { visible = original.isDatasetVisible(indice); } catch (error) { visible = true; }
-        return Object.assign({}, dataset, {
-          data: Array.isArray(dataset.data) ? dataset.data.slice() : [],
-          hidden: !visible
-        });
-      });
-      const metaExport = Object.assign({}, metaOriginal, {
-        oscuro: false,
-        colorTexto: COLORES_IMPRESION_GRAFICO.text,
-        colorSecundario: COLORES_IMPRESION_GRAFICO.muted,
-        scrollActivo: false,
-        esMovil: false,
-        exportacion: true
-      });
       const escalaX = original.options && original.options.scales && original.options.scales.x
         ? original.options.scales.x : {};
       const escalaY = original.options && original.options.scales && original.options.scales.y
@@ -6524,9 +8031,9 @@
         animation: false,
         responsive: false,
         maintainAspectRatio: false,
-        devicePixelRatio: 1,
+        devicePixelRatio: EXPORT_DPR,
         interaction: original.options ? original.options.interaction : undefined,
-        layout: { padding: { top: 6, right: 104, bottom: 30, left: 8 } },
+        layout: { padding: { top: 8, right: rightPadding, bottom: rotarX ? 56 : 36, left: 8 } },
         scales: {
           x: {
             position: 'bottom',
@@ -6536,30 +8043,45 @@
             ticks: Object.assign({}, escalaX.ticks || {}, {
               display: true,
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10 }
+              font: { size: tickFuente },
+              autoSkip: false,
+              padding: 2,
+              minRotation: rotarX ? 90 : 0,
+              maxRotation: rotarX ? 90 : 0,
+              callback: function (valor, indice) {
+                if (indice != null && indice >= 0 && indice < labels.length) {
+                  return String(labels[indice]);
+                }
+                if (this && typeof this.getLabelForValue === 'function') {
+                  return String(this.getLabelForValue(valor));
+                }
+                return String(valor);
+              }
             }),
             title: Object.assign({}, escalaX.title || {}, {
               display: true,
               text: (escalaX.title && escalaX.title.text) || 'Semana / edad',
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10, weight: '600' }
+              font: { size: 11.5, weight: '600' }
             })
           },
           y: {
             beginAtZero: true,
-            max: techoEscalaAnalisis(original),
+            min: 0,
+            max: maxEscalaY,
             grid: { color: COLORES_IMPRESION_GRAFICO.grid, drawBorder: false },
             border: { display: false },
             ticks: Object.assign({}, escalaY.ticks || {}, {
               display: true,
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10 }
+              font: { size: 11.5 },
+              callback: function (valor) { return formatMiles(valor); }
             }),
             title: Object.assign({}, escalaY.title || {}, {
               display: true,
               text: (escalaY.title && escalaY.title.text) || 'MediaG (PG)',
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10, weight: '600' }
+              font: { size: 11.5, weight: '600' }
             })
           }
         },
@@ -6567,16 +8089,13 @@
       };
       chart = new Chart(lienzo.canvas, {
         type: 'bar',
-        data: {
-          labels: Array.isArray(original.data.labels) ? original.data.labels.slice() : [],
-          datasets: datasets
-        },
+        data: { labels: labels, datasets: datasets },
         plugins: [pluginFondoImpresion(), crearPluginAnalisis(metaExport)],
         options: options
       });
       chart.update('none');
       return {
-        imagen: lienzo.canvas.toDataURL('image/jpeg', 0.95),
+        imagen: lienzo.canvas.toDataURL('image/jpeg', EXPORT_JPEG_CALIDAD),
         ancho: lienzo.canvas.width,
         alto: lienzo.canvas.height
       };
@@ -6592,46 +8111,223 @@
     }
   }
 
-  function crearImagenGraficoXEnfermedad(estado) {
-    if (!estado || !estado.chart || !estado.metaGrafico || typeof Chart === 'undefined') return null;
+  function crearImagenesGraficoAnalisis() {
+    const original = graficos.analisis;
+    const metaOriginal = estadoAnalisis.metaGrafico;
+    if (!original || !metaOriginal || typeof Chart === 'undefined') return [];
+    const labels = Array.isArray(original.data.labels) ? original.data.labels.slice() : [];
+    const totalCats = labels.length;
+    if (!totalCats) return [];
+    const segmentos = Array.isArray(metaOriginal.segmentos) ? metaOriginal.segmentos : [];
+    // Un panel de 8 a 10 lotes se mantiene en una sola página aunque tenga
+    // algunas categorías más, siempre que la densidad siga siendo legible.
+    const maxCatsAnalisis = (segmentos.length <= 10 && totalCats <= 88)
+      ? 88 : EXPORT_MAX_CATEGORIAS;
+    const bloques = construirBloquesPorLotes(
+      totalCats, segmentos, maxCatsAnalisis, EXPORT_MAX_LOTES_ANALISIS
+    );
+    if (!bloques.length) return [];
+    const totalBloques = bloques.length;
+    const maxEscalaY = techoEscalaAnalisis(original);
+    const rightPadding = Math.min(320, anchoMaxPildorasReferencia(metaOriginal));
+    const categoriasBase = categoriasBaseExportacion(metaOriginal, labels);
+    const salida = [];
+    bloques.forEach(function (bloque, indice) {
+      const metaExport = crearMetaExportacionAnalisis(metaOriginal, bloque);
+      const imagen = crearImagenAnalisisBloque(
+        original, metaExport, bloque, maxEscalaY, rightPadding
+      );
+      if (!imagen) return;
+      const subtitulo = totalBloques > 1
+        ? construirSubtituloBloque(bloque, indice, totalBloques, categoriasBase, labels, '', false)
+        : '';
+      salida.push({
+        imagen: imagen.imagen,
+        ancho: imagen.ancho,
+        alto: imagen.alto,
+        subtitulo: subtitulo
+      });
+    });
+    return salida;
+  }
+
+  function maximoEscalaXEnfermedad(original) {
+    if (original && original.scales && original.scales.y) {
+      const maxActual = Number(original.scales.y.max);
+      if (isFinite(maxActual) && maxActual > 0) return maxActual;
+    }
+    let maximo = 0;
+    let hayVisible = false;
+    ((original && original.data && original.data.datasets) || []).forEach(function (dataset, indice) {
+      let visible = true;
+      try { visible = original.isDatasetVisible(indice); } catch (error) { visible = true; }
+      if (!visible) return;
+      (dataset.data || []).forEach(function (valor) {
+        if (valor == null || valor === '') return;
+        const numero = Number(valor);
+        if (!isFinite(numero)) return;
+        hayVisible = true;
+        if (numero > maximo) maximo = numero;
+      });
+    });
+    if (!hayVisible || maximo <= 0) return 1;
+    return maximo * 1.08;
+  }
+
+  function crearLeyendaImpresionXEnfermedad(estado) {
+    const datos = (estado && estado.datos) || {};
+    const series = Array.isArray(datos.series_enfermedades) ? datos.series_enfermedades : [];
+    const ocultas = (estado && estado.ocultas && typeof estado.ocultas.has === 'function')
+      ? estado.ocultas : new Set();
+    const items = series.map(function (serie, indice) {
+      const id = Number(serie.enfermedad_id);
+      const estilo = paletaXEnfermedad(serie.codigo, indice);
+      return {
+        etiqueta: String(serie.codigo || '') + ' - ' + String(serie.nombre || ''),
+        linea: colorImpresionXEnfermedad(estilo.linea),
+        punto: colorImpresionXEnfermedad(estilo.punto),
+        borde: colorImpresionXEnfermedad(estilo.borde),
+        oculta: ocultas.has(String(id))
+      };
+    });
+    if (!items.length) return { rows: [], height: 0 };
+    const medidor = document.createElement('canvas').getContext('2d');
+    const anchoDisponible = EXPORT_ANCHO_LOGICO - 32;
+    if (medidor) {
+      medidor.font = '700 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+    }
+    const rows = [];
+    let fila = [];
+    let anchoFila = 0;
+    items.forEach(function (item) {
+      const anchoTexto = medidor
+        ? medidor.measureText(item.etiqueta).width
+        : item.etiqueta.length * 7.2;
+      const textWidth = Math.min(anchoTexto, anchoDisponible - 34);
+      const anchoItem = 30 + textWidth + 22;
+      if (fila.length && anchoFila + anchoItem > anchoDisponible) {
+        rows.push(fila);
+        fila = [];
+        anchoFila = 0;
+      }
+      fila.push({ item: item, w: anchoItem, textWidth: textWidth });
+      anchoFila += anchoItem;
+    });
+    if (fila.length) rows.push(fila);
+    return { rows: rows, height: rows.length * 20 + 6 };
+  }
+
+  function crearPluginLeyendaImpresionXEnfermedad(leyenda) {
+    return {
+      id: 'serLeyendaImpresionXEnfermedad',
+      afterDraw: function (chart) {
+        if (!leyenda || !leyenda.rows || !leyenda.rows.length) return;
+        const ctx = chart && chart.ctx;
+        if (!ctx) return;
+        ctx.save();
+        ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", Arial, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        leyenda.rows.forEach(function (fila, indiceFila) {
+          const y = 16 + indiceFila * 20;
+          let x = 16;
+          fila.forEach(function (entrada) {
+            const item = entrada.item;
+            ctx.globalAlpha = item.oculta ? 0.38 : 1;
+            ctx.strokeStyle = item.linea;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 18, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x + 9, y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = item.punto;
+            ctx.fill();
+            ctx.strokeStyle = item.borde;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.fillStyle = '#1f2937';
+            ctx.fillText(item.etiqueta, x + 25, y + 0.5, entrada.textWidth);
+            x += entrada.w;
+          });
+        });
+        ctx.restore();
+      }
+    };
+  }
+
+  function crearMetaExportacionXEnfermedad(estado, bloque) {
+    const metaOriginal = estado.metaGrafico || {};
+    const categorias = Array.isArray(metaOriginal.categorias)
+      ? metaOriginal.categorias.slice(bloque.desde, bloque.hasta + 1)
+      : [];
+    const segmentos = (bloque.lotes || []).map(function (seg) {
+      return Object.assign({}, seg, {
+        inicioIdx: Math.max(0, Math.min(categorias.length - 1, Number(seg.inicioIdx) - bloque.desde)),
+        finIdx: Math.max(0, Math.min(categorias.length - 1, Number(seg.finIdx) - bloque.desde))
+      });
+    }).filter(function (seg) { return seg.finIdx >= seg.inicioIdx; });
+    return Object.assign({}, metaOriginal, {
+      exportLight: true,
+      esMovil: false,
+      exportacion: true,
+      segmentos: segmentos,
+      categorias: categorias,
+      totalCategorias: Math.max(1, bloque.hasta - bloque.desde + 1),
+      fuenteLotes: fuenteEncabezadoExport(categorias.length),
+      fuenteMeta: categorias.length > 45 ? 9.5 : 10.5,
+      anchoCategoria: 12
+    });
+  }
+
+  function crearImagenXEnfermedadBloque(estado, bloque, metaExport, maxEscalaY, leyenda) {
     const original = estado.chart;
-    const lienzo = crearCanvasImpresion(1400, 620);
+    const totalOriginal = Array.isArray(original.data.labels) ? original.data.labels.length : 0;
+    const labels = Array.isArray(original.data.labels)
+      ? original.data.labels.slice(bloque.desde, bloque.hasta + 1)
+      : [];
+    const datasets = (original.data.datasets || []).map(function (dataset, indice) {
+      let visible = true;
+      try { visible = original.isDatasetVisible(indice); } catch (error) { visible = true; }
+      const linea = colorImpresionXEnfermedad(dataset.borderColor);
+      const punto = colorImpresionXEnfermedad(dataset.backgroundColor);
+      const borde = colorImpresionXEnfermedad(dataset.pointBorderColor);
+      const n = Math.max(1, labels.length);
+      const copia = Object.assign({}, dataset, {
+        data: Array.isArray(dataset.data) ? dataset.data.slice(bloque.desde, bloque.hasta + 1) : [],
+        borderColor: linea,
+        backgroundColor: punto,
+        pointBackgroundColor: punto,
+        pointBorderColor: borde,
+        pointRadius: n <= 10 ? 4.5 : (n <= 24 ? 3.8 : (n <= 40 ? 3.0 : 2.4)),
+        pointHoverRadius: n <= 10 ? 6.5 : (n <= 24 ? 5.5 : (n <= 40 ? 4.5 : 3.8)),
+        borderWidth: n <= 20 ? 2.2 : (n <= 40 ? 1.8 : 1.6),
+        hidden: !visible
+      });
+      if (estado.conectar) {
+        copia.segment = { borderColor: function () { return linea; } };
+      }
+      return copia;
+    });
+    const totalCatsBloque = Math.max(1, labels.length);
+    const rotarX = totalCatsBloque > 30;
+    const tickFuente = fuenteTicksExport(totalCatsBloque);
+    const lienzo = crearCanvasImpresion(EXPORT_ANCHO_LOGICO, EXPORT_ALTO_LOGICO);
     let chart = null;
     try {
-      const datos = original.data.datasets.map(function (dataset, indice) {
-        let visible = true;
-        try { visible = original.isDatasetVisible(indice); } catch (error) { visible = true; }
-        const linea = colorImpresionXEnfermedad(dataset.borderColor);
-        const punto = colorImpresionXEnfermedad(dataset.backgroundColor);
-        const borde = colorImpresionXEnfermedad(dataset.pointBorderColor);
-        const copia = Object.assign({}, dataset, {
-          data: Array.isArray(dataset.data) ? dataset.data.slice() : [],
-          borderColor: linea,
-          backgroundColor: punto,
-          pointBackgroundColor: punto,
-          pointBorderColor: borde,
-          hidden: !visible
-        });
-        if (estado.conectar) {
-          copia.segment = { borderColor: function () { return linea; } };
-        }
-        return copia;
-      });
-      const metaExport = Object.assign({}, estado.metaGrafico, {
-        exportLight: true,
-        esMovil: false
-      });
       const escalaX = original.options && original.options.scales && original.options.scales.x
         ? original.options.scales.x : {};
       const escalaY = original.options && original.options.scales && original.options.scales.y
         ? original.options.scales.y : {};
+      const topPadding = (leyenda && leyenda.height ? leyenda.height + 10 : 10);
       const options = {
         animation: false,
         responsive: false,
         maintainAspectRatio: false,
-        devicePixelRatio: 1,
+        devicePixelRatio: EXPORT_DPR,
         interaction: original.options ? original.options.interaction : undefined,
-        layout: { padding: { top: 14, right: 20, bottom: 60, left: 10 } },
+        layout: { padding: { top: topPadding, right: 16, bottom: rotarX ? 68 : 44, left: 8 } },
         scales: {
           x: {
             position: 'bottom',
@@ -6641,47 +8337,64 @@
             ticks: Object.assign({}, escalaX.ticks || {}, {
               display: true,
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10 }
+              font: { size: tickFuente },
+              autoSkip: false,
+              padding: 2,
+              minRotation: rotarX ? 90 : 0,
+              maxRotation: rotarX ? 90 : 0,
+              callback: function (valor, indice) {
+                if (indice != null && indice >= 0 && indice < labels.length) {
+                  return String(labels[indice]);
+                }
+                if (this && typeof this.getLabelForValue === 'function') {
+                  return String(this.getLabelForValue(valor));
+                }
+                return String(valor);
+              }
             }),
             title: Object.assign({}, escalaX.title || {}, {
               display: true,
               text: (escalaX.title && escalaX.title.text) || 'Semana / edad',
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10, weight: '600' }
+              font: { size: 11.5, weight: '600' }
             })
           },
           y: {
             type: 'linear',
             beginAtZero: true,
+            min: 0,
+            max: maxEscalaY,
             grid: { color: COLORES_IMPRESION_GRAFICO.grid, drawBorder: false },
             border: { display: false },
             ticks: Object.assign({}, escalaY.ticks || {}, {
               display: true,
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10 }
+              font: { size: 11.5 },
+              callback: function (valor) { return formatMiles(valor); }
             }),
             title: Object.assign({}, escalaY.title || {}, {
               display: true,
               text: (escalaY.title && escalaY.title.text) || 'MediaG (PG)',
               color: COLORES_IMPRESION_GRAFICO.text,
-              font: { size: 10, weight: '600' }
+              font: { size: 11.5, weight: '600' }
             })
           }
         },
         plugins: { legend: { display: false }, tooltip: { enabled: false } }
       };
+      const plugins = [pluginFondoImpresion(), crearPluginXEnfermedad(metaExport)];
+      if (leyenda && leyenda.rows && leyenda.rows.length) {
+        plugins.push(crearPluginLeyendaImpresionXEnfermedad(leyenda));
+      }
       chart = new Chart(lienzo.canvas, {
         type: 'line',
-        data: {
-          labels: Array.isArray(original.data.labels) ? original.data.labels.slice() : [],
-          datasets: datos
-        },
-        plugins: [pluginFondoImpresion(), crearPluginXEnfermedad(metaExport)],
+        data: { labels: labels, datasets: datasets },
+        plugins: plugins,
         options: options
       });
       chart.update('none');
       return {
-        imagen: lienzo.canvas.toDataURL('image/jpeg', 0.95),
+        imagen: lienzo.canvas.toDataURL('image/jpeg', EXPORT_JPEG_CALIDAD),
         ancho: lienzo.canvas.width,
         alto: lienzo.canvas.height
       };
@@ -6695,6 +8408,67 @@
         lienzo.contenedor.parentNode.removeChild(lienzo.contenedor);
       }
     }
+  }
+
+  function crearImagenesGraficoXEnfermedad(estado) {
+    if (!estado || !estado.chart || !estado.metaGrafico || typeof Chart === 'undefined') return [];
+    const original = estado.chart;
+    const labels = Array.isArray(original.data.labels) ? original.data.labels.slice() : [];
+    const totalCats = labels.length;
+    if (!totalCats) return [];
+    const segmentos = Array.isArray(estado.metaGrafico.segmentos)
+      ? estado.metaGrafico.segmentos : [];
+    const modoContinuo = String(estado.modoEnlace || 'lote') === 'continuo';
+    let bloques;
+    if (modoContinuo) {
+      if (totalCats <= EXPORT_MAX_CATEGORIAS_CONTINUO) {
+        bloques = [{
+          desde: 0,
+          hasta: totalCats - 1,
+          lotes: segmentos.map(function (seg) { return Object.assign({}, seg); }),
+          parcial: false
+        }];
+      } else {
+        bloques = construirBloquesContinuos(
+          totalCats, segmentos, EXPORT_MAX_CATEGORIAS_CONTINUO
+        );
+      }
+    } else {
+      // Hasta 10 lotes por panel caben en una sola página si la densidad es
+      // razonable; si supera ese umbral se reparte de forma balanceada.
+      const maxCatsXEnf = (segmentos.length <= 10 && totalCats <= 88)
+        ? 88 : EXPORT_MAX_CATEGORIAS_XENF;
+      bloques = construirBloquesPorLotes(
+        totalCats, segmentos, maxCatsXEnf, EXPORT_MAX_LOTES_XENF
+      );
+    }
+    if (!bloques.length) return [];
+    const totalBloques = bloques.length;
+    const maxEscalaY = maximoEscalaXEnfermedad(original);
+    const categoriasBase = categoriasBaseExportacion(estado.metaGrafico, labels);
+    const leyenda = crearLeyendaImpresionXEnfermedad(estado);
+    const letra = LETRAS_PANEL_XENFERMEDAD[estado.indice] || String((estado.indice || 0) + 1);
+    const salida = [];
+    bloques.forEach(function (bloque, indice) {
+      const metaExport = crearMetaExportacionXEnfermedad(estado, bloque);
+      const imagen = crearImagenXEnfermedadBloque(
+        estado, bloque, metaExport, maxEscalaY, leyenda
+      );
+      if (!imagen) return;
+      const subtitulo = totalBloques > 1
+        ? construirSubtituloBloque(
+          bloque, indice, totalBloques, categoriasBase, labels,
+          'Panel ' + letra, modoContinuo
+        )
+        : '';
+      salida.push({
+        imagen: imagen.imagen,
+        ancho: imagen.ancho,
+        alto: imagen.alto,
+        subtitulo: subtitulo
+      });
+    });
+    return salida;
   }
 
   function filtrosReporteAnalisis() {
@@ -6790,42 +8564,51 @@
     try {
       let payload = {};
       if (vista === 'analisis') {
-        const imagen = crearImagenGraficoAnalisis();
+        const imagenes = crearImagenesGraficoAnalisis();
         payload = {
           vista: 'analisis',
           titulo: 'SEROLOGIAS-PRODUCCION',
           filtros: filtrosReporteAnalisis(),
           metricas: metricasReporteAnalisis(),
-          graficos: imagen ? [{
-            titulo: 'MediaG (PG) por semana / edad',
-            filtros: [],
-            imagen: imagen.imagen,
-            ancho: imagen.ancho,
-            alto: imagen.alto
-          }] : []
+          graficos: imagenes.map(function (item) {
+            return {
+              titulo: 'MediaG (PG) por semana / edad',
+              subtitulo: item.subtitulo || '',
+              filtros: [],
+              imagen: item.imagen,
+              ancho: item.ancho,
+              alto: item.alto
+            };
+          })
         };
       } else {
         const graficos = [];
+        let panelesConImagen = 0;
         const paneles = estadosXEnfermedad.slice().sort(function (a, b) {
           return (Number(a.indice) || 0) - (Number(b.indice) || 0);
         });
         paneles.forEach(function (estado) {
           if (!estado || !estado.datos) return;
-          const imagen = crearImagenGraficoXEnfermedad(estado);
-          if (!imagen) return;
+          const imagenes = crearImagenesGraficoXEnfermedad(estado);
+          if (!imagenes.length) return;
+          panelesConImagen += 1;
           const letra = LETRAS_PANEL_XENFERMEDAD[estado.indice] || String((estado.indice || 0) + 1);
-          graficos.push({
-            titulo: 'Gráfico ' + letra,
-            filtros: filtrosReportePanelXEnfermedad(estado),
-            imagen: imagen.imagen,
-            ancho: imagen.ancho,
-            alto: imagen.alto
+          const filtrosPanel = filtrosReportePanelXEnfermedad(estado);
+          imagenes.forEach(function (item) {
+            graficos.push({
+              titulo: 'Gráfico ' + letra,
+              subtitulo: item.subtitulo || '',
+              filtros: filtrosPanel,
+              imagen: item.imagen,
+              ancho: item.ancho,
+              alto: item.alto
+            });
           });
         });
         payload = {
           vista: 'serologias-x-enfermedad',
           titulo: 'SEROLOGIAS X ENFERMEDAD',
-          filtros: ['Vista: Serologías x Enfermedad', 'Gráficos activos: ' + graficos.length],
+          filtros: ['Vista: Serologías x Enfermedad', 'Gráficos activos: ' + panelesConImagen],
           metricas: [],
           graficos: graficos
         };
@@ -7143,7 +8926,63 @@
     }, true);
   }
 
+  function iniciarToastGuardado() {
+    const region = document.getElementById('serToastRegion');
+    if (!region) return;
+    let debeMostrar = false;
+    const clave = 'asm-serologias-toast-guardado';
+    try {
+      if (window.sessionStorage.getItem(clave) === '1') debeMostrar = true;
+      window.sessionStorage.removeItem(clave);
+    } catch (error) { /* storage no disponible */ }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('guardado') === '1') {
+        debeMostrar = true;
+        url.searchParams.delete('guardado');
+        const limpia = url.pathname + (url.search || '') + (url.hash || '');
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState({}, document.title, limpia);
+        }
+      }
+    } catch (error) { /* URL no disponible */ }
+    if (!debeMostrar) return;
+    mostrarToastGuardado();
+  }
+
+  function mostrarToastGuardado() {
+    const region = document.getElementById('serToastRegion');
+    if (!region) return;
+    const aviso = document.createElement('div');
+    aviso.className = 'ser-toast ser-toast-success';
+    aviso.id = 'serToastGuardado';
+    aviso.setAttribute('role', 'status');
+    aviso.setAttribute('aria-live', 'polite');
+    aviso.innerHTML =
+      '<i class="bx bx-check-circle" aria-hidden="true"></i>' +
+      '<span>Serología guardada de forma exitosa</span>' +
+      '<button type="button" class="ser-toast-cerrar" aria-label="Cerrar aviso">×</button>';
+    region.innerHTML = '';
+    region.appendChild(aviso);
+    let cerrado = false;
+    const cerrar = function () {
+      if (cerrado || !aviso.isConnected) return;
+      cerrado = true;
+      aviso.classList.remove('is-visible');
+      window.setTimeout(function () {
+        if (aviso.parentNode) aviso.parentNode.removeChild(aviso);
+      }, 280);
+    };
+    const botonCerrar = aviso.querySelector('.ser-toast-cerrar');
+    if (botonCerrar) botonCerrar.addEventListener('click', cerrar);
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () { aviso.classList.add('is-visible'); });
+    });
+    window.setTimeout(cerrar, 4000);
+  }
+
   function iniciar() {
+    iniciarToastGuardado();
     if (window.Chart) {
       try {
         window.Chart.defaults.animation = false;

@@ -131,6 +131,42 @@ def api_extraer_pdf():
     return jsonify({'status': 'ok', **resultado})
 
 
+@serologias_bp.route(
+    '/api/serologias/lotes/<int:id_lote>/historico-reciente', methods=['GET'],
+)
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/lotes/<int:id_lote>/historico-reciente',
+    methods=['GET'],
+)
+@login_requerido
+@manejar_errores
+def api_lote_historico_reciente(id_lote):
+    """Últimas 10 mediciones activas del lote y resumen de la más reciente."""
+    resultado = services.listar_historico_reciente_lote(id_lote)
+    return jsonify({'status': 'ok', **resultado})
+
+
+@serologias_bp.route(
+    '/api/serologias/mediciones/verificar-duplicado', methods=['GET'],
+)
+@serologias_bp.route(
+    '/proceso-seguimiento-lotes/serologias/api/mediciones/verificar-duplicado',
+    methods=['GET'],
+)
+@login_requerido
+@manejar_errores
+def api_verificar_duplicado():
+    """Valida en vivo si existe una medición activa con la misma tupla lógica."""
+    resultado = services.verificar_duplicado_medicion(
+        request.args.get('id_lote'),
+        request.args.get('semana'),
+        request.args.get('id_enfermedad'),
+        request.args.get('codigo_historia'),
+        request.args.get('excluir_id'),
+    )
+    return jsonify({'status': 'ok', **resultado})
+
+
 @serologias_bp.route('/api/serologias/semanas')
 @login_requerido
 @manejar_errores

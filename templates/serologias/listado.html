@@ -3,7 +3,7 @@
 {% block title %}{% if vista_inicial|default('listado') == 'analisis' %}SEROLOGIAS-PRODUCCION{% else %}Serologías · Listado histórico{% endif %} — Avícola San Martín{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=46">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/serologias.css') }}?v=52">
 {% endblock %}
 
 {% block content %}
@@ -12,8 +12,10 @@
      data-api-mediciones="{{ url_for('serologias.api_crear_medicion') }}"
      data-url-semanas="{{ url_for('serologias.api_semanas') }}"
      data-url-fechas="{{ url_for('serologias.api_fechas') }}"
-     data-url-editar-tpl="{{ url_for('serologias.editar', id_medicion=0) }}"
      data-url-edicion-tpl="{{ url_for('serologias.api_edicion_medicion', id_medicion=0) }}"
+     data-url-extraer-pdf="{{ url_for('serologias.api_extraer_pdf') }}"
+     data-url-lote-historico="{{ url_for('serologias.api_lote_historico_reciente', id_lote=0) }}"
+     data-url-verificar-duplicado="{{ url_for('serologias.api_verificar_duplicado') }}"
      data-url-adjunto-tpl="{{ url_for('serologias.adjunto', id_adjunto=0) }}"
      data-url-pg-resaltado-tpl="{{ url_for('serologias.api_pg_resaltado', id_medicion=0) }}"
      data-url-resaltado-tpl="{{ url_for('serologias.api_resaltado', id_medicion=0) }}"
@@ -28,6 +30,8 @@
      data-puede-editar="{{ '1' if puede_editar else '0' }}"
      data-puede-eliminar="{{ '1' if puede_eliminar else '0' }}"
      data-puede-anular="{{ '1' if puede_eliminar else '0' }}">
+
+  <div class="ser-toast-region" id="serToastRegion" aria-live="polite" aria-atomic="true"></div>
 
   <div class="ser-fs-contenido" id="serFsContenido">
   <button type="button" class="ser-fs-salir" id="serBtnSalirPantallaCompleta" hidden
@@ -589,5 +593,5 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="{{ url_for('static', filename='js/serologias/personas_admin.js') }}?v=2"></script>
-<script src="{{ url_for('static', filename='js/serologias/listado.js') }}?v=47"></script>
+<script src="{{ url_for('static', filename='js/serologias/listado.js') }}?v=50"></script>
 {% endblock %}

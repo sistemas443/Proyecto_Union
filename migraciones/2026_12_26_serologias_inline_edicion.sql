@@ -8,9 +8,39 @@ BEGIN;
 
 SET search_path TO public;
 
--- La vista conserva exactamente sus columnas actuales y agrega al final los
--- campos muestras_dudosas y cutoff_sp que ya existen en la tabla base.
-CREATE OR REPLACE VIEW public.vw_serologia_medicion AS
+-- 1. Asegurar las columnas de resaltado MIN/MAX y sus checks antes de crear
+--    la vista. Este archivo puede ejecutarse antes de
+--    2026_12_26_serologias_resaltado_min_max.sql en orden alfabetico.
+ALTER TABLE public.serologia_medicion
+    ADD COLUMN IF NOT EXISTS min_resaltado varchar(10);
+ALTER TABLE public.serologia_medicion
+    ADD COLUMN IF NOT EXISTS max_resaltado varchar(10);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'ck_serologia_min_resaltado'
+    ) THEN
+        ALTER TABLE public.serologia_medicion
+            ADD CONSTRAINT ck_serologia_min_resaltado
+            CHECK (min_resaltado IS NULL OR min_resaltado IN ('verde', 'rojo'));
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'ck_serologia_max_resaltado'
+    ) THEN
+        ALTER TABLE public.serologia_medicion
+            ADD CONSTRAINT ck_serologia_max_resaltado
+            CHECK (max_resaltado IS NULL OR max_resaltado IN ('verde', 'rojo'));
+    END IF;
+END $$;
+
+-- 2. La vista conserva sus columnas actuales y agrega al final los campos
+--    muestras_dudosas y cutoff_sp que ya existen en la tabla base.
+DROP VIEW IF EXISTS public.vw_serologia_medicion;
+
+CREATE VIEW public.vw_serologia_medicion AS
 SELECT
     m.id,
     m.fecha,

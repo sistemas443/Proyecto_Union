@@ -32,19 +32,22 @@
   const pdfInput = document.getElementById('serPdf');
   const pdfEliminarBtn = document.getElementById('serPdfEliminar');
   const pdfFeedback = document.getElementById('serPdfAutocompletado');
-  const fechaRegistroInput = document.getElementById('serFechaRegistro');
   const semanaAyuda = document.getElementById('serSemanaAyuda');
   const btnGuardar = document.getElementById('btnGuardar');
-  const btnGuardarOtra = document.getElementById('btnGuardarOtra');
-  const idHidden = document.getElementById('serIdMedicion');
   const quienDiligenciaSelect = document.getElementById('serQuienDiligencia');
   const tecnicoSelect = document.getElementById('serTecnico');
   const valorPorDefectoQuien = form.dataset.quienDiligenciaDefault || '';
+  const historicoBody = document.getElementById('serLoteHistoricoBody');
+  const historicoSubtitulo = document.getElementById('serHistoricoSubtitulo');
+  const duplicadoAviso = document.getElementById('serDuplicadoAviso');
 
   const urlCrear = form.dataset.urlCrear || '/api/serologias/mediciones';
   let urlEditar = form.dataset.urlEditar || '';
-  const urlNueva = form.dataset.urlNueva || '/proceso-seguimiento-lotes/serologias/nueva';
+  const urlListado = form.dataset.urlListado || '/proceso-seguimiento-lotes/serologias';
+  const TOAST_GUARDADO_KEY = 'asm-serologias-toast-guardado';
   const urlExtraerPdf = form.dataset.urlExtraerPdf || '/api/serologias/extraer-pdf';
+  const urlLoteHistorico = form.dataset.urlLoteHistorico || '/api/serologias/lotes/0/historico-reciente';
+  const urlVerificarDuplicado = form.dataset.urlVerificarDuplicado || '/api/serologias/mediciones/verificar-duplicado';
   const fechaMax = form.dataset.fechaMax || '';
   const fechaHoy = form.dataset.fechaHoy || fechaMax;
   const fechaRegistroHoy = form.dataset.fechaRegistroHoy || '';
@@ -61,6 +64,13 @@
   let semanaAuto = modo === 'nuevo';
   let enviando = false;
   let tokenExtraccionPdf = 0;
+  let tokenHistorico = 0;
+  let abortHistorico = null;
+  let estadoHistorico = { idLote: '', datos: null, cargando: false, error: false };
+  let tokenDuplicado = 0;
+  let abortDuplicado = null;
+  let timerDuplicado = null;
+  let estadoDuplicado = { bloqueante: false, permitido: false, mensaje: '', existente: null };
   const MENSAJE_PDF_SIN_CAMPOS = 'No se detectaron campos automáticos en el PDF; diligencia los datos manualmente';
 
   function escaparHtml(texto) {
@@ -341,15 +351,18 @@
       }
     });
 
-    // Positividad (negativas y positivas)
+    // Positividad (negativas, dudosas y positivas)
     const negRaw = (muestrasNegInput.value || '').trim();
     const posRaw = (muestrasPosInput.value || '').trim();
+    const dudosasInput = document.getElementById('serMuestrasDudosas');
+    const dudRaw = dudosasInput ? String(dudosasInput.value || '').trim() : '';
     const posExistente = form.dataset.posExistente === '1';
     const requierePos = modo === 'nuevo' || posExistente ||
-      negRaw !== '' || posRaw !== '';
+      negRaw !== '' || posRaw !== '' || (dudRaw !== '' && dudRaw !== '0');
     if (requierePos) {
       let neg = null;
       let pos = null;
+      let dud = 0;
       if (negRaw === '') {
         errores.muestras_negativas = 'Las muestras negativas son obligatorias.';
       } else {
@@ -362,9 +375,20 @@
         pos = leerEnteroNoNegativo(posRaw);
         if (pos === null) errores.muestras_positivas = 'Las muestras positivas deben ser un número entero ≥ 0.';
       }
-      if (neg !== null && pos !== null && gValido) {
-        if (neg + pos !== totalSueros) {
-          errores.positividad = 'Negativas + positivas (' + (neg + pos) +
+      if (dudRaw !== '') {
+        dud = leerEnteroNoNegativo(dudRaw);
+        if (dud === null) {
+          errores.positividad = 'Las muestras dudosas deben ser un número entero ≥ 0.';
+          dud = null;
+        }
+      }
+      if (neg !== null && pos !== null && dud !== null && gValido) {
+        const totalPositividad = neg + dud + pos;
+        if (totalPositividad !== totalSueros) {
+          const etiqueta = dud > 0
+            ? 'Negativas + dudosas + positivas'
+            : 'Negativas + positivas';
+          errores.positividad = etiqueta + ' (' + totalPositividad +
             ') debe ser igual al total de sueros del histograma (' + totalSueros + ').';
         }
       }
@@ -505,28 +529,40 @@
       semanaInput.value = String(sugerencia.valor);
       semanaAuto = true;
       limpiarErrorCampo('semana');
+      programarVerificacionDuplicado();
+      actualizarCoincidenciasHistorico();
     }
   }
 
-  function mostrarFeedbackPdf(texto, tipo) {
+  function mostrarFeedbackPdf(texto, tipo, advertencias) {
     if (!pdfFeedback) return;
     pdfFeedback.hidden = false;
     pdfFeedback.className = 'ser-pdf-feedback' + (tipo ? ' is-' + tipo : '');
-    pdfFeedback.textContent = texto;
+    const avisos = (Array.isArray(advertencias) ? advertencias : [])
+      .map(function (a) { return String(a == null ? '' : a).trim(); })
+      .filter(Boolean);
+    let html = '<span>' + escaparHtml(texto) + '</span>';
+    if (avisos.length) {
+      html += '<ul class="ser-pdf-warnings">' +
+        avisos.map(function (a) { return '<li>' + escaparHtml(a) + '</li>'; }).join('') +
+        '</ul>';
+    }
+    pdfFeedback.innerHTML = html;
   }
 
   function ocultarFeedbackPdf() {
     if (!pdfFeedback) return;
     pdfFeedback.hidden = true;
     pdfFeedback.className = 'ser-pdf-feedback';
-    pdfFeedback.textContent = '';
+    pdfFeedback.innerHTML = '';
   }
 
   function limpiarCamposParaAutocompletadoPdf() {
     const nombresSimples = [
       'fecha', 'fecha_ingreso_lab', 'fecha_analisis_lab', 'fecha_emision_lab',
       'codigo_historia', 'granja_sede', 'semana', 'media_g', 'cv_pct',
-      'minimo', 'maximo', 'muestras_negativas', 'muestras_positivas'
+      'minimo', 'maximo', 'muestras_negativas', 'muestras_dudosas',
+      'muestras_positivas', 'media_aritmetica', 'desviacion_estandar'
     ];
     nombresSimples.forEach(function (nombre) {
       const el = form.querySelector('[name="' + nombre + '"]');
@@ -577,8 +613,9 @@
   function aplicarCamposPdf(data) {
     const campos = (data && data.campos) || {};
     const detectados = (data && Array.isArray(data.detectados)) ? data.detectados : [];
+    const advertencias = (data && Array.isArray(data.advertencias)) ? data.advertencias : [];
     if (!detectados.length) {
-      mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty');
+      mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty', advertencias);
       return;
     }
     if (modo === 'nuevo') {
@@ -614,15 +651,19 @@
     actualizarTotalSueros();
     actualizarContadorObservaciones();
     if (!applied.length) {
-      mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty');
+      mostrarFeedbackPdf(MENSAJE_PDF_SIN_CAMPOS, 'empty', advertencias);
       return;
     }
     mostrarFeedbackPdf(
       'Se autocompletaron ' + applied.length + ' campo' +
       (applied.length === 1 ? '' : 's') + ': ' + applied.join(', ') + '.',
-      'ok'
+      'ok',
+      advertencias
     );
     if (pdfFeedback) pdfFeedback.title = applied.join(', ');
+    cargarHistoricoLote();
+    programarVerificacionDuplicado();
+    actualizarCoincidenciasHistorico();
   }
 
   async function extraerPdfSeleccionado() {
@@ -672,115 +713,12 @@
     if (descargar) descargar.setAttribute('href', '#');
   }
 
-  function cambiarAModoNuevo() {
-    modo = 'nuevo';
-    idActual = '';
-    urlEditar = '';
-    form.dataset.modo = 'nuevo';
-    form.dataset.idMedicion = '';
-    form.dataset.granjaExistente = '0';
-    form.dataset.posExistente = '0';
-    form.action = urlCrear;
-    if (idHidden) idHidden.value = '';
-    if (fechaRegistroInput) fechaRegistroInput.value = fechaRegistroHoy;
-    ocultarPdfActual();
-    try {
-      if (window.history && window.history.pushState) {
-        window.history.pushState({}, '', urlNueva);
-      }
-    } catch (e) { /* sin historial disponible */ }
-  }
-
-  function asignarSelectPersona(select, valor) {
-    if (!select) return;
-    const texto = valor == null ? '' : String(valor);
-    const existe = Array.from(select.options).some(function (o) {
-      return o.value === texto;
-    });
-    select.value = existe ? texto : '';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  function limpiarCampos(conservarDatosMismoLote) {
-    const conservado = conservarDatosMismoLote ? {
-      fecha: fechaInput.value,
-      codigo_historia: codigoInput.value,
-      granja_sede: granjaInput.value,
-      id_lote: loteSelect.value,
-      semana: semanaInput.value,
-      id_laboratorio: laboratorioSelect.value,
-      fecha_ingreso_lab: fechaIngresoLabInput.value,
-      fecha_analisis_lab: fechaAnalisisLabInput.value,
-      fecha_emision_lab: fechaEmisionLabInput.value,
-      id_quien_diligencia: quienDiligenciaSelect ? quienDiligenciaSelect.value : '',
-      id_tecnico: tecnicoSelect ? tecnicoSelect.value : ''
-    } : null;
-
-    [
-      'fecha', 'codigo_historia', 'granja_sede', 'semana',
-      'media_g', 'cv_pct', 'minimo', 'maximo',
-      'muestras_negativas', 'muestras_positivas',
-      'media_aritmetica', 'desviacion_estandar',
-      'fecha_ingreso_lab', 'fecha_analisis_lab', 'fecha_emision_lab',
-      'observaciones'
-    ].forEach(function (nombre) {
-      const el = form.querySelector('[name="' + nombre + '"]');
-      if (el) el.value = '';
-    });
-    ['id_lote', 'id_enfermedad', 'id_laboratorio', 'id_kit'].forEach(function (nombre) {
-      const el = form.querySelector('[name="' + nombre + '"]');
-      if (el) el.value = '';
-    });
-    gInputs.forEach(function (input) { input.value = ''; });
-    if (pdfInput) pdfInput.value = '';
-    ocultarFeedbackPdf();
-    limpiarTodosLosErrores();
-
-    if (conservado) {
-      fechaInput.value = conservado.fecha;
-      codigoInput.value = conservado.codigo_historia;
-      granjaInput.value = conservado.granja_sede;
-      loteSelect.value = conservado.id_lote;
-      semanaInput.value = conservado.semana;
-      laboratorioSelect.value = conservado.id_laboratorio;
-      fechaIngresoLabInput.value = conservado.fecha_ingreso_lab;
-      fechaAnalisisLabInput.value = conservado.fecha_analisis_lab;
-      fechaEmisionLabInput.value = conservado.fecha_emision_lab;
-      asignarSelectPersona(quienDiligenciaSelect, conservado.id_quien_diligencia);
-      asignarSelectPersona(tecnicoSelect, conservado.id_tecnico);
-      semanaAuto = false;
-    } else {
-      semanaAuto = true;
-      fechaInput.value = fechaHoy;
-      asignarSelectPersona(quienDiligenciaSelect, valorPorDefectoQuien);
-      asignarSelectPersona(tecnicoSelect, '');
-    }
-
-    if (fechaRegistroInput) fechaRegistroInput.value = fechaRegistroHoy;
-
-    // Refresca el selector de lote y la información heredada.
-    loteSelect.dispatchEvent(new Event('change', { bubbles: true }));
-
-    actualizarTotalSueros();
-    actualizarContadorObservaciones();
-    if (!conservado) {
-      if (semanaAyuda) semanaAyuda.textContent = MENSAJE_AYUDA_BASE;
-    }
-  }
-
   function mostrarDuplicado(mensaje, existente) {
     if (typeof Swal === 'undefined') return;
     const resumen = existente && existente.resumen ? String(existente.resumen) : '';
-    const url = existente && existente.url_editar ? String(existente.url_editar) : '';
-    const id = existente && existente.id != null ? String(existente.id) : '';
     let html = '<div style="text-align:left;font-size:.88rem;line-height:1.45">' + escaparHtml(mensaje) + '</div>';
     if (resumen) {
       html += '<div style="margin-top:9px;font-size:.79rem;color:#6b7480;line-height:1.4">' + escaparHtml(resumen) + '</div>';
-    }
-    if (url) {
-      html += '<div style="margin-top:14px"><a href="' + escaparHtml(url) + '" '
-        + 'style="color:#8a5a00;font-weight:700;font-size:.83rem">Abrir la medición existente'
-        + (id ? ' #' + escaparHtml(id) : '') + '</a></div>';
     }
     Swal.fire({
       icon: 'warning',
@@ -789,6 +727,252 @@
       confirmButtonText: 'Entendido',
       confirmButtonColor: '#8a5a00'
     });
+  }
+
+  // Historial reciente del lote seleccionado.
+  function urlHistoricoDeLote(idLote) {
+    const base = String(urlLoteHistorico || '/api/serologias/lotes/0/historico-reciente');
+    return base.replace(/\/0\/historico-reciente(\?.*)?$/, '/' + encodeURIComponent(String(idLote)) + '/historico-reciente');
+  }
+
+  function nombreLoteSeleccionado() {
+    const opt = opcionLoteSeleccionada();
+    if (!opt) return '';
+    return String(opt.dataset.etiqueta || opt.textContent || '').replace(/^LOTE\s+/i, '').trim();
+  }
+
+  function actualizarCoincidenciasHistorico() {
+    if (!historicoBody) return;
+    const loteId = loteSelect ? String(loteSelect.value || '').trim() : '';
+    const semana = semanaInput ? String(semanaInput.value || '').trim() : '';
+    const enfId = enfermedadSelect ? String(enfermedadSelect.value || '').trim() : '';
+    const historia = codigoInput ? String(codigoInput.value || '').trim().toUpperCase() : '';
+    const idActualTxt = String(idActual || '').trim();
+    historicoBody.querySelectorAll('[data-id-medicion]').forEach(function (el) {
+      const coincide = Boolean(
+        loteId && semana && enfId &&
+        String(el.dataset.semana || '') === semana &&
+        String(el.dataset.idEnfermedad || '') === enfId &&
+        String(el.dataset.historia || '').trim().toUpperCase() === historia
+      );
+      const esActual = Boolean(idActualTxt && String(el.dataset.idMedicion || '') === idActualTxt);
+      el.classList.toggle('is-coincide', coincide);
+      el.classList.toggle('is-permitido', coincide && Boolean(estadoDuplicado.permitido));
+      el.classList.toggle('is-actual', esActual);
+    });
+  }
+
+  function renderizarHistoricoLote() {
+    if (!historicoBody) return;
+    const idLote = loteSelect ? String(loteSelect.value || '').trim() : '';
+    if (!idLote) {
+      if (historicoSubtitulo) historicoSubtitulo.textContent = 'Selecciona un lote para ver sus últimas mediciones.';
+      historicoBody.innerHTML = '<div class="ser-historico-empty">Selecciona un lote para ver sus últimas mediciones</div>';
+      return;
+    }
+    if (estadoHistorico.cargando && String(estadoHistorico.idLote) === idLote) {
+      if (historicoSubtitulo) historicoSubtitulo.textContent = 'Cargando mediciones del lote...';
+      historicoBody.innerHTML = '<div class="ser-historico-empty">Cargando historial del lote...</div>';
+      return;
+    }
+    const datos = estadoHistorico.datos;
+    if (!datos || String(datos.id_lote) !== idLote) {
+      if (estadoHistorico.error && String(estadoHistorico.idLote) === idLote) {
+        if (historicoSubtitulo) historicoSubtitulo.textContent = 'No se pudo cargar el historial del lote.';
+        historicoBody.innerHTML = '<div class="ser-historico-empty">No se pudo cargar el historial del lote.</div>';
+      } else {
+        if (historicoSubtitulo) historicoSubtitulo.textContent = 'Selecciona un lote para ver sus últimas mediciones.';
+        historicoBody.innerHTML = '<div class="ser-historico-empty">Selecciona un lote para ver sus últimas mediciones</div>';
+      }
+      return;
+    }
+    const mediciones = Array.isArray(datos.mediciones) ? datos.mediciones : [];
+    const total = Number(datos.total || mediciones.length || 0);
+    const nombreLote = nombreLoteSeleccionado() || (mediciones[0] && mediciones[0].lote_codigo) || '';
+    if (!mediciones.length) {
+      if (historicoSubtitulo) historicoSubtitulo.textContent = 'Este lote aún no tiene mediciones registradas.';
+      historicoBody.innerHTML = '<div class="ser-historico-empty">Este lote aún no tiene mediciones registradas</div>';
+      return;
+    }
+    if (historicoSubtitulo) {
+      historicoSubtitulo.textContent = 'Lote ' + nombreLote + ' · ' + total +
+        (total === 1 ? ' medición activa' : ' mediciones activas') +
+        ' · últimas ' + mediciones.length;
+    }
+    const filasHtml = mediciones.map(function (m) {
+      const historia = String(m.codigo_historia || '').trim();
+      const enfCodigo = String(m.enfermedad_codigo || '').trim();
+      const enfNombre = String(m.enfermedad_nombre || '').trim();
+      const enfTexto = enfCodigo || enfNombre || '—';
+      const enfTitle = [enfCodigo, enfNombre].filter(Boolean).join(' · ') || '—';
+      const idMed = String(m.id_medicion || m.id || '');
+      return '<tr data-id-medicion="' + escaparHtml(idMed) +
+        '" data-semana="' + escaparHtml(String(m.semana == null ? '' : m.semana)) +
+        '" data-id-enfermedad="' + escaparHtml(String(m.id_enfermedad == null ? '' : m.id_enfermedad)) +
+        '" data-historia="' + escaparHtml(historia) + '">' +
+        '<td>' + escaparHtml(m.fecha_display || m.fecha || '—') + '</td>' +
+        '<td>' + escaparHtml(m.semana == null ? '—' : String(m.semana)) + '</td>' +
+        '<td>' + escaparHtml(m.lote_codigo || nombreLote || '—') + '</td>' +
+        '<td title="' + escaparHtml(enfTitle) + '">' + escaparHtml(enfTexto) + '</td>' +
+        '<td class="ser-hist-col-historia" title="' + escaparHtml(historia || '(sin historia)') + '">' +
+        escaparHtml(historia || '—') + '</td></tr>';
+    }).join('');
+    historicoBody.innerHTML =
+      '<div class="ser-historico-tabla-wrap">' +
+      '<table class="ser-historico-table" aria-label="Últimas mediciones del lote">' +
+      '<thead><tr><th>Fecha</th><th>Semana</th><th>Lote</th><th>Enfermedad</th><th>Historia</th></tr></thead>' +
+      '<tbody>' + filasHtml + '</tbody></table></div>';
+    actualizarCoincidenciasHistorico();
+  }
+
+  function cargarHistoricoLote() {
+    const idLote = loteSelect ? String(loteSelect.value || '').trim() : '';
+    if (abortHistorico) {
+      try { abortHistorico.abort(); } catch (error) { /* sin petición previa */ }
+    }
+    abortHistorico = null;
+    const token = ++tokenHistorico;
+    if (!idLote) {
+      estadoHistorico = { idLote: '', datos: null, cargando: false, error: false };
+      renderizarHistoricoLote();
+      return;
+    }
+    const datosPrevios = (estadoHistorico && String(estadoHistorico.idLote) === idLote)
+      ? estadoHistorico.datos : null;
+    estadoHistorico = { idLote: idLote, datos: datosPrevios, cargando: true, error: false };
+    renderizarHistoricoLote();
+    const controlador = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortHistorico = controlador;
+    fetch(urlHistoricoDeLote(idLote), {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+      signal: controlador ? controlador.signal : undefined
+    })
+      .then(async function (respuesta) {
+        let data = {};
+        try { data = await respuesta.json(); } catch (error) { data = {}; }
+        if (!respuesta.ok || data.status !== 'ok') {
+          throw new Error(data.msg || 'No se pudo cargar el historial del lote.');
+        }
+        return data;
+      })
+      .then(function (data) {
+        if (token !== tokenHistorico) return;
+        estadoHistorico = { idLote: idLote, datos: data, cargando: false, error: false };
+        renderizarHistoricoLote();
+      })
+      .catch(function (error) {
+        if (error && error.name === 'AbortError') return;
+        if (token !== tokenHistorico) return;
+        estadoHistorico = { idLote: idLote, datos: null, cargando: false, error: true };
+        renderizarHistoricoLote();
+      });
+  }
+
+  // Verificación preventiva de duplicados activos.
+  function parametrosVerificacionDuplicado() {
+    const idLote = loteSelect ? String(loteSelect.value || '').trim() : '';
+    const semana = semanaInput ? String(semanaInput.value || '').trim() : '';
+    const idEnfermedad = enfermedadSelect ? String(enfermedadSelect.value || '').trim() : '';
+    const codigo = codigoInput ? String(codigoInput.value || '').trim() : '';
+    const excluir = (modo === 'editar' && idActual) ? String(idActual).trim() : '';
+    return {
+      idLote: idLote,
+      semana: semana,
+      idEnfermedad: idEnfermedad,
+      codigo: codigo,
+      excluir: excluir
+    };
+  }
+
+  function aplicarBloqueoBotonesDuplicado() {
+    if (!btnGuardar) return;
+    btnGuardar.disabled = Boolean(estadoDuplicado.bloqueante) || enviando;
+  }
+
+  function renderizarAvisoDuplicado() {
+    if (!duplicadoAviso) return;
+    const activo = estadoDuplicado.bloqueante || estadoDuplicado.permitido;
+    if (!activo || !estadoDuplicado.mensaje) {
+      duplicadoAviso.hidden = true;
+      duplicadoAviso.innerHTML = '';
+      duplicadoAviso.className = 'ser-dup-alert';
+      return;
+    }
+    const icono = estadoDuplicado.bloqueante ? 'bx-error-circle' : 'bx-info-circle';
+    const titulo = estadoDuplicado.bloqueante
+      ? 'Medición duplicada'
+      : 'Duplicado histórico permitido';
+    const html = '<i class="bx ' + icono + '" aria-hidden="true"></i>' +
+      '<div class="ser-dup-alert-body"><strong>' + escaparHtml(titulo) + '</strong>' +
+      '<p>' + escaparHtml(estadoDuplicado.mensaje) + '</p></div>';
+    duplicadoAviso.innerHTML = html;
+    duplicadoAviso.className = 'ser-dup-alert ' + (estadoDuplicado.bloqueante ? 'is-block' : 'is-info');
+    duplicadoAviso.hidden = false;
+  }
+
+  function establecerEstadoDuplicado(data) {
+    const activo = Boolean(data && data.duplicado);
+    estadoDuplicado = {
+      bloqueante: Boolean(activo && !data.permitido_por_historico),
+      permitido: Boolean(activo && data.permitido_por_historico),
+      mensaje: activo && data.mensaje ? String(data.mensaje) : '',
+      existente: activo && data.existente ? data.existente : null
+    };
+    renderizarAvisoDuplicado();
+    aplicarBloqueoBotonesDuplicado();
+    actualizarCoincidenciasHistorico();
+  }
+
+  async function consultarDuplicado() {
+    if (timerDuplicado) {
+      window.clearTimeout(timerDuplicado);
+      timerDuplicado = null;
+    }
+    const token = ++tokenDuplicado;
+    if (abortDuplicado) {
+      try { abortDuplicado.abort(); } catch (error) { /* sin petición previa */ }
+    }
+    abortDuplicado = null;
+    const datos = parametrosVerificacionDuplicado();
+    if (!datos.idLote || !datos.semana || !datos.idEnfermedad) {
+      if (token === tokenDuplicado) establecerEstadoDuplicado(null);
+      return null;
+    }
+    const controlador = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortDuplicado = controlador;
+    const params = new URLSearchParams();
+    params.set('id_lote', datos.idLote);
+    params.set('semana', datos.semana);
+    params.set('id_enfermedad', datos.idEnfermedad);
+    params.set('codigo_historia', datos.codigo);
+    if (datos.excluir) params.set('excluir_id', datos.excluir);
+    try {
+      const respuesta = await fetch(urlVerificarDuplicado + '?' + params.toString(), {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        signal: controlador ? controlador.signal : undefined
+      });
+      let data = {};
+      try { data = await respuesta.json(); } catch (error) { data = {}; }
+      if (token !== tokenDuplicado) return null;
+      if (!respuesta.ok || data.status !== 'ok') return null;
+      establecerEstadoDuplicado(data);
+      return estadoDuplicado;
+    } catch (error) {
+      if (error && error.name === 'AbortError') return null;
+      return null;
+    }
+  }
+
+  function programarVerificacionDuplicado() {
+    if (timerDuplicado) window.clearTimeout(timerDuplicado);
+    timerDuplicado = window.setTimeout(function () {
+      timerDuplicado = null;
+      consultarDuplicado();
+    }, 250);
   }
 
   // Alta rápida de enfermedad, laboratorio o kit ELISA sin recargar el formulario.
@@ -1492,21 +1676,36 @@
     limpiarErrorCampo('fecha');
     actualizarSugerenciaSemana(true);
   });
-  codigoInput.addEventListener('input', function () { limpiarErrorCampo('codigo_historia'); });
+  codigoInput.addEventListener('input', function () {
+    limpiarErrorCampo('codigo_historia');
+    programarVerificacionDuplicado();
+    actualizarCoincidenciasHistorico();
+  });
   granjaInput.addEventListener('change', function () { limpiarErrorCampo('granja_sede'); });
   loteSelect.addEventListener('change', function () {
     limpiarErrorCampo('id_lote');
     actualizarSugerenciaSemanaLote();
+    cargarHistoricoLote();
+    programarVerificacionDuplicado();
+    actualizarCoincidenciasHistorico();
   });
   semanaInput.addEventListener('input', function () {
     semanaAuto = false;
     limpiarErrorCampo('semana');
+    programarVerificacionDuplicado();
+    actualizarCoincidenciasHistorico();
   });
   [enfermedadSelect, laboratorioSelect, kitSelect].forEach(function (select) {
     select.addEventListener('change', function () {
       limpiarErrorCampo(select.name);
     });
   });
+  if (enfermedadSelect) {
+    enfermedadSelect.addEventListener('change', function () {
+      programarVerificacionDuplicado();
+      actualizarCoincidenciasHistorico();
+    });
+  }
   [quienDiligenciaSelect, tecnicoSelect].forEach(function (select) {
     if (!select) return;
     select.addEventListener('change', function () {
@@ -1612,8 +1811,12 @@
     evento.preventDefault();
     if (enviando) return;
 
-    const submitter = evento.submitter || btnGuardar;
-    const modoGuardado = submitter && submitter.value === 'mismo_lote' ? 'mismo_lote' : 'limpiar';
+    const estadoDuplicadoAhora = await consultarDuplicado();
+    if (estadoDuplicadoAhora && estadoDuplicadoAhora.bloqueante) {
+      renderizarAvisoDuplicado();
+      toast('warning', 'Corrige el duplicado antes de guardar.');
+      return;
+    }
 
     const errores = validarFormulario();
     if (Object.keys(errores).length > 0) {
@@ -1623,18 +1826,17 @@
     }
     limpiarTodosLosErrores();
 
-    const botones = [btnGuardar, btnGuardarOtra].filter(Boolean);
+    const botones = btnGuardar ? [btnGuardar] : [];
     const contenidoOriginal = new Map();
     botones.forEach(function (btn) { contenidoOriginal.set(btn, btn.innerHTML); });
     enviando = true;
-    botones.forEach(function (btn) { btn.disabled = true; });
-    if (submitter) {
-      submitter.innerHTML = '<span class="ser-spinner" aria-hidden="true"></span> Guardando…';
+    if (btnGuardar) {
+      btnGuardar.disabled = true;
+      btnGuardar.innerHTML = '<span class="ser-spinner" aria-hidden="true"></span> Guardando…';
     }
 
     try {
       const datos = new FormData(form);
-      datos.set('modo_guardado', modoGuardado);
       const url = (modo === 'editar' && urlEditar) ? urlEditar : urlCrear;
       const respuesta = await fetch(url, {
         method: 'POST',
@@ -1645,8 +1847,16 @@
       try { data = await respuesta.json(); } catch (e) { data = {}; }
 
       if (!respuesta.ok || data.status !== 'ok') {
-        if (respuesta.status === 409 && data.existente) {
-          mostrarDuplicado(data.msg || 'Ya existe una medición activa con esos datos.', data.existente);
+        if (respuesta.status === 409) {
+          const existente = data.existente || null;
+          const mensaje = data.msg || 'Ya existe una medición activa con esos datos.';
+          establecerEstadoDuplicado({
+            duplicado: true,
+            permitido_por_historico: false,
+            mensaje: mensaje,
+            existente: existente
+          });
+          mostrarDuplicado(mensaje, existente || {});
         } else if (data.errores && Object.keys(data.errores).length > 0) {
           mostrarErrores(data.errores, data.msg || 'Revisa los campos marcados.');
           toast('warning', data.msg || 'Revisa los campos marcados.');
@@ -1663,19 +1873,13 @@
         return;
       }
 
-      toast('success', data.msg || 'Medición guardada correctamente.');
-
-      if (modo === 'editar') {
-        cambiarAModoNuevo();
+      let destino = urlListado;
+      try {
+        window.sessionStorage.setItem(TOAST_GUARDADO_KEY, '1');
+      } catch (errorStorage) {
+        destino += (destino.indexOf('?') >= 0 ? '&' : '?') + 'guardado=1';
       }
-
-      if (modoGuardado === 'mismo_lote') {
-        limpiarCampos(true);
-        enfermedadSelect.focus();
-      } else {
-        limpiarCampos(false);
-        fechaInput.focus();
-      }
+      window.location.assign(destino);
     } catch (error) {
       if (typeof Swal !== 'undefined') {
         Swal.fire({
@@ -1688,9 +1892,9 @@
     } finally {
       enviando = false;
       botones.forEach(function (btn) {
-        btn.disabled = false;
         if (contenidoOriginal.has(btn)) btn.innerHTML = contenidoOriginal.get(btn);
       });
+      aplicarBloqueoBotonesDuplicado();
     }
   });
 
@@ -1698,4 +1902,6 @@
   actualizarTotalSueros();
   actualizarContadorObservaciones();
   actualizarSugerenciaSemanaLote();
+  cargarHistoricoLote();
+  programarVerificacionDuplicado();
 })();
